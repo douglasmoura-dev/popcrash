@@ -237,7 +237,7 @@ for (const feed of FEEDS) {
     let done = 0;
     for (const item of items) {
       if (done >= MAX_PER_FEED) break;
-      const [exists] = await db`SELECT 1 FROM posts WHERE source_article_id = ${item.link} LIMIT 1`;
+      const [exists] = await db.unsafe('SELECT 1 FROM posts WHERE source_article_id = $1 LIMIT 1', [item.link]);
       if (exists) continue;
       try {
         const out = await rewrite(item, feed.niche);
