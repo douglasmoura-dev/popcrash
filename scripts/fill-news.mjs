@@ -7,12 +7,11 @@
 //   NVIDIA_MODEL     (opcional) padrão meta/llama-3.3-70b-instruct
 //   FEEDS            (opcional) JSON: [{"niche":"games","url":"https://..."}]
 //   MAX_PER_FEED     (opcional) padrão 3 notícias novas por feed a cada execução
-//   GEMINI_API_KEY   (opcional) gera a capa com o Google Imagen quando o Wikimedia Commons não acha nada
-//   GOOGLE_IMAGE_MODEL (opcional) padrão imagen-4.0-fast-generate-001
+//   NVIDIA_IMAGE_MODEL (opcional) padrão black-forest-labs/flux.1-schnell, gera a capa quando o Commons não acha nada
 //   COVERS_DIR       (opcional) pasta das capas geradas, padrão /app/data/covers (volume persistente)
 //
 // Capas: primeiro Wikimedia Commons (só CC0, domínio público, CC BY e CC BY-SA, com crédito),
-// depois imagem gerada pelo Google Imagen, marcada como gerada por IA. Nunca usa a imagem da matéria original.
+// depois imagem gerada por IA na NVIDIA (mesma chave), marcada como gerada por IA. Nunca usa a imagem da matéria original.
 import postgres from 'postgres';
 import slugify from 'slugify';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -131,25 +130,29 @@ async function commonsCover(query) {
 }
 
 const COVERS_DIR = process.env.COVERS_DIR || '/app/data/covers';
-const IMAGE_MODEL = process.env.GOOGLE_IMAGE_MODEL || 'imagen-4.0-fast-generate-001';
+const IMAGE_MODEL = process.env.NVIDIA_IMAGE_MODEL || 'black-forest-labs/flux.1-schnell';
 
-async function googleCover(prompt) {
-  if (!process.env.GEMINI_API_KEY || !prompt) return null;
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:predict`, {
+async function aiCover(prompt) {
+  if (!prompt) return null;
+  const res = await fetch(`https://ai.api.nvidia.com/v1/genai/${IMAGE_MODEL}`, {
     method: 'POST',
-    headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio: '16:9' } }),
+    headers: {
+      Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ prompt, width: 1344, height: 768, steps: 4, seed: 0 }),
   });
-  if (!res.ok) throw new Error(`Google ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const pred = (await res.json()).predictions?.[0];
-  if (!pred?.bytesBase64Encoded) return null;
-  const ext = (pred.mimeType || 'image/png').includes('jpeg') ? 'jpg' : 'png';
+  if (!res.ok) throw new Error(`NVIDIA imagem ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const b64 = (await res.json()).artifacts?.[0]?.base64;
+  if (!b64) return null;
+  const ext = b64.startsWith('iVBOR') ? 'png' : 'jpg';
   const file = `${randomUUID()}.${ext}`;
   mkdirSync(COVERS_DIR, { recursive: true });
-  writeFileSync(`${COVERS_DIR}/${file}`, Buffer.from(pred.bytesBase64Encoded, 'base64'));
+  writeFileSync(`${COVERS_DIR}/${file}`, Buffer.from(b64, 'base64'));
   return {
     cover_url: `/covers/${file}`,
-    cover_credit: 'Imagem gerada por IA (Google Imagen)',
+    cover_credit: 'Imagem gerada por IA',
     cover_license: null,
     cover_source_url: null,
   };
@@ -158,7 +161,7 @@ async function googleCover(prompt) {
 async function findCover(query, prompt) {
   try {
     const found = query ? await commonsCover(query) : null;
-    return found || (await googleCover(prompt));
+    return found || (await aiCover(prompt));
   } catch (e) {
     console.error(`capa "${query}": ${e.message}`);
     return null;
