@@ -9,6 +9,7 @@
 //   MAX_PER_FEED     (opcional) padrão 3 notícias novas por feed a cada execução
 //   NVIDIA_IMAGE_MODEL (opcional) padrão black-forest-labs/flux.1-schnell, gera a capa quando o Commons não acha nada
 //   COVERS_DIR       (opcional) pasta das capas geradas, padrão /app/data/covers (volume persistente)
+//   AI_COVERS        (opcional) "1" liga a capa gerada por IA; só faz sentido se o site servir COVERS_DIR em /covers
 //
 // Capas: primeiro Wikimedia Commons (só CC0, domínio público, CC BY e CC BY-SA, com crédito),
 // depois imagem gerada por IA na NVIDIA (mesma chave), marcada como gerada por IA. Nunca usa a imagem da matéria original.
@@ -167,7 +168,7 @@ const COVERS_DIR = process.env.COVERS_DIR || '/app/data/covers';
 const IMAGE_MODEL = process.env.NVIDIA_IMAGE_MODEL || 'black-forest-labs/flux.1-schnell';
 
 async function aiCover(prompt) {
-  if (!prompt) return null;
+  if (!prompt || process.env.AI_COVERS !== '1') return null;
   const res = await fetch(`https://ai.api.nvidia.com/v1/genai/${IMAGE_MODEL}`, {
     method: 'POST',
     headers: {
