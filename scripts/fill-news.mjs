@@ -17,6 +17,8 @@ import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
+import net from 'node:net';
 
 const NVIDIA_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
 const MODEL = process.env.NVIDIA_MODEL || 'meta/llama-3.3-70b-instruct';
@@ -82,8 +84,8 @@ const sanitize = (html = '') => sanitizeHtml(html, {
   allowedAttributes: {},
 });
 
-// Remove os delimitadores do texto da fonte para ele não fechar o bloco <noticia>.
-const noTags = (s = '') => s.replace(/<\/?noticia>/gi, '');
+// Texto da fonte vira texto puro: sem < > (não fecha o bloco <noticia>) e com tamanho limitado.
+const noTags = (s = '', max = 6000) => s.replace(/[<>]/g, ' ').slice(0, max);
 
 async function rewrite(item, niche) {
   const res = await fetch(NVIDIA_URL, {
@@ -104,7 +106,7 @@ async function rewrite(item, niche) {
         },
         {
           role: 'user',
-          content: `Nicho: ${niche}\n<noticia>\nTítulo: ${noTags(item.title)}\n\n${noTags(item.text)}\n</noticia>`,
+          content: `Nicho: ${niche}\n<noticia>\nTítulo: ${noTags(item.title, 300)}\n\n${noTags(item.text)}\n</noticia>`,
         },
       ],
     }),
@@ -113,7 +115,23 @@ async function rewrite(item, niche) {
   const data = await res.json();
   const raw = data.choices?.[0]?.message?.content || '';
   const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
-  return JSON.parse(json);
+  return validateOutput(JSON.parse(json));
+}
+
+// A saída do modelo é tratada como não confiável: tipos, tamanhos e caracteres conferidos antes de usar.
+const plain = (v, max) => (typeof v === 'string' ? stripHtml(v).slice(0, max) : '');
+function validateOutput(o) {
+  const out = {
+    title: plain(o?.title, 200),
+    excerpt: plain(o?.excerpt, 300) || null,
+    content: typeof o?.content === 'string' ? sanitize(o.content.slice(0, 20000)) : '',
+    tags: Array.isArray(o?.tags) ? o.tags.map((t) => plain(t, 40)).filter(Boolean).slice(0, 5) : [],
+    meta_description: plain(o?.meta_description, 160) || null,
+    image_query: plain(o?.image_query, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
+    image_prompt: plain(o?.image_prompt, 500),
+  };
+  if (!out.title || !out.content) throw new Error('resposta sem title/content válidos');
+  return out;
 }
 
 const UA = 'PopCrashBot/1.0 (https://popcrash.com.br)';
@@ -121,7 +139,7 @@ const OK_LICENSE = /^(cc0|pd|cc-by-(sa-)?\d)/i;
 
 async function commonsCover(query) {
   const params = new URLSearchParams({
-    action: 'query', format: 'json', origin: '*', generator: 'search',
+    action: 'query', format: 'json', generator: 'search',
     gsrsearch: `${query} filetype:bitmap`, gsrnamespace: '6', gsrlimit: '10',
     prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '1200',
   });
@@ -184,17 +202,36 @@ async function findCover(query, prompt) {
   }
 }
 
-// db`...` é a tagged template do postgres.js: cada ${} vira parâmetro ($1, $2), não texto concatenado.
+// Slug único; consulta com parâmetros posicionais ($1, $2).
 async function uniqueSlug(title) {
   const base = slugify(title, { lower: true, strict: true, locale: 'pt' }).slice(0, 90) || 'noticia';
-  const [{ count }] = await db`SELECT COUNT(*)::int AS count FROM posts WHERE slug = ${base} OR slug LIKE ${base + '-%'}`;
+  const [{ count }] = await db.unsafe(
+    'SELECT COUNT(*)::int AS count FROM posts WHERE slug = $1 OR slug LIKE $2',
+    [base, `${base}-%`],
+  );
   return count > 0 ? `${base}-${count}` : base;
+}
+
+// Confere na hora do fetch que o host resolve só para IP público (evita DNS apontando para rede interna).
+const PRIVATE = new net.BlockList();
+for (const [a, p] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
+  ['172.16.0.0', 12], ['192.168.0.0', 16], ['224.0.0.0', 4], ['240.0.0.0', 4]]) PRIVATE.addSubnet(a, p, 'ipv4');
+for (const [a, p] of [['::', 128], ['::1', 128], ['fc00::', 7], ['fe80::', 10], ['::ffff:0:0', 96]]) PRIVATE.addSubnet(a, p, 'ipv6');
+
+async function assertPublicHost(url) {
+  const addrs = await lookup(new URL(url).hostname, { all: true });
+  if (!addrs.length || addrs.some((a) => PRIVATE.check(a.address, a.family === 6 ? 'ipv6' : 'ipv4'))) {
+    throw new Error('host resolve para IP não público');
+  }
 }
 
 let created = 0;
 for (const feed of FEEDS) {
   try {
-    const res = await fetch(feed.url, { headers: { 'User-Agent': 'PopCrashBot/1.0' }, signal: AbortSignal.timeout(20000) });
+    await assertPublicHost(feed.url);
+    const res = await fetch(feed.url, {
+      headers: { 'User-Agent': 'PopCrashBot/1.0' }, redirect: 'error', signal: AbortSignal.timeout(20000),
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const items = parseFeed(await res.text());
     let done = 0;
@@ -204,16 +241,15 @@ for (const feed of FEEDS) {
       if (exists) continue;
       try {
         const out = await rewrite(item, feed.niche);
-        if (!out.title || !out.content) throw new Error('resposta sem title/content');
         const slug = await uniqueSlug(out.title);
         const cover = (await findCover(out.image_query, out.image_prompt)) || {};
         await db`
           INSERT INTO posts (title, slug, content, excerpt, cover_url, cover_credit, cover_license, cover_source_url,
                              niche, tags, meta_description, source_url, source_article_id)
-          VALUES (${out.title}, ${slug}, ${sanitize(out.content)}, ${out.excerpt ?? null},
+          VALUES (${out.title}, ${slug}, ${out.content}, ${out.excerpt},
                   ${cover.cover_url ?? null}, ${cover.cover_credit ?? null}, ${cover.cover_license ?? null}, ${cover.cover_source_url ?? null},
-                  ${feed.niche}, ${db.array((out.tags || []).slice(0, 5).map(String))},
-                  ${out.meta_description ?? null}, ${item.link}, ${item.link})
+                  ${feed.niche}, ${db.array(out.tags)},
+                  ${out.meta_description}, ${item.link}, ${item.link})
         `;
         done++; created++;
         console.log(`+ [${feed.niche}] ${out.title}`);

@@ -15,7 +15,7 @@ export async function GET(_req: Request, { params }: { params: { file: string } 
     if (path.dirname(full) !== root) return new Response('Not found', { status: 404 });
     const data = await readFile(full);
     return new Response(data, {
-      headers: { 'Content-Type': TYPES[m[1]], 'Cache-Control': 'public, max-age=31536000, immutable' },
+      headers: { 'Content-Type': TYPES[m[1]] },
     });
   } catch {
     return new Response('Not found', { status: 404 });

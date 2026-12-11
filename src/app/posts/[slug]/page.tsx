@@ -1,7 +1,8 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { db } from '@/lib/db';
-import { cleanHtml, safeUrl } from '@/lib/html';
+import { safeUrl } from '@/lib/html';
+import { renderContent } from '@/lib/render';
 import type { Metadata } from 'next';
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
@@ -59,8 +60,9 @@ export default async function PostPage({ params }: { params: { slug: string } })
         <p style={{ color: '#555570', fontSize: 13, marginTop: 8 }}>
           {new Date(post.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}
         </p>
-        <div style={{ marginTop: 32, lineHeight: 1.8, color: '#c0c0d0' }}
-          dangerouslySetInnerHTML={{ __html: cleanHtml(post.content) }} />
+        <div style={{ marginTop: 32, lineHeight: 1.8, color: '#c0c0d0' }}>
+          {renderContent(post.content)}
+        </div>
         {sourceUrl && (
           <p style={{ marginTop: 32, fontSize: 13, color: '#333350' }}>
             Fonte: <a href={sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#555570' }}>

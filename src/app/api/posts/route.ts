@@ -32,10 +32,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   // Fecha por padrão: sem API_TOKEN configurado, ninguém escreve.
   const token = process.env.API_TOKEN;
-  if (!token) {
-    return NextResponse.json({ error: 'API_TOKEN não configurado' }, { status: 503 });
-  }
-  if (req.headers.get('authorization') !== `Bearer ${token}`) {
+  if (!token || req.headers.get('authorization') !== `Bearer ${token}`) {
     return NextResponse.json({ error: 'não autorizado' }, { status: 401 });
   }
 
@@ -49,7 +46,10 @@ export async function POST(req: NextRequest) {
 
     // Gera slug único
     const base = slugify(title, { lower: true, strict: true, locale: 'pt' }).slice(0, 90) || 'noticia';
-    const [{ count }] = await db`SELECT COUNT(*)::int AS count FROM posts WHERE slug = ${base} OR slug LIKE ${base + '-%'}`;
+    const [{ count }] = await db.unsafe(
+    'SELECT COUNT(*)::int AS count FROM posts WHERE slug = $1 OR slug LIKE $2',
+    [base, `${base}-%`],
+  );
     const slug = count > 0 ? `${base}-${count}` : base;
     const tagList = Array.isArray(tags) ? tags.slice(0, 10).map(String) : [];
 
@@ -74,8 +74,7 @@ export async function POST(req: NextRequest) {
     `;
 
     return NextResponse.json(post, { status: 201 });
-  } catch (e: unknown) {
-    console.error('POST /api/posts', e);
+  } catch {
     return NextResponse.json({ error: 'erro ao salvar o post' }, { status: 500 });
   }
 }

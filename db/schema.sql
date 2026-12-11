@@ -39,3 +39,6 @@ BEGIN NEW.updated_at = now(); RETURN NEW; END $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS posts_set_updated_at ON posts;
 CREATE TRIGGER posts_set_updated_at BEFORE UPDATE ON posts
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- RLS ligado sem políticas: só o dono da tabela (usuário do app) acessa; qualquer outro papel fica sem linhas.
+ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
