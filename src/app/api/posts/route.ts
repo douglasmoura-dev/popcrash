@@ -29,9 +29,14 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const token = process.env.API_TOKEN;
+  if (token && req.headers.get('authorization') !== `Bearer ${token}`) {
+    return NextResponse.json({ error: 'não autorizado' }, { status: 401 });
+  }
+
   try {
     const body = await req.json();
-    const { title, content, excerpt, cover_url, niche, tags, meta_description, source_url, source_article_id } = body;
+    const { title, content, excerpt, cover_url, cover_credit, cover_license, cover_source_url, niche, tags, meta_description, source_url, source_article_id } = body;
 
     if (!title || !content) {
       return NextResponse.json({ error: 'title e content são obrigatórios' }, { status: 400 });
@@ -43,13 +48,16 @@ export async function POST(req: NextRequest) {
     const slug = Number(count) > 0 ? `${base}-${count}` : base;
 
     const [post] = await db`
-      INSERT INTO posts (title, slug, content, excerpt, cover_url, niche, tags, meta_description, source_url, source_article_id)
+      INSERT INTO posts (title, slug, content, excerpt, cover_url, cover_credit, cover_license, cover_source_url, niche, tags, meta_description, source_url, source_article_id)
       VALUES (
         ${title},
         ${slug},
         ${content},
         ${excerpt ?? null},
         ${cover_url ?? null},
+        ${cover_credit ?? null},
+        ${cover_license ?? null},
+        ${cover_source_url ?? null},
         ${niche ?? null},
         ${db.array(tags ?? [])},
         ${meta_description ?? null},

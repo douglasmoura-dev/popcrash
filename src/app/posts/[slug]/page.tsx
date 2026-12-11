@@ -27,8 +27,21 @@ export default async function PostPage({ params }: { params: { slug: string } })
       </Link>
 
       {post.cover_url && (
-        <img src={post.cover_url} alt={post.title}
-          style={{ width: '100%', height: 400, objectFit: 'cover', borderRadius: 8, marginTop: 24 }} />
+        <figure style={{ margin: '24px 0 0' }}>
+          <img src={post.cover_url} alt={post.title}
+            style={{ width: '100%', height: 400, objectFit: 'cover', borderRadius: 8 }} />
+          {post.cover_credit && (
+            <figcaption style={{ fontSize: 12, color: '#555570', marginTop: 6 }}>
+              Foto:{' '}
+              {post.cover_source_url ? (
+                <a href={post.cover_source_url} target="_blank" rel="noopener noreferrer" style={{ color: '#555570' }}>
+                  {post.cover_credit}
+                </a>
+              ) : post.cover_credit}
+              {post.cover_license ? `, ${post.cover_license}` : ''}
+            </figcaption>
+          )}
+        </figure>
       )}
 
       <article style={{ marginTop: 32 }}>

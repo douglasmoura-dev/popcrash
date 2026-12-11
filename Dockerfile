@@ -16,4 +16,6 @@ COPY package*.json ./
 RUN npm install --omit=dev
 COPY --from=build /app/.next ./.next
 COPY --from=build /app/public ./public
+COPY --from=build /app/scripts ./scripts
+COPY --from=build /app/db ./db
 CMD ["npm", "run", "start"]

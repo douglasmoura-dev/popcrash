@@ -20,3 +20,8 @@ CREATE TABLE IF NOT EXISTS posts (
 CREATE INDEX IF NOT EXISTS posts_status_created_idx ON posts (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS posts_niche_idx ON posts (niche);
 CREATE INDEX IF NOT EXISTS posts_source_article_idx ON posts (source_article_id);
+
+-- Crédito da capa (Wikimedia Commons / Pexels)
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS cover_credit     TEXT;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS cover_license    TEXT;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS cover_source_url TEXT;
