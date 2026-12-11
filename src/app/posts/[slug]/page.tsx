@@ -30,6 +30,15 @@ export default async function PostPage({ params }: { params: { slug: string } })
         <img src={post.cover_url} alt={post.title}
           style={{ width: '100%', height: 400, objectFit: 'cover', borderRadius: 8, marginTop: 24 }} />
       )}
+      {post.cover_url && post.cover_credit && (
+        <p style={{ color: '#555570', fontSize: 11, marginTop: 6 }}>
+          Imagem:{' '}
+          {post.cover_source_url
+            ? <a href={post.cover_source_url} rel="noopener nofollow" style={{ color: 'inherit' }}>{post.cover_credit}</a>
+            : post.cover_credit}
+          {post.cover_license && ` · ${post.cover_license}`}
+        </p>
+      )}
 
       <article style={{ marginTop: 32 }}>
         {post.niche && (
