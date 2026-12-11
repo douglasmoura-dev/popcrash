@@ -25,3 +25,17 @@ CREATE INDEX IF NOT EXISTS posts_source_article_idx ON posts (source_article_id)
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS cover_credit     TEXT;
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS cover_license    TEXT;
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS cover_source_url TEXT;
+
+-- Status válidos
+DO $$ BEGIN
+  ALTER TABLE posts ADD CONSTRAINT posts_status_check
+    CHECK (status IN ('draft', 'published', 'archived'));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- updated_at automático
+CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $$
+BEGIN NEW.updated_at = now(); RETURN NEW; END $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS posts_set_updated_at ON posts;
+CREATE TRIGGER posts_set_updated_at BEFORE UPDATE ON posts
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
