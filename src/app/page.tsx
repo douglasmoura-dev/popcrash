@@ -1,98 +1,91 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
-
-const NICHES = [
-  { key: null, label: 'Tudo' },
-  { key: 'games', label: 'Games' },
-  { key: 'cultura_pop', label: 'Cultura Pop' },
-  { key: 'tech_ai', label: 'Tech & IA' },
-];
+import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
+import { FeaturedCard, PostCard, toCard } from '@/components/PostCard';
+import { NICHES, nicheLabel } from '@/components/niches';
 
 export default async function HomePage({
   searchParams,
 }: {
   searchParams: { niche?: string };
 }) {
-  const niche = searchParams.niche;
+  const niche = NICHES.some((n) => n.key === searchParams.niche) ? searchParams.niche! : null;
 
-  const posts = niche
+  const rows = niche
     ? await db`
-        SELECT id, title, slug, excerpt, cover_url, niche, tags, created_at
+        SELECT id, title, slug, excerpt, cover_url, niche, created_at
         FROM posts WHERE status = 'published' AND niche = ${niche}
         ORDER BY created_at DESC LIMIT 20
       `
     : await db`
-        SELECT id, title, slug, excerpt, cover_url, niche, tags, created_at
+        SELECT id, title, slug, excerpt, cover_url, niche, created_at
         FROM posts WHERE status = 'published'
         ORDER BY created_at DESC LIMIT 20
       `;
+  const posts = rows.map(toCard);
+
+  const [lead, ...rest] = posts;
+  const secondary = rest.slice(0, 2);
+  const grid = rest.slice(2);
+  const ticker = posts.slice(0, 6);
 
   return (
-    <main style={{ maxWidth: 1100, margin: '0 auto', padding: '40px 24px' }}>
-      <header style={{ marginBottom: 48 }}>
-        <Link href="/" style={{ display: 'inline-block' }}>
-          <img
-            src="/logo.png"
-            alt="PopCrash"
-            style={{ height: 56, width: 'auto', display: 'block' }}
-          />
-        </Link>
-        <p style={{ color: '#555570', marginTop: 8 }}>Games · Cultura Pop · Entretenimento</p>
-      </header>
+    <>
+      <SiteHeader active={niche} />
 
-      <nav style={{ display: 'flex', gap: 12, marginBottom: 40 }}>
-        {NICHES.map(({ key, label }) => (
-          <Link
-            key={label}
-            href={key ? `/?niche=${key}` : '/'}
-            style={{
-              padding: '6px 16px',
-              borderRadius: 6,
-              border: '1px solid #1e1e2e',
-              color: searchParams.niche === key ? '#00ff88' : '#e2e2f0',
-              textDecoration: 'none',
-              fontSize: 14,
-            }}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
-
-      {posts.length === 0 ? (
-        <p style={{ color: '#555570' }}>Nenhuma matéria publicada ainda.</p>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 24 }}>
-          {posts.map((post) => (
-            <Link key={post.id} href={`/posts/${post.slug}`} style={{ textDecoration: 'none' }}>
-              <article style={{
-                background: '#111118',
-                border: '1px solid #1e1e2e',
-                borderRadius: 8,
-                overflow: 'hidden',
-              }}>
-                {post.cover_url && (
-                  <img src={post.cover_url} alt={post.title} style={{ width: '100%', height: 200, objectFit: 'cover' }} />
-                )}
-                <div style={{ padding: 20 }}>
-                  {post.niche && (
-                    <span style={{ fontSize: 10, fontFamily: 'monospace', color: '#00ff88', textTransform: 'uppercase', letterSpacing: 2 }}>
-                      {post.niche.replace('_', ' ')}
-                    </span>
-                  )}
-                  <h2 style={{ fontSize: 18, fontWeight: 700, margin: '8px 0', color: '#e2e2f0' }}>{post.title}</h2>
-                  {post.excerpt && (
-                    <p style={{ fontSize: 14, color: '#555570', lineHeight: 1.6 }}>{post.excerpt}</p>
-                  )}
-                  <p style={{ fontSize: 12, color: '#333350', marginTop: 12 }}>
-                    {new Date(post.created_at).toLocaleDateString('pt-BR')}
-                  </p>
-                </div>
-              </article>
-            </Link>
-          ))}
+      {ticker.length > 0 && (
+        <div className="ticker" aria-label="Últimas notícias">
+          <div className="container ticker-inner">
+            <span className="ticker-label">
+              <span>Agora</span>
+            </span>
+            <div className="ticker-track">
+              <div className="ticker-items">
+                {[...ticker, ...ticker].map((p, i) => (
+                  <Link key={`${p.id}-${i}`} href={`/posts/${p.slug}`} aria-hidden={i >= ticker.length || undefined} tabIndex={i >= ticker.length ? -1 : undefined}>
+                    {p.title}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       )}
-    </main>
+
+      <main className="container page">
+        {niche && (
+          <div className="section-head">
+            <h1>{nicheLabel(niche)}</h1>
+          </div>
+        )}
+
+        {!lead ? (
+          <p className="empty">Nenhuma matéria publicada ainda. Volte daqui a pouco.</p>
+        ) : (
+          <>
+            <section className={secondary.length ? 'hero' : 'hero hero-single'}>
+              <FeaturedCard post={lead} />
+              {secondary.map((p) => (
+                <FeaturedCard key={p.id} post={p} size="md" />
+              ))}
+            </section>
+
+            {grid.length > 0 && (
+              <section>
+                <div className="section-head">
+                  <h2>Mais notícias</h2>
+                </div>
+                <div className="grid">
+                  {grid.map((p) => (
+                    <PostCard key={p.id} post={p} />
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
+        )}
+      </main>
+      <SiteFooter />
+    </>
   );
 }
