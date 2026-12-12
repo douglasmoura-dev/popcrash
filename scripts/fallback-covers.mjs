@@ -125,6 +125,16 @@ export async function ensureLibrary() {
     }
     available.set(niche, keys);
   }
+  // Só usa as artes se o domínio público do bucket já serve as imagens; senão a capa sairia quebrada no site.
+  const sample = [...available.values()].flat()[0];
+  if (!sample) return;
+  try {
+    const res = await fetch(`${PUBLIC_URL}/${sample}`, { method: 'HEAD', signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  } catch (e) {
+    console.error(`[capas] ${PUBLIC_URL} ainda não serve as artes (${e.message}): reserva do R2 desligada nesta rodada`);
+    available.clear();
+  }
 }
 
 // Arte de reserva para a categoria (sorteada), ou null se não houver.

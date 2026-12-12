@@ -1,0 +1,171 @@
+// Arte oficial de divulgação (capas de loja e catálogos públicos), sempre com crédito.
+// Fontes sem chave: Steam, Xbox/Microsoft Store, Nintendo (eShop Europa), PlayStation Store (jogos); AniList (anime/mangá).
+// Fontes com chave, ligadas só se a variável existir: RAWG_API_KEY (jogos), TMDB_API_KEY (filmes/séries).
+const TIMEOUT = 15000;
+
+const norm = (t = '') => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+
+// Bate se o nome inteiro está na busca ("Palworld update") ou se 2+ palavras coincidem.
+// Palavras genéricas que a IA põe na busca de imagem e que não fazem parte do título.
+const GENERIC_WORDS = new Set(['anime', 'manga', 'game', 'games', 'jogo', 'update', 'trailer', 'movie', 'film', 'filme',
+  'series', 'serie', 'season', 'temporada', 'new', 'release', 'launch', 'gameplay', 'poster', 'cover', 'art', 'official',
+  'ps5', 'ps4', 'xbox', 'switch', 'pc', 'nintendo', 'playstation', 'steam', 'the']);
+export function sameTitle(query, title) {
+  const words = norm(query).filter((w) => !GENERIC_WORDS.has(w));
+  const name = norm(title);
+  if (words.length === 0 || name.length === 0) return false;
+  const hits = words.filter((w) => name.includes(w)).length;
+  return name.every((w) => words.includes(w)) || hits >= Math.min(2, words.length);
+}
+
+const art = (url, name, source, page) => ({
+  cover_url: url,
+  cover_credit: `${name} (divulgação / ${source})`,
+  cover_license: 'material de divulgação',
+  cover_source_url: page,
+});
+
+async function getJson(url, init = {}) {
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT) });
+  if (!res.ok) throw new Error(`${new URL(url).host} ${res.status}`);
+  return res.json();
+}
+
+async function steam(query) {
+  const data = await getJson(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(query)}&cc=br&l=portuguese`);
+  const item = (data.items || []).find((i) => Number.isInteger(i.id) && sameTitle(query, i.name));
+  return item ? art(`https://cdn.cloudflare.steamstatic.com/steam/apps/${item.id}/header.jpg`, item.name, 'Steam',
+    `https://store.steampowered.com/app/${item.id}/`) : null;
+}
+
+async function rawg(query) {
+  const key = process.env.RAWG_API_KEY;
+  if (!key) return null;
+  const data = await getJson(`https://api.rawg.io/api/games?key=${encodeURIComponent(key)}&search=${encodeURIComponent(query)}&page_size=5`);
+  const g = (data.results || []).find((r) => r.background_image?.startsWith('https://') && sameTitle(query, r.name));
+  return g ? art(g.background_image, g.name, 'RAWG', `https://rawg.io/games/${encodeURIComponent(g.slug)}`) : null;
+}
+
+async function tmdb(query) {
+  const key = process.env.TMDB_API_KEY;
+  if (!key) return null;
+  // Aceita a chave v3 (api_key) ou o token de leitura v4 (Bearer).
+  const v4 = key.length > 40;
+  const url = `https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(query)}&language=pt-BR${v4 ? '' : `&api_key=${encodeURIComponent(key)}`}`;
+  const data = await getJson(url, v4 ? { headers: { Authorization: `Bearer ${key}` } } : {});
+  const m = (data.results || []).find((r) => (r.backdrop_path || r.poster_path)
+    && ['movie', 'tv'].includes(r.media_type)
+    && [r.title, r.name, r.original_title, r.original_name].some((t) => t && sameTitle(query, t)));
+  if (!m) return null;
+  const size = m.backdrop_path ? 'w1280' : 'w780';
+  return art(`https://image.tmdb.org/t/p/${size}${m.backdrop_path || m.poster_path}`, m.title || m.name, 'TMDB',
+    `https://www.themoviedb.org/${m.media_type}/${m.id}`);
+}
+
+
+const https = (u = '') => (u.startsWith('//') ? `https:${u}` : u);
+
+// Xbox / Microsoft Store: busca pública da loja e depois o catálogo para pegar a arte larga (hero).
+const MS_CLIENT = '7F27B536-CF6B-4C65-8638-A0F8CBDFCA65';
+async function xbox(query) {
+  const data = await getJson(`https://www.microsoft.com/msstoreapiprod/api/autosuggest?market=pt-br&query=${encodeURIComponent(query)}&clientId=${MS_CLIENT}&sources=Iris-Products&counts=5`);
+  const hit = (data.ResultSets?.[0]?.Suggests || []).find((x) => x.Source === 'Jogo' || x.Metas?.some((m) => m.Key === 'ProductType' && m.Value === 'Games'));
+  if (!hit || !sameTitle(query, hit.Title)) return null;
+  const id = hit.Metas?.find((m) => m.Key === 'BigCatalogId')?.Value;
+  let url = https(hit.Metas?.find((m) => m.Key === 'Icon')?.Value);
+  if (id && /^[A-Z0-9]{12}$/.test(id)) {
+    try {
+      const cat = await getJson(`https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=${id}&market=BR&languages=pt-br`);
+      const imgs = cat.Products?.[0]?.LocalizedProperties?.[0]?.Images || [];
+      const hero = ['SuperHeroArt', 'TitledHeroArt', 'Poster', 'BoxArt'].map((p) => imgs.find((i) => i.ImagePurpose === p)).find(Boolean);
+      if (hero?.Uri) url = https(hero.Uri);
+    } catch { /* fica com o ícone da busca */ }
+  }
+  return url ? art(url, hit.Title, 'Microsoft Store', `https:${hit.Url}`) : null;
+}
+
+// Nintendo: busca pública da eShop europeia (Solr), com a arte horizontal 2:1 do jogo.
+async function nintendo(query) {
+  const data = await getJson(`https://searching.nintendo-europe.com/pt/select?q=${encodeURIComponent(query)}&fq=type:GAME&rows=5&wt=json`);
+  const g = (data.response?.docs || []).find((d) => (d.image_url_h2x1_s || d.image_url) && sameTitle(query, d.title));
+  if (!g) return null;
+  const page = g.url ? `https://www.nintendo.com${g.url.startsWith('/') ? '' : '/'}${g.url}` : 'https://www.nintendo.com/pt-pt/';
+  return art(https(g.image_url_h2x1_s || g.image_url), g.title, 'Nintendo', page);
+}
+
+// PlayStation Store: não tem API pública; lê os dados que a própria página de busca já traz (__NEXT_DATA__).
+function* walk(node) {
+  if (!node || typeof node !== 'object') return;
+  yield node;
+  for (const v of Object.values(node)) yield* walk(v);
+}
+const PS_ROLES = ['MASTER', 'GAMEHUB_COVER_ART', 'BACKGROUND', 'SCREENSHOT'];
+async function playstation(query) {
+  const res = await fetch(`https://store.playstation.com/pt-br/search/${encodeURIComponent(query)}`, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PopCrashBot/1.0; +https://popcrash.com.br)', 'Accept-Language': 'pt-BR' },
+    signal: AbortSignal.timeout(TIMEOUT),
+  });
+  if (!res.ok) throw new Error(`store.playstation.com ${res.status}`);
+  const html = await res.text();
+  const json = html.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/)?.[1];
+  if (!json) return null;
+  for (const n of walk(JSON.parse(json))) {
+    if (typeof n.name !== 'string' || !Array.isArray(n.media) || !sameTitle(query, n.name)) continue;
+    const img = PS_ROLES.map((r) => n.media.find((m) => m?.role === r && m?.url)).find(Boolean);
+    if (img?.url?.startsWith('https://')) {
+      return art(img.url, n.name, 'PlayStation Store', n.id ? `https://store.playstation.com/pt-br/product/${encodeURIComponent(n.id)}` : 'https://store.playstation.com/pt-br/');
+    }
+  }
+  return null;
+}
+
+const ANILIST_QUERY = 'query($s:String){Page(perPage:5){media(search:$s){title{romaji english} bannerImage coverImage{extraLarge} siteUrl}}}';
+async function anilist(query) {
+  const data = await getJson('https://graphql.anilist.co', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query: ANILIST_QUERY, variables: { s: query } }),
+  });
+  const m = (data.data?.Page?.media || []).find((x) => (x.bannerImage || x.coverImage?.extraLarge)
+    && (sameTitle(query, x.title?.english || '') || sameTitle(query, x.title?.romaji || '')));
+  return m ? art(m.bannerImage || m.coverImage.extraLarge, m.title.english || m.title.romaji, 'AniList', m.siteUrl) : null;
+}
+
+// Ordem de tentativa por categoria (antes do Wikimedia Commons e da arte própria do R2).
+const SOURCES = { games: [steam, xbox, nintendo, playstation, rawg], cultura_pop: [tmdb, anilist], tech_ai: [] };
+
+export async function officialArt(query, niche) {
+  for (const source of SOURCES[niche] || []) {
+    try {
+      const found = await source(query);
+      if (found) return found;
+    } catch (e) {
+      console.error(`capa ${source.name} "${query}": ${e.message}`);
+    }
+  }
+  return null;
+}
+
+// Banco de imagens livres (Openverse: fotos com licença CC/domínio público de várias fontes), com crédito do autor.
+const GENERIC = { games: 'video game', cultura_pop: 'cinema', tech_ai: 'technology' };
+export async function freeStock(query, niche) {
+  for (const q of [query, GENERIC[niche] || 'news'].filter(Boolean)) {
+    try {
+      const data = await getJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=10`);
+      const img = (data.results || []).find((r) => r.url?.startsWith('https://') && (r.width || 0) >= 800 && (r.width || 0) >= (r.height || 0));
+      if (img) {
+        const lic = `${(img.license || '').toUpperCase()} ${img.license_version || ''}`.trim();
+        return {
+          cover_url: img.url,
+          cover_credit: `${img.creator || 'autor desconhecido'} / ${img.source || 'Openverse'}`,
+          cover_license: lic === 'PDM' || lic === 'CC0 1.0' ? 'domínio público' : lic,
+          cover_source_url: img.foreign_landing_url || null,
+        };
+      }
+    } catch (e) {
+      console.error(`capa openverse "${q}": ${e.message}`);
+    }
+  }
+  return null;
+}

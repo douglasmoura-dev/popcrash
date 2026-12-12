@@ -13,6 +13,7 @@
 // depois uma arte de reserva da categoria (banco próprio no R2, marcada como ilustração). Nunca usa a imagem da matéria original.
 import postgres from 'postgres';
 import { ensureLibrary, pickFallback } from './fallback-covers.mjs';
+import { officialArt, freeStock } from './official-art.mjs';
 import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
 import { lookup } from 'node:dns/promises';
@@ -188,43 +189,17 @@ async function commonsCover(query) {
   return null;
 }
 
-// Jogos: arte oficial de divulgação da loja Steam (header da página do jogo), só se o nome bater com a busca.
-const norm = (t = '') => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
-async function steamCover(query) {
-  const words = norm(query);
-  if (words.length === 0) return null;
-  const url = `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(query)}&cc=br&l=portuguese`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!res.ok) return null;
-  for (const item of (await res.json()).items || []) {
-    const name = norm(item.name);
-    const hits = words.filter((w) => name.includes(w)).length;
-    // Bate se o nome do jogo inteiro está na busca ("Palworld update") ou se 2+ palavras coincidem.
-    const whole = name.length > 0 && name.every((w) => words.includes(w));
-    if (Number.isInteger(item.id) && (whole || hits >= Math.min(2, words.length))) {
-      return {
-        cover_url: `https://cdn.cloudflare.steamstatic.com/steam/apps/${item.id}/header.jpg`,
-        cover_credit: `${item.name} (divulgação / Steam)`,
-        cover_license: 'material de divulgação',
-        cover_source_url: `https://store.steampowered.com/app/${item.id}/`,
-      };
-    }
-  }
-  return null;
-}
-
 async function tryCover(fn, query) {
   try { return await fn(query); } catch (e) { console.error(`capa "${query}": ${e.message}`); return null; }
 }
 
-// Ordem: arte oficial (jogos) -> Wikimedia Commons -> arte própria do R2. Nunca fica sem capa se o R2 estiver configurado.
+// Ordem: arte oficial de divulgação (lojas e catálogos) -> Wikimedia Commons -> arte própria do R2
+// -> banco de imagens livres (Openverse). Matéria nunca é publicada sem capa.
 async function findCover(query, niche) {
-  if (query && niche === 'games') {
-    const steam = await tryCover(steamCover, query);
-    if (steam) return steam;
-  }
+  const official = query ? await officialArt(query, niche) : null;
+  if (official) return official;
   const commons = query ? await tryCover(commonsCover, query) : null;
-  return commons || pickFallback(niche);
+  return commons || pickFallback(niche) || (await freeStock(query, niche));
 }
 
 // Slug único sem corrida: tenta inserir com o slug; se outro processo já pegou, tenta o próximo sufixo.
@@ -366,6 +341,21 @@ async function loadItems(url) {
   return parseFeed(body);
 }
 
+// Matérias antigas sem capa: tenta achar uma (pelo título) e completa. Até 20 por rodada.
+async function backfillCovers() {
+  const rows = await db.unsafe(
+    "select id, title, niche, content from posts where (cover_url is null or cover_url = '') order by created_at desc limit 20",
+  );
+  for (const row of rows) {
+    const cover = await findCover(row.title, row.niche);
+    if (!cover?.cover_url) continue;
+    await db.unsafe('update posts set cover_url = $1, content = $2 where id = $3 and (cover_url is null or cover_url = \'\')',
+      [cover.cover_url, withCredit(row.content, cover), row.id]);
+    console.log(`[capas] capa adicionada em "${row.title}"`);
+  }
+}
+await backfillCovers().catch((e) => console.error(`[capas] backfill: ${errMsg(e)}`));
+
 let created = 0;
 for (const feed of FEEDS) {
   try {
@@ -378,7 +368,9 @@ for (const feed of FEEDS) {
       if (exists) continue;
       try {
         const out = await rewrite(item, feed.niche);
-        const cover = (await findCover(out.image_query, feed.niche)) || {};
+        const cover = await findCover(out.image_query, feed.niche);
+        // Sem capa não publica: o item fica para a próxima rodada.
+        if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');
         await insertPost({
           title: out.title, content: withCredit(out.content, cover), excerpt: out.excerpt,
           cover_url: cover.cover_url ?? null, cover_credit: cover.cover_credit ?? null,
