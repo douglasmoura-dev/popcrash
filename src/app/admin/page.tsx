@@ -4,6 +4,7 @@ import { safeUrl } from '@/lib/html';
 import { formatDate, nicheLabel } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { logout, setStatus } from './actions';
+import { PasskeyButton } from './login/passkey/PasskeyClient';
 import './admin.css';
 
 export const dynamic = 'force-dynamic';
@@ -36,7 +37,10 @@ export default async function AdminPage({ searchParams }: { searchParams: { s?: 
     <main className="adm">
       <header className="adm-top">
         <h1>PopCrash · Backoffice</h1>
-        <form action={logout}><button className="adm-link">Sair</button></form>
+        <div className="adm-actions">
+          <PasskeyButton mode="register" label="Adicionar passkey" next="/admin" />
+          <form action={logout}><button className="adm-link">Sair</button></form>
+        </div>
       </header>
 
       {!pendingStatus(schema) && (

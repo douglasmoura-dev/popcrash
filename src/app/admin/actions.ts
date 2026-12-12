@@ -7,8 +7,10 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import {
-  SESSION_COOKIE, SESSION_DAYS, checkPassword, clearLoginFailures, createSession, loginBlockedFor, registerLoginFailure, validSession,
+  PRE_COOKIE, SESSION_COOKIE, clearLoginFailures, loginBlockedFor, registerLoginFailure, signToken, validSession,
 } from '@/lib/admin-auth';
+import { checkCredentials } from '@/lib/admin-password';
+import { firstRegistrationOpen } from '@/lib/admin-passkey';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
@@ -29,35 +31,38 @@ const clientIp = () => {
 const LOCK_NS = 'popcrash';
 const LOCK_NAME = 'admin-login';
 type Attempt = 'ok' | 'bad' | 'busy';
-async function guardedCheck(password: string): Promise<Attempt> {
+async function guardedCheck(user: string, password: string): Promise<Attempt> {
   return db.begin(async (tx) => {
     const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS got', [LOCK_NS, LOCK_NAME]);
     if (!got) return 'busy';
-    if (await checkPassword(password)) return 'ok';
+    if (await checkCredentials(user, password)) return 'ok';
     await tx.unsafe('SELECT pg_sleep(2)');
     return 'bad';
   }) as Promise<Attempt>;
 }
 
 export async function login(_: string | null, form: FormData): Promise<string | null> {
+  const user = String(form.get('user') ?? '').slice(0, 200);
   const password = String(form.get('password') ?? '');
+  // Com passkey cadastrada, usuário e senha não servem para nada: login só pela passkey.
+  if (!(await firstRegistrationOpen())) return 'Use a passkey para entrar.';
   const ip = clientIp();
   const wait = loginBlockedFor(ip);
   if (wait > 0) return `Muitas tentativas. Tente de novo em ${Math.ceil(wait / 1000)} s.`;
-  const result = await guardedCheck(password);
+  const result = await guardedCheck(user, password);
   if (result === 'busy') return 'Outra tentativa de login em andamento. Tente de novo em alguns segundos.';
   if (result === 'bad') {
     registerLoginFailure(ip);
     console.warn(`[admin] login falhou (ip ${ip})`);
-    return 'Senha incorreta.';
+    return 'Usuário ou senha incorretos.';
   }
   clearLoginFailures(ip);
-  console.info(`[admin] login ok (ip ${ip})`);
-  cookies().set(SESSION_COOKIE, await createSession(), {
-    httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict',
-    path: '/', maxAge: SESSION_DAYS * 86400,
+  console.info(`[admin] usuário e senha ok (ip ${ip}), falta a passkey`);
+  // Usuário e senha só liberam a etapa da passkey (5 min). A sessão de verdade sai só depois dela.
+  cookies().set(PRE_COOKIE, await signToken('pre', 'ok', 5 * 60_000), {
+    httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/admin', maxAge: 300,
   });
-  redirect('/admin');
+  redirect('/admin/login/passkey');
 }
 
 export async function logout() {

@@ -47,3 +47,5 @@
   .adm-actions { justify-content: flex-start; }
   .adm-search { flex-direction: column; }
 }
+.adm-env { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+.adm-center h2 { font-size: 18px; margin-top: 32px; }

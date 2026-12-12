@@ -12,8 +12,10 @@ export function LoginForm() {
   const [error, action] = useFormState(login, null);
   return (
     <form action={action} className="adm-login">
+      <label htmlFor="user">Usuário</label>
+      <input id="user" name="user" autoComplete="username" required autoFocus />
       <label htmlFor="password">Senha</label>
-      <input id="password" name="password" type="password" autoComplete="current-password" required autoFocus />
+      <input id="password" name="password" type="password" autoComplete="current-password" required />
       {error && <p className="adm-error">{error}</p>}
       <Submit />
     </form>

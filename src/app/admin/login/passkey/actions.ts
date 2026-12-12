@@ -1,0 +1,106 @@
+'use server';
+
+import { cookies, headers } from 'next/headers';
+import {
+  generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
+  type AuthenticationResponseJSON, type RegistrationResponseJSON,
+} from '@simplewebauthn/server';
+import {
+  CHALLENGE_COOKIE, PRE_COOKIE, SESSION_COOKIE, SESSION_DAYS, readToken, signToken, validSession,
+} from '@/lib/admin-auth';
+import { ORIGIN, RP_ID, RP_NAME, firstRegistrationOpen, savePasskey, storedPasskeys, touchPasskey } from '@/lib/admin-passkey';
+
+const FIVE_MIN = 5 * 60_000;
+const secure = process.env.NODE_ENV === 'production';
+const cookieOpts = (maxAge: number) => ({ httpOnly: true, secure, sameSite: 'strict' as const, path: '/admin', maxAge });
+
+// Em produção o Next esconde a mensagem de erro lançado em server action; por isso as chamadas do cliente
+// recebem o erro como valor ({ error }) em vez de exceção.
+type Result<T> = { ok: T; error?: undefined } | { ok?: undefined; error: string };
+async function asResult<T>(fn: () => Promise<T>): Promise<Result<T>> {
+  try {
+    return { ok: await fn() };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Falhou.' };
+  }
+}
+
+async function takeChallenge(kind: 'chal-auth' | 'chal-reg') {
+  const challenge = await readToken(kind, cookies().get(CHALLENGE_COOKIE)?.value);
+  cookies().delete({ name: CHALLENGE_COOKIE, path: '/admin' }); // desafio de uso único
+  if (!challenge) throw new Error('Tempo esgotado, tente de novo.');
+  return challenge;
+}
+
+async function startSession() {
+  cookies().delete({ name: PRE_COOKIE, path: '/admin' });
+  cookies().set(SESSION_COOKIE, await signToken('session', 'admin', SESSION_DAYS * 86_400_000), {
+    httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge: SESSION_DAYS * 86400,
+  });
+}
+
+// Quem pode cadastrar passkey: sessão já aberta com passkey, ou (só enquanto não há nenhuma) quem passou
+// por usuário e senha nos últimos 5 min.
+async function canRegister() {
+  if (await validSession(cookies().get(SESSION_COOKIE)?.value)) return true;
+  const pre = (await readToken('pre', cookies().get(PRE_COOKIE)?.value)) === 'ok';
+  return pre && (await firstRegistrationOpen());
+}
+
+// ---------- Login só com a passkey (digital/rosto/PIN do aparelho) ----------
+async function authOptionsRaw() {
+  const keys = await storedPasskeys();
+  if (!keys.length) throw new Error('Nenhuma passkey cadastrada ainda. Entre com usuário e senha para cadastrar.');
+  const options = await generateAuthenticationOptions({
+    rpID: RP_ID, userVerification: 'required',
+    allowCredentials: keys.map((k) => ({ id: k.id, transports: k.transports })),
+  });
+  cookies().set(CHALLENGE_COOKIE, await signToken('chal-auth', options.challenge, FIVE_MIN), cookieOpts(300));
+  return options;
+}
+
+async function authVerifyRaw(response: AuthenticationResponseJSON): Promise<true> {
+  const expectedChallenge = await takeChallenge('chal-auth');
+  const credential = (await storedPasskeys()).find((k) => k.id === response.id);
+  if (!credential) throw new Error('Passkey não reconhecida.');
+  const result = await verifyAuthenticationResponse({
+    response, expectedChallenge, expectedOrigin: ORIGIN, expectedRPID: RP_ID, credential, requireUserVerification: true,
+  }).catch(() => null);
+  if (!result?.verified) throw new Error('Passkey inválida.');
+  await touchPasskey(credential.id, result.authenticationInfo.newCounter);
+  await startSession();
+  console.info('[admin] login com passkey');
+  return true;
+}
+
+// ---------- Cadastro de passkey ----------
+async function regOptionsRaw() {
+  if (!(await canRegister())) throw new Error('Cadastro de passkey não permitido agora.');
+  const options = await generateRegistrationOptions({
+    rpName: RP_NAME, rpID: RP_ID, userName: process.env.ADMIN_USER || 'admin', attestationType: 'none',
+    authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
+    excludeCredentials: (await storedPasskeys()).map((k) => ({ id: k.id, transports: k.transports })),
+  });
+  cookies().set(CHALLENGE_COOKIE, await signToken('chal-reg', options.challenge, FIVE_MIN), cookieOpts(300));
+  return options;
+}
+
+async function regVerifyRaw(response: RegistrationResponseJSON): Promise<true> {
+  if (!(await canRegister())) throw new Error('Cadastro de passkey não permitido agora.');
+  const expectedChallenge = await takeChallenge('chal-reg');
+  const result = await verifyRegistrationResponse({
+    response, expectedChallenge, expectedOrigin: ORIGIN, expectedRPID: RP_ID, requireUserVerification: true,
+  }).catch(() => null);
+  if (!result?.verified || !result.registrationInfo) throw new Error('Não deu para validar a passkey.');
+  const ua = headers().get('user-agent') ?? '';
+  await savePasskey(result.registrationInfo.credential, ua);
+  // Senha + passkey recém-criada com biometria: já entra.
+  await startSession();
+  console.info('[admin] passkey cadastrada');
+  return true;
+}
+
+export async function authOptions() { return asResult(authOptionsRaw); }
+export async function authVerify(r: AuthenticationResponseJSON) { return asResult(() => authVerifyRaw(r)); }
+export async function regOptions() { return asResult(regOptionsRaw); }
+export async function regVerify(r: RegistrationResponseJSON) { return asResult(() => regVerifyRaw(r)); }

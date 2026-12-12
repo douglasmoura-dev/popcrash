@@ -10,6 +10,8 @@
     "dependencies": {
         "@fontsource/barlow-condensed": "^5.3.1",
         "@fontsource/inter": "^5.3.1",
+        "@simplewebauthn/browser": "^13.3.0",
+        "@simplewebauthn/server": "^13.3.3",
         "aws4fetch": "^1.0.20",
         "next": "^14.0.0",
         "postgres": "^3.4.0",
