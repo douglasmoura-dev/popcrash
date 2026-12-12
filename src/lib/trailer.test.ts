@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isTrailerNews, pickTrailer, addTrailer, hasTrailer, surfaceWithTrailer } from '../../scripts/trailer.mjs';
+import { isTrailerNews, pickTrailer, addTrailer, hasTrailer, surfaceWithTrailer, matchesSubject, dropWrongTrailer } from '../../scripts/trailer.mjs';
 import { buildSurface, splitContent, withSurface } from '../../scripts/a2ui.mjs';
 
 const oembed = (titles: Record<string, string>) => async (url: string) => {
@@ -16,8 +16,24 @@ test('detecta notícia de trailer/teaser', () => {
 
 test('pickTrailer só aceita vídeo cujo título no YouTube é trailer', async () => {
   const fetchFn = oembed({ aaaaaaaaaaa: 'Podcast do site', bbbbbbbbbbb: 'ARTIFICIAL | Official Trailer' }) as any;
-  assert.deepEqual(await pickTrailer(['ccccccccccc', 'aaaaaaaaaaa', 'bbbbbbbbbbb'], fetchFn), { videoId: 'bbbbbbbbbbb', titulo: 'ARTIFICIAL | Official Trailer' });
-  assert.equal(await pickTrailer(['aaaaaaaaaaa'], fetchFn), null);
+  assert.deepEqual(await pickTrailer(['ccccccccccc', 'aaaaaaaaaaa', 'bbbbbbbbbbb'], ['Artificial'], fetchFn), { videoId: 'bbbbbbbbbbb', titulo: 'ARTIFICIAL | Official Trailer' });
+  assert.equal(await pickTrailer(['aaaaaaaaaaa'], ['Artificial'], fetchFn), null);
+});
+
+test('pickTrailer recusa trailer de outro assunto (GTA 6 x Witcher 4)', async () => {
+  const fetchFn = oembed({ wwwwwwwwwww: 'The Witcher 4 — World on the Brink | The Game Awards 2026 Cinematic Trailer', ggggggggggg: 'Grand Theft Auto VI Trailer 3' }) as any;
+  assert.equal(await pickTrailer(['wwwwwwwwwww'], ['Grand Theft Auto VI', 'GTA 6 vence Jogo do Ano no The Game Awards 2026'], fetchFn), null);
+  assert.equal((await pickTrailer(['wwwwwwwwwww', 'ggggggggggg'], ['Grand Theft Auto 6'], fetchFn))?.videoId, 'ggggggggggg');
+});
+
+test('matchesSubject compara sem acento e com romanos', () => {
+  assert.ok(matchesSubject('Pokémon Legends Z-A Trailer', ['Pokemon Legends Z-A']));
+  assert.ok(matchesSubject('GTA VI Trailer', ['GTA 6']));
+  assert.ok(matchesSubject('GTA 6 Trailer 3', ['Grand Theft Auto VI']));
+  assert.ok(matchesSubject('COD Black Ops 7 Reveal Trailer', ['Call of Duty: Black Ops 7']));
+  assert.ok(!matchesSubject('The Witcher 4 Trailer', ['Grand Theft Auto VI', 'GTA 6 vence Jogo do Ano']));
+  assert.ok(!matchesSubject('The Witcher 4 Trailer', ['GTA 6']));
+  assert.ok(!matchesSubject('Qualquer Trailer', [null, '']));
 });
 
 test('addTrailer põe o trailer no topo, mantém os blocos e não duplica', () => {
@@ -34,4 +50,12 @@ test('addTrailer põe o trailer no topo, mantém os blocos e não duplica', () =
 test('surfaceWithTrailer sem vídeo devolve a mesma superfície', () => {
   assert.equal(surfaceWithTrailer(null, null), null);
   assert.ok(surfaceWithTrailer(null, { videoId: 'bbbbbbbbbbb', titulo: 'T' }));
+});
+
+test('dropWrongTrailer tira trailer de outro assunto e mantém os outros blocos', () => {
+  const base = withSurface('<p>x</p>', buildSurface([{ component: 'Destaques', itens: ['a', 'b'] }]));
+  const wrong = addTrailer(base, { videoId: 'wwwwwwwwwww', titulo: 'The Witcher 4 Cinematic Trailer' })!;
+  const fixed = dropWrongTrailer(wrong, ['Grand Theft Auto VI'])!;
+  assert.deepEqual(splitContent(fixed).blocks.map((b: any) => b.component), ['Destaques']);
+  assert.equal(dropWrongTrailer(wrong, ['The Witcher 4']), null);
 });
