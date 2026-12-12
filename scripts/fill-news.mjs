@@ -188,14 +188,41 @@ async function commonsCover(query) {
   return null;
 }
 
-async function findCover(query, niche) {
-  try {
-    const found = query ? await commonsCover(query) : null;
-    return found || pickFallback(niche);
-  } catch (e) {
-    console.error(`capa "${query}": ${e.message}`);
-    return null;
+// Jogos: arte oficial de divulgação da loja Steam (header da página do jogo), só se o nome bater com a busca.
+const norm = (t = '') => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+async function steamCover(query) {
+  const words = norm(query);
+  if (words.length === 0) return null;
+  const url = `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(query)}&cc=br&l=portuguese`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!res.ok) return null;
+  for (const item of (await res.json()).items || []) {
+    const name = new Set(norm(item.name));
+    const hits = words.filter((w) => name.has(w)).length;
+    if (Number.isInteger(item.id) && hits >= Math.min(2, words.length)) {
+      return {
+        cover_url: `https://cdn.cloudflare.steamstatic.com/steam/apps/${item.id}/header.jpg`,
+        cover_credit: `${item.name} (divulgação / Steam)`,
+        cover_license: 'material de divulgação',
+        cover_source_url: `https://store.steampowered.com/app/${item.id}/`,
+      };
+    }
   }
+  return null;
+}
+
+async function tryCover(fn, query) {
+  try { return await fn(query); } catch (e) { console.error(`capa "${query}": ${e.message}`); return null; }
+}
+
+// Ordem: arte oficial (jogos) -> Wikimedia Commons -> arte própria do R2. Nunca fica sem capa se o R2 estiver configurado.
+async function findCover(query, niche) {
+  if (query && niche === 'games') {
+    const steam = await tryCover(steamCover, query);
+    if (steam) return steam;
+  }
+  const commons = query ? await tryCover(commonsCover, query) : null;
+  return commons || pickFallback(niche);
 }
 
 // Slug único sem corrida: tenta inserir com o slug; se outro processo já pegou, tenta o próximo sufixo.
@@ -301,15 +328,49 @@ async function fetchFeed(url, hops = 3, visited = new Set()) {
 await pickModel();
 await ensureLibrary();
 
+// Matéria de oferta (12.12, cupom, "abaixo de R$") não é notícia.
+const PROMO = /desconto|promo[çc][ãa]o|oferta|cupom|cashback|black friday|cyber monday|\b(11|12)\.\1\b|abaixo de r\$|por r\$|menor pre[çc]o|pre[çc]o baixo|mercado livre|amazon prime day|achadinho/i;
+const isPromo = (item) => PROMO.test(`${item.title} ${(item.text || '').slice(0, 400)}`);
+
+const errMsg = (e) => (e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message);
+
+// Acha o RSS anunciado na home do site (<link rel="alternate" type="application/rss+xml">).
+async function discoverFeed(url) {
+  const home = new URL('/', url).href;
+  const res = await fetchFeed(home);
+  if (!res.ok) return null;
+  const html = (await res.text()).slice(0, 300000);
+  for (const tag of html.match(/<link\b[^>]*>/gi) || []) {
+    if (!/rel=["']?alternate/i.test(tag) || !/application\/(rss|atom)\+xml/i.test(tag)) continue;
+    const href = tag.match(/href=["']([^"']+)["']/i)?.[1];
+    if (href) return new URL(href.replace(/&amp;/g, '&'), home).href;
+  }
+  return null;
+}
+
+// Baixa o feed; se a URL configurada sumiu (4xx ou não é XML), tenta o RSS da home.
+async function loadItems(url) {
+  let res = await fetchFeed(url);
+  let body = res.ok ? await res.text() : '';
+  if (!/<(rss|feed|rdf:RDF)\b/i.test(body)) {
+    const found = await discoverFeed(url);
+    if (!found || found === url) throw new Error(res.ok ? 'resposta não é RSS' : `HTTP ${res.status}`);
+    console.log(`feed ${url}: usando ${found}`);
+    res = await fetchFeed(found);
+    if (!res.ok) throw new Error(`HTTP ${res.status} em ${found}`);
+    body = await res.text();
+  }
+  return parseFeed(body);
+}
+
 let created = 0;
 for (const feed of FEEDS) {
   try {
-    const res = await fetchFeed(feed.url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const items = parseFeed(await res.text());
+    const items = await loadItems(feed.url);
     let done = 0;
     for (const item of items) {
       if (done >= MAX_PER_FEED) break;
+      if (isPromo(item)) continue;
       const [exists] = await db.unsafe(DEDUPE_SQL[DEDUPE_COL], [item.link]);
       if (exists) continue;
       try {
@@ -325,11 +386,11 @@ for (const feed of FEEDS) {
         done++; created++;
         console.log(`+ [${feed.niche}] ${out.title}`);
       } catch (e) {
-        console.error(`x ${item.link}: ${e.message}`);
+        console.error(`x ${item.link}: ${errMsg(e)}`);
       }
     }
   } catch (e) {
-    console.error(`feed ${feed.url}: ${e.message}`);
+    console.error(`feed ${feed.url}: ${errMsg(e)}`);
   }
 }
 
