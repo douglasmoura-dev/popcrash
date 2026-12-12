@@ -55,7 +55,9 @@ async function ask(imageUrl, question) {
   return /\bSIM\b/i.test(text) && !/\bN[ÃA]O\b/i.test(text);
 }
 
-const strip = (s = '', max = 200) => String(s).replace(/[\r\n<>]/g, ' ').slice(0, max);
+const strip = (s = '', max = 200) => String(s).replace(/[\r\n<>"]/g, ' ').slice(0, max);
+// Nome do produto como veio da loja: o crédito é "Nome (divulgação / Loja)".
+const productName = (cover) => String(cover.cover_credit || '').replace(/\s*\(divulgação[^)]*\)\s*$/, '');
 
 // true = pode usar a capa. Sem modelo de visão, aceita (comportamento antigo).
 // generic = foto genérica da categoria (última opção): só precisa ser neutra e adequada.
@@ -68,8 +70,11 @@ export async function coverMatches(cover, { title, subject, niche, generic = fal
       'Ela é uma foto neutra e adequada ao tema da categoria, sem pessoas em destaque, sem política e sem texto? Responda só SIM ou NAO.'
     : official
       // Arte de loja/catálogo já casou pelo nome: só confirma que é da mesma franquia (remake, edição ou versão antiga valem).
-      ? `Notícia: "${strip(title)}". Tema: "${strip(subject, 80)}". Esta imagem é arte oficial desse jogo/filme/série ` +
-        'ou da mesma franquia (versão original, remake ou outra edição também valem)? Responda só SIM ou NAO.'
+      // A arte não costuma ter o nome escrito, então o modelo recebe o nome que a loja deu ao produto.
+      ? `Notícia: "${strip(title)}". Tema: "${strip(subject, 80)}". A loja oficial diz que esta imagem é a arte de ` +
+        `"${strip(productName(cover), 100)}". Esse produto é o tema da notícia ou da mesma franquia (versão original, remake ` +
+        'ou outra edição valem) e a imagem é uma arte de divulgação legível (não um ícone minúsculo nem o logo da loja)? ' +
+        'Responda só SIM ou NAO.'
       : `Notícia: "${strip(title)}". Tema principal: "${strip(subject, 80)}". ` +
         'Esta imagem mostra claramente esse tema (o próprio jogo, filme, série, produto, empresa ou pessoa, não outro parecido, ' +
         'nem um brinquedo, chaveiro, cosplay ou objeto relacionado) e serve como capa da notícia? Responda só SIM ou NAO.';
