@@ -118,18 +118,24 @@ async function playstation(q: string) {
   return out;
 }
 
-async function tmdb(q: string) {
+// TMDB: filmes e séries juntos (search/multi). Token v4 no header (nada de chave na URL).
+function tmdbAuth(): RequestInit {
   const token = process.env.TMDB_READ_TOKEN;
-  if (!token) return [];
-  const data = await getJson(`https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(q)}&language=pt-BR`,
-    { headers: { Authorization: `Bearer ${token}` } });
+  if (!token) throw new Error('TMDB_READ_TOKEN não configurado na Vercel');
+  return { headers: { Authorization: `Bearer ${token}` } };
+}
+
+async function tmdb(q: string) {
+  const data = await getJson(`https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(q)}&language=pt-BR&include_adult=false`, tmdbAuth());
   return list(data, 'results')
     .filter((r) => (str(r, 'backdrop_path') || str(r, 'poster_path')) && ['movie', 'tv'].includes(str(r, 'media_type')))
     .slice(0, 6)
     .map((m) => {
       const backdrop = str(m, 'backdrop_path');
-      return promo(`https://image.tmdb.org/t/p/${backdrop ? 'w1280' : 'w780'}${backdrop || str(m, 'poster_path')}`,
+      const kind = str(m, 'media_type') === 'tv' ? 'série' : 'filme';
+      const opt = promo(`https://image.tmdb.org/t/p/${backdrop ? 'w1280' : 'w780'}${backdrop || str(m, 'poster_path')}`,
         str(m, 'title') || str(m, 'name'), 'TMDB', `https://www.themoviedb.org/${str(m, 'media_type')}/${num(m, 'id')}`);
+      return { ...opt, label: `${opt.label} (${kind})` };
     });
 }
 
@@ -197,7 +203,7 @@ async function openverse(q: string) {
 
 const SOURCES: [string, (q: string) => Promise<CoverOption[]>][] = [
   ['Steam', steam], ['Xbox', xbox], ['Nintendo', nintendo], ['PlayStation', playstation],
-  ['TMDB', tmdb], ['AniList', anilist], ['Wikimedia Commons', commons], ['Openverse', openverse],
+  ['TMDB (filmes e séries)', tmdb], ['AniList', anilist], ['Wikimedia Commons', commons], ['Openverse', openverse],
 ];
 
 export async function searchCovers(query: string): Promise<SourceResult[]> {

@@ -1,7 +1,7 @@
 // Arte oficial de divulgação (capas de loja e catálogos públicos), sempre com crédito.
 // Fontes sem chave: Steam, Xbox/Microsoft Store, Nintendo (eShop Europa), PlayStation Store (jogos); AniList (anime/mangá).
 // A PS Store não tem API pública: a busca lê os dados da própria página e, se o formato mudar, simplesmente não acha nada.
-// Fonte com token, ligada só se a variável existir: TMDB_READ_TOKEN (token de leitura v4 do TMDB, vai no header).
+// Fonte com token: TMDB_READ_TOKEN (filmes e séries, token v4 no header). Sem ele, a fonte falha com aviso no log.
 const TIMEOUT = 15000;
 
 // Algarismos romanos viram números e siglas comuns viram o nome ("GTA VI" = "Grand Theft Auto 6").
@@ -76,10 +76,11 @@ async function steam(query) {
     ? art(header, item.name, 'Steam', `https://store.steampowered.com/app/${item.id}/`) : null;
 }
 
+// Filmes e séries juntos (search/multi).
 async function tmdb(query) {
   const token = process.env.TMDB_READ_TOKEN;
-  if (!token) return null;
-  const data = await getJson(`https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(query)}&language=pt-BR`,
+  if (!token) throw new Error('TMDB_READ_TOKEN não configurado');
+  const data = await getJson(`https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(query)}&language=pt-BR&include_adult=false`,
     { headers: { Authorization: `Bearer ${token}` } });
   const m = (data.results || []).find((r) => (r.backdrop_path || r.poster_path)
     && ['movie', 'tv'].includes(r.media_type)
@@ -89,6 +90,7 @@ async function tmdb(query) {
   return art(`https://image.tmdb.org/t/p/${size}${m.backdrop_path || m.poster_path}`, m.title || m.name, 'TMDB',
     `https://www.themoviedb.org/${m.media_type}/${m.id}`);
 }
+
 
 
 const https = (u = '') => (u.startsWith('//') ? `https:${u}` : u);
@@ -165,12 +167,17 @@ async function anilist(query) {
   return m ? art(m.bannerImage || m.coverImage.extraLarge, m.title.english || m.title.romaji, 'AniList', m.siteUrl) : null;
 }
 
-// Ordem de tentativa por categoria (antes do Wikimedia Commons e da arte própria do R2).
-const SOURCES = { games: [steam, xbox, nintendo, playstation], cultura_pop: [tmdb, anilist], filmes: [tmdb], tech_ai: [] };
+// Todas as fontes valem para qualquer matéria (série, jogo, filme, anime...): a categoria só define a ordem.
+const ALL = [steam, xbox, nintendo, playstation, tmdb, anilist];
+const FIRST = { games: [steam, xbox, nintendo, playstation], cultura_pop: [tmdb, anilist], filmes: [tmdb] };
+const SOURCES = Object.fromEntries(['games', 'cultura_pop', 'filmes', 'tech_ai'].map((n) => {
+  const first = FIRST[n] || [];
+  return [n, [...first, ...ALL.filter((f) => !first.includes(f))]];
+}));
 
 // accept(capa): confere a capa (modelo de visão); se recusar, tenta a próxima fonte.
 export async function officialArt(query, niche, accept = async () => true) {
-  for (const source of SOURCES[niche] || []) {
+  for (const source of SOURCES[niche] || ALL) {
     try {
       const found = await source(query);
       if (found && await accept(found, false, true)) return found;
