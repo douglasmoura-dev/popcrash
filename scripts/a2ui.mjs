@@ -6,7 +6,7 @@
 export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v1';
 
 const MARK = /^\s*<!--a2ui:([A-Za-z0-9_-]+)-->/;
-const MAX_BLOCKS = 4;
+const MAX_BLOCKS = 5;
 
 const str = (v, max) => (typeof v === 'string' ? v.replace(/<[^>]*>/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const list = (v, max, len) => (Array.isArray(v) ? v.map((x) => str(x, len)).filter(Boolean).slice(0, max) : []);
@@ -55,6 +55,34 @@ function destaques(c) {
   return itens.length >= 2 ? { component: 'Destaques', titulo: str(c.titulo, 60) || 'Em resumo', itens } : null;
 }
 
+// Número da fonte em qualquer grafia comum (12.5, 12,5, 1.234, 1234).
+const numInSource = (n, source) => {
+  if (!source) return true;
+  const forms = [String(n), String(n).replace('.', ','), n.toLocaleString('pt-BR'), n.toLocaleString('en-US')];
+  return forms.some((f) => source.includes(f));
+};
+
+// Barras: compara um número entre vários itens (ex.: demissões por publisher). Valores precisam estar na fonte.
+function barras(c, source) {
+  const itens = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ rotulo: str(i?.rotulo, 40), valor: typeof i?.valor === 'number' ? i.valor : Number(String(i?.valor ?? '').replace(',', '.')) }))
+    .filter((i) => i.rotulo && Number.isFinite(i.valor) && i.valor >= 0 && numInSource(i.valor, source))
+    .slice(0, 8);
+  if (itens.length < 2 || !itens.some((i) => i.valor > 0)) return null;
+  return { component: 'Barras', titulo: str(c.titulo, 80), unidade: str(c.unidade, 16), itens };
+}
+
+// Tabela: itens em linhas e atributos em colunas (2 a 4 colunas, 2 a 8 linhas). Números das células na fonte.
+function tabela(c, source) {
+  const colunas = list(c.colunas, 4, 30);
+  if (colunas.length < 2) return null;
+  const linhas = (Array.isArray(c.linhas) ? c.linhas : [])
+    .map((l) => (Array.isArray(l) ? l.slice(0, colunas.length).map((x) => str(typeof x === 'number' ? String(x) : x, 60)) : []))
+    .filter((l) => l.length === colunas.length && l[0] && l.every((x) => !/\d/.test(x) || digitsInSource(x, source)))
+    .slice(0, 8);
+  return linhas.length >= 2 ? { component: 'Tabela', titulo: str(c.titulo, 80), colunas, linhas } : null;
+}
+
 function numeros(c, source) {
   const itens = (Array.isArray(c.itens) ? c.itens : [])
     .map((i) => ({ valor: str(i?.valor, 24), rotulo: str(i?.rotulo, 60) }))
@@ -63,12 +91,15 @@ function numeros(c, source) {
   return itens.length >= 2 ? { component: 'Numeros', itens } : null;
 }
 
-const VALIDATORS = { FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros };
+const VALIDATORS = { FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela };
 
 // Valida um bloco contra o catálogo. Com source, fatos da ficha e números também precisam estar na fonte.
 function block(c, source) {
   const validate = Object.hasOwn(VALIDATORS, c?.component) ? VALIDATORS[c.component] : null;
-  return validate ? validate(c, source) : null;
+  const out = validate ? validate(c, source) : null;
+  // "apos": parágrafo depois do qual o bloco aparece no meio do texto (como numa resposta de chat).
+  if (out && Number.isInteger(c.apos) && c.apos >= 0 && c.apos <= 30) out.apos = c.apos;
+  return out;
 }
 
 // Recebe a lista de blocos (da IA ou do banco) e monta a superfície A2UI validada, ou null.
@@ -136,7 +167,7 @@ export function youtubeIds(html = '') {
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return surfaceBlocks(surface)
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || [])])
+    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat()])
     .filter(Boolean)
     .join(' ');
 }
