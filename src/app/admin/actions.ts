@@ -16,17 +16,39 @@ async function requireAdmin() {
   if (!(await validSession(cookies().get(SESSION_COOKIE)?.value))) redirect('/admin/login');
 }
 
-const clientIp = () => headers().get('x-forwarded-for')?.split(',')[0]?.trim() || 'desconhecido';
+// Na Vercel, x-real-ip vem da própria plataforma (o cliente não consegue forjar); x-forwarded-for só como reserva.
+const clientIp = () => {
+  const h = headers();
+  return h.get('x-real-ip') || h.get('x-forwarded-for')?.split(',')[0]?.trim() || 'desconhecido';
+};
+
+// Trava global de login no Postgres (advisory lock, sem tabela nova): vale para todas as instâncias da Vercel.
+// Só uma tentativa por vez no site inteiro, e cada senha errada segura a trava por 2 s. Resultado: no máximo
+// ~1 tentativa errada a cada 2 s no mundo todo, mesmo distribuindo por vários IPs.
+// Chave com namespace (dois inteiros: hash do nome do app + hash da finalidade) para não colidir com outras travas.
+const LOCK_NS = 'popcrash';
+const LOCK_NAME = 'admin-login';
+type Attempt = 'ok' | 'bad' | 'busy';
+async function guardedCheck(password: string): Promise<Attempt> {
+  return db.begin(async (tx) => {
+    const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS got', [LOCK_NS, LOCK_NAME]);
+    if (!got) return 'busy';
+    if (await checkPassword(password)) return 'ok';
+    await tx.unsafe('SELECT pg_sleep(2)');
+    return 'bad';
+  }) as Promise<Attempt>;
+}
 
 export async function login(_: string | null, form: FormData): Promise<string | null> {
   const password = String(form.get('password') ?? '');
   const ip = clientIp();
   const wait = loginBlockedFor(ip);
   if (wait > 0) return `Muitas tentativas. Tente de novo em ${Math.ceil(wait / 1000)} s.`;
-  if (!(await checkPassword(password))) {
-    const delay = registerLoginFailure(ip);
+  const result = await guardedCheck(password);
+  if (result === 'busy') return 'Outra tentativa de login em andamento. Tente de novo em alguns segundos.';
+  if (result === 'bad') {
+    registerLoginFailure(ip);
     console.warn(`[admin] login falhou (ip ${ip})`);
-    await new Promise((r) => setTimeout(r, Math.min(delay, 3000)));
     return 'Senha incorreta.';
   }
   clearLoginFailures(ip);
