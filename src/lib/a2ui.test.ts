@@ -29,7 +29,7 @@ test('content guarda a superfície no começo e o site lê de volta', () => {
   assert.match(content, /^<!--a2ui:[A-Za-z0-9_-]+--><p>texto/);
   const { html, blocks } = splitContent(content);
   assert.equal(html, '<p>texto</p><p><em>Imagem: x</em></p>');
-  assert.deepEqual(blocks, [{ component: 'Destaques', titulo: 'Em resumo', itens: ['bum/b', 'dois'] }]);
+  assert.deepEqual(blocks, [{ component: 'Destaques', titulo: 'Em resumo', itens: ['um', 'dois'] }]);
   assert.equal(stripSurface(withSurface(content, s)), html);
 });
 

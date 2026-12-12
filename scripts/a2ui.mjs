@@ -8,7 +8,7 @@ export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v1';
 const MARK = /^\s*<!--a2ui:([A-Za-z0-9_-]+)-->/;
 const MAX_BLOCKS = 4;
 
-const str = (v, max) => (typeof v === 'string' ? v.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+const str = (v, max) => (typeof v === 'string' ? v.replace(/<[^>]*>/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const list = (v, max, len) => (Array.isArray(v) ? v.map((x) => str(x, len)).filter(Boolean).slice(0, max) : []);
 const norm = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
