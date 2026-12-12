@@ -560,11 +560,16 @@ async function backfillTrailers() {
     }
     if (!isTrailerNews(`${row.title} ${row.excerpt || ''}`) || !isPublicHttps(row.source_url || '')) continue;
     done++;
-    tried.add(row.id);
-    const subjects = [await subjectFor(row.title), row.title.split(/[:|–—]/)[0]];
-    const video = await pickTrailer(await pageVideos(row.source_url, fetchFeed), subjects);
+    // Sem o nome do assunto (IA fora/429), tenta de novo na próxima rodada em vez de desistir.
+    const subject = await subjectFor(row.title);
+    if (subject) tried.add(row.id);
+    const ids = await pageVideos(row.source_url, fetchFeed);
+    const video = await pickTrailer(ids, [subject, row.title.split(/[:|–—]/)[0]]);
     const content = video && addTrailer(row.content, video);
-    if (!content) continue;
+    if (!content) {
+      console.log(`[trailer] sem trailer para "${row.title}" (assunto: ${subject || '?'}, ${ids.length} vídeo(s) na fonte)`);
+      continue;
+    }
     await db.unsafe('update posts set content = $1 where id = $2', [content, row.id]);
     console.log(`[trailer] adicionado em "${row.title}": ${video.titulo}`);
   }

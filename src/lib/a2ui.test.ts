@@ -43,3 +43,10 @@ test('trailer exige id válido e youtubeIds acha vídeos da fonte', () => {
   assert.equal(buildSurface([{ component: 'Trailer', videoId: 'javascript:x' }]), null);
   assert.deepEqual(youtubeIds('<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe> https://youtu.be/abcdefghijk'), ['dQw4w9WgXcQ', 'abcdefghijk']);
 });
+
+test('youtubeIds acha vídeo em JSON escapado, miniatura e player lite', () => {
+  assert.deepEqual(
+    youtubeIds('{"u":"https:\\/\\/www.youtube.com\\/embed\\/AAAAAAAAAAA"} <img src="https://i.ytimg.com/vi/BBBBBBBBBBB/hq.jpg"> <lite-youtube videoid="CCCCCCCCCCC">'),
+    ['AAAAAAAAAAA', 'BBBBBBBBBBB', 'CCCCCCCCCCC'],
+  );
+});
