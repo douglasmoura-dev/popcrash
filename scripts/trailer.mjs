@@ -82,7 +82,7 @@ export async function searchTrailer(subject, fetchFn = fetch) {
 
 // Vídeo da fonte primeiro; sem ele, busca no YouTube pelo assunto (subjects[0], nome limpo do tema).
 export async function findTrailer(ids, subjects, fetchFn = fetch) {
-  return (await pickTrailer(ids, subjects, fetchFn)) ?? searchTrailer(subjects?.[0], fetchFn);
+  return (await pickTrailer(ids, subjects, fetchFn)) ?? searchTrailer(subjects?.find(Boolean), fetchFn);
 }
 
 // IDs do YouTube na página da matéria original. pageFetch deve conferir host público (SSRF).

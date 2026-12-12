@@ -577,7 +577,10 @@ async function backfillTrailers() {
       if (!fixed) continue;
       await db.unsafe('update posts set content = $1 where id = $2', [fixed, row.id]);
       console.log(`[trailer] trailer de outro assunto removido de "${row.title}"`);
-      continue;
+      // Sem o vídeo errado, segue para buscar o trailer certo na mesma rodada.
+      row.content = fixed;
+      tried.delete(row.id);
+      done--;
     }
     if (!isTrailerNews(`${row.title} ${row.excerpt || ''}`) || !isPublicHttps(row.source_url || '')) continue;
     done++;
