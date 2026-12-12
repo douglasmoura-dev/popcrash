@@ -11,14 +11,18 @@ function scryptAsync(pw: string, salt: Buffer, len: number, opt: { N: number; r:
 
 const sha = (v: string) => createHash('sha256').update(v).digest();
 
+export const MAX_PASSWORD = 1024;
+
 export async function checkCredentials(user: string, password: string) {
+  // Senha acima do limite é recusada (não truncada); o script de hash aplica o mesmo limite.
+  if (password.length > MAX_PASSWORD) return false;
   const stored = signingKey();
   const expectedUser = process.env.ADMIN_USER;
   if (!stored || !expectedUser) return false;
   const [, n, r, p, salt, hash] = stored.split('$');
   const want = Buffer.from(hash ?? '', 'base64url');
   if (!want.length) return false;
-  const got = await scryptAsync(password.slice(0, 1024), Buffer.from(salt, 'base64url'), want.length,
+  const got = await scryptAsync(password, Buffer.from(salt, 'base64url'), want.length,
     { N: Number(n), r: Number(r), p: Number(p) });
   // Compara usuário e senha sempre (sem atalho), em tempo constante.
   const userOk = timingSafeEqual(sha(user), sha(expectedUser));

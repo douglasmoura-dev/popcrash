@@ -46,7 +46,9 @@ export async function readToken(kind: TokenKind, token: string | undefined): Pro
   if (parts.length !== 4 || parts[0] !== kind || !/^\d{13}$/.test(parts[1]) || Number(parts[1]) < Date.now()) return null;
   const body = parts.slice(0, 3).join('.');
   if (!safeEqual(parts[3], await hmac(key, body))) return null;
-  return atob(parts[2].replace(/-/g, '+').replace(/_/g, '/'));
+  // Repõe o padding '=' tirado no signToken antes de decodificar.
+  const b64 = parts[2].replace(/-/g, '+').replace(/_/g, '/');
+  return atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
 }
 
 export const validSession = async (token: string | undefined) => (await readToken('session', token)) === 'admin';

@@ -6,11 +6,11 @@ import { createInterface } from 'node:readline';
 const N = 32768, r = 8, p = 1;
 const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
 rl._writeToOutput = (s) => { if (s.includes('Senha')) process.stdout.write(s); };
-rl.question('Senha do backoffice (mín. 12 caracteres): ', (pw) => {
+rl.question('Senha do backoffice (12 a 1024 caracteres): ', (pw) => {
   rl.close();
   process.stdout.write('\n');
-  if (pw.length < 12) {
-    console.error('Senha curta demais.');
+  if (pw.length < 12 || pw.length > 1024) {
+    console.error('A senha precisa ter de 12 a 1024 caracteres.');
     process.exit(1);
   }
   const salt = randomBytes(16);

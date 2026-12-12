@@ -14,7 +14,7 @@ const cookieOpts = (maxAge: number) => ({ httpOnly: true, secure, sameSite: 'str
 
 // Toda etapa da passkey exige ter passado antes por usuário e senha (cookie de pré-login, 5 min).
 async function requirePre() {
-  if ((await readToken('pre', cookies().get(PRE_COOKIE)?.value)) !== 'ok') throw new Error('faça login com usuário e senha de novo');
+  if ((await readToken('pre', cookies().get(PRE_COOKIE)?.value)) !== 'ok') throw new Error('Sua etapa de senha expirou (5 min). Volte e entre com usuário e senha de novo.');
 }
 
 async function takeChallenge(kind: 'chal-auth' | 'chal-reg') {
