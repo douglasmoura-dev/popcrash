@@ -25,11 +25,13 @@ const clientIp = () => {
 // Trava global de login no Postgres (advisory lock, sem tabela nova): vale para todas as instâncias da Vercel.
 // Só uma tentativa por vez no site inteiro, e cada senha errada segura a trava por 2 s. Resultado: no máximo
 // ~1 tentativa errada a cada 2 s no mundo todo, mesmo distribuindo por vários IPs.
-const LOGIN_LOCK = 7_202_612_160;
+// Chave com namespace (dois inteiros: hash do nome do app + hash da finalidade) para não colidir com outras travas.
+const LOCK_NS = 'popcrash';
+const LOCK_NAME = 'admin-login';
 type Attempt = 'ok' | 'bad' | 'busy';
 async function guardedCheck(password: string): Promise<Attempt> {
   return db.begin(async (tx) => {
-    const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock($1) AS got', [LOGIN_LOCK]);
+    const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS got', [LOCK_NS, LOCK_NAME]);
     if (!got) return 'busy';
     if (await checkPassword(password)) return 'ok';
     await tx.unsafe('SELECT pg_sleep(2)');
