@@ -66,7 +66,13 @@ const DEFAULT_FEEDS = [
   { niche: 'filmes', url: 'https://www.adorocinema.com/rss/noticias.xml' },
   { niche: 'filmes', url: 'https://cinepop.com.br/feed/' },
   { niche: 'filmes', url: 'https://pipocamoderna.com.br/feed/' },
+  { niche: 'tech_ai', url: 'https://rss.tecmundo.com.br/feed' },
+  { niche: 'tech_ai', url: 'https://g1.globo.com/rss/g1/tecnologia/' },
+  { niche: 'cultura_pop', url: 'https://g1.globo.com/rss/g1/pop-arte/' },
 ];
+
+// Só notícia com ligação com o Brasil (padrão). BRASIL_ONLY=0 volta a aceitar notícia de fora.
+const BRASIL_ONLY = process.env.BRASIL_ONLY !== '0';
 
 // Sites que o Douglas pediu para não usar como fonte, nem via FEEDS.
 const BLOCKED = /(^|\.)cinemacomrapadura\.com\.br$/i;
@@ -146,8 +152,9 @@ async function rewriteOnce(item, niche, maxTokens, strict = false) {
             'Escreva para SEO e Google Notícias: título factual com até 65 caracteres, com o nome principal (jogo, filme, série, empresa ou pessoa) no começo, com capitalização normal do português (primeira letra maiúscula e nomes próprios com maiúscula; nada todo em minúsculas nem todo em maiúsculas), sem clickbait e sem ponto final; ' +
             'Escolha a categoria pelo assunto da notícia, não pelo site de origem: games (jogos, consoles, e-sports, premiações de games), filmes (cinema, séries, streaming, trailers, bilheteria), cultura_pop (anime, quadrinhos, música, celebridades, colecionáveis), tech_ai (tecnologia, internet, IA, celulares, ciência). ' +
             'Use categoria "descartar" quando não for notícia para o PopCrash: loteria, oferta ou preço, guia de compra ou lista de produtos recomendados, tutorial ("como fazer"), resumo de programa ou vídeo, assunto fora dessas categorias, ou quando o texto da fonte não tiver informação suficiente para escrever a notícia (nunca escreva sobre a falta de texto). ' +
+            'Marque "brasil": true só quando a notícia tem ligação direta com o Brasil: acontece no Brasil, envolve pessoa, empresa, estúdio, evento ou produção brasileira, ou traz lançamento, preço, estreia, serviço ou mudança que vale no Brasil; notícia só de fora é false. ' +
             'meta_description entre 120 e 155 caracteres, com o nome principal e o fato novo; primeiro parágrafo do content responde o quê, quem e quando; use <h2> com subtítulos descritivos quando o texto tiver mais de 3 parágrafos; tags são os termos que as pessoas buscam (nomes próprios primeiro). ' +
-            'Responda só com JSON válido: {"categoria":"games|filmes|cultura_pop|tech_ai|descartar","title":"até 65 caracteres","excerpt":"até 200 caracteres","content":"HTML usando apenas <p>, <h2>, <ul>, <li>, <strong>, <em>","tags":["até 5"],"meta_description":"120 a 155 caracteres","image_query":"nome exato do tema principal como aparece em lojas e catálogos (ex.: nome oficial do jogo, filme ou produto), sem palavras extras","image_prompt":"descrição em inglês de uma ilustração editorial sobre o tema, sem texto, sem logotipos e sem rosto de pessoas reais"}',
+            'Responda só com JSON válido: {"categoria":"games|filmes|cultura_pop|tech_ai|descartar","brasil":true,"title":"até 65 caracteres","excerpt":"até 200 caracteres","content":"HTML usando apenas <p>, <h2>, <ul>, <li>, <strong>, <em>","tags":["até 5"],"meta_description":"120 a 155 caracteres","image_query":"nome exato do tema principal como aparece em lojas e catálogos (ex.: nome oficial do jogo, filme ou produto), sem palavras extras","image_prompt":"descrição em inglês de uma ilustração editorial sobre o tema, sem texto, sem logotipos e sem rosto de pessoas reais"}',
         },
         {
           role: 'user',
@@ -204,6 +211,7 @@ function validateOutput(o) {
     meta_description: plain(o?.meta_description, 160) || null,
     image_query: plain(o?.image_query, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
     image_prompt: plain(o?.image_prompt, 500),
+    brasil: o?.brasil === true,
   };
   if (!out.title || !out.content) throw new Error('resposta sem title/content válidos');
   return out;
@@ -509,6 +517,11 @@ for (const feed of FEEDS) {
       if (exists) continue;
       try {
         const out = await rewrite(item, feed.niche);
+        if (BRASIL_ONLY && out.categoria !== 'descartar' && !out.brasil) {
+          console.log(`- sem ligação com o Brasil: ${item.link}`);
+          await skipLater(item.link);
+          continue;
+        }
         if (out.categoria === 'descartar') {
           console.log(`- descartada: ${item.link}`);
           await skipLater(item.link);
