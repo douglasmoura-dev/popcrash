@@ -4,8 +4,8 @@ import { db } from '@/lib/db';
 import { safeUrl } from '@/lib/html';
 import { renderContent } from '@/lib/render';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
-import { NicheTag, PostCard, type CardPost } from '@/components/PostCard';
-import { formatDate } from '@/components/niches';
+import { NicheTag, PostCard, toCard } from '@/components/PostCard';
+import { NICHES, formatDate } from '@/components/niches';
 import type { Metadata } from 'next';
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
@@ -29,13 +29,14 @@ export default async function PostPage({ params }: { params: { slug: string } })
 
   if (!post) notFound();
 
-  const related = (post.niche
+  const niche = NICHES.find((n) => n.key === post.niche)?.key ?? null;
+  const related = (niche
     ? await db`
         SELECT id, title, slug, excerpt, cover_url, niche, created_at
-        FROM posts WHERE status = 'published' AND niche = ${post.niche} AND id <> ${post.id}
+        FROM posts WHERE status = 'published' AND niche = ${niche} AND id <> ${post.id}
         ORDER BY created_at DESC LIMIT 3
       `
-    : []) as unknown as CardPost[];
+    : []).map(toCard);
 
   const coverUrl = safeUrl(post.cover_url);
   const coverSourceUrl = safeUrl(post.cover_source_url);
@@ -44,11 +45,11 @@ export default async function PostPage({ params }: { params: { slug: string } })
 
   return (
     <>
-      <SiteHeader active={post.niche} />
+      <SiteHeader active={niche} />
       <main className="container page">
         <article className="article">
           <header className="article-head">
-            <Link href={post.niche ? `/?niche=${post.niche}` : '/'} className="back">
+            <Link href={niche ? `/?niche=${niche}` : '/'} className="back">
               ← Voltar
             </Link>
             <NicheTag niche={post.niche} />

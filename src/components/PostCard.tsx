@@ -12,6 +12,17 @@ export type CardPost = {
   created_at: string | Date;
 };
 
+// Converte a linha do banco no formato do card, com os campos checados pelo TypeScript.
+export const toCard = (row: Record<string, unknown>): CardPost => ({
+  id: Number(row.id),
+  title: String(row.title ?? ''),
+  slug: String(row.slug ?? ''),
+  excerpt: typeof row.excerpt === 'string' ? row.excerpt : null,
+  cover_url: typeof row.cover_url === 'string' ? row.cover_url : null,
+  niche: typeof row.niche === 'string' ? row.niche : null,
+  created_at: row.created_at as string | Date,
+});
+
 export function NicheTag({ niche }: { niche: string | null }) {
   if (!niche) return null;
   return (

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
-import { FeaturedCard, PostCard, type CardPost } from '@/components/PostCard';
+import { FeaturedCard, PostCard, toCard } from '@/components/PostCard';
 import { NICHES, nicheLabel } from '@/components/niches';
 
 export default async function HomePage({
@@ -11,17 +11,18 @@ export default async function HomePage({
 }) {
   const niche = NICHES.some((n) => n.key === searchParams.niche) ? searchParams.niche! : null;
 
-  const posts = (niche
+  const rows = niche
     ? await db`
-        SELECT id, title, slug, excerpt, cover_url, niche, tags, created_at
+        SELECT id, title, slug, excerpt, cover_url, niche, created_at
         FROM posts WHERE status = 'published' AND niche = ${niche}
         ORDER BY created_at DESC LIMIT 20
       `
     : await db`
-        SELECT id, title, slug, excerpt, cover_url, niche, tags, created_at
+        SELECT id, title, slug, excerpt, cover_url, niche, created_at
         FROM posts WHERE status = 'published'
         ORDER BY created_at DESC LIMIT 20
-      `) as unknown as CardPost[];
+      `;
+  const posts = rows.map(toCard);
 
   const [lead, ...rest] = posts;
   const secondary = rest.slice(0, 2);
