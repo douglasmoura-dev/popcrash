@@ -4,7 +4,7 @@
 // Variáveis:
 //   DATABASE_URL     (obrigatória) Postgres do PopCrash
 //   NVIDIA_API_KEY   (obrigatória) chave de build.nvidia.com
-//   NVIDIA_MODEL     (opcional) padrão meta/llama-3.3-70b-instruct
+//   NVIDIA_MODEL     (opcional) preferido; se não estiver disponível, escolhe outro
 //   FEEDS            (opcional) JSON: [{"niche":"games","url":"https://..."}]
 //   MAX_PER_FEED     (opcional) padrão 3 notícias novas por feed a cada execução
 //   R2_* / IMG_PUBLIC_URL (opcionais) artes de reserva por categoria no R2, ver scripts/fallback-covers.mjs
@@ -19,7 +19,31 @@ import { lookup } from 'node:dns/promises';
 import net from 'node:net';
 
 const NVIDIA_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
-const MODEL = process.env.NVIDIA_MODEL || 'meta/llama-3.3-70b-instruct';
+// Modelos saem de linha (HTTP 410). Escolhe no início um que esteja na lista da conta.
+const PREFERRED_MODELS = [
+  process.env.NVIDIA_MODEL,
+  'nvidia/nemotron-3-super-120b-a12b',
+  'nvidia/nemotron-3-ultra-550b-a55b',
+  'nvidia/nemotron-3.5-lightning-30b-a3b',
+  'meta/llama-4-maverick-17b-128e-instruct',
+  'qwen/qwen3-next-80b-a3b-instruct',
+  'mistralai/mistral-medium-3-instruct',
+].filter(Boolean);
+const NOT_CHAT = /embed|rerank|guard|safety|reward|vision|vlm|parse|retriev|clip|whisper|asr|tts/i;
+let MODEL = PREFERRED_MODELS[0];
+
+async function pickModel() {
+  const res = await fetch('https://integrate.api.nvidia.com/v1/models', {
+    headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}` }, signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) throw new Error(`NVIDIA /v1/models ${res.status}`);
+  const ids = new Set(((await res.json()).data || []).map((m) => m.id));
+  if (ids.size === 0) throw new Error('NVIDIA /v1/models veio vazio');
+  MODEL = PREFERRED_MODELS.find((m) => ids.has(m))
+    || [...ids].find((m) => /instruct/i.test(m) && !NOT_CHAT.test(m));
+  if (!MODEL) throw new Error('nenhum modelo de chat disponível na NVIDIA');
+  console.log(`Modelo NVIDIA: ${MODEL}`);
+}
 const MAX_PER_FEED = Number(process.env.MAX_PER_FEED || 3);
 
 const DEFAULT_FEEDS = [
@@ -92,7 +116,7 @@ async function rewrite(item, niche) {
     body: JSON.stringify({
       model: MODEL,
       temperature: 0.5,
-      max_tokens: 1800,
+      max_tokens: 4000,
       messages: [
         {
           role: 'system',
@@ -113,7 +137,8 @@ async function rewrite(item, niche) {
   });
   if (!res.ok) throw new Error(`NVIDIA ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const data = await res.json();
-  const raw = data.choices?.[0]?.message?.content || '';
+  // Modelos com raciocínio podem mandar <think>...</think> antes do JSON.
+  const raw = (data.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
   const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
   return validateOutput(JSON.parse(json));
 }
@@ -273,6 +298,7 @@ async function fetchFeed(url, hops = 3, visited = new Set()) {
   return res;
 }
 
+await pickModel();
 await ensureLibrary();
 
 let created = 0;
