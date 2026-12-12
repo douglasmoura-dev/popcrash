@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { db } from '@/lib/db';
+import { safeUrl } from '@/lib/html';
+import { renderContent } from '@/lib/render';
 import type { Metadata } from 'next';
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
@@ -19,6 +21,10 @@ export default async function PostPage({ params }: { params: { slug: string } })
 
   if (!post) notFound();
 
+  const coverUrl = safeUrl(post.cover_url);
+  const coverSourceUrl = safeUrl(post.cover_source_url);
+  const sourceUrl = safeUrl(post.source_url);
+
   return (
     <main style={{ maxWidth: 800, margin: '0 auto', padding: '40px 24px' }}>
       <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#555570', textDecoration: 'none', fontSize: 14 }}>
@@ -26,9 +32,22 @@ export default async function PostPage({ params }: { params: { slug: string } })
         <span>← Voltar</span>
       </Link>
 
-      {post.cover_url && (
-        <img src={post.cover_url} alt={post.title}
-          style={{ width: '100%', height: 400, objectFit: 'cover', borderRadius: 8, marginTop: 24 }} />
+      {coverUrl && (
+        <figure style={{ margin: '24px 0 0' }}>
+          <img src={coverUrl} alt={post.title}
+            style={{ width: '100%', height: 400, objectFit: 'cover', borderRadius: 8 }} />
+          {post.cover_credit && (
+            <figcaption style={{ fontSize: 12, color: '#555570', marginTop: 6 }}>
+              Foto:{' '}
+              {coverSourceUrl ? (
+                <a href={coverSourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#555570' }}>
+                  {post.cover_credit}
+                </a>
+              ) : post.cover_credit}
+              {post.cover_license ? `, ${post.cover_license}` : ''}
+            </figcaption>
+          )}
+        </figure>
       )}
 
       <article style={{ marginTop: 32 }}>
@@ -41,12 +60,13 @@ export default async function PostPage({ params }: { params: { slug: string } })
         <p style={{ color: '#555570', fontSize: 13, marginTop: 8 }}>
           {new Date(post.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}
         </p>
-        <div style={{ marginTop: 32, lineHeight: 1.8, color: '#c0c0d0' }}
-          dangerouslySetInnerHTML={{ __html: post.content }} />
-        {post.source_url && (
+        <div style={{ marginTop: 32, lineHeight: 1.8, color: '#c0c0d0' }}>
+          {renderContent(post.content)}
+        </div>
+        {sourceUrl && (
           <p style={{ marginTop: 32, fontSize: 13, color: '#333350' }}>
-            Fonte: <a href={post.source_url} target="_blank" rel="noopener noreferrer" style={{ color: '#555570' }}>
-              {post.source_url}
+            Fonte: <a href={sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#555570' }}>
+              {sourceUrl}
             </a>
           </p>
         )}
