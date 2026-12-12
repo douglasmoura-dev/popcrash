@@ -317,6 +317,7 @@ async function coverFor(out, niche) {
     try {
       a = await findCover(out.image_query, niche, out.title, false);
       const b = a?.cover_url && await findCover(second, niche, out.title, false);
+      if (!a?.cover_url || !b?.cover_url) console.log(`[capas] capa dupla sem foto de "${a?.cover_url ? second : out.image_query}": usando capa única`);
       if (b?.cover_url && b.cover_url !== a.cover_url) {
         const { key, ...file } = await composeDual(a.cover_url, b.cover_url);
         const url = await uploadPublic(key, file);

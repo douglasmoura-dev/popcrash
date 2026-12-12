@@ -2,6 +2,7 @@
 // Fontes sem chave: Steam, Xbox/Microsoft Store, Nintendo (eShop Europa), PlayStation Store (jogos); AniList (anime/mangá).
 // A PS Store não tem API pública: a busca lê os dados da própria página e, se o formato mudar, simplesmente não acha nada.
 // TMDB (filmes e séries): TMDB_READ_TOKEN no header ou, sem ele, TMDB_API_KEY. Sem nenhum, a fonte falha com aviso no log.
+import { MIN_COVER_WIDTH } from './image-size.mjs';
 const TIMEOUT = 15000;
 
 // Algarismos romanos viram números e siglas comuns viram o nome ("GTA VI" = "Grand Theft Auto 6").
@@ -219,7 +220,7 @@ const stockCover = (img) => {
 // Fotos do Openverse para o termo: só as do tema (título/tags), em ordem aleatória para não repetir sempre a mesma.
 async function openverse(q) {
   const data = await getJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=20`);
-  const big = (data.results || []).filter((r) => r.url?.startsWith('https://') && (r.width || 0) >= 1200 && (r.width || 0) >= (r.height || 0));
+  const big = (data.results || []).filter((r) => r.url?.startsWith('https://') && (r.width || 0) >= MIN_COVER_WIDTH && (r.width || 0) >= (r.height || 0));
   return shuffle(big.filter((r) => aboutQuery(q, `${r.title || ''} ${(r.tags || []).map((t) => t.name).join(' ')}`))).map(stockCover);
 }
 

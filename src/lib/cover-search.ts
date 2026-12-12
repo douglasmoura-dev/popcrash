@@ -251,16 +251,32 @@ const SOURCES: [string, (q: string) => Promise<CoverOption[]>][] = [
   ['TMDB (filmes e séries)', tmdb], ['AniList', anilist], ['Wikimedia Commons', commons], ['Openverse', openverse], ['Pexels', pexels], ['Unsplash', unsplash],
 ];
 
-// Largura real da imagem (baixa e lê o cabeçalho). Só https e só imagem; erro conta como pequena.
+// Largura real da imagem lendo só o começo do arquivo (JPEG/PNG têm o tamanho no cabeçalho); WebP lê até 15 MB.
 async function widthOf(url: string): Promise<number> {
+  if (!isHttps(url)) return 0;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
-    if (!isHttps(url)) return 0;
     const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), headers: { 'User-Agent': UA } });
-    if (!res.ok || !(res.headers.get('content-type') || '').startsWith('image/')) return 0;
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > 15 * 1024 * 1024) return 0;
-    return (await sharp(buf).metadata()).width ?? 0;
-  } catch { return 0; }
+    if (!res.ok || !res.body || !(res.headers.get('content-type') || '').startsWith('image/')) return 0;
+    reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (const limit of [64 * 1024, 15 * 1024 * 1024]) {
+      let ended = false;
+      while (size < limit) {
+        const { done, value } = await reader.read();
+        if (done) { ended = true; break; }
+        chunks.push(value);
+        size += value.length;
+      }
+      try {
+        const width = (await sharp(Buffer.concat(chunks)).metadata()).width ?? 0;
+        if (width) return width;
+      } catch { /* cabeçalho incompleto: lê mais */ }
+      if (ended) return 0;
+    }
+    return 0;
+  } catch { return 0; } finally { reader?.cancel().catch(() => {}); }
 }
 
 async function bigOnly(items: CoverOption[]): Promise<CoverOption[]> {
