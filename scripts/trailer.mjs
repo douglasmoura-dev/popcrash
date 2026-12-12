@@ -15,8 +15,8 @@ export async function pickTrailer(ids, fetchFn = fetch, max = 6) {
       if (!res.ok) continue;
       const { title } = await res.json();
       if (typeof title === 'string' && isTrailerNews(title)) return { videoId: id, titulo: title };
-    } catch {
-      // vídeo removido/privado ou rede: tenta o próximo
+    } catch (e) {
+      console.error(`  [trailer] oEmbed ${id}: ${e.message}`);
     }
   }
   return null;

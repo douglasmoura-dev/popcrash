@@ -530,7 +530,8 @@ await backfillCovers().catch((e) => console.error(`[capas] backfill: ${errMsg(e)
 // Notícia de trailer/teaser (qualquer nicho) leva o trailer oficial: vídeo do RSS ou da página da fonte.
 async function trailerFor(item, out) {
   if (!isTrailerNews(`${item.title} ${out?.title || ''}`)) return null;
-  const ids = item.videos?.length ? item.videos : await pageVideos(item.link, fetchFeed);
+  // fetchFeed já confere https e IP público a cada salto; a checagem aqui deixa isso explícito.
+  const ids = item.videos?.length ? item.videos : isPublicHttps(item.link) ? await pageVideos(item.link, fetchFeed) : [];
   return pickTrailer(ids);
 }
 
