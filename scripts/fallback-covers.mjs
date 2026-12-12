@@ -10,7 +10,19 @@ import { AwsClient } from 'aws4fetch';
 const BUCKET = process.env.R2_BUCKET || 'popcrash';
 const PUBLIC_URL = (process.env.IMG_PUBLIC_URL || 'https://img.popcrash.com.br').replace(/\/$/, '');
 const PER_NICHE = Math.min(20, Math.max(1, Number(process.env.FALLBACK_PER_NICHE || 6)));
-const IMAGE_MODEL = process.env.NVIDIA_IMAGE_MODEL || 'black-forest-labs/flux.1-schnell';
+// Modelos de imagem saem de linha (HTTP 404/410): tenta na ordem e fica com o primeiro que responder.
+const IMAGE_MODELS = [
+  process.env.NVIDIA_IMAGE_MODEL,
+  'black-forest-labs/flux-3-image-klein',
+  'black-forest-labs/flux.1-dev',
+  'black-forest-labs/flux.1-schnell',
+].filter(Boolean);
+// Cada modelo aceita um corpo diferente (o Klein recusa campos extras, como seed).
+const BODIES = {
+  'black-forest-labs/flux-3-image-klein': (prompt) => ({ prompt, width: 1344, height: 768, steps: 20 }),
+  'black-forest-labs/flux.1-dev': (prompt) => ({ prompt, width: 1344, height: 768, steps: 30, seed: 0 }),
+};
+const bodyFor = (model, prompt) => (BODIES[model] || ((p) => ({ prompt: p, width: 1344, height: 768, steps: 4, seed: 0 })))(prompt);
 
 const STYLE =
   'flat editorial illustration, bold shapes, orange (#FF6A00) and amber (#FFB000) accents on a near-black background, ' +
@@ -48,23 +60,34 @@ async function exists(key) {
   return true;
 }
 
-async function generate(prompt) {
-  const res = await fetch(`https://ai.api.nvidia.com/v1/genai/${IMAGE_MODEL}`, {
+async function callModel(model, prompt) {
+  return fetch(`https://ai.api.nvidia.com/v1/genai/${model}`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`,
       'Content-Type': 'application/json',
       Accept: 'application/json',
     },
-    body: JSON.stringify({ prompt, width: 1344, height: 768, steps: 4, seed: 0 }),
+    body: JSON.stringify(bodyFor(model, prompt)),
     signal: AbortSignal.timeout(120_000),
   });
+}
+
+async function generate(prompt) {
+  let res;
+  while (IMAGE_MODELS.length > 0) {
+    res = await callModel(IMAGE_MODELS[0], prompt);
+    if (res.status !== 404 && res.status !== 410) break;
+    console.error(`[capas] modelo ${IMAGE_MODELS[0]} indisponível (${res.status}), tentando o próximo`);
+    IMAGE_MODELS.shift();
+  }
+  if (!res || IMAGE_MODELS.length === 0) throw new Error('nenhum modelo de imagem disponível na NVIDIA');
   if (!res.ok) throw new Error(`NVIDIA imagem ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const b64 = (await res.json()).artifacts?.[0]?.base64;
-  if (!b64) throw new Error('NVIDIA imagem sem conteúdo');
+  const art = (await res.json()).artifacts?.[0];
+  if (!art?.base64 || (art.finishReason && art.finishReason !== 'SUCCESS')) throw new Error(`NVIDIA imagem sem conteúdo (${art?.finishReason})`);
   return {
-    body: Buffer.from(b64, 'base64'),
-    type: b64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg',
+    body: Buffer.from(art.base64, 'base64'),
+    type: art.base64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg',
   };
 }
 
