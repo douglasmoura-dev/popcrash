@@ -14,10 +14,13 @@ RUN npm run build
 # Debian (não alpine): o Real-ESRGAN (ampliação de capa, último recurso) precisa de glibc e Vulkan.
 # Sem placa de vídeo, o Vulkan roda em CPU (lavapipe, do mesa). Se o download falhar, a ampliação só fica desligada.
 FROM node:20-bookworm-slim AS worker
+# O zip só é instalado se bater com REALESRGAN_SHA256 (variável de build no Coolify); sem o hash, a ampliação fica desligada.
 ARG REALESRGAN_ZIP=https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip
+ARG REALESRGAN_SHA256=
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl unzip libvulkan1 mesa-vulkan-drivers libgomp1 \
- && (curl -fsSL "$REALESRGAN_ZIP" -o /tmp/r.zip && unzip -q /tmp/r.zip -d /tmp/r \
+ && (test -n "$REALESRGAN_SHA256" && curl -fsSL "$REALESRGAN_ZIP" -o /tmp/r.zip \
+     && echo "$REALESRGAN_SHA256  /tmp/r.zip" | sha256sum -c - && unzip -q /tmp/r.zip -d /tmp/r \
      && bin=$(find /tmp/r -name realesrgan-ncnn-vulkan -type f | head -1) \
      && mkdir -p /opt/realesrgan && cp -r "$(dirname "$bin")"/. /opt/realesrgan/ \
      && chmod +x /opt/realesrgan/realesrgan-ncnn-vulkan \
@@ -28,6 +31,8 @@ COPY package*.json ./
 RUN npm install --omit=dev
 COPY scripts ./scripts
 COPY db ./db
+# Sem root: o Node e o Real-ESRGAN rodam com o usuário node da imagem.
+USER node
 CMD ["node", "scripts/worker.mjs"]
 
 FROM node:20-alpine AS production

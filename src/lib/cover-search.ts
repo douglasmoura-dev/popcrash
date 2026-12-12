@@ -10,6 +10,7 @@ export type CoverOption = {
 export type SourceResult = { source: string; items: CoverOption[]; error?: string };
 
 import sharp from 'sharp';
+import { safeFetch } from './safe-url';
 
 const TIMEOUT = 8000;
 // Capa abaixo disso sai pequena e borrada no site: some da lista do /admin.
@@ -256,7 +257,7 @@ async function widthOf(url: string): Promise<number> {
   if (!isHttps(url)) return 0;
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
-    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), headers: { 'User-Agent': UA } });
+    const res = await safeFetch(url, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), headers: { 'User-Agent': UA } });
     if (!res.ok || !res.body || !(res.headers.get('content-type') || '').startsWith('image/')) return 0;
     reader = res.body.getReader();
     const chunks: Uint8Array[] = [];
