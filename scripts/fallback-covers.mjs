@@ -137,6 +137,10 @@ export async function ensureLibrary() {
   }
 }
 
+// true quando as artes do R2 estão servindo no domínio público (conferido em ensureLibrary).
+export const fallbackLive = () => available.size > 0;
+export const FALLBACK_PREFIX = `${PUBLIC_URL}/fallback/`;
+
 // Arte de reserva para a categoria (sorteada), ou null se não houver.
 export function pickFallback(niche) {
   const keys = available.get(niche) || [];
