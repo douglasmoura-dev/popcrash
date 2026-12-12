@@ -61,8 +61,12 @@ async function getJson(url, init = {}) {
 async function steam(query) {
   const data = await getJson(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(query)}&cc=br&l=portuguese`);
   const item = (data.items || []).find((i) => Number.isInteger(i.id) && sameTitle(query, i.name));
-  return item ? art(`https://cdn.cloudflare.steamstatic.com/steam/apps/${item.id}/header.jpg`, item.name, 'Steam',
-    `https://store.steampowered.com/app/${item.id}/`) : null;
+  if (!item) return null;
+  // Jogos novos têm a arte num caminho com hash: o endereço certo vem do appdetails (o antigo .../header.jpg dá 404).
+  const details = await getJson(`https://store.steampowered.com/api/appdetails?appids=${item.id}&filters=basic`);
+  const header = details?.[item.id]?.data?.header_image;
+  return typeof header === 'string' && header.startsWith('https://')
+    ? art(header, item.name, 'Steam', `https://store.steampowered.com/app/${item.id}/`) : null;
 }
 
 async function tmdb(query) {
@@ -192,11 +196,12 @@ async function stockCandidates(q) {
 }
 
 // Primeiro foto do tema; senão uma foto genérica da categoria. Cada uma passa por accept(capa, genérica).
-export async function freeStock(query, niche, accept = async () => true) {
+// used: capas já usadas em outras matérias (a mesma foto de banco não se repete).
+export async function freeStock(query, niche, accept = async () => true, used = new Set()) {
   const terms = [[query, false], [GENERIC[niche] || 'news', true]].filter(([q]) => q);
   for (const [q, generic] of terms) {
     try {
-      for (const img of (await stockCandidates(q)).slice(0, 3)) {
+      for (const img of (await stockCandidates(q)).filter((r) => !used.has(r.url)).slice(0, 4)) {
         const cover = stockCover(img);
         if (await accept(cover, generic)) return cover;
       }
