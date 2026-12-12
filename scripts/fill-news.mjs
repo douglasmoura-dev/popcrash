@@ -14,6 +14,7 @@
 import postgres from 'postgres';
 import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX } from './fallback-covers.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
+import { initVision, coverMatches, resetChecks } from './cover-check.mjs';
 import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
 import { lookup } from 'node:dns/promises';
@@ -43,6 +44,7 @@ async function pickModel() {
   if (!res.ok) throw new Error(`NVIDIA /v1/models ${res.status}`);
   const ids = new Set(((await res.json()).data || []).map((m) => m.id));
   if (ids.size === 0) throw new Error('NVIDIA /v1/models veio vazio');
+  await initVision(ids, (url) => fetchFeed(url));
   MODEL = PREFERRED_MODELS.find((m) => ids.has(m))
     || [...ids].find((m) => /instruct/i.test(m) && !NOT_CHAT.test(m));
   if (!MODEL) throw new Error('nenhum modelo de chat disponível na NVIDIA');
@@ -209,7 +211,7 @@ function commonsPick(p, query) {
   };
 }
 
-async function commonsCover(query) {
+async function commonsCover(query, accept = async () => true) {
   const params = new URLSearchParams({
     action: 'query', format: 'json', generator: 'search',
     gsrsearch: `${query} filetype:bitmap`, gsrnamespace: '6', gsrlimit: '10',
@@ -220,7 +222,7 @@ async function commonsCover(query) {
   const pages = Object.values((await res.json()).query?.pages || {}).sort((a, b) => a.index - b.index);
   for (const p of pages) {
     const found = commonsPick(p, query);
-    if (found) return found;
+    if (found && await accept(found)) return found;
   }
   return null;
 }
@@ -231,11 +233,17 @@ async function tryCover(fn, query) {
 
 // Ordem: arte oficial de divulgação (lojas e catálogos) -> Wikimedia Commons -> arte própria do R2
 // -> banco de imagens livres (Openverse). Matéria nunca é publicada sem capa.
-async function findCover(query, niche) {
-  const official = query ? await officialArt(query, niche) : null;
+// title: título da matéria, usado pelo modelo de visão para conferir se a capa corresponde ao assunto.
+async function findCover(query, niche, title = query) {
+  resetChecks();
+  const accept = (cover, generic = false) => coverMatches(cover, { title, subject: query || title, niche, generic });
+  const official = query ? await officialArt(query, niche, accept) : null;
   if (official) return official;
-  const commons = query ? await tryCover(commonsCover, query) : null;
-  return commons || pickFallback(niche) || (await freeStock(query, niche));
+  const commons = query ? await tryCover((q) => commonsCover(q, accept), query) : null;
+  if (commons) return commons;
+  const own = pickFallback(niche);
+  if (own && await accept(own, true)) return own;
+  return freeStock(query, niche, accept);
 }
 
 // Slug único sem corrida: tenta inserir com o slug; se outro processo já pegou, tenta o próximo sufixo.
@@ -389,10 +397,11 @@ function titleQueries(title) {
 
 async function coverForTitle(title, niche) {
   for (const q of titleQueries(title)) {
-    const official = await officialArt(q, niche);
+    const accept = (cover) => coverMatches(cover, { title, subject: q, niche });
+    const official = await officialArt(q, niche, accept);
     if (official) return official;
   }
-  return findCover(title, niche);
+  return findCover(title, niche, title);
 }
 
 // Matérias sem capa (ou com arte do R2 enquanto o domínio público não serve): completa. Até 10 por rodada.
@@ -441,7 +450,7 @@ for (const feed of FEEDS) {
           continue;
         }
         const niche = out.categoria || feed.niche;
-        const cover = await findCover(out.image_query, niche);
+        const cover = await findCover(out.image_query, niche, out.title);
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');
         await insertPost({

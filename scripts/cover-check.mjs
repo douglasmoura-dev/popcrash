@@ -1,0 +1,88 @@
+// Confere com um modelo de visão da NVIDIA se a capa corresponde ao assunto da matéria antes de usá-la.
+// Variáveis: NVIDIA_API_KEY (obrigatória), NVIDIA_VISION_MODEL (opcional; senão escolhe um modelo de visão disponível).
+// Se nenhum modelo de visão estiver disponível, a conferência é desligada e o log avisa.
+const API = 'https://integrate.api.nvidia.com/v1';
+const PREFERRED = [
+  process.env.NVIDIA_VISION_MODEL,
+  'nvidia/nemotron-nano-12b-v2-vl',
+  'meta/llama-4-maverick-17b-128e-instruct',
+  'google/gemma-4-31b-it',
+  'mistralai/mistral-small-3.2-24b-instruct',
+].filter(Boolean);
+const VISION = /(-vl\b|-vl-|vision|gemma-4|llama-4-maverick|mistral-small-3)/i;
+const MAX_INLINE = 180_000; // imagem embutida em base64 tem limite no endpoint hospedado
+const MAX_CHECKS = 8; // por matéria, para não gastar demais
+let model;
+let checks = 0;
+let safeFetch = fetch;
+
+// fetcher: fetch que só segue destinos https públicos (o do fill-news), usado para baixar a imagem.
+export async function initVision(ids, fetcher) {
+  if (fetcher) safeFetch = fetcher;
+  model = PREFERRED.find((m) => ids.has(m)) || [...ids].find((m) => VISION.test(m)) || null;
+  console.log(model ? `Modelo de visão: ${model}` : 'Sem modelo de visão: capas não serão conferidas');
+}
+
+export const visionOn = () => Boolean(model);
+export const resetChecks = () => { checks = 0; };
+
+async function inline(url) {
+  const res = await safeFetch(url);
+  if (!res.ok) throw new Error(`imagem ${res.status}`);
+  if (Number(res.headers.get('content-length') || 0) > MAX_INLINE) return null;
+  const type = (res.headers.get('content-type') || 'image/jpeg').split(';')[0];
+  if (!type.startsWith('image/')) throw new Error(`não é imagem (${type})`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > MAX_INLINE) return null;
+  return `data:${type};base64,${buf.toString('base64')}`;
+}
+
+async function ask(imageUrl, question) {
+  const res = await fetch(`${API}/chat/completions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(60000),
+    body: JSON.stringify({
+      model, temperature: 0, max_tokens: 400,
+      messages: [{ role: 'user', content: [
+        { type: 'text', text: question },
+        { type: 'image_url', image_url: { url: imageUrl } },
+      ] }],
+    }),
+  });
+  if (!res.ok) throw new Error(`visão ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const text = ((await res.json()).choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
+  return /\bSIM\b/i.test(text) && !/\bN[ÃA]O\b/i.test(text);
+}
+
+const strip = (s = '', max = 200) => String(s).replace(/[\r\n<>]/g, ' ').slice(0, max);
+
+// true = pode usar a capa. Sem modelo de visão, aceita (comportamento antigo).
+// generic = foto genérica da categoria (última opção): só precisa ser neutra e adequada.
+export async function coverMatches(cover, { title, subject, niche, generic = false }) {
+  if (!model || !cover?.cover_url) return Boolean(cover?.cover_url);
+  if (checks >= MAX_CHECKS) return false;
+  checks++;
+  const question = generic
+    ? `Esta imagem vai ser capa genérica de uma notícia da categoria "${strip(niche, 30)}" de um site de games, filmes e tecnologia. ` +
+      'Ela é uma foto neutra e adequada ao tema da categoria, sem pessoas em destaque, sem política e sem texto? Responda só SIM ou NAO.'
+    : `Notícia: "${strip(title)}". Tema principal: "${strip(subject, 80)}". ` +
+      'Esta imagem mostra exatamente esse tema (o jogo, filme, série, produto, empresa ou pessoa certo, não outro parecido) ' +
+      'e serve como capa da notícia? Responda só SIM ou NAO.';
+  try {
+    let ok;
+    try {
+      ok = await ask(cover.cover_url, question);
+    } catch (e) {
+      // Alguns modelos hospedados só aceitam a imagem embutida (base64).
+      const data = await inline(cover.cover_url);
+      if (!data) throw e;
+      ok = await ask(data, question);
+    }
+    console.log(`  capa ${ok ? 'aprovada' : 'recusada'} pela visão: ${cover.cover_url}`);
+    return ok;
+  } catch (e) {
+    console.error(`  conferência de capa falhou (${e.message}); capa recusada`);
+    return false;
+  }
+}

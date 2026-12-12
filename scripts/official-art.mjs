@@ -157,11 +157,12 @@ async function anilist(query) {
 // Ordem de tentativa por categoria (antes do Wikimedia Commons e da arte própria do R2).
 const SOURCES = { games: [steam, xbox, nintendo, playstation], cultura_pop: [tmdb, anilist], filmes: [tmdb], tech_ai: [] };
 
-export async function officialArt(query, niche) {
+// accept(capa): confere a capa (modelo de visão); se recusar, tenta a próxima fonte.
+export async function officialArt(query, niche, accept = async () => true) {
   for (const source of SOURCES[niche] || []) {
     try {
       const found = await source(query);
-      if (found) return found;
+      if (found && await accept(found)) return found;
     } catch (e) {
       console.error(`capa ${source.name} "${query}": ${e.message}`);
     }
@@ -172,24 +173,32 @@ export async function officialArt(query, niche) {
 // Banco de imagens livres (Openverse: fotos com licença CC/domínio público de várias fontes), com crédito do autor.
 // Termos concretos: "technology" sozinho trazia foto de político em escritório.
 const GENERIC = { games: 'video game controller', cultura_pop: 'comic books', filmes: 'movie theater', tech_ai: 'circuit board' };
-export async function freeStock(query, niche) {
-  for (const q of [query, GENERIC[niche] || 'news'].filter(Boolean)) {
+const shuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(([, x]) => x);
+const stockCover = (img) => {
+  const lic = `${(img.license || '').toUpperCase()} ${img.license_version || ''}`.trim();
+  return {
+    cover_url: img.url,
+    cover_credit: `${img.creator || 'autor desconhecido'} / ${img.source || 'Openverse'}`,
+    cover_license: lic === 'PDM' || lic === 'CC0 1.0' ? 'domínio público' : lic,
+    cover_source_url: img.foreign_landing_url || null,
+  };
+};
+
+// Fotos do Openverse para o termo: só as do tema (título/tags), em ordem aleatória para não repetir sempre a mesma.
+async function stockCandidates(q) {
+  const data = await getJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=20`);
+  const big = (data.results || []).filter((r) => r.url?.startsWith('https://') && (r.width || 0) >= 800 && (r.width || 0) >= (r.height || 0));
+  return shuffle(big.filter((r) => aboutQuery(q, `${r.title || ''} ${(r.tags || []).map((t) => t.name).join(' ')}`)));
+}
+
+// Primeiro foto do tema; senão uma foto genérica da categoria. Cada uma passa por accept(capa, genérica).
+export async function freeStock(query, niche, accept = async () => true) {
+  const terms = [[query, false], [GENERIC[niche] || 'news', true]].filter(([q]) => q);
+  for (const [q, generic] of terms) {
     try {
-      const data = await getJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=10`);
-      const big = (data.results || []).filter((r) => r.url?.startsWith('https://') && (r.width || 0) >= 800 && (r.width || 0) >= (r.height || 0));
-      // Foto só se o título/tags dela falarem do assunto (Openverse devolve qualquer coisa: político para "technology").
-      const ok = big.filter((r) => aboutQuery(q, `${r.title || ''} ${(r.tags || []).map((t) => t.name).join(' ')}`));
-      // Sorteia entre as boas para as matérias não repetirem sempre a mesma foto genérica.
-      // Última opção (termo genérico sem nenhuma foto conferida): a mais relevante da busca, para não ficar sem capa.
-      const img = ok[Math.floor(Math.random() * ok.length)] || (q === query ? null : big[0]);
-      if (img) {
-        const lic = `${(img.license || '').toUpperCase()} ${img.license_version || ''}`.trim();
-        return {
-          cover_url: img.url,
-          cover_credit: `${img.creator || 'autor desconhecido'} / ${img.source || 'Openverse'}`,
-          cover_license: lic === 'PDM' || lic === 'CC0 1.0' ? 'domínio público' : lic,
-          cover_source_url: img.foreign_landing_url || null,
-        };
+      for (const img of (await stockCandidates(q)).slice(0, 3)) {
+        const cover = stockCover(img);
+        if (await accept(cover, generic)) return cover;
       }
     } catch (e) {
       console.error(`capa openverse "${q}": ${e.message}`);
