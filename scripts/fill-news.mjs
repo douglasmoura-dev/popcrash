@@ -188,14 +188,41 @@ async function commonsCover(query) {
   return null;
 }
 
-async function findCover(query, niche) {
-  try {
-    const found = query ? await commonsCover(query) : null;
-    return found || pickFallback(niche);
-  } catch (e) {
-    console.error(`capa "${query}": ${e.message}`);
-    return null;
+// Jogos: arte oficial de divulgação da loja Steam (header da página do jogo), só se o nome bater com a busca.
+const norm = (t = '') => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+async function steamCover(query) {
+  const words = norm(query);
+  if (words.length === 0) return null;
+  const url = `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(query)}&cc=br&l=portuguese`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!res.ok) return null;
+  for (const item of (await res.json()).items || []) {
+    const name = new Set(norm(item.name));
+    const hits = words.filter((w) => name.has(w)).length;
+    if (Number.isInteger(item.id) && hits >= Math.min(2, words.length)) {
+      return {
+        cover_url: `https://cdn.cloudflare.steamstatic.com/steam/apps/${item.id}/header.jpg`,
+        cover_credit: `${item.name} (divulgação / Steam)`,
+        cover_license: 'material de divulgação',
+        cover_source_url: `https://store.steampowered.com/app/${item.id}/`,
+      };
+    }
   }
+  return null;
+}
+
+async function tryCover(fn, query) {
+  try { return await fn(query); } catch (e) { console.error(`capa "${query}": ${e.message}`); return null; }
+}
+
+// Ordem: arte oficial (jogos) -> Wikimedia Commons -> arte própria do R2. Nunca fica sem capa se o R2 estiver configurado.
+async function findCover(query, niche) {
+  if (query && niche === 'games') {
+    const steam = await tryCover(steamCover, query);
+    if (steam) return steam;
+  }
+  const commons = query ? await tryCover(commonsCover, query) : null;
+  return commons || pickFallback(niche);
 }
 
 // Slug único sem corrida: tenta inserir com o slug; se outro processo já pegou, tenta o próximo sufixo.
