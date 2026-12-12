@@ -40,4 +40,4 @@ DROP TRIGGER IF EXISTS posts_set_updated_at ON posts;
 CREATE TRIGGER posts_set_updated_at BEFORE UPDATE ON posts
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
--- Sem RLS: o banco não tem API pública (nada de PostgREST); só o site e o fill-news acessam, com o mesmo usuário.
+-- Sem RLS nesta migração: o banco é compartilhado com o site da Vercel e o acesso é controlado no app.
