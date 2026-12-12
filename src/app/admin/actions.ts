@@ -10,6 +10,7 @@ import {
   PRE_COOKIE, SESSION_COOKIE, clearLoginFailures, loginBlockedFor, registerLoginFailure, signToken, validSession,
 } from '@/lib/admin-auth';
 import { checkCredentials } from '@/lib/admin-password';
+import { firstRegistrationOpen } from '@/lib/admin-passkey';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
@@ -43,6 +44,8 @@ async function guardedCheck(user: string, password: string): Promise<Attempt> {
 export async function login(_: string | null, form: FormData): Promise<string | null> {
   const user = String(form.get('user') ?? '').slice(0, 200);
   const password = String(form.get('password') ?? '');
+  // Com passkey cadastrada, usuário e senha não servem para nada: login só pela passkey.
+  if (!(await firstRegistrationOpen())) return 'Use a passkey para entrar.';
   const ip = clientIp();
   const wait = loginBlockedFor(ip);
   if (wait > 0) return `Muitas tentativas. Tente de novo em ${Math.ceil(wait / 1000)} s.`;

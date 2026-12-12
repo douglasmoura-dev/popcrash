@@ -1,28 +1,18 @@
 'use server';
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
-import { CHALLENGE_COOKIE, PRE_COOKIE, SESSION_COOKIE, SESSION_DAYS, readToken, signToken } from '@/lib/admin-auth';
-import { ORIGIN, RP_ID, RP_NAME, registrationOpen, storedPasskeys, toStored } from '@/lib/admin-passkey';
+import {
+  CHALLENGE_COOKIE, PRE_COOKIE, SESSION_COOKIE, SESSION_DAYS, readToken, signToken, validSession,
+} from '@/lib/admin-auth';
+import { ORIGIN, RP_ID, RP_NAME, firstRegistrationOpen, savePasskey, storedPasskeys, touchPasskey } from '@/lib/admin-passkey';
 
 const FIVE_MIN = 5 * 60_000;
 const secure = process.env.NODE_ENV === 'production';
 const cookieOpts = (maxAge: number) => ({ httpOnly: true, secure, sameSite: 'strict' as const, path: '/admin', maxAge });
-
-// Toda etapa da passkey exige ter passado antes por usuário e senha (cookie de pré-login, 5 min).
-async function requirePre() {
-  if ((await readToken('pre', cookies().get(PRE_COOKIE)?.value)) !== 'ok') throw new Error('Sua etapa de senha expirou (5 min). Volte e entre com usuário e senha de novo.');
-}
-
-async function takeChallenge(kind: 'chal-auth' | 'chal-reg') {
-  const challenge = await readToken(kind, cookies().get(CHALLENGE_COOKIE)?.value);
-  cookies().delete({ name: CHALLENGE_COOKIE, path: '/admin' }); // desafio de uso único
-  if (!challenge) throw new Error('desafio expirado, tente de novo');
-  return challenge;
-}
 
 // Em produção o Next esconde a mensagem de erro lançado em server action; por isso as chamadas do cliente
 // recebem o erro como valor ({ error }) em vez de exceção.
@@ -35,13 +25,32 @@ async function asResult<T>(fn: () => Promise<T>): Promise<Result<T>> {
   }
 }
 
-export const authOptions = async () => asResult(authOptionsRaw);
-export const regOptions = async () => asResult(regOptionsRaw);
+async function takeChallenge(kind: 'chal-auth' | 'chal-reg') {
+  const challenge = await readToken(kind, cookies().get(CHALLENGE_COOKIE)?.value);
+  cookies().delete({ name: CHALLENGE_COOKIE, path: '/admin' }); // desafio de uso único
+  if (!challenge) throw new Error('Tempo esgotado, tente de novo.');
+  return challenge;
+}
 
+async function startSession() {
+  cookies().delete({ name: PRE_COOKIE, path: '/admin' });
+  cookies().set(SESSION_COOKIE, await signToken('session', 'admin', SESSION_DAYS * 86_400_000), {
+    httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge: SESSION_DAYS * 86400,
+  });
+}
+
+// Quem pode cadastrar passkey: sessão já aberta com passkey, ou (só enquanto não há nenhuma) quem passou
+// por usuário e senha nos últimos 5 min.
+async function canRegister() {
+  if (await validSession(cookies().get(SESSION_COOKIE)?.value)) return true;
+  const pre = (await readToken('pre', cookies().get(PRE_COOKIE)?.value)) === 'ok';
+  return pre && (await firstRegistrationOpen());
+}
+
+// ---------- Login só com a passkey (digital/rosto/PIN do aparelho) ----------
 async function authOptionsRaw() {
-  await requirePre();
-  const keys = storedPasskeys();
-  if (!keys.length) throw new Error('nenhuma passkey cadastrada');
+  const keys = await storedPasskeys();
+  if (!keys.length) throw new Error('Nenhuma passkey cadastrada ainda. Entre com usuário e senha para cadastrar.');
   const options = await generateAuthenticationOptions({
     rpID: RP_ID, userVerification: 'required',
     allowCredentials: keys.map((k) => ({ id: k.id, transports: k.transports })),
@@ -50,56 +59,48 @@ async function authOptionsRaw() {
   return options;
 }
 
-export async function authVerify(response: AuthenticationResponseJSON): Promise<string | null> {
-  const r = await asResult(authVerifyRaw.bind(null, response));
-  return r.error ?? r.ok;
-}
-
-async function authVerifyRaw(response: AuthenticationResponseJSON): Promise<string | null> {
-  await requirePre();
+async function authVerifyRaw(response: AuthenticationResponseJSON): Promise<true> {
   const expectedChallenge = await takeChallenge('chal-auth');
-  const credential = storedPasskeys().find((k) => k.id === response.id);
-  if (!credential) return 'Passkey não reconhecida.';
-  const { verified } = await verifyAuthenticationResponse({
+  const credential = (await storedPasskeys()).find((k) => k.id === response.id);
+  if (!credential) throw new Error('Passkey não reconhecida.');
+  const result = await verifyAuthenticationResponse({
     response, expectedChallenge, expectedOrigin: ORIGIN, expectedRPID: RP_ID, credential, requireUserVerification: true,
-  }).catch(() => ({ verified: false }));
-  if (!verified) return 'Passkey inválida.';
-  cookies().delete({ name: PRE_COOKIE, path: '/admin' });
-  cookies().set(SESSION_COOKIE, await signToken('session', 'admin', SESSION_DAYS * 86_400_000), {
-    httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge: SESSION_DAYS * 86400,
-  });
-  console.info('[admin] login completo com passkey');
-  return null;
+  }).catch(() => null);
+  if (!result?.verified) throw new Error('Passkey inválida.');
+  await touchPasskey(credential.id, result.authenticationInfo.newCounter);
+  await startSession();
+  console.info('[admin] login com passkey');
+  return true;
 }
 
+// ---------- Cadastro de passkey ----------
 async function regOptionsRaw() {
-  await requirePre();
-  if (!registrationOpen()) throw new Error('cadastro de passkey fechado');
+  if (!(await canRegister())) throw new Error('Cadastro de passkey não permitido agora.');
   const options = await generateRegistrationOptions({
     rpName: RP_NAME, rpID: RP_ID, userName: process.env.ADMIN_USER || 'admin', attestationType: 'none',
     authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
-    excludeCredentials: storedPasskeys().map((k) => ({ id: k.id, transports: k.transports })),
+    excludeCredentials: (await storedPasskeys()).map((k) => ({ id: k.id, transports: k.transports })),
   });
   cookies().set(CHALLENGE_COOKIE, await signToken('chal-reg', options.challenge, FIVE_MIN), cookieOpts(300));
   return options;
 }
 
-// Devolve o valor para colar em ADMIN_PASSKEYS na Vercel. Nada é gravado aqui: só quem tem acesso
-// à Vercel consegue ativar a passkey, então quem souber só a senha não consegue cadastrar a própria.
-export async function regVerify(response: RegistrationResponseJSON): Promise<{ error?: string; env?: string }> {
-  const r = await asResult(regVerifyRaw.bind(null, response));
-  return r.error ? { error: r.error } : r.ok!;
-}
-
-async function regVerifyRaw(response: RegistrationResponseJSON): Promise<{ error?: string; env?: string }> {
-  await requirePre();
-  if (!registrationOpen()) return { error: 'Cadastro de passkey fechado.' };
+async function regVerifyRaw(response: RegistrationResponseJSON): Promise<true> {
+  if (!(await canRegister())) throw new Error('Cadastro de passkey não permitido agora.');
   const expectedChallenge = await takeChallenge('chal-reg');
   const result = await verifyRegistrationResponse({
     response, expectedChallenge, expectedOrigin: ORIGIN, expectedRPID: RP_ID, requireUserVerification: true,
   }).catch(() => null);
-  if (!result?.verified || !result.registrationInfo) return { error: 'Não deu para validar a passkey.' };
-  const all = [...storedPasskeys().map(toStored), toStored(result.registrationInfo.credential)];
-  console.info('[admin] passkey nova gerada (aguardando entrar em ADMIN_PASSKEYS)');
-  return { env: JSON.stringify(all) };
+  if (!result?.verified || !result.registrationInfo) throw new Error('Não deu para validar a passkey.');
+  const ua = headers().get('user-agent') ?? '';
+  await savePasskey(result.registrationInfo.credential, ua);
+  // Senha + passkey recém-criada com biometria: já entra.
+  await startSession();
+  console.info('[admin] passkey cadastrada');
+  return true;
 }
+
+export async function authOptions() { return asResult(authOptionsRaw); }
+export async function authVerify(r: AuthenticationResponseJSON) { return asResult(() => authVerifyRaw(r)); }
+export async function regOptions() { return asResult(regOptionsRaw); }
+export async function regVerify(r: RegistrationResponseJSON) { return asResult(() => regVerifyRaw(r)); }
