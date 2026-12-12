@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { firstRegistrationOpen } from '@/lib/admin-passkey';
 import { signingKey } from '@/lib/admin-auth';
 import { PasskeyButton } from './passkey/PasskeyClient';
@@ -14,7 +13,7 @@ export default async function LoginPage() {
     return (
       <main className="adm adm-center">
         <h1>PopCrash · Backoffice</h1>
-        <p>O backoffice ainda não tem senha. <Link href="/admin/login/gerar-hash">Configure aqui</Link>.</p>
+        <p>O backoffice ainda não está configurado (ADMIN_USER e ADMIN_PASSWORD_HASH na Vercel; gere o hash com scripts/admin-hash.mjs).</p>
       </main>
     );
   }
