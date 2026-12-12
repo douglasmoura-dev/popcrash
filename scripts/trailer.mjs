@@ -13,13 +13,27 @@ const words = (s = '') =>
   String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean).map((w) => ROMAN[w] ?? w);
 
-// O título do vídeo precisa trazer o assunto da matéria (todas as palavras de algum dos nomes dados).
-// Ex.: matéria de GTA 6 não aceita "The Witcher 4 ... Trailer" só porque a fonte citou o vídeo.
+// Sigla no vídeo conta como o nome por extenso (GTA = Grand Theft Auto, COD = Call of Duty...).
+function coveredByAcronym(need, have) {
+  const covered = new Set();
+  for (let i = 0; i < need.length; i++) {
+    for (let j = i + 2; j <= need.length; j++) {
+      if (have.has(need.slice(i, j).map((w) => w[0]).join(''))) for (let k = i; k < j; k++) covered.add(k);
+    }
+  }
+  return covered;
+}
+
+// O título do vídeo precisa trazer o assunto da matéria (todas as palavras de algum dos nomes dados,
+// aceitando sigla). Ex.: matéria de GTA 6 não aceita "The Witcher 4 ... Trailer" só porque a fonte citou o vídeo.
+// Vários nomes = basta um bater; nome a mais nunca faz recusar.
 export function matchesSubject(videoTitle, subjects) {
   const have = new Set(words(videoTitle));
   return (subjects || []).some((name) => {
-    const need = words(name).filter((w) => !STOP.has(w));
-    return need.length > 0 && need.every((w) => have.has(w));
+    const all = words(name);
+    const acronym = coveredByAcronym(all, have);
+    const need = all.map((w, i) => [w, i]).filter(([w]) => !STOP.has(w));
+    return need.length > 0 && need.every(([w, i]) => have.has(w) || acronym.has(i));
   });
 }
 

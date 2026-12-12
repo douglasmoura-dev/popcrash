@@ -29,6 +29,9 @@ test('pickTrailer recusa trailer de outro assunto (GTA 6 x Witcher 4)', async ()
 test('matchesSubject compara sem acento e com romanos', () => {
   assert.ok(matchesSubject('Pokémon Legends Z-A Trailer', ['Pokemon Legends Z-A']));
   assert.ok(matchesSubject('GTA VI Trailer', ['GTA 6']));
+  assert.ok(matchesSubject('GTA 6 Trailer 3', ['Grand Theft Auto VI']));
+  assert.ok(matchesSubject('COD Black Ops 7 Reveal Trailer', ['Call of Duty: Black Ops 7']));
+  assert.ok(!matchesSubject('The Witcher 4 Trailer', ['Grand Theft Auto VI', 'GTA 6 vence Jogo do Ano']));
   assert.ok(!matchesSubject('The Witcher 4 Trailer', ['GTA 6']));
   assert.ok(!matchesSubject('Qualquer Trailer', [null, '']));
 });
