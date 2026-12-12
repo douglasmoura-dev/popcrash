@@ -1,10 +1,14 @@
 // Trailer do YouTube nas matérias de trailer/teaser (games, filmes, séries...).
-// O vídeo vem da própria fonte (RSS ou página da matéria original) e só entra se o título no YouTube
-// confirmar que é trailer/teaser do assunto da matéria (oEmbed, sem chave). Nunca usa id sugerido pela IA.
+// O vídeo vem da própria fonte (RSS ou página da matéria original); se a fonte não tiver, busca no YouTube
+// e aceita só vídeo com "oficial/official" no título. Sempre confere pelo oEmbed (sem chave) que o título é
+// trailer/teaser/prévia do assunto da matéria. Nunca usa id sugerido pela IA.
 import { buildSurface, splitContent, surfaceBlocks, withSurface, youtubeIds } from './a2ui.mjs';
 
 const TRAILER = /\b(trailers?|teasers?)\b/i;
 export const isTrailerNews = (text = '') => TRAILER.test(String(text));
+// No título do vídeo também vale prévia: estúdios chamam o teaser de "Sneak Peek", "First Look" etc.
+const VIDEO_KIND = /\b(trailers?|teasers?|sneak peek|first look|pr[eé]via|primeiro olhar)\b/i;
+const OFFICIAL = /\b(official|oficial)\b/i;
 
 // Normaliza para comparar nomes: sem acento, minúsculo, só letras/números; romanos I-X viram número.
 const ROMAN = { i: '1', ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10' };
@@ -38,20 +42,47 @@ export function matchesSubject(videoTitle, subjects) {
 }
 
 // Primeiro vídeo cujo título no YouTube diz trailer/teaser e traz o assunto. fetchFn injetável para teste.
-export async function pickTrailer(ids, subjects, fetchFn = fetch, max = 8) {
+export async function pickTrailer(ids, subjects, fetchFn = fetch, max = 8, { official = false } = {}) {
   for (const id of (ids || []).slice(0, max)) {
     const url = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`;
     try {
       const res = await fetchFn(url, { signal: AbortSignal.timeout(10_000) });
       if (!res.ok) continue;
       const { title } = await res.json();
-      if (typeof title === 'string' && isTrailerNews(title) && matchesSubject(title, subjects)) return { videoId: id, titulo: title };
+      const ok = typeof title === 'string' && VIDEO_KIND.test(title) && matchesSubject(title, subjects) && (!official || OFFICIAL.test(title));
+      if (ok) return { videoId: id, titulo: title };
       console.log(`  [trailer] recusado ${id}: "${title}"`);
     } catch (e) {
       console.error(`  [trailer] oEmbed ${id}: ${e.message}`);
     }
   }
   return null;
+}
+
+// Busca no YouTube (página de resultados, sem chave) quando a fonte não traz o vídeo. Só vídeo "oficial".
+export async function searchTrailer(subject, fetchFn = fetch) {
+  if (!subject) return null;
+  const url = `https://www.youtube.com/results?hl=pt-BR&gl=BR&search_query=${encodeURIComponent(`${subject} trailer oficial`)}`;
+  try {
+    const res = await fetchFn(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept-Language': 'pt-BR,pt;q=0.9' },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) {
+      console.log(`  [trailer] busca no YouTube HTTP ${res.status}`);
+      return null;
+    }
+    const ids = [...new Set([...(await res.text()).matchAll(/"videoId":"([A-Za-z0-9_-]{11})"/g)].map((m) => m[1]))];
+    return pickTrailer(ids, [subject], fetchFn, 8, { official: true });
+  } catch (e) {
+    console.log(`  [trailer] busca no YouTube falhou: ${e.message}`);
+    return null;
+  }
+}
+
+// Vídeo da fonte primeiro; sem ele, busca no YouTube pelo assunto (subjects[0], nome limpo do tema).
+export async function findTrailer(ids, subjects, fetchFn = fetch) {
+  return (await pickTrailer(ids, subjects, fetchFn)) ?? searchTrailer(subjects?.[0], fetchFn);
 }
 
 // IDs do YouTube na página da matéria original. pageFetch deve conferir host público (SSRF).

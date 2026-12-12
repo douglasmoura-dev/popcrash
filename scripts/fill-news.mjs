@@ -25,7 +25,7 @@ import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
 import { buildSurface, withSurface, surfaceText, youtubeIds } from './a2ui.mjs';
-import { isTrailerNews, pickTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
+import { isTrailerNews, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
 import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -553,7 +553,7 @@ async function trailerFor(item, out) {
   if (!isTrailerNews(`${item.title} ${out?.title || ''}`)) return null;
   // fetchFeed já confere https e IP público a cada salto; a checagem aqui deixa isso explícito.
   const ids = item.videos?.length ? item.videos : isPublicHttps(item.link) ? await pageVideos(item.link, fetchFeed) : [];
-  return pickTrailer(ids, [out?.image_query, item.title.split(/[:|–—]/)[0]]);
+  return findTrailer(ids, [out?.image_query, item.title.split(/[:|–—]/)[0]]);
 }
 
 // Matérias já gravadas cuja notícia é de trailer (título ou linha fina) e ainda não têm o bloco: busca o vídeo
@@ -585,7 +585,7 @@ async function backfillTrailers() {
     const subject = await subjectFor(row.title);
     if (subject) tried.add(row.id);
     const ids = await pageVideos(row.source_url, fetchFeed);
-    const video = await pickTrailer(ids, [subject, row.title.split(/[:|–—]/)[0]]);
+    const video = await findTrailer(ids, [subject, row.title.split(/[:|–—]/)[0]]);
     const content = video && addTrailer(row.content, video);
     if (!content) {
       console.log(`[trailer] sem trailer para "${row.title}" (assunto: ${subject || '?'}, ${ids.length} vídeo(s) na fonte)`);

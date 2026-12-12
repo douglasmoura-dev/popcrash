@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isTrailerNews, pickTrailer, addTrailer, hasTrailer, surfaceWithTrailer, matchesSubject, dropWrongTrailer } from '../../scripts/trailer.mjs';
+import { isTrailerNews, pickTrailer, findTrailer, addTrailer, hasTrailer, surfaceWithTrailer, matchesSubject, dropWrongTrailer } from '../../scripts/trailer.mjs';
 import { buildSurface, splitContent, withSurface } from '../../scripts/a2ui.mjs';
 
 const oembed = (titles: Record<string, string>) => async (url: string) => {
@@ -58,4 +58,19 @@ test('dropWrongTrailer tira trailer de outro assunto e mantém os outros blocos'
   const fixed = dropWrongTrailer(wrong, ['Grand Theft Auto VI'])!;
   assert.deepEqual(splitContent(fixed).blocks.map((b: any) => b.component), ['Destaques']);
   assert.equal(dropWrongTrailer(wrong, ['The Witcher 4']), null);
+});
+
+test('aceita "Sneak Peek" como teaser e busca no YouTube só vídeo oficial', async () => {
+  const titles: Record<string, string> = {
+    qwdMjc7qKwA: 'Fallout Season Three - Sneak Peek | Prime Video',
+    fanfanfanfa: 'Como Treinar o Seu Dragão 2 trailer (fan made)',
+    oficialofic: 'Como Treinar o Seu Dragão 2 | Trailer Oficial Dublado',
+  };
+  const fetchFn = (async (url: string) => {
+    if (url.includes('/results?')) return { ok: true, text: async () => '"videoId":"fanfanfanfa" "videoId":"oficialofic"' };
+    return oembed(titles)(url);
+  }) as any;
+  assert.equal((await findTrailer(['qwdMjc7qKwA'], ['Fallout'], fetchFn))?.videoId, 'qwdMjc7qKwA');
+  assert.equal((await findTrailer([], ['Como Treinar o Seu Dragão 2'], fetchFn))?.videoId, 'oficialofic');
+  assert.equal(await findTrailer([], [null], fetchFn), null);
 });
