@@ -79,8 +79,9 @@ export async function coverMatches(cover, { title, subject, niche, generic = fal
       // Arte de loja/catálogo já casou pelo nome: só confirma que é da mesma franquia (remake, edição ou versão antiga valem).
       // A arte não costuma ter o nome escrito, então o modelo recebe o nome que a loja deu ao produto.
       ? `Notícia: "${strip(title)}". Tema: "${strip(subject, 80)}". A loja oficial diz que esta imagem é a arte de ` +
-        `"${strip(productName(cover), 100)}". Esse produto é o tema da notícia ou da mesma franquia (versão original, remake ` +
-        'ou outra edição valem) e a imagem é uma arte de divulgação legível (não um ícone minúsculo nem o logo da loja)? ' +
+        `"${strip(productName(cover), 100)}". Esse produto é exatamente o jogo, filme ou série da notícia (remake, remaster ou ` +
+        'outra edição do MESMO título valem; outro jogo ou filme da mesma franquia NÃO vale, ex.: GTA V não serve para GTA 6) ' +
+        'e a imagem é uma arte de divulgação legível (não um ícone minúsculo nem o logo da loja)? ' +
         'Termine a resposta com SIM ou NAO.'
       : `Notícia: "${strip(title)}". Tema principal: "${strip(subject, 80)}". ` +
         'Esta imagem mostra claramente esse tema (o próprio jogo, filme, série, produto, empresa ou pessoa, não outro parecido, ' +
