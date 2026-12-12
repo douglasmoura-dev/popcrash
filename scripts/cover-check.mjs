@@ -26,7 +26,10 @@ export async function initVision(ids, fetcher) {
 }
 
 export const visionOn = () => Boolean(model);
-export const resetChecks = () => { checks = 0; };
+// Capas recusadas só por serem pequenas (com o contexto da checagem): a maior pode ser ampliada no último recurso.
+let small = [];
+export const resetChecks = () => { checks = 0; small = []; };
+export const smallCandidates = () => [...small].sort((a, b) => b.width - a.width);
 
 async function inline(url) {
   const res = await safeFetch(url);
@@ -70,10 +73,12 @@ const productName = (cover) => String(cover.cover_credit || '').replace(/\s*\(di
 
 // true = pode usar a capa. Sem modelo de visão, aceita (comportamento antigo).
 // generic = foto genérica da categoria (última opção): só precisa ser neutra e adequada.
-export async function coverMatches(cover, { title, subject, niche, generic = false, official = false }) {
+// upscaled = imagem ampliada por IA: além do tema, não pode ter rosto nem texto em destaque (a ampliação inventa detalhe).
+export async function coverMatches(cover, { title, subject, niche, generic = false, official = false, upscaled = false }) {
   if (!cover?.cover_url) return false;
   // Antes da visão: imagem abaixo da largura mínima sai borrada no site.
-  if (!(await bigEnough(cover.cover_url, safeFetch))) return false;
+  const onSmall = (width) => { if (!generic && !upscaled) small.push({ cover, width, ctx: { title, subject, niche, official } }); };
+  if (!(await bigEnough(cover.cover_url, safeFetch, onSmall))) return false;
   if (!model) return true;
   if (checks >= MAX_CHECKS) return false;
   checks++;
@@ -91,15 +96,18 @@ export async function coverMatches(cover, { title, subject, niche, generic = fal
       : `Notícia: "${strip(title)}". Tema principal: "${strip(subject, 80)}". ` +
         'Esta imagem mostra claramente esse tema (o próprio jogo, filme, série, produto, empresa ou pessoa, não outro parecido, ' +
         'nem um brinquedo, chaveiro, cosplay ou objeto relacionado) e serve como capa da notícia? Termine a resposta com SIM ou NAO.';
+  const asked = upscaled
+    ? question.replace(/Termine a resposta com SIM ou NAO\.$/, 'Além disso, a imagem NÃO pode ter rosto de pessoa nem texto em destaque. Termine a resposta com SIM ou NAO.')
+    : question;
   try {
     let ok;
     try {
-      ok = await ask(cover.cover_url, question);
+      ok = await ask(cover.cover_url, asked);
     } catch (e) {
       // Alguns modelos hospedados só aceitam a imagem embutida (base64).
       const data = await inline(cover.cover_url);
       if (!data) throw e;
-      ok = await ask(data, question);
+      ok = await ask(data, asked);
     }
     console.log(`  capa ${ok ? 'aprovada' : 'recusada'} pela visão: ${cover.cover_url}`);
     return ok;

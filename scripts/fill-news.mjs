@@ -18,7 +18,9 @@ import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX, uploadPubli
 import { composeDual, dualCredit } from './dual-cover.mjs';
 import { isPublicHttps, assertPublicHost } from './safe-url.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
-import { initVision, coverMatches, resetChecks } from './cover-check.mjs';
+import { initVision, coverMatches, resetChecks, smallCandidates } from './cover-check.mjs';
+import { upscale, upscaleOn } from './upscale.mjs';
+import { createHash } from 'node:crypto';
 import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
@@ -305,7 +307,27 @@ async function findCover(query, niche, title = query, generic = true) {
   const used = new Set((await db.unsafe(
     "select cover_url from posts where created_at > now() - interval '30 days' and coalesce(cover_url, '') <> ''",
   )).map((r) => r.cover_url));
-  return freeStock(query, niche, accept, used);
+  return (await freeStock(query, niche, accept, used)) || upscaledCover();
+}
+
+// Último recurso: nenhuma fonte tinha imagem grande. Amplia a maior das pequenas com Real-ESRGAN, sobe no R2
+// e confere de novo (tamanho + visão, sem rosto nem texto em destaque).
+async function upscaledCover() {
+  if (!fallbackLive() || !(await upscaleOn())) return null;
+  for (const { cover, width, ctx } of smallCandidates().slice(0, 2)) {
+    try {
+      const file = await upscale(cover.cover_url, width, (u) => fetchFeed(u));
+      const key = `ampliadas/${createHash('sha1').update(cover.cover_url).digest('hex').slice(0, 16)}.jpg`;
+      const url = await uploadPublic(key, file);
+      if (!url) return null;
+      const big = { ...cover, cover_url: url };
+      if (await coverMatches(big, { ...ctx, upscaled: true })) {
+        console.log(`[capas] capa ampliada (${width}px -> 1600px): ${cover.cover_url}`);
+        return big;
+      }
+    } catch (e) { console.error(`[capas] ampliação falhou: ${e.message}`); }
+  }
+  return null;
 }
 
 // Matéria sobre duas pessoas ou coisas: uma foto validada de cada, lado a lado. Sem as duas, volta para capa única.

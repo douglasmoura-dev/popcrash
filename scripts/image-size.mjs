@@ -38,11 +38,13 @@ export async function imageSize(url, fetcher = fetch) {
   }
 }
 
-export async function bigEnough(url, fetcher = fetch) {
+// onSmall(width): chamado quando a imagem abriu mas é pequena (candidata a ampliação no último recurso).
+export async function bigEnough(url, fetcher = fetch, onSmall = () => {}) {
   try {
     const { width, height } = await imageSize(url, fetcher);
     if (width >= MIN_COVER_WIDTH) return true;
     console.log(`  capa recusada (pequena, ${width}x${height}, mínimo ${MIN_COVER_WIDTH}px): ${url}`);
+    onSmall(width);
   } catch (e) {
     console.log(`  capa recusada (não abriu: ${e.message}): ${url}`);
   }

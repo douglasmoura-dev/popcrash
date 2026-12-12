@@ -11,7 +11,18 @@ FROM base AS build
 RUN npm run build
 
 # Só o fill-news, sem build do Next (leve para a CPU do VPS). No Coolify: Dockerfile target = worker.
-FROM node:20-alpine AS worker
+# Debian (não alpine): o Real-ESRGAN (ampliação de capa, último recurso) precisa de glibc e Vulkan.
+# Sem placa de vídeo, o Vulkan roda em CPU (lavapipe, do mesa). Se o download falhar, a ampliação só fica desligada.
+FROM node:20-bookworm-slim AS worker
+ARG REALESRGAN_ZIP=https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl unzip libvulkan1 mesa-vulkan-drivers libgomp1 \
+ && (curl -fsSL "$REALESRGAN_ZIP" -o /tmp/r.zip && unzip -q /tmp/r.zip -d /tmp/r \
+     && bin=$(find /tmp/r -name realesrgan-ncnn-vulkan -type f | head -1) \
+     && mkdir -p /opt/realesrgan && cp -r "$(dirname "$bin")"/. /opt/realesrgan/ \
+     && chmod +x /opt/realesrgan/realesrgan-ncnn-vulkan \
+     || echo "Real-ESRGAN indisponível: ampliação de capa desligada") \
+ && rm -rf /tmp/r /tmp/r.zip /var/lib/apt/lists/*
 WORKDIR /app
 COPY package*.json ./
 RUN npm install --omit=dev
