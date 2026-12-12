@@ -79,11 +79,12 @@ function CoverOptionCard({ id, c }: { id: number; c: CoverOption }) {
   );
 }
 
-async function CoverPicker({ id, title, q }: { id: number; title: string; q: string }) {
+async function CoverPicker({ id, title, q, erro }: { id: number; title: string; q: string; erro?: string }) {
   const results = q ? await searchCovers(q) : [];
   return (
     <section className="adm-covers" id="capa">
       <h2>Trocar capa</h2>
+      {erro && <p className="adm-error" role="alert">Não troquei a capa: {erro}</p>}
       <form method="get" action={`/admin/posts/${id}#capa`} className="adm-search">
         <input name="q" defaultValue={q || title} placeholder="Nome do jogo, filme, série…" />
         <button className="adm-btn">Buscar nos bancos de imagem</button>
@@ -111,7 +112,7 @@ async function CoverPicker({ id, title, q }: { id: number; title: string; q: str
   );
 }
 
-export default async function PreviewPage({ params, searchParams }: { params: { id: string }; searchParams: { q?: string } }) {
+export default async function PreviewPage({ params, searchParams }: { params: { id: string }; searchParams: { q?: string; erro?: string } }) {
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const [post] = await db.unsafe('SELECT *, status::text AS status FROM posts WHERE id = $1', [id]);
@@ -125,7 +126,7 @@ export default async function PreviewPage({ params, searchParams }: { params: { 
       </header>
       <StatusBar id={id} post={post} />
       <Preview post={post} />
-      <CoverPicker id={id} title={String(post.title)} q={(searchParams.q ?? '').trim()} />
+      <CoverPicker id={id} title={String(post.title)} q={(searchParams.q ?? '').trim()} erro={searchParams.erro?.slice(0, 200)} />
     </main>
   );
 }

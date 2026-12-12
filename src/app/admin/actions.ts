@@ -145,16 +145,34 @@ async function assertPublicHost(u: URL) {
   if (addrs.length === 0 || addrs.some(isPrivate)) throw new Error('host da capa não permitido');
 }
 
-async function assertImage(u: URL) {
-  await assertPublicHost(u);
-  const init = { redirect: 'manual' as const, cache: 'no-store' as const, signal: AbortSignal.timeout(8000) };
-  let res = await fetch(u, { ...init, method: 'HEAD' }).catch(() => null);
-  if (!res?.ok) res = await fetch(u, { ...init, headers: { Range: 'bytes=0-0' } }).catch(() => null);
-  res?.body?.cancel().catch(() => {});
-  if (!res?.ok) throw new Error('a capa não abriu (link quebrado?)');
+// Segue até 3 redirects na mão, conferindo o host de cada salto (CDNs de imagem costumam redirecionar).
+const UA = 'Mozilla/5.0 (compatible; PopCrashAdmin/1.0; +https://popcrash.com.br)';
+async function probe(u: URL, method: 'HEAD' | 'GET') {
+  const headers: Record<string, string> = { 'user-agent': UA, accept: 'image/*' };
+  if (method === 'GET') headers.range = 'bytes=0-0';
+  let url = u;
+  for (let hop = 0; hop < 4; hop++) {
+    await assertPublicHost(url);
+    const res = await fetch(url, { method, headers, redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(8000) }).catch(() => null);
+    res?.body?.cancel().catch(() => {});
+    const loc = res && res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+    if (!loc) return { res, url };
+    url = parseCoverUrl(new URL(loc, url).toString());
+  }
+  return { res: null, url };
+}
+
+async function assertImage(u: URL): Promise<URL> {
+  let { res, url } = await probe(u, 'HEAD');
+  if (!res?.ok) ({ res, url } = await probe(u, 'GET'));
+  if (!res?.ok) {
+    console.warn(`[admin] capa não abriu: ${u} -> HTTP ${res?.status ?? 'sem resposta'}`);
+    throw new Error(`a capa não abriu (HTTP ${res?.status ?? 'sem resposta'}). Tente outro link.`);
+  }
   if (!(res.headers.get('content-type') ?? '').startsWith('image/')) throw new Error('o link da capa não é uma imagem');
   const size = Number(res.headers.get('content-length') ?? 0);
   if (res.status === 200 && size > MAX_BYTES) throw new Error('imagem grande demais (máx. 15 MB)');
+  return url;
 }
 
 function creditTail(content: string, credit: string, license: string) {
@@ -162,11 +180,8 @@ function creditTail(content: string, credit: string, license: string) {
   return credit ? `${base}<p><em>Imagem: ${esc(credit)}${license ? `, ${esc(license)}` : ''}</em></p>` : base;
 }
 
-export async function setCover(form: FormData) {
-  await requireAdmin();
-  const id = postId(form);
-  const url = parseCoverUrl(field(form, 'cover_url', 2000));
-  await assertImage(url);
+async function saveCover(form: FormData, id: number) {
+  const url = await assertImage(parseCoverUrl(field(form, 'cover_url', 2000)));
   const credit = field(form, 'cover_credit', 300);
   const license = field(form, 'cover_license', 120);
   const source = field(form, 'cover_source_url', 2000);
@@ -186,6 +201,18 @@ export async function setCover(form: FormData) {
     }
   });
   console.info(`[admin] post ${id}: capa trocada para ${url}`);
+}
+
+// Erro de capa volta como aviso na própria página (em produção o Next esconde a mensagem e quebra a tela).
+export async function setCover(form: FormData) {
+  await requireAdmin();
+  const id = postId(form);
+  let erro = '';
+  try {
+    await saveCover(form, id);
+  } catch (e) {
+    erro = e instanceof Error ? e.message : 'não deu para trocar a capa';
+  }
   refresh(id);
-  redirect(`/admin/posts/${id}`);
+  redirect(erro ? `/admin/posts/${id}?erro=${encodeURIComponent(erro.slice(0, 200))}#capa` : `/admin/posts/${id}`);
 }
