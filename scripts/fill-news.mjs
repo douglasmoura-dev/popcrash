@@ -244,7 +244,10 @@ async function findCover(query, niche, title = query) {
   if (commons) return commons;
   const own = pickFallback(niche);
   if (own && await accept(own, true)) return own;
-  return freeStock(query, niche, accept);
+  const used = new Set((await db.unsafe(
+    "select cover_url from posts where created_at > now() - interval '30 days' and coalesce(cover_url, '') <> ''",
+  )).map((r) => r.cover_url));
+  return freeStock(query, niche, accept, used);
 }
 
 // Slug único sem corrida: tenta inserir com o slug; se outro processo já pegou, tenta o próximo sufixo.
