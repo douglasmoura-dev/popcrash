@@ -110,14 +110,14 @@ const sanitize = (html = '') => sanitizeHtml(html, {
 // Texto da fonte vira texto puro: sem < > (não fecha o bloco <noticia>) e com tamanho limitado.
 const noTags = (s = '', max = 6000) => s.replace(/[<>]/g, ' ').slice(0, max);
 
-async function rewrite(item, niche) {
+async function rewriteOnce(item, niche, maxTokens) {
   const res = await fetch(NVIDIA_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: MODEL,
       temperature: 0.5,
-      max_tokens: 4000,
+      max_tokens: maxTokens,
       messages: [
         {
           role: 'system',
@@ -141,7 +141,19 @@ async function rewrite(item, niche) {
   // Modelos com raciocínio podem mandar <think>...</think> antes do JSON.
   const raw = (data.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
   const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
+  if (!json) throw new SyntaxError(`resposta sem JSON (finish_reason ${data.choices?.[0]?.finish_reason})`);
   return validateOutput(JSON.parse(json));
+}
+
+// Modelos com raciocínio às vezes gastam os tokens pensando e devolvem JSON cortado: tenta de novo com mais espaço.
+async function rewrite(item, niche) {
+  try {
+    return await rewriteOnce(item, niche, 4000);
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    console.error(`  JSON inválido (${e.message}), tentando de novo`);
+    return rewriteOnce(item, niche, 12000);
+  }
 }
 
 // A saída do modelo é tratada como não confiável: tipos, tamanhos e caracteres conferidos antes de usar.
