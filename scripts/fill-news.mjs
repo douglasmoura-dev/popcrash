@@ -236,7 +236,8 @@ async function tryCover(fn, query) {
 // title: título da matéria, usado pelo modelo de visão para conferir se a capa corresponde ao assunto.
 async function findCover(query, niche, title = query) {
   resetChecks();
-  const accept = (cover, generic = false) => coverMatches(cover, { title, subject: query || title, niche, generic });
+  const accept = (cover, generic = false, official = false) =>
+    coverMatches(cover, { title, subject: query || title, niche, generic, official });
   const official = query ? await officialArt(query, niche, accept) : null;
   if (official) return official;
   const commons = query ? await tryCover((q) => commonsCover(q, accept), query) : null;
@@ -396,8 +397,9 @@ function titleQueries(title) {
 }
 
 async function coverForTitle(title, niche) {
+  resetChecks();
   for (const q of titleQueries(title)) {
-    const accept = (cover) => coverMatches(cover, { title, subject: q, niche });
+    const accept = (cover, _generic, official = false) => coverMatches(cover, { title, subject: q, niche, official });
     const official = await officialArt(q, niche, accept);
     if (official) return official;
   }

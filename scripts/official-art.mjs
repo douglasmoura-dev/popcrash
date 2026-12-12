@@ -162,7 +162,7 @@ export async function officialArt(query, niche, accept = async () => true) {
   for (const source of SOURCES[niche] || []) {
     try {
       const found = await source(query);
-      if (found && await accept(found)) return found;
+      if (found && await accept(found, false, true)) return found;
     } catch (e) {
       console.error(`capa ${source.name} "${query}": ${e.message}`);
     }
