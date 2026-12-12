@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { db } from '@/lib/db';
 import { safeUrl } from '@/lib/html';
 import { renderContent } from '@/lib/render';
+import { A2uiBlocks, splitContent } from '@/components/A2uiBlocks';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 import { NicheTag, PostCard, toCard } from '@/components/PostCard';
 import { formatDate, isoDate, nicheByKey, nichePath } from '@/components/niches';
@@ -110,6 +111,7 @@ export default async function PostPage({ params }: { params: { slug: string } })
   const related = niche ? await getRelated(niche, post.id) : [];
 
   const coverUrl = safeUrl(post.cover_url);
+  const body = splitContent(post.content);
   const sourceUrl = safeUrl(post.source_url);
   const sourceHost = sourceUrl?.startsWith('http') ? new URL(sourceUrl).hostname.replace(/^www\./, '') : sourceUrl;
 
@@ -133,7 +135,8 @@ export default async function PostPage({ params }: { params: { slug: string } })
 
           {coverUrl && <ArticleCover post={post} url={coverUrl} />}
 
-          <div className="prose">{renderContent(post.content)}</div>
+          <div className="prose">{renderContent(body.html)}</div>
+          <A2uiBlocks blocks={body.blocks} />
 
           {sourceUrl && (
             <p className="source">
