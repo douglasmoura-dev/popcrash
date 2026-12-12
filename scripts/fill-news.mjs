@@ -21,7 +21,7 @@ import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
 import { buildSurface, withSurface, surfaceText, youtubeIds } from './a2ui.mjs';
-import { isTrailerNews, pickTrailer, pageVideos, addTrailer, hasTrailer, surfaceWithTrailer } from './trailer.mjs';
+import { isTrailerNews, pickTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
 import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
 import { lookup } from 'node:dns/promises';
@@ -532,24 +532,39 @@ async function trailerFor(item, out) {
   if (!isTrailerNews(`${item.title} ${out?.title || ''}`)) return null;
   // fetchFeed já confere https e IP público a cada salto; a checagem aqui deixa isso explícito.
   const ids = item.videos?.length ? item.videos : isPublicHttps(item.link) ? await pageVideos(item.link, fetchFeed) : [];
-  return pickTrailer(ids);
+  return pickTrailer(ids, [out?.image_query, item.title.split(/[:|–—]/)[0]]);
 }
 
-// Matérias já gravadas que falam de trailer e ainda não têm o bloco: busca o vídeo na fonte. Até 15 por rodada;
-// as que não acharam vídeo ficam anotadas no container para não buscar de novo a cada rodada.
+// Matérias já gravadas cuja notícia é de trailer (título ou linha fina) e ainda não têm o bloco: busca o vídeo
+// na fonte. Até 15 por rodada; as que não acharam vídeo ficam anotadas no container para não buscar de novo.
+// Também tira trailer gravado que não é do assunto da matéria (ex.: Witcher 4 em matéria de GTA 6).
 const NO_TRAILER_FILE = join(tmpdir(), 'popcrash-sem-trailer.json');
 async function backfillTrailers() {
   const tried = new Set(await readFile(NO_TRAILER_FILE, 'utf8').then(JSON.parse).catch(() => []));
   const rows = await db.unsafe(
-    "select id, title, content, source_url from posts where (title ~* '\\m(trailers?|teasers?)\\M' or content ~* '\\m(trailers?|teasers?)\\M') order by created_at desc limit 200",
+    "select id, title, excerpt, content, source_url from posts where content like '<!--a2ui:%' or title ~* '\\m(trailers?|teasers?)\\M' or excerpt ~* '\\m(trailers?|teasers?)\\M' order by created_at desc limit 300",
   );
   let done = 0;
   for (const row of rows) {
-    if (done >= 15 || tried.has(row.id) || !isPublicHttps(row.source_url || '') || hasTrailer(row.content)) continue;
+    if (done >= 15 || tried.has(row.id)) continue;
+    if (hasTrailer(row.content)) {
+      done++;
+      tried.add(row.id);
+      // Sem o nome do assunto não dá para julgar: mantém o trailer.
+      const subject = await subjectFor(row.title);
+      const fixed = subject && dropWrongTrailer(row.content, [subject, row.title.split(/[:|–—]/)[0]]);
+      if (!fixed) continue;
+      await db.unsafe('update posts set content = $1 where id = $2', [fixed, row.id]);
+      console.log(`[trailer] trailer de outro assunto removido de "${row.title}"`);
+      continue;
+    }
+    if (!isTrailerNews(`${row.title} ${row.excerpt || ''}`) || !isPublicHttps(row.source_url || '')) continue;
     done++;
-    const video = await pickTrailer(await pageVideos(row.source_url, fetchFeed));
+    tried.add(row.id);
+    const subjects = [await subjectFor(row.title), row.title.split(/[:|–—]/)[0]];
+    const video = await pickTrailer(await pageVideos(row.source_url, fetchFeed), subjects);
     const content = video && addTrailer(row.content, video);
-    if (!content) { tried.add(row.id); continue; }
+    if (!content) continue;
     await db.unsafe('update posts set content = $1 where id = $2', [content, row.id]);
     console.log(`[trailer] adicionado em "${row.title}": ${video.titulo}`);
   }
