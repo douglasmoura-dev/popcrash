@@ -18,6 +18,7 @@ import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { initVision, coverMatches, resetChecks } from './cover-check.mjs';
 import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
+import { buildSurface, withSurface, surfaceText, youtubeIds } from './a2ui.mjs';
 import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
 import { lookup } from 'node:dns/promises';
@@ -118,7 +119,7 @@ function parseFeed(xml) {
     const linkAttr = b.match(/<link[^>]*href="([^"]+)"/i);
     const link = tag(b, 'link') || (linkAttr ? linkAttr[1] : '');
     const body = tag(b, 'content:encoded') || tag(b, 'description') || tag(b, 'summary') || tag(b, 'content');
-    return { title: tag(b, 'title'), link: link.trim(), text: stripHtml(body).slice(0, 6000) };
+    return { title: tag(b, 'title'), link: link.trim(), text: stripHtml(body).slice(0, 6000), videos: youtubeIds(body) };
   }).filter((i) => i.title && i.link);
 }
 
@@ -154,11 +155,17 @@ async function rewriteOnce(item, niche, maxTokens, strict = false) {
             'Use categoria "descartar" quando não for notícia para o PopCrash: loteria, oferta ou preço, guia de compra ou lista de produtos recomendados, tutorial ("como fazer"), resumo de programa ou vídeo, assunto fora dessas categorias, ou quando o texto da fonte não tiver informação suficiente para escrever a notícia (nunca escreva sobre a falta de texto). ' +
             'Marque "brasil": true só quando a notícia tem ligação direta com o Brasil: acontece no Brasil, envolve pessoa, empresa, estúdio, evento ou produção brasileira, ou traz lançamento, preço, estreia, serviço ou mudança que vale no Brasil; notícia só de fora é false. ' +
             'meta_description entre 120 e 155 caracteres, com o nome principal e o fato novo; primeiro parágrafo do content responde o quê, quem e quando; use <h2> com subtítulos descritivos quando o texto tiver mais de 3 parágrafos; tags são os termos que as pessoas buscam (nomes próprios primeiro). ' +
-            'Responda só com JSON válido: {"categoria":"games|filmes|cultura_pop|tech_ai|descartar","brasil":true,"title":"até 65 caracteres","excerpt":"até 200 caracteres","content":"HTML usando apenas <p>, <h2>, <ul>, <li>, <strong>, <em>","tags":["até 5"],"meta_description":"120 a 155 caracteres","image_query":"nome exato do tema principal como aparece em lojas e catálogos (ex.: nome oficial do jogo, filme ou produto), sem palavras extras","image_prompt":"descrição em inglês de uma ilustração editorial sobre o tema, sem texto, sem logotipos e sem rosto de pessoas reais"}',
+            'Responda só com JSON válido: {"categoria":"games|filmes|cultura_pop|tech_ai|descartar","brasil":true,"title":"até 65 caracteres","excerpt":"até 200 caracteres","content":"HTML usando apenas <p>, <h2>, <ul>, <li>, <strong>, <em>","tags":["até 5"],"meta_description":"120 a 155 caracteres","image_query":"nome exato do tema principal como aparece em lojas e catálogos (ex.: nome oficial do jogo, filme ou produto), sem palavras extras","image_prompt":"descrição em inglês de uma ilustração editorial sobre o tema, sem texto, sem logotipos e sem rosto de pessoas reais","blocos":[]} ' +
+            'Em "blocos" (opcional, lista vazia quando a notícia não pede) você pode pôr até 3 blocos visuais, só com fatos que estão na notícia: ' +
+            '{"component":"FichaJogo","nome":"nome do jogo","plataformas":["..."],"lancamento":"data","desenvolvedora":"...","publicadora":"...","genero":"..."} (só campos citados na notícia; omita o resto); ' +
+            '{"component":"Destaques","titulo":"Em resumo","itens":["2 a 5 frases curtas com os pontos principais, com suas palavras"]}; ' +
+            '{"component":"Comparacao","titulo":"...","esquerda":{"rotulo":"...","itens":["..."]},"direita":{"rotulo":"...","itens":["..."]}} (só quando a notícia compara duas coisas, como versões, edições ou consoles); ' +
+            '{"component":"Numeros","itens":[{"valor":"número como está na notícia","rotulo":"o que ele mede"}]} (2 a 4 números da notícia); ' +
+            '{"component":"Trailer","videoId":"id do vídeo do YouTube","titulo":"..."} (só se a mensagem trouxer "Vídeos:" com o id).',
         },
         {
           role: 'user',
-          content: `Nicho: ${niche}\n<noticia>\nTítulo: ${noTags(item.title, 300)}\n\n${noTags(item.text)}\n</noticia>`,
+          content: `Nicho: ${niche}\n${item.videos?.length ? `Vídeos: ${item.videos.slice(0, 3).join(', ')}\n` : ''}<noticia>\nTítulo: ${noTags(item.title, 300)}\n\n${noTags(item.text)}\n</noticia>`,
         },
       ],
     }),
@@ -169,7 +176,7 @@ async function rewriteOnce(item, niche, maxTokens, strict = false) {
   const raw = (data.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
   const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
   if (!json) throw new SyntaxError(`resposta sem JSON (finish_reason ${data.choices?.[0]?.finish_reason})`);
-  return validateOutput(JSON.parse(json));
+  return validateOutput(JSON.parse(json), item);
 }
 
 // Modelos com raciocínio às vezes gastam os tokens pensando e devolvem JSON cortado: tenta de novo com mais espaço.
@@ -186,11 +193,12 @@ async function rewriteJson(item, niche, strict) {
 // Nunca publica texto copiado da fonte: se a reescrita repetir trechos, tenta de novo mais livre; se ainda copiar, descarta.
 async function rewrite(item, niche) {
   const source = `${item.title} ${item.text}`;
+  const written = (o) => `${o.title} ${o.content} ${surfaceText(o.surface)}`;
   const out = await rewriteJson(item, niche, false);
-  if (out.categoria === 'descartar' || !isCopy(`${out.title} ${out.content}`, source)) return out;
+  if (out.categoria === 'descartar' || !isCopy(written(out), source)) return out;
   console.error(`  reescrita copiou ${Math.round(copiedShare(out.content, source) * 100)}% da fonte, refazendo`);
   const again = await rewriteJson(item, niche, true);
-  if (again.categoria === 'descartar' || !isCopy(`${again.title} ${again.content}`, source)) return again;
+  if (again.categoria === 'descartar' || !isCopy(written(again), source)) return again;
   console.error('  reescrita ainda copia a fonte: descartada');
   return { ...again, categoria: 'descartar' };
 }
@@ -201,7 +209,16 @@ const fixCase = (t) => (t && t === t.toLowerCase() ? t.charAt(0).toUpperCase() +
 
 // A saída do modelo é tratada como não confiável: tipos, tamanhos e caracteres conferidos antes de usar.
 const plain = (v, max) => (typeof v === 'string' ? stripHtml(v).slice(0, max) : '');
-function validateOutput(o) {
+// Blocos A2UI só nos nichos de A2UI_NICHES (padrão: games), validados contra o catálogo e a fonte.
+const A2UI_NICHES = (process.env.A2UI_NICHES ?? 'games').split(',').map((s) => s.trim()).filter(Boolean);
+function surfaceFor(o, item) {
+  if (!item || !A2UI_NICHES.includes(o?.categoria) || !Array.isArray(o?.blocos)) return null;
+  // Trailer só com vídeo que a própria fonte cita: id inventado não entra.
+  const blocks = o.blocos.filter((b) => b?.component !== 'Trailer' || item.videos?.includes(b.videoId));
+  return buildSurface(blocks, `${item.title} ${item.text}`);
+}
+
+function validateOutput(o, item) {
   const out = {
     categoria: NICHE_KEYS.includes(o?.categoria) || o?.categoria === 'descartar' ? o.categoria : null,
     title: fixCase(plain(o?.title, 200)),
@@ -212,6 +229,7 @@ function validateOutput(o) {
     image_query: plain(o?.image_query, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
     image_prompt: plain(o?.image_prompt, 500),
     brasil: o?.brasil === true,
+    surface: surfaceFor(o, item),
   };
   if (!out.title || !out.content) throw new Error('resposta sem title/content válidos');
   return out;
@@ -539,7 +557,7 @@ for (const feed of FEEDS) {
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');
         await insertPost({
-          title: out.title, content: withCredit(out.content, cover), excerpt: out.excerpt,
+          title: out.title, content: withSurface(withCredit(out.content, cover), out.surface), excerpt: out.excerpt,
           cover_url: cover.cover_url ?? null, cover_credit: cover.cover_credit ?? null,
           cover_license: cover.cover_license ?? null, cover_source_url: cover.cover_source_url ?? null,
           niche: dbNiche(niche), tags: out.tags, meta_description: out.meta_description,
