@@ -1,0 +1,118 @@
+// Banco de artes de reserva por categoria, guardado no bucket R2 do PopCrash.
+// Quando o Commons não acha foto, a matéria usa uma dessas artes. O próprio serviço gera as que faltam
+// (uma vez, com FLUX na NVIDIA) e sobe no R2; depois só reaproveita.
+//
+// Variáveis: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (sem elas, não há reserva),
+// R2_BUCKET (padrão popcrash), IMG_PUBLIC_URL (padrão https://img.popcrash.com.br),
+// FALLBACK_PER_NICHE (padrão 6), NVIDIA_API_KEY, NVIDIA_IMAGE_MODEL.
+import { AwsClient } from 'aws4fetch';
+
+const BUCKET = process.env.R2_BUCKET || 'popcrash';
+const PUBLIC_URL = (process.env.IMG_PUBLIC_URL || 'https://img.popcrash.com.br').replace(/\/$/, '');
+const PER_NICHE = Math.min(20, Math.max(1, Number(process.env.FALLBACK_PER_NICHE || 6)));
+const IMAGE_MODEL = process.env.NVIDIA_IMAGE_MODEL || 'black-forest-labs/flux.1-schnell';
+
+const STYLE =
+  'flat editorial illustration, bold shapes, orange (#FF6A00) and amber (#FFB000) accents on a near-black background, ' +
+  'dynamic composition, no text, no letters, no logos, no brand marks, no real people, no faces';
+// Um tema por arte, para o lote não sair repetido.
+const THEMES = {
+  games: ['game controller', 'arcade cabinet', 'handheld console', 'pixel art adventure scene', 'esports arena lights',
+    'fantasy sword and shield', 'retro cartridge', 'racing game cockpit', 'virtual reality headset', 'boss battle silhouette'],
+  cultura_pop: ['movie clapperboard and film reel', 'cinema seats and popcorn', 'comic book panels explosion',
+    'streaming screen with play button', 'concert stage lights', 'superhero cape silhouette', 'anime style cityscape',
+    'vinyl record and headphones', 'red carpet and spotlights', 'TV series binge on a couch'],
+  tech_ai: ['abstract neural network', 'microchip circuit board', 'smartphone with glowing interface', 'robot hand',
+    'data center servers', 'satellite orbiting earth', 'laptop with code windows', 'smart home devices',
+    'futuristic city with drones', 'cloud computing network'],
+};
+
+const enabled = () =>
+  Boolean(process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY);
+
+let client;
+const r2 = () =>
+  (client ??= new AwsClient({
+    accessKeyId: process.env.R2_ACCESS_KEY_ID,
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+    service: 's3',
+    region: 'auto',
+  }));
+const objectUrl = (key) => `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${BUCKET}/${key}`;
+const keyFor = (niche, n) => `fallback/${niche}-${n}`;
+
+async function exists(key) {
+  const res = await r2().fetch(objectUrl(key), { method: 'HEAD' });
+  if (res.status === 404) return false;
+  if (!res.ok) throw new Error(`R2 HEAD ${res.status}`);
+  return true;
+}
+
+async function generate(prompt) {
+  const res = await fetch(`https://ai.api.nvidia.com/v1/genai/${IMAGE_MODEL}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ prompt, width: 1344, height: 768, steps: 4, seed: 0 }),
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!res.ok) throw new Error(`NVIDIA imagem ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const b64 = (await res.json()).artifacts?.[0]?.base64;
+  if (!b64) throw new Error('NVIDIA imagem sem conteúdo');
+  return {
+    body: Buffer.from(b64, 'base64'),
+    type: b64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg',
+  };
+}
+
+async function upload(key, { body, type }) {
+  const res = await r2().fetch(objectUrl(key), {
+    method: 'PUT',
+    body,
+    headers: { 'Content-Type': type },
+  });
+  if (!res.ok) throw new Error(`R2 PUT ${res.status}: ${(await res.text()).slice(0, 200)}`);
+}
+
+// Artes disponíveis por categoria, preenchida por ensureLibrary().
+const available = new Map();
+
+// Garante o lote de cada categoria no R2: confere o que já existe e gera só o que falta.
+export async function ensureLibrary() {
+  if (!enabled()) {
+    console.log('[capas] R2 não configurado: sem artes de reserva');
+    return;
+  }
+  for (const [niche, themes] of Object.entries(THEMES)) {
+    const keys = [];
+    for (let n = 1; n <= PER_NICHE; n++) {
+      const key = keyFor(niche, n);
+      try {
+        if (!(await exists(key))) {
+          await upload(key, await generate(`${themes[(n - 1) % themes.length]}, ${STYLE}`));
+          console.log(`[capas] gerada ${key}`);
+        }
+        keys.push(key);
+      } catch (e) {
+        console.error(`[capas] ${key}: ${e.message}`);
+      }
+    }
+    available.set(niche, keys);
+  }
+}
+
+// Arte de reserva para a categoria (sorteada), ou null se não houver.
+export function pickFallback(niche) {
+  const keys = available.get(niche) || [];
+  if (!keys.length) return null;
+  const key = keys[Math.floor(Math.random() * keys.length)];
+  return {
+    cover_url: `${PUBLIC_URL}/${key}`,
+    cover_credit: 'Ilustração PopCrash (gerada por IA)',
+    cover_license: null,
+    cover_source_url: null,
+  };
+}
