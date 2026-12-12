@@ -24,7 +24,21 @@ async function takeChallenge(kind: 'chal-auth' | 'chal-reg') {
   return challenge;
 }
 
-export async function authOptions() {
+// Em produção o Next esconde a mensagem de erro lançado em server action; por isso as chamadas do cliente
+// recebem o erro como valor ({ error }) em vez de exceção.
+type Result<T> = { ok: T; error?: undefined } | { ok?: undefined; error: string };
+async function asResult<T>(fn: () => Promise<T>): Promise<Result<T>> {
+  try {
+    return { ok: await fn() };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Falhou.' };
+  }
+}
+
+export const authOptions = async () => asResult(authOptionsRaw);
+export const regOptions = async () => asResult(regOptionsRaw);
+
+async function authOptionsRaw() {
   await requirePre();
   const keys = storedPasskeys();
   if (!keys.length) throw new Error('nenhuma passkey cadastrada');
@@ -37,6 +51,11 @@ export async function authOptions() {
 }
 
 export async function authVerify(response: AuthenticationResponseJSON): Promise<string | null> {
+  const r = await asResult(authVerifyRaw.bind(null, response));
+  return r.error ?? r.ok;
+}
+
+async function authVerifyRaw(response: AuthenticationResponseJSON): Promise<string | null> {
   await requirePre();
   const expectedChallenge = await takeChallenge('chal-auth');
   const credential = storedPasskeys().find((k) => k.id === response.id);
@@ -53,7 +72,7 @@ export async function authVerify(response: AuthenticationResponseJSON): Promise<
   return null;
 }
 
-export async function regOptions() {
+async function regOptionsRaw() {
   await requirePre();
   if (!registrationOpen()) throw new Error('cadastro de passkey fechado');
   const options = await generateRegistrationOptions({
@@ -68,6 +87,11 @@ export async function regOptions() {
 // Devolve o valor para colar em ADMIN_PASSKEYS na Vercel. Nada é gravado aqui: só quem tem acesso
 // à Vercel consegue ativar a passkey, então quem souber só a senha não consegue cadastrar a própria.
 export async function regVerify(response: RegistrationResponseJSON): Promise<{ error?: string; env?: string }> {
+  const r = await asResult(regVerifyRaw.bind(null, response));
+  return r.error ? { error: r.error } : r.ok!;
+}
+
+async function regVerifyRaw(response: RegistrationResponseJSON): Promise<{ error?: string; env?: string }> {
   await requirePre();
   if (!registrationOpen()) return { error: 'Cadastro de passkey fechado.' };
   const expectedChallenge = await takeChallenge('chal-reg');

@@ -11,8 +11,9 @@ export function PasskeyLogin() {
     setBusy(true);
     setError(null);
     try {
-      const optionsJSON = await authOptions();
-      const err = await authVerify(await startAuthentication({ optionsJSON }));
+      const opts = await authOptions();
+      if (opts.error) return setError(opts.error);
+      const err = await authVerify(await startAuthentication({ optionsJSON: opts.ok! }));
       if (err) setError(err);
       else window.location.href = '/admin';
     } catch (e) {
@@ -37,8 +38,9 @@ export function PasskeyRegister() {
     setBusy(true);
     setError(null);
     try {
-      const optionsJSON = await regOptions();
-      const res = await regVerify(await startRegistration({ optionsJSON }));
+      const opts = await regOptions();
+      if (opts.error) return setError(opts.error);
+      const res = await regVerify(await startRegistration({ optionsJSON: opts.ok! }));
       if (res.error) setError(res.error);
       else setEnv(res.env ?? null);
     } catch (e) {
