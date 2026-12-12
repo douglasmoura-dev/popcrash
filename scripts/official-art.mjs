@@ -1,7 +1,7 @@
 // Arte oficial de divulgação (capas de loja e catálogos públicos), sempre com crédito.
 // Fontes sem chave: Steam, Xbox/Microsoft Store, Nintendo (eShop Europa), PlayStation Store (jogos); AniList (anime/mangá).
 // A PS Store não tem API pública: a busca lê os dados da própria página e, se o formato mudar, simplesmente não acha nada.
-// Fonte com token: TMDB_READ_TOKEN (filmes e séries, token v4 no header). Sem ele, a fonte falha com aviso no log.
+// TMDB (filmes e séries): TMDB_READ_TOKEN no header ou, sem ele, TMDB_API_KEY. Sem nenhum, a fonte falha com aviso no log.
 const TIMEOUT = 15000;
 
 // Algarismos romanos viram números e siglas comuns viram o nome ("GTA VI" = "Grand Theft Auto 6").
@@ -78,10 +78,15 @@ async function steam(query) {
 
 // Filmes e séries juntos (search/multi).
 async function tmdb(query) {
+  // Token v4 no header; sem ele, chave v3 na query (o TMDB só aceita assim). A URL não vai para log.
+  const params = new URLSearchParams({ query, language: 'pt-BR', include_adult: 'false' });
   const token = process.env.TMDB_READ_TOKEN;
-  if (!token) throw new Error('TMDB_READ_TOKEN não configurado');
-  const data = await getJson(`https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(query)}&language=pt-BR&include_adult=false`,
-    { headers: { Authorization: `Bearer ${token}` } });
+  const init = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+  if (!token) {
+    if (!process.env.TMDB_API_KEY) throw new Error('TMDB_READ_TOKEN/TMDB_API_KEY não configurado');
+    params.set('api_key', process.env.TMDB_API_KEY);
+  }
+  const data = await getJson(`https://api.themoviedb.org/3/search/multi?${params}`, init);
   const m = (data.results || []).find((r) => (r.backdrop_path || r.poster_path)
     && ['movie', 'tv'].includes(r.media_type)
     && [r.title, r.name, r.original_title, r.original_name].some((t) => t && sameTitle(query, t)));

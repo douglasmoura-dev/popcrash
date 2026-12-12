@@ -118,15 +118,22 @@ async function playstation(q: string) {
   return out;
 }
 
-// TMDB: filmes e séries juntos (search/multi). Token v4 no header (nada de chave na URL).
-function tmdbAuth(): RequestInit {
+// TMDB: filmes e séries juntos (search/multi). Prefere o token v4 no header; sem ele usa a chave v3
+// (TMDB_API_KEY), que o TMDB só aceita na query (autorizado pelo Douglas). A URL nunca vai para log nem erro:
+// getJson só reporta host + status.
+function tmdbUrl(q: string): { url: string; init: RequestInit } {
+  const params = new URLSearchParams({ query: q, language: 'pt-BR', include_adult: 'false' });
   const token = process.env.TMDB_READ_TOKEN;
-  if (!token) throw new Error('TMDB_READ_TOKEN não configurado na Vercel');
-  return { headers: { Authorization: `Bearer ${token}` } };
+  if (token) return { url: `https://api.themoviedb.org/3/search/multi?${params}`, init: { headers: { Authorization: `Bearer ${token}` } } };
+  const key = process.env.TMDB_API_KEY;
+  if (!key) throw new Error('TMDB_READ_TOKEN/TMDB_API_KEY não configurado');
+  params.set('api_key', key);
+  return { url: `https://api.themoviedb.org/3/search/multi?${params}`, init: {} };
 }
 
 async function tmdb(q: string) {
-  const data = await getJson(`https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(q)}&language=pt-BR&include_adult=false`, tmdbAuth());
+  const { url, init } = tmdbUrl(q);
+  const data = await getJson(url, init);
   return list(data, 'results')
     .filter((r) => (str(r, 'backdrop_path') || str(r, 'poster_path')) && ['movie', 'tv'].includes(str(r, 'media_type')))
     .slice(0, 6)
@@ -137,6 +144,39 @@ async function tmdb(q: string) {
         str(m, 'title') || str(m, 'name'), 'TMDB', `https://www.themoviedb.org/${str(m, 'media_type')}/${num(m, 'id')}`);
       return { ...opt, label: `${opt.label} (${kind})` };
     });
+}
+
+// Bancos de fotos com chave no header (sem chave na URL). Crédito do fotógrafo.
+async function pexels(q: string): Promise<CoverOption[]> {
+  const key = process.env.PEXELS_API_KEY;
+  if (!key) throw new Error('PEXELS_API_KEY não configurado');
+  const data = await getJson(`https://api.pexels.com/v1/search?${new URLSearchParams({ query: q, orientation: 'landscape', per_page: '8' })}`,
+    { headers: { Authorization: key } });
+  return list(data, 'photos')
+    .filter((p) => isHttps(str(obj(p, 'src'), 'large2x')))
+    .map((p) => ({
+      cover_url: str(obj(p, 'src'), 'large2x'),
+      cover_credit: `${str(p, 'photographer') || 'autor desconhecido'} / Pexels`,
+      cover_license: 'licença Pexels',
+      cover_source_url: str(p, 'url') || null,
+      label: str(p, 'alt'),
+    }));
+}
+
+async function unsplash(q: string): Promise<CoverOption[]> {
+  const key = process.env.UNSPLASH_ACCESS_KEY;
+  if (!key) throw new Error('UNSPLASH_ACCESS_KEY não configurado');
+  const data = await getJson(`https://api.unsplash.com/search/photos?${new URLSearchParams({ query: q, orientation: 'landscape', per_page: '8' })}`,
+    { headers: { Authorization: `Client-ID ${key}`, 'Accept-Version': 'v1' } });
+  return list(data, 'results')
+    .filter((p) => isHttps(str(obj(p, 'urls'), 'regular')))
+    .map((p) => ({
+      cover_url: str(obj(p, 'urls'), 'regular'),
+      cover_credit: `${str(obj(p, 'user'), 'name') || 'autor desconhecido'} / Unsplash`,
+      cover_license: 'licença Unsplash',
+      cover_source_url: str(obj(p, 'links'), 'html') || null,
+      label: str(p, 'alt_description'),
+    }));
 }
 
 const ANILIST_QUERY = 'query($s:String){Page(perPage:6){media(search:$s){title{romaji english} bannerImage coverImage{extraLarge} siteUrl}}}';
@@ -203,7 +243,7 @@ async function openverse(q: string) {
 
 const SOURCES: [string, (q: string) => Promise<CoverOption[]>][] = [
   ['Steam', steam], ['Xbox', xbox], ['Nintendo', nintendo], ['PlayStation', playstation],
-  ['TMDB (filmes e séries)', tmdb], ['AniList', anilist], ['Wikimedia Commons', commons], ['Openverse', openverse],
+  ['TMDB (filmes e séries)', tmdb], ['AniList', anilist], ['Wikimedia Commons', commons], ['Openverse', openverse], ['Pexels', pexels], ['Unsplash', unsplash],
 ];
 
 export async function searchCovers(query: string): Promise<SourceResult[]> {
