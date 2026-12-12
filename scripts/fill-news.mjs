@@ -397,8 +397,9 @@ function titleQueries(title) {
 }
 
 async function coverForTitle(title, niche) {
+  resetChecks();
   for (const q of titleQueries(title)) {
-    const accept = (cover, generic = false, official = false) => coverMatches(cover, { title, subject: q, niche, official });
+    const accept = (cover, _generic, official = false) => coverMatches(cover, { title, subject: q, niche, official });
     const official = await officialArt(q, niche, accept);
     if (official) return official;
   }
