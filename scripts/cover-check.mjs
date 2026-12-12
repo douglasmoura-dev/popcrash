@@ -52,7 +52,13 @@ async function ask(imageUrl, question) {
   });
   if (!res.ok) throw new Error(`visão ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const text = ((await res.json()).choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
-  return /\bSIM\b/i.test(text) && !/\bN[ÃA]O\b/i.test(text);
+  return verdict(text);
+}
+
+// O modelo às vezes explica antes de responder ("não é um ícone... SIM"): vale a última palavra SIM/NAO do texto.
+export function verdict(text) {
+  const words = String(text).match(/\b(SIM|N[ÃA]O)\b/gi) || [];
+  return /^sim$/i.test(words.at(-1) || '');
 }
 
 const strip = (s = '', max = 200) => String(s).replace(/[\r\n<>"]/g, ' ').slice(0, max);
@@ -67,17 +73,17 @@ export async function coverMatches(cover, { title, subject, niche, generic = fal
   checks++;
   const question = generic
     ? `Esta imagem vai ser capa genérica de uma notícia da categoria "${strip(niche, 30)}" de um site de games, filmes e tecnologia. ` +
-      'Ela é uma foto neutra e adequada ao tema da categoria, sem pessoas em destaque, sem política e sem texto? Responda só SIM ou NAO.'
+      'Ela é uma foto neutra e adequada ao tema da categoria, sem pessoas em destaque, sem política e sem texto? Termine a resposta com SIM ou NAO.'
     : official
       // Arte de loja/catálogo já casou pelo nome: só confirma que é da mesma franquia (remake, edição ou versão antiga valem).
       // A arte não costuma ter o nome escrito, então o modelo recebe o nome que a loja deu ao produto.
       ? `Notícia: "${strip(title)}". Tema: "${strip(subject, 80)}". A loja oficial diz que esta imagem é a arte de ` +
         `"${strip(productName(cover), 100)}". Esse produto é o tema da notícia ou da mesma franquia (versão original, remake ` +
         'ou outra edição valem) e a imagem é uma arte de divulgação legível (não um ícone minúsculo nem o logo da loja)? ' +
-        'Responda só SIM ou NAO.'
+        'Termine a resposta com SIM ou NAO.'
       : `Notícia: "${strip(title)}". Tema principal: "${strip(subject, 80)}". ` +
         'Esta imagem mostra claramente esse tema (o próprio jogo, filme, série, produto, empresa ou pessoa, não outro parecido, ' +
-        'nem um brinquedo, chaveiro, cosplay ou objeto relacionado) e serve como capa da notícia? Responda só SIM ou NAO.';
+        'nem um brinquedo, chaveiro, cosplay ou objeto relacionado) e serve como capa da notícia? Termine a resposta com SIM ou NAO.';
   try {
     let ok;
     try {
