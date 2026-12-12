@@ -118,19 +118,38 @@ async function playstation(q: string) {
   return out;
 }
 
-async function tmdb(q: string) {
+// TMDB: filmes e séries juntos (search/multi). Aceita o token v4 (TMDB_READ_TOKEN) ou a chave v3 (TMDB_API_KEY).
+function tmdbAuth(): { qs: string; init: RequestInit } {
   const token = process.env.TMDB_READ_TOKEN;
-  if (!token) return [];
-  const data = await getJson(`https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(q)}&language=pt-BR`,
-    { headers: { Authorization: `Bearer ${token}` } });
+  if (token) return { qs: '', init: { headers: { Authorization: `Bearer ${token}` } } };
+  const key = process.env.TMDB_API_KEY;
+  if (key) return { qs: `&api_key=${encodeURIComponent(key)}`, init: {} };
+  throw new Error('TMDB_READ_TOKEN não configurado na Vercel');
+}
+
+async function tmdb(q: string) {
+  const { qs, init } = tmdbAuth();
+  const data = await getJson(`https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(q)}&language=pt-BR&include_adult=false${qs}`, init);
   return list(data, 'results')
     .filter((r) => (str(r, 'backdrop_path') || str(r, 'poster_path')) && ['movie', 'tv'].includes(str(r, 'media_type')))
     .slice(0, 6)
     .map((m) => {
       const backdrop = str(m, 'backdrop_path');
-      return promo(`https://image.tmdb.org/t/p/${backdrop ? 'w1280' : 'w780'}${backdrop || str(m, 'poster_path')}`,
+      const kind = str(m, 'media_type') === 'tv' ? 'série' : 'filme';
+      const opt = promo(`https://image.tmdb.org/t/p/${backdrop ? 'w1280' : 'w780'}${backdrop || str(m, 'poster_path')}`,
         str(m, 'title') || str(m, 'name'), 'TMDB', `https://www.themoviedb.org/${str(m, 'media_type')}/${num(m, 'id')}`);
+      return { ...opt, label: `${opt.label} (${kind})` };
     });
+}
+
+// RAWG: catálogo amplo de jogos (todas as plataformas). Só com RAWG_API_KEY.
+async function rawg(q: string) {
+  const key = process.env.RAWG_API_KEY;
+  if (!key) throw new Error('RAWG_API_KEY não configurado na Vercel');
+  const data = await getJson(`https://api.rawg.io/api/games?search=${encodeURIComponent(q)}&page_size=6&key=${encodeURIComponent(key)}`);
+  return list(data, 'results')
+    .filter((g) => isHttps(str(g, 'background_image')))
+    .map((g) => promo(str(g, 'background_image'), str(g, 'name'), 'RAWG', `https://rawg.io/games/${encodeURIComponent(str(g, 'slug'))}`));
 }
 
 const ANILIST_QUERY = 'query($s:String){Page(perPage:6){media(search:$s){title{romaji english} bannerImage coverImage{extraLarge} siteUrl}}}';
@@ -197,7 +216,7 @@ async function openverse(q: string) {
 
 const SOURCES: [string, (q: string) => Promise<CoverOption[]>][] = [
   ['Steam', steam], ['Xbox', xbox], ['Nintendo', nintendo], ['PlayStation', playstation],
-  ['TMDB', tmdb], ['AniList', anilist], ['Wikimedia Commons', commons], ['Openverse', openverse],
+  ['TMDB (filmes e séries)', tmdb], ['RAWG (jogos)', rawg], ['AniList', anilist], ['Wikimedia Commons', commons], ['Openverse', openverse],
 ];
 
 export async function searchCovers(query: string): Promise<SourceResult[]> {
