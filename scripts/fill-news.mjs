@@ -7,6 +7,7 @@
 //   NVIDIA_MODEL     (opcional) preferido; se não estiver disponível, escolhe outro
 //   FEEDS            (opcional) JSON: [{"niche":"games","url":"https://..."}]
 //   MAX_PER_FEED     (opcional) padrão 3 notícias novas por feed a cada execução
+//   AUTO_PUBLISH     (opcional) 1 = publica direto, sem passar pela aprovação do /admin
 //   R2_* / IMG_PUBLIC_URL (opcionais) artes de reserva por categoria no R2, ver scripts/fallback-covers.mjs
 //
 // Capas: primeiro Wikimedia Commons (só CC0, domínio público, CC BY e CC BY-SA, com crédito),
@@ -277,6 +278,28 @@ if (!DEDUPE_COL) {
   process.exit(1);
 }
 
+// Matéria nova entra como pendente e só vai ao ar quando aprovada no backoffice (/admin).
+// O valor depende do banco: texto livre, CHECK ou enum. Mesma regra de src/lib/post-status.ts (o script
+// roda fora do Next e não importa TS); mudou lá, mude aqui. Se não houver status de rascunho, publica direto como antes.
+async function pendingStatus() {
+  if (!COLUMNS.has('status')) return null;
+  let allowed = null;
+  if (COLUMN_TYPES.get('status') === 'USER-DEFINED') {
+    allowed = (await db`SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+      JOIN information_schema.columns c ON c.udt_name = t.typname
+      WHERE c.table_schema = current_schema() AND c.table_name = 'posts' AND c.column_name = 'status'`).map((r) => r.enumlabel);
+  } else {
+    const defs = await db`SELECT pg_get_constraintdef(c.oid) AS d FROM pg_constraint c
+      JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
+      WHERE t.relname = 'posts' AND n.nspname = current_schema() AND c.contype = 'c'`;
+    const def = defs.map((r) => r.d).find((d) => /\bstatus\b/.test(d));
+    if (def) allowed = [...def.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  }
+  return ['draft', 'pending'].find((v) => !allowed || allowed.includes(v)) ?? null;
+}
+const PENDING = process.env.AUTO_PUBLISH === '1' ? null : await pendingStatus();
+console.log(PENDING ? `Matérias novas entram como "${PENDING}" (aprovar em /admin).` : 'Matérias novas são publicadas direto.');
+
 const esc = (s = '') => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // Sem coluna de crédito no banco, o crédito da foto vai no fim do texto (exigência das licenças CC BY/BY-SA).
@@ -296,6 +319,7 @@ function slugBase(title) {
 
 async function insertPost(fullRow) {
   const row = Object.fromEntries(Object.entries(fullRow).filter(([k]) => COLUMNS.has(k)));
+  if (PENDING) row.status = PENDING;
   const base = slugBase(row.title);
   const [{ count }] = await db.unsafe(
     'SELECT COUNT(*)::int AS count FROM posts WHERE slug = $1 OR slug LIKE $2',
