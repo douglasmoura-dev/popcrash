@@ -4,23 +4,35 @@
 // Fonte com token, ligada só se a variável existir: TMDB_READ_TOKEN (token de leitura v4 do TMDB, vai no header).
 const TIMEOUT = 15000;
 
-const norm = (t = '') => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+// Algarismos romanos viram números e siglas comuns viram o nome ("GTA VI" = "Grand Theft Auto 6").
+const ROMAN = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10', xi: '11', xii: '12' };
+const ALIAS = [[/\bgta\b/g, 'grand theft auto'], [/\bkotor\b/g, 'knights of the old republic'], [/\bcod\b/g, 'call of duty']];
+const norm = (t = '') => ALIAS.reduce((acc, [re, to]) => acc.replace(re, to),
+  t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' '))
+  .split(/\s+/).map((w) => ROMAN[w] || w).filter((w) => w.length > 1 || /\d/.test(w));
 
 // Bate se o nome inteiro está na busca ("Palworld update") ou se 2+ palavras coincidem.
 // Palavras genéricas que a IA põe na busca de imagem e que não fazem parte do título.
 const GENERIC_WORDS = new Set(['anime', 'manga', 'game', 'games', 'jogo', 'update', 'trailer', 'movie', 'film', 'filme',
   'series', 'serie', 'season', 'temporada', 'new', 'release', 'launch', 'gameplay', 'poster', 'cover', 'art', 'official',
-  'ps5', 'ps4', 'xbox', 'switch', 'pc', 'nintendo', 'playstation', 'steam', 'the']);
+  'ps5', 'ps4', 'xbox', 'switch', 'pc', 'nintendo', 'playstation', 'steam', 'the', 'remake', 'remaster', 'dlc',
+  'screenshot', 'screenshots', 'logo', 'photo', 'image']);
 const STOP = new Set(['the', 'of', 'no', 'de', 'do', 'da', 'and', 'e', 'a', 'o', 'to', 'in']);
 export function sameTitle(query, title) {
-  const words = norm(query).filter((w) => !GENERIC_WORDS.has(w));
-  const name = norm(title).filter((w) => !STOP.has(w));
+  const words = norm(query).filter((w) => !GENERIC_WORDS.has(w) && !STOP.has(w));
+  const name = norm(title).filter((w) => !STOP.has(w) && !GENERIC_WORDS.has(w));
   if (words.length === 0 || name.length === 0) return false;
-  const hits = words.filter((w) => name.includes(w)).length;
-  // Nome inteiro presente na busca, ou 2+ palavras em comum cobrindo ao menos metade do nome do produto
-  // (evita "Kinect Adventures" casar com "Horse Club Adventures").
-  return name.every((w) => words.includes(w)) || (hits >= Math.min(2, words.length) && hits * 2 >= name.length);
+  // Nome inteiro do produto presente na busca ("Palworld update" -> "Palworld"), ou a busca inteira dentro
+  // do nome ("Palworld" -> "Palworld Deluxe"). Palavras soltas em comum não bastam: "Star Wars KOTOR" não é "LEGO Star Wars".
+  return name.every((w) => words.includes(w)) || words.every((w) => name.includes(w));
+}
+
+// Para fotos de banco (Commons/Openverse): ao menos metade das palavras da busca no título/descrição da foto.
+export function aboutQuery(query, text) {
+  const words = norm(query).filter((w) => !GENERIC_WORDS.has(w) && !STOP.has(w));
+  const have = new Set(norm(text));
+  const hits = words.filter((w) => have.has(w)).length;
+  return words.length > 0 && hits >= Math.ceil(words.length / 2);
 }
 
 const art = (url, name, source, page) => ({
@@ -145,11 +157,12 @@ async function anilist(query) {
 // Ordem de tentativa por categoria (antes do Wikimedia Commons e da arte própria do R2).
 const SOURCES = { games: [steam, xbox, nintendo, playstation], cultura_pop: [tmdb, anilist], filmes: [tmdb], tech_ai: [] };
 
-export async function officialArt(query, niche) {
+// accept(capa): confere a capa (modelo de visão); se recusar, tenta a próxima fonte.
+export async function officialArt(query, niche, accept = async () => true) {
   for (const source of SOURCES[niche] || []) {
     try {
       const found = await source(query);
-      if (found) return found;
+      if (found && await accept(found)) return found;
     } catch (e) {
       console.error(`capa ${source.name} "${query}": ${e.message}`);
     }
@@ -158,22 +171,34 @@ export async function officialArt(query, niche) {
 }
 
 // Banco de imagens livres (Openverse: fotos com licença CC/domínio público de várias fontes), com crédito do autor.
-const GENERIC = { games: 'video game', cultura_pop: 'cinema', filmes: 'cinema', tech_ai: 'technology' };
-export async function freeStock(query, niche) {
-  for (const q of [query, GENERIC[niche] || 'news'].filter(Boolean)) {
+// Termos concretos: "technology" sozinho trazia foto de político em escritório.
+const GENERIC = { games: 'video game controller', cultura_pop: 'comic books', filmes: 'movie theater', tech_ai: 'circuit board' };
+const shuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(([, x]) => x);
+const stockCover = (img) => {
+  const lic = `${(img.license || '').toUpperCase()} ${img.license_version || ''}`.trim();
+  return {
+    cover_url: img.url,
+    cover_credit: `${img.creator || 'autor desconhecido'} / ${img.source || 'Openverse'}`,
+    cover_license: lic === 'PDM' || lic === 'CC0 1.0' ? 'domínio público' : lic,
+    cover_source_url: img.foreign_landing_url || null,
+  };
+};
+
+// Fotos do Openverse para o termo: só as do tema (título/tags), em ordem aleatória para não repetir sempre a mesma.
+async function stockCandidates(q) {
+  const data = await getJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=20`);
+  const big = (data.results || []).filter((r) => r.url?.startsWith('https://') && (r.width || 0) >= 800 && (r.width || 0) >= (r.height || 0));
+  return shuffle(big.filter((r) => aboutQuery(q, `${r.title || ''} ${(r.tags || []).map((t) => t.name).join(' ')}`)));
+}
+
+// Primeiro foto do tema; senão uma foto genérica da categoria. Cada uma passa por accept(capa, genérica).
+export async function freeStock(query, niche, accept = async () => true) {
+  const terms = [[query, false], [GENERIC[niche] || 'news', true]].filter(([q]) => q);
+  for (const [q, generic] of terms) {
     try {
-      const data = await getJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=10`);
-      const ok = (data.results || []).filter((r) => r.url?.startsWith('https://') && (r.width || 0) >= 800 && (r.width || 0) >= (r.height || 0));
-      // Sorteia entre as boas para as matérias não repetirem sempre a mesma foto genérica.
-      const img = ok[Math.floor(Math.random() * ok.length)];
-      if (img) {
-        const lic = `${(img.license || '').toUpperCase()} ${img.license_version || ''}`.trim();
-        return {
-          cover_url: img.url,
-          cover_credit: `${img.creator || 'autor desconhecido'} / ${img.source || 'Openverse'}`,
-          cover_license: lic === 'PDM' || lic === 'CC0 1.0' ? 'domínio público' : lic,
-          cover_source_url: img.foreign_landing_url || null,
-        };
+      for (const img of (await stockCandidates(q)).slice(0, 3)) {
+        const cover = stockCover(img);
+        if (await accept(cover, generic)) return cover;
       }
     } catch (e) {
       console.error(`capa openverse "${q}": ${e.message}`);
