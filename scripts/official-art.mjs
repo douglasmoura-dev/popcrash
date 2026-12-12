@@ -18,13 +18,20 @@ const GENERIC_WORDS = new Set(['anime', 'manga', 'game', 'games', 'jogo', 'updat
   'ps5', 'ps4', 'xbox', 'switch', 'pc', 'nintendo', 'playstation', 'steam', 'the', 'remake', 'remaster', 'dlc',
   'screenshot', 'screenshots', 'logo', 'photo', 'image']);
 const STOP = new Set(['the', 'of', 'no', 'de', 'do', 'da', 'and', 'e', 'a', 'o', 'to', 'in']);
+const EDITION = new Set(['deluxe', 'edition', 'edicao', 'remastered', 'remasterizado', 'definitive', 'definitiva', 'complete',
+  'completa', 'goty', 'ultimate', 'standard', 'padrao', 'gold', 'premium', 'bundle', 'collection', 'colecao', 'digital',
+  'year', 'enhanced', 'director', 'directors', 'cut', 'hd', 'anniversary', 'aniversario', 'ps5', 'ps4', 'xbox', 'series',
+  'x', 's', 'one', 'switch', 'pc', 'nintendo', 'version', 'versao']);
 export function sameTitle(query, title) {
   const words = norm(query).filter((w) => !GENERIC_WORDS.has(w) && !STOP.has(w));
   const name = norm(title).filter((w) => !STOP.has(w) && !GENERIC_WORDS.has(w));
   if (words.length === 0 || name.length === 0) return false;
   // Nome inteiro do produto presente na busca ("Palworld update" -> "Palworld"), ou a busca inteira dentro
   // do nome ("Palworld" -> "Palworld Deluxe"). Palavras soltas em comum não bastam: "Star Wars KOTOR" não é "LEGO Star Wars".
-  return name.every((w) => words.includes(w)) || words.every((w) => name.includes(w));
+  // Busca dentro do nome só vale se o que sobra for edição do mesmo jogo ("Deluxe", "Remastered"): "GTA" não é
+  // "Grand Theft Auto V Enhanced" (sobra o 5) e "Star Wars" não é "Star Wars Galactic Racer".
+  return name.every((w) => words.includes(w))
+    || (words.every((w) => name.includes(w)) && name.every((w) => words.includes(w) || EDITION.has(w)));
 }
 
 // Para fotos de banco (Commons/Openverse): ao menos metade das palavras da busca no título/descrição da foto.
