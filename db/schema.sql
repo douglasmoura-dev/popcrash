@@ -40,10 +40,5 @@ DROP TRIGGER IF EXISTS posts_set_updated_at ON posts;
 CREATE TRIGGER posts_set_updated_at BEFORE UPDATE ON posts
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
--- RLS ligado com política explícita para o papel que roda a migração (o usuário do app).
--- Outros papéis ficam sem acesso. Se o app usar outro usuário, rode a migração com ele.
-ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
-DO $$ BEGIN
-  EXECUTE format('DROP POLICY IF EXISTS posts_app_rw ON posts');
-  EXECUTE format('CREATE POLICY posts_app_rw ON posts TO %I USING (true) WITH CHECK (true)', current_user);
-END $$;
+-- RLS fica em db/rls.sql e só é aplicado com RLS=1 (scripts/migrate.mjs), porque o banco de produção
+-- é compartilhado com o site da Vercel e ligar RLS para o papel errado esconderia os posts do site.
