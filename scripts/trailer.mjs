@@ -1,6 +1,6 @@
 // Trailer do YouTube nas matérias de trailer/teaser (games, filmes, séries...).
 // O vídeo vem da própria fonte (RSS ou página da matéria original); se a fonte não tiver, busca no YouTube
-// e aceita só vídeo com "oficial/official" no título. Sempre confere pelo oEmbed (sem chave) que o título é
+// e aceita só vídeo com "oficial/official" no título ou de canal oficial. Sempre confere pelo oEmbed (sem chave) que o título é
 // trailer/teaser/prévia do assunto da matéria. Nunca usa id sugerido pela IA.
 import { buildSurface, splitContent, surfaceBlocks, withSurface, youtubeIds } from './a2ui.mjs';
 
@@ -9,6 +9,18 @@ export const isTrailerNews = (text = '') => TRAILER.test(String(text));
 // No título do vídeo também vale prévia: estúdios chamam o teaser de "Sneak Peek", "First Look" etc.
 const VIDEO_KIND = /\b(trailers?|teasers?|sneak peek|first look|pr[eé]via|primeiro olhar)\b/i;
 const OFFICIAL = /\b(official|oficial)\b/i;
+// Canal oficial (autor no oEmbed) também vale como oficial, mesmo sem a palavra no título.
+const OFFICIAL_CHANNEL = /^(playstation|xbox|nintendo|prime video|netflix|hbo|disney|marvel|warner bros|universal pictures|sony pictures|paramount|ubisoft|ea|electronic arts|bandai namco|capcom|square enix|sega|bethesda|rockstar games|crunchyroll|apple tv|pixar|amazon mgm|20th century|a24|lionsgate)\b/i;
+const isOfficial = (title, author) => OFFICIAL.test(title) || OFFICIAL_CHANNEL.test(String(author || '').trim());
+
+// Assunto a partir do título da matéria quando a IA não responde: trecho antes de ":" e antes do primeiro
+// verbo de manchete. Ex.: "Until Dawn 2 ganha trailer e data" -> "Until Dawn 2".
+const HEADLINE_VERB = /^(ganha|ganham|tem|têm|recebe|recebem|anuncia|mostra|mostram|revela|chega|chegam|estreia|estreiam|lança|confirma|divulga|apresenta|traz|terá|vai|é|será)$/i;
+export function titleSubject(title = '') {
+  const head = String(title).split(/[:|–—]/)[0].trim().split(/\s+/);
+  const cut = head.findIndex((w, i) => i > 0 && HEADLINE_VERB.test(w));
+  return (cut > 0 ? head.slice(0, cut) : head).join(' ');
+}
 
 // Normaliza para comparar nomes: sem acento, minúsculo, só letras/números; romanos I-X viram número.
 const ROMAN = { i: '1', ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10' };
@@ -48,8 +60,8 @@ export async function pickTrailer(ids, subjects, fetchFn = fetch, max = 8, { off
     try {
       const res = await fetchFn(url, { signal: AbortSignal.timeout(10_000) });
       if (!res.ok) continue;
-      const { title } = await res.json();
-      const ok = typeof title === 'string' && VIDEO_KIND.test(title) && matchesSubject(title, subjects) && (!official || OFFICIAL.test(title));
+      const { title, author_name: author } = await res.json();
+      const ok = typeof title === 'string' && VIDEO_KIND.test(title) && matchesSubject(title, subjects) && (!official || isOfficial(title, author));
       if (ok) return { videoId: id, titulo: title };
       console.log(`  [trailer] recusado ${id}: "${title}"`);
     } catch (e) {
