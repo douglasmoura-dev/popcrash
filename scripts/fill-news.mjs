@@ -191,6 +191,24 @@ function validateOutput(o) {
 const UA = 'PopCrashBot/1.0 (https://popcrash.com.br)';
 const OK_LICENSE = /^(cc0|pd|cc-by-(sa-)?\d)/i;
 
+// Foto do Commons aceitável: licença livre e nome/descrição do tema (a busca acha vitral para "Windows").
+function commonsPick(p, query) {
+  const info = p.imageinfo?.[0];
+  const meta = info?.extmetadata || {};
+  const license = meta.License?.value || '';
+  const short = meta.LicenseShortName?.value || '';
+  if (!info?.thumburl || !(OK_LICENSE.test(license) || /public domain/i.test(short))) return null;
+  const about = `${p.title || ''} ${stripHtml(decode(meta.ImageDescription?.value || '')).slice(0, 300)}`;
+  if (!aboutQuery(query, about)) return null;
+  const author = stripHtml(decode(meta.Artist?.value || '')).slice(0, 120) || 'Autor desconhecido';
+  return {
+    cover_url: info.thumburl,
+    cover_credit: `${author} / Wikimedia Commons`,
+    cover_license: short || license,
+    cover_source_url: info.descriptionurl,
+  };
+}
+
 async function commonsCover(query) {
   const params = new URLSearchParams({
     action: 'query', format: 'json', generator: 'search',
@@ -201,20 +219,8 @@ async function commonsCover(query) {
   if (!res.ok) return null;
   const pages = Object.values((await res.json()).query?.pages || {}).sort((a, b) => a.index - b.index);
   for (const p of pages) {
-    const info = p.imageinfo?.[0];
-    const meta = info?.extmetadata || {};
-    const license = meta.License?.value || '';
-    const short = meta.LicenseShortName?.value || '';
-    if (!info?.thumburl || !(OK_LICENSE.test(license) || /public domain/i.test(short))) continue;
-    // A busca do Commons acha qualquer coisa (vitral para "Windows"): só aceita se o nome/descrição da foto for do tema.
-    if (!aboutQuery(query, `${p.title || ''} ${stripHtml(decode(meta.ImageDescription?.value || '')).slice(0, 300)}`)) continue;
-    const author = stripHtml(decode(meta.Artist?.value || '')).slice(0, 120) || 'Autor desconhecido';
-    return {
-      cover_url: info.thumburl,
-      cover_credit: `${author} / Wikimedia Commons`,
-      cover_license: short || license,
-      cover_source_url: info.descriptionurl,
-    };
+    const found = commonsPick(p, query);
+    if (found) return found;
   }
   return null;
 }
@@ -411,7 +417,8 @@ const SKIP_FILE = join(tmpdir(), 'popcrash-descartadas.json');
 const skipped = new Set(await readFile(SKIP_FILE, 'utf8').then(JSON.parse).catch(() => []));
 async function skipLater(link) {
   skipped.add(link);
-  await writeFile(SKIP_FILE, JSON.stringify([...skipped].slice(-2000))).catch(() => {});
+  await writeFile(SKIP_FILE, JSON.stringify([...skipped].slice(-2000)))
+    .catch((e) => console.error(`descartadas: não salvou ${SKIP_FILE}: ${e.message}`));
 }
 
 let created = 0;
