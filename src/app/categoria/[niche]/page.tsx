@@ -3,8 +3,9 @@ import type { Metadata } from 'next';
 import { db } from '@/lib/db';
 import { toCard } from '@/components/PostCard';
 import { NewsFeed } from '@/components/NewsFeed';
+import { JsonLd } from '@/components/JsonLd';
 import { nicheBySlug } from '@/components/niches';
-import { SITE_URL, jsonLd } from '@/lib/seo';
+import { SITE_URL } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,7 +43,7 @@ export default async function CategoryPage({ params }: { params: { niche: string
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(breadcrumb)} />
+      <JsonLd data={breadcrumb} />
       <NewsFeed posts={rows.map(toCard)} niche={niche.key} />
     </>
   );

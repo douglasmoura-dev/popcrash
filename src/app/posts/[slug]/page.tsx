@@ -6,7 +6,8 @@ import { renderContent } from '@/lib/render';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 import { NicheTag, PostCard, toCard } from '@/components/PostCard';
 import { formatDate, isoDate, nicheByKey, nichePath } from '@/components/niches';
-import { SITE_NAME, SITE_URL, absUrl, clip, jsonLd, publisher } from '@/lib/seo';
+import { SITE_NAME, SITE_URL, absUrl, clip, publisher } from '@/lib/seo';
+import { JsonLd } from '@/components/JsonLd';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 
@@ -14,7 +15,10 @@ const stripTags = (html: string) => html.replace(/<[^>]*>/g, ' ');
 
 // Uma consulta por request, usada pelos metadados e pela página.
 const getPost = cache(async (slug: string) => {
-  const [post] = await db`SELECT * FROM posts WHERE slug = ${slug} AND status = 'published'`;
+  const [post] = await db`
+    SELECT * FROM posts
+    WHERE slug = ${slug} AND status = 'published'
+  `;
   return post ?? null;
 });
 
@@ -49,27 +53,42 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   };
 }
 
-export default async function PostPage({ params }: { params: { slug: string } }) {
-  const post = await getPost(params.slug);
-  if (!post) notFound();
+async function getRelated(niche: string, id: number) {
+  const rows = await db`
+    SELECT id, title, slug, excerpt, cover_url, niche, created_at
+    FROM posts WHERE status = 'published' AND niche = ${niche} AND id <> ${id}
+    ORDER BY created_at DESC LIMIT 3
+  `;
+  return rows.map(toCard);
+}
 
+function ArticleCover({ post, url }: { post: Record<string, any>; url: string }) {
+  const creditUrl = safeUrl(post.cover_source_url);
+  return (
+    <figure className="article-cover">
+      <img src={url} alt={post.title} decoding="async" />
+      {post.cover_credit && (
+        <figcaption>
+          Foto:{' '}
+          {creditUrl ? (
+            <a href={creditUrl} target="_blank" rel="noopener noreferrer">
+              {post.cover_credit}
+            </a>
+          ) : (
+            post.cover_credit
+          )}
+          {post.cover_license ? `, ${post.cover_license}` : ''}
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
+function articleLd(post: Record<string, any>, sourceUrl: string | null) {
   const nicheInfo = nicheByKey(post.niche);
-  const niche = nicheInfo?.key ?? null;
-  const related = (niche
-    ? await db`
-        SELECT id, title, slug, excerpt, cover_url, niche, created_at
-        FROM posts WHERE status = 'published' AND niche = ${niche} AND id <> ${post.id}
-        ORDER BY created_at DESC LIMIT 3
-      `
-    : []).map(toCard);
-
   const coverUrl = safeUrl(post.cover_url);
-  const coverSourceUrl = safeUrl(post.cover_source_url);
-  const sourceUrl = safeUrl(post.source_url);
-  const sourceHost = sourceUrl?.startsWith('http') ? new URL(sourceUrl).hostname.replace(/^www\./, '') : sourceUrl;
-
   const url = `${SITE_URL}/posts/${post.slug}`;
-  const ld = {
+  return {
     '@context': 'https://schema.org',
     '@graph': [
       {
@@ -93,7 +112,7 @@ export default async function PostPage({ params }: { params: { slug: string } })
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'Início', item: SITE_URL },
           ...(nicheInfo
-            ? [{ '@type': 'ListItem', position: 2, name: nicheInfo.label, item: `${SITE_URL}${nichePath(niche)}` }]
+            ? [{ '@type': 'ListItem', position: 2, name: nicheInfo.label, item: `${SITE_URL}${nichePath(nicheInfo.key)}` }]
             : []),
           { '@type': 'ListItem', position: nicheInfo ? 3 : 2, name: post.title, item: url },
         ],
@@ -101,9 +120,23 @@ export default async function PostPage({ params }: { params: { slug: string } })
     ],
   };
 
+}
+
+export default async function PostPage({ params }: { params: { slug: string } }) {
+  const post = await getPost(params.slug);
+  if (!post) notFound();
+
+  const nicheInfo = nicheByKey(post.niche);
+  const niche = nicheInfo?.key ?? null;
+  const related = niche ? await getRelated(niche, post.id) : [];
+
+  const coverUrl = safeUrl(post.cover_url);
+  const sourceUrl = safeUrl(post.source_url);
+  const sourceHost = sourceUrl?.startsWith('http') ? new URL(sourceUrl).hostname.replace(/^www\./, '') : sourceUrl;
+
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(ld)} />
+      <JsonLd data={articleLd(post, sourceUrl)} />
       <SiteHeader active={niche} />
       <main className="container page">
         <article className="article">
@@ -119,24 +152,7 @@ export default async function PostPage({ params }: { params: { slug: string } })
             </div>
           </header>
 
-          {coverUrl && (
-            <figure className="article-cover">
-              <img src={coverUrl} alt={post.title} decoding="async" />
-              {post.cover_credit && (
-                <figcaption>
-                  Foto:{' '}
-                  {coverSourceUrl ? (
-                    <a href={coverSourceUrl} target="_blank" rel="noopener noreferrer">
-                      {post.cover_credit}
-                    </a>
-                  ) : (
-                    post.cover_credit
-                  )}
-                  {post.cover_license ? `, ${post.cover_license}` : ''}
-                </figcaption>
-              )}
-            </figure>
-          )}
+          {coverUrl && <ArticleCover post={post} url={coverUrl} />}
 
           <div className="prose">{renderContent(post.content)}</div>
 

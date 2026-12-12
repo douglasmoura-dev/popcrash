@@ -2,8 +2,9 @@ import { permanentRedirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import { toCard } from '@/components/PostCard';
 import { NewsFeed } from '@/components/NewsFeed';
+import { JsonLd } from '@/components/JsonLd';
 import { nicheByKey, nichePath } from '@/components/niches';
-import { SITE_NAME, SITE_URL, jsonLd, publisher } from '@/lib/seo';
+import { SITE_NAME, SITE_URL, publisher } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +30,7 @@ export default async function HomePage({ searchParams }: { searchParams: { niche
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(site)} />
+      <JsonLd data={site} />
       <NewsFeed posts={rows.map(toCard)} niche={null} />
     </>
   );
