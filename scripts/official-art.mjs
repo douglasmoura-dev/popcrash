@@ -4,8 +4,12 @@
 // Fonte com token, ligada só se a variável existir: TMDB_READ_TOKEN (token de leitura v4 do TMDB, vai no header).
 const TIMEOUT = 15000;
 
-const norm = (t = '') => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+// Algarismos romanos viram números e siglas comuns viram o nome ("GTA VI" = "Grand Theft Auto 6").
+const ROMAN = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10', xi: '11', xii: '12' };
+const ALIAS = [[/\bgta\b/g, 'grand theft auto'], [/\bkotor\b/g, 'knights of the old republic'], [/\bcod\b/g, 'call of duty']];
+const norm = (t = '') => ALIAS.reduce((acc, [re, to]) => acc.replace(re, to),
+  t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' '))
+  .split(/\s+/).map((w) => ROMAN[w] || w).filter((w) => w.length > 1 || /\d/.test(w));
 
 // Bate se o nome inteiro está na busca ("Palworld update") ou se 2+ palavras coincidem.
 // Palavras genéricas que a IA põe na busca de imagem e que não fazem parte do título.
