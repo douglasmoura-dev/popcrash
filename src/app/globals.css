@@ -223,6 +223,8 @@ h1, h2, h3 { margin: 0; }
 }
 .footer-nav a:hover { color: var(--orange); }
 .footer-legal { padding-top: 16px; padding-bottom: 28px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.footer-tmdb { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.footer-tmdb img { display: block; height: 12px; width: auto; }
 
 /* ---------- Responsivo ---------- */
 @media (max-width: 900px) {
