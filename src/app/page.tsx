@@ -1,91 +1,37 @@
-import Link from 'next/link';
+import { permanentRedirect } from 'next/navigation';
 import { db } from '@/lib/db';
-import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
-import { FeaturedCard, PostCard, toCard } from '@/components/PostCard';
-import { NICHES, nicheLabel } from '@/components/niches';
+import { toCard } from '@/components/PostCard';
+import { NewsFeed } from '@/components/NewsFeed';
+import { JsonLd } from '@/components/JsonLd';
+import { nicheByKey, nichePath } from '@/components/niches';
+import { SITE_NAME, SITE_URL, publisher } from '@/lib/seo';
 
-export default async function HomePage({
-  searchParams,
-}: {
-  searchParams: { niche?: string };
-}) {
-  const niche = NICHES.some((n) => n.key === searchParams.niche) ? searchParams.niche! : null;
+export const dynamic = 'force-dynamic';
 
-  const rows = niche
-    ? await db`
-        SELECT id, title, slug, excerpt, cover_url, niche, created_at
-        FROM posts WHERE status = 'published' AND niche = ${niche}
-        ORDER BY created_at DESC LIMIT 20
-      `
-    : await db`
-        SELECT id, title, slug, excerpt, cover_url, niche, created_at
-        FROM posts WHERE status = 'published'
-        ORDER BY created_at DESC LIMIT 20
-      `;
-  const posts = rows.map(toCard);
+export const metadata = { alternates: { canonical: '/' } };
 
-  const [lead, ...rest] = posts;
-  const secondary = rest.slice(0, 2);
-  const grid = rest.slice(2);
-  const ticker = posts.slice(0, 6);
+export default async function HomePage({ searchParams }: { searchParams: { niche?: string } }) {
+  // URLs antigas (/?niche=games) passam para a página de categoria indexável.
+  if (nicheByKey(searchParams.niche)) permanentRedirect(nichePath(searchParams.niche));
+
+  const rows = await db`
+    SELECT id, title, slug, excerpt, cover_url, niche, created_at
+    FROM posts WHERE status = 'published'
+    ORDER BY created_at DESC LIMIT 20
+  `;
+
+  const site = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      publisher,
+      { '@type': 'WebSite', '@id': `${SITE_URL}/#site`, name: SITE_NAME, url: SITE_URL, inLanguage: 'pt-BR', publisher: { '@id': `${SITE_URL}/#org` } },
+    ],
+  };
 
   return (
     <>
-      <SiteHeader active={niche} />
-
-      {ticker.length > 0 && (
-        <div className="ticker" aria-label="Últimas notícias">
-          <div className="container ticker-inner">
-            <span className="ticker-label">
-              <span>Agora</span>
-            </span>
-            <div className="ticker-track">
-              <div className="ticker-items">
-                {[...ticker, ...ticker].map((p, i) => (
-                  <Link key={`${p.id}-${i}`} href={`/posts/${p.slug}`} aria-hidden={i >= ticker.length || undefined} tabIndex={i >= ticker.length ? -1 : undefined}>
-                    {p.title}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <main className="container page">
-        {niche && (
-          <div className="section-head">
-            <h1>{nicheLabel(niche)}</h1>
-          </div>
-        )}
-
-        {!lead ? (
-          <p className="empty">Nenhuma matéria publicada ainda. Volte daqui a pouco.</p>
-        ) : (
-          <>
-            <section className={secondary.length ? 'hero' : 'hero hero-single'}>
-              <FeaturedCard post={lead} />
-              {secondary.map((p) => (
-                <FeaturedCard key={p.id} post={p} size="md" />
-              ))}
-            </section>
-
-            {grid.length > 0 && (
-              <section>
-                <div className="section-head">
-                  <h2>Mais notícias</h2>
-                </div>
-                <div className="grid">
-                  {grid.map((p) => (
-                    <PostCard key={p.id} post={p} />
-                  ))}
-                </div>
-              </section>
-            )}
-          </>
-        )}
-      </main>
-      <SiteFooter />
+      <JsonLd data={site} />
+      <NewsFeed posts={rows.map(toCard)} niche={null} />
     </>
   );
 }

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { safeUrl } from '@/lib/html';
-import { formatDate, nicheLabel } from './niches';
+import { formatDate, isoDate, nicheLabel } from './niches';
 
 export type CardPost = {
   id: number;
@@ -32,25 +32,25 @@ export function NicheTag({ niche }: { niche: string | null }) {
   );
 }
 
-function Cover({ post, className }: { post: CardPost; className: string }) {
+function Cover({ post, className, priority = false }: { post: CardPost; className: string; priority?: boolean }) {
   const url = safeUrl(post.cover_url);
   return url ? (
-    <img src={url} alt="" className={className} loading="lazy" />
+    <img src={url} alt={post.title} className={className} loading={priority ? 'eager' : 'lazy'} decoding="async" />
   ) : (
     <div className={`${className} cover-fallback`} aria-hidden="true" />
   );
 }
 
 // Destaque grande ("lead") e destaques secundários: imagem de fundo com título por cima.
-export function FeaturedCard({ post, size = 'lg' }: { post: CardPost; size?: 'lg' | 'md' }) {
+export function FeaturedCard({ post, size = 'lg', priority = false }: { post: CardPost; size?: 'lg' | 'md'; priority?: boolean }) {
   return (
     <Link href={`/posts/${post.slug}`} className={`featured featured-${size}`}>
-      <Cover post={post} className="featured-img" />
+      <Cover post={post} className="featured-img" priority={priority} />
       <div className="featured-body">
         <NicheTag niche={post.niche} />
         <h2>{post.title}</h2>
         {size === 'lg' && post.excerpt && <p>{post.excerpt}</p>}
-        <time>{formatDate(post.created_at, true)}</time>
+        <time dateTime={isoDate(post.created_at)}>{formatDate(post.created_at, true)}</time>
       </div>
     </Link>
   );
@@ -66,7 +66,7 @@ export function PostCard({ post }: { post: CardPost }) {
       <div className="card-body">
         <h3>{post.title}</h3>
         {post.excerpt && <p>{post.excerpt}</p>}
-        <time>{formatDate(post.created_at)}</time>
+        <time dateTime={isoDate(post.created_at)}>{formatDate(post.created_at)}</time>
       </div>
     </Link>
   );

@@ -6,12 +6,17 @@ import '@fontsource/barlow-condensed/700.css';
 import '@fontsource/barlow-condensed/800-italic.css';
 import '@fontsource/barlow-condensed/900-italic.css';
 import './globals.css';
+import { SITE_NAME, SITE_URL } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: 'PopCrash — Games, Cultura Pop & Entretenimento',
-  description: 'As melhores notícias de games, cultura pop e entretenimento.',
-  metadataBase: new URL(process.env.SITE_URL || 'https://popcrash.com.br'),
-  openGraph: { siteName: 'PopCrash', locale: 'pt_BR', type: 'website' },
+  title: { default: 'PopCrash: notícias de games, cultura pop e tecnologia', template: '%s | PopCrash' },
+  description:
+    'Notícias de games, cultura pop, filmes, séries, animes e tecnologia, atualizadas todo dia pelo PopCrash.',
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
+  openGraph: { siteName: SITE_NAME, locale: 'pt_BR', type: 'website' },
+  twitter: { card: 'summary_large_image' },
+  robots: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
 };
 
 export const viewport: Viewport = { themeColor: '#0e0e0e' };

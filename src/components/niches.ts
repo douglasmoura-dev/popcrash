@@ -1,11 +1,21 @@
+// slug = caminho público (/categoria/<slug>); key = valor gravado em posts.niche.
 export const NICHES = [
-  { key: 'games', label: 'Games' },
-  { key: 'cultura_pop', label: 'Cultura Pop' },
-  { key: 'tech_ai', label: 'Tech & IA' },
+  { key: 'games', slug: 'games', label: 'Games', description: 'Notícias de games: lançamentos, consoles, PC, mobile e e-sports.' },
+  { key: 'cultura_pop', slug: 'cultura-pop', label: 'Cultura Pop', description: 'Notícias de cultura pop: filmes, séries, animes, quadrinhos e celebridades.' },
+  { key: 'tech_ai', slug: 'tech-ia', label: 'Tech & IA', description: 'Notícias de tecnologia e inteligência artificial.' },
 ] as const;
 
+export type Niche = (typeof NICHES)[number];
+
+export const nicheByKey = (key: unknown) => NICHES.find((n) => n.key === key) ?? null;
+export const nicheBySlug = (slug: unknown) => NICHES.find((n) => n.slug === slug) ?? null;
+export const nichePath = (key: string | null | undefined) => {
+  const n = nicheByKey(key);
+  return n ? `/categoria/${n.slug}` : '/';
+};
+
 export const nicheLabel = (key: string | null | undefined) =>
-  NICHES.find((n) => n.key === key)?.label ?? (key ? key.replace(/_/g, ' ') : '');
+  nicheByKey(key)?.label ?? (key ? key.replace(/_/g, ' ') : '');
 
 // Datas sempre no fuso de Brasília (o servidor roda em UTC).
 export const formatDate = (d: string | Date, long = false) => {
@@ -17,4 +27,9 @@ export const formatDate = (d: string | Date, long = false) => {
     month: long ? 'long' : 'short',
     year: 'numeric',
   });
+};
+
+export const isoDate = (d: unknown) => {
+  const date = new Date(d as string);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 };

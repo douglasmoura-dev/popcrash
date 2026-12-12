@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Logo, LogoMono } from './Logo';
-import { NICHES, formatDate } from './niches';
+import { NICHES, formatDate, nichePath } from './niches';
 
 export function SiteHeader({ active }: { active?: string | null }) {
   return (
@@ -20,7 +20,7 @@ export function SiteHeader({ active }: { active?: string | null }) {
             Início
           </Link>
           {NICHES.map(({ key, label }) => (
-            <Link key={key} href={`/?niche=${key}`} className={active === key ? 'nav-link is-active' : 'nav-link'}>
+            <Link key={key} href={nichePath(key)} className={active === key ? 'nav-link is-active' : 'nav-link'}>
               {label}
             </Link>
           ))}
@@ -41,7 +41,7 @@ export function SiteFooter() {
         </div>
         <nav className="footer-nav" aria-label="Categorias">
           {NICHES.map(({ key, label }) => (
-            <Link key={key} href={`/?niche=${key}`}>
+            <Link key={key} href={nichePath(key)}>
               {label}
             </Link>
           ))}
