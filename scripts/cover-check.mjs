@@ -43,8 +43,9 @@ async function ask(imageUrl, question) {
     headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(60000),
     body: JSON.stringify({
-      model, temperature: 0, max_tokens: 400,
-      messages: [{ role: 'user', content: [
+      // Modelos que raciocinam antes de responder estouravam 400 tokens sem chegar ao SIM/NAO.
+      model, temperature: 0, max_tokens: 2000,
+      messages: [{ role: 'system', content: '/no_think' }, { role: 'user', content: [
         { type: 'text', text: question },
         { type: 'image_url', image_url: { url: imageUrl } },
       ] }],
