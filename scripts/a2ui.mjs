@@ -127,7 +127,9 @@ export function splitContent(content = '') {
 // IDs de vídeo do YouTube presentes no HTML original da fonte (Trailer só com vídeo que a fonte cita).
 export function youtubeIds(html = '') {
   const ids = new Set();
-  for (const m of String(html).matchAll(/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/g)) ids.add(m[1]);
+  // Aceita barra escapada (URL dentro de JSON), miniatura (ytimg) e players "lite" (videoid="...").
+  const re = /(?:youtube(?:-nocookie)?\.com\\?\/(?:embed\\?\/|watch\?v=|shorts\\?\/|live\\?\/|v\\?\/)|youtu\.be\\?\/|ytimg\.com\\?\/vi(?:_webp)?\\?\/|videoid=["'])([A-Za-z0-9_-]{11})/gi;
+  for (const m of String(html).matchAll(re)) ids.add(m[1]);
   return [...ids];
 }
 

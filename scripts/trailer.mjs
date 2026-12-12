@@ -46,6 +46,7 @@ export async function pickTrailer(ids, subjects, fetchFn = fetch, max = 8) {
       if (!res.ok) continue;
       const { title } = await res.json();
       if (typeof title === 'string' && isTrailerNews(title) && matchesSubject(title, subjects)) return { videoId: id, titulo: title };
+      console.log(`  [trailer] recusado ${id}: "${title}"`);
     } catch (e) {
       console.error(`  [trailer] oEmbed ${id}: ${e.message}`);
     }
@@ -57,9 +58,13 @@ export async function pickTrailer(ids, subjects, fetchFn = fetch, max = 8) {
 export async function pageVideos(link, pageFetch) {
   try {
     const res = await pageFetch(link);
-    if (!res.ok) return [];
+    if (!res.ok) {
+      console.log(`  [trailer] fonte HTTP ${res.status}: ${link}`);
+      return [];
+    }
     return youtubeIds((await res.text()).slice(0, 3_000_000));
-  } catch {
+  } catch (e) {
+    console.log(`  [trailer] fonte falhou (${e.message}): ${link}`);
     return [];
   }
 }
