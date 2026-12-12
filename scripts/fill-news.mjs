@@ -215,6 +215,10 @@ const isText = (col) => ['text', 'character varying'].includes(COLUMN_TYPES.get(
 const COLUMNS = new Set([...COLUMN_TYPES.keys()].filter((c) => c !== 'source_article_id' || isText(c)));
 // Coluna usada para não repetir notícia: o link da matéria original.
 const DEDUPE_COL = ['source_article_id', 'source_url'].find((c) => COLUMNS.has(c) && isText(c));
+const DEDUPE_SQL = {
+  source_article_id: 'SELECT 1 FROM posts WHERE source_article_id = $1 LIMIT 1',
+  source_url: 'SELECT 1 FROM posts WHERE source_url = $1 LIMIT 1',
+};
 if (!COLUMNS.has('title') || !COLUMNS.has('slug') || !COLUMNS.has('content')) {
   console.error('Tabela posts não encontrada ou sem title/slug/content');
   process.exit(1);
@@ -274,8 +278,10 @@ async function assertPublicHost(url) {
 }
 
 // Segue até 3 redirecionamentos, conferindo a cada salto que o destino é https e público.
-async function fetchFeed(url, hops = 3) {
+async function fetchFeed(url, hops = 3, visited = new Set()) {
   if (!isPublicHttps(url)) throw new Error(`redirecionamento para URL não permitida: ${url}`);
+  if (visited.has(url)) throw new Error('redirecionamento em loop');
+  visited.add(url);
   await assertPublicHost(url);
   const res = await fetch(url, {
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PopCrashBot/1.0; +https://popcrash.com.br)' },
@@ -284,7 +290,7 @@ async function fetchFeed(url, hops = 3) {
   const next = res.headers.get('location');
   if (res.status >= 300 && res.status < 400 && next) {
     if (hops <= 0) throw new Error('redirecionamentos demais');
-    return fetchFeed(new URL(next, url).toString(), hops - 1);
+    return fetchFeed(new URL(next, url).toString(), hops - 1, visited);
   }
   return res;
 }
@@ -298,7 +304,7 @@ for (const feed of FEEDS) {
     let done = 0;
     for (const item of items) {
       if (done >= MAX_PER_FEED) break;
-      const [exists] = await db.unsafe(`SELECT 1 FROM posts WHERE ${DEDUPE_COL} = $1 LIMIT 1`, [item.link]);
+      const [exists] = await db.unsafe(DEDUPE_SQL[DEDUPE_COL], [item.link]);
       if (exists) continue;
       try {
         const out = await rewrite(item, feed.niche);
