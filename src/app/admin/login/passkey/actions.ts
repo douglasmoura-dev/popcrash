@@ -8,7 +8,7 @@ import {
 import {
   CHALLENGE_COOKIE, PRE_COOKIE, SESSION_COOKIE, SESSION_DAYS, readToken, signToken, validSession,
 } from '@/lib/admin-auth';
-import { ORIGIN, RP_ID, RP_NAME, firstRegistrationOpen, savePasskey, storedPasskeys, touchPasskey } from '@/lib/admin-passkey';
+import { ORIGINS, RP_ID, RP_NAME, firstRegistrationOpen, savePasskey, storedPasskeys, touchPasskey } from '@/lib/admin-passkey';
 
 const FIVE_MIN = 5 * 60_000;
 const secure = process.env.NODE_ENV === 'production';
@@ -64,13 +64,19 @@ async function authVerifyRaw(response: AuthenticationResponseJSON): Promise<true
   const credential = (await storedPasskeys()).find((k) => k.id === response.id);
   if (!credential) throw new Error('Passkey não reconhecida.');
   const result = await verifyAuthenticationResponse({
-    response, expectedChallenge, expectedOrigin: ORIGIN, expectedRPID: RP_ID, credential, requireUserVerification: true,
-  }).catch(() => null);
+    response, expectedChallenge, expectedOrigin: ORIGINS, expectedRPID: RP_ID, credential, requireUserVerification: true,
+  }).catch(logVerifyError);
   if (!result?.verified) throw new Error('Passkey inválida.');
   await touchPasskey(credential.id, result.authenticationInfo.newCounter);
   await startSession();
   console.info('[admin] login com passkey');
   return true;
+}
+
+// Motivo da falha só no log do servidor (ex.: origin inesperada); o usuário vê mensagem genérica.
+function logVerifyError(err: unknown): null {
+  console.warn('[admin] passkey recusada:', err instanceof Error ? err.message.slice(0, 300) : 'erro');
+  return null;
 }
 
 // ---------- Cadastro de passkey ----------
@@ -89,8 +95,8 @@ async function regVerifyRaw(response: RegistrationResponseJSON): Promise<true> {
   if (!(await canRegister())) throw new Error('Cadastro de passkey não permitido agora.');
   const expectedChallenge = await takeChallenge('chal-reg');
   const result = await verifyRegistrationResponse({
-    response, expectedChallenge, expectedOrigin: ORIGIN, expectedRPID: RP_ID, requireUserVerification: true,
-  }).catch(() => null);
+    response, expectedChallenge, expectedOrigin: ORIGINS, expectedRPID: RP_ID, requireUserVerification: true,
+  }).catch(logVerifyError);
   if (!result?.verified || !result.registrationInfo) throw new Error('Não deu para validar a passkey.');
   const ua = headers().get('user-agent') ?? '';
   await savePasskey(result.registrationInfo.credential, ua);
