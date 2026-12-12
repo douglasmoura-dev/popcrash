@@ -14,9 +14,10 @@ export function postsSchema(): Promise<PostsSchema> {
     const status = cols.find((c) => c.column_name === 'status');
     let statuses: string[] | null = null; // null = texto livre, qualquer valor
     if (status?.data_type === 'USER-DEFINED') {
-      const rows = await db`
-        SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
-        WHERE t.typname = ${status.udt_name} ORDER BY e.enumsortorder`;
+      const rows = await db.unsafe(
+        'SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname = $1 ORDER BY e.enumsortorder',
+        [String(status.udt_name)],
+      );
       statuses = rows.map((r) => String(r.enumlabel));
     } else if (status) {
       const defs = await db`

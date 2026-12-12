@@ -20,7 +20,7 @@ const LABEL: Record<string, string> = { published: 'Publicada', draft: 'Pendente
 export default async function PreviewPage({ params, searchParams }: { params: { id: string }; searchParams: { q?: string } }) {
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) notFound();
-  const [post] = await db`SELECT *, status::text AS status FROM posts WHERE id = ${id}`;
+  const [post] = await db.unsafe('SELECT *, status::text AS status FROM posts WHERE id = $1', [id]);
   if (!post) notFound();
 
   const schema = await postsSchema();

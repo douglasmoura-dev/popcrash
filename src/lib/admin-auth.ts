@@ -46,3 +46,25 @@ export async function validSession(token: string | undefined) {
   if (!/^\d{13}$/.test(exp || '') || !sig || Number(exp) < Date.now()) return false;
   return safeEqual(sig, await hmac(s, `session:${exp}`));
 }
+
+// Freio contra força bruta no login: a cada erro do mesmo IP a espera dobra (2 s, 4 s, 8 s… até 15 min).
+// Fica em memória da instância (sem mudar o banco); somado à senha forte, torna adivinhar inviável.
+const failures = new Map<string, { count: number; until: number }>();
+const MAX_TRACKED = 5000;
+
+export function loginBlockedFor(ip: string) {
+  const f = failures.get(ip);
+  return f ? Math.max(0, f.until - Date.now()) : 0;
+}
+
+export function registerLoginFailure(ip: string) {
+  if (failures.size >= MAX_TRACKED) failures.delete(failures.keys().next().value as string);
+  const count = (failures.get(ip)?.count ?? 0) + 1;
+  const delay = Math.min(2 ** count * 1000, 15 * 60_000);
+  failures.set(ip, { count, until: Date.now() + delay });
+  return delay;
+}
+
+export function clearLoginFailures(ip: string) {
+  failures.delete(ip);
+}

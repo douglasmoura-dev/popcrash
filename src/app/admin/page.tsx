@@ -25,9 +25,10 @@ export default async function AdminPage({ searchParams }: { searchParams: { s?: 
     (await db`SELECT status::text AS s, COUNT(*)::int AS n FROM posts GROUP BY 1`).map((r) => [String(r.s), Number(r.n)]),
   );
   const rows = status
-    ? await db`
-        SELECT id, title, slug, excerpt, cover_url, niche, created_at FROM posts
-        WHERE status::text = ${status} ORDER BY created_at DESC LIMIT 100`
+    ? await db.unsafe(
+        'SELECT id, title, slug, excerpt, cover_url, niche, created_at FROM posts WHERE status::text = $1 ORDER BY created_at DESC LIMIT 100',
+        [status],
+      )
     : [];
   const back = `/admin?s=${tab}`;
 

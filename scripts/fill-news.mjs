@@ -249,7 +249,8 @@ if (!DEDUPE_COL) {
 }
 
 // Matéria nova entra como pendente e só vai ao ar quando aprovada no backoffice (/admin).
-// O valor depende do banco: texto livre, CHECK ou enum. Se não houver status de rascunho, publica direto como antes.
+// O valor depende do banco: texto livre, CHECK ou enum. Mesma regra de src/lib/post-status.ts (o script
+// roda fora do Next e não importa TS); mudou lá, mude aqui. Se não houver status de rascunho, publica direto como antes.
 async function pendingStatus() {
   if (!COLUMNS.has('status')) return null;
   let allowed = null;
