@@ -16,6 +16,7 @@ import postgres from 'postgres';
 import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX } from './fallback-covers.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { initVision, coverMatches, resetChecks } from './cover-check.mjs';
+import { findSameStory } from './same-story.mjs';
 import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
 import { lookup } from 'node:dns/promises';
@@ -459,6 +460,24 @@ async function skipLater(link) {
     .catch((e) => console.error(`descartadas: não salvou ${SKIP_FILE}: ${e.message}`));
 }
 
+// Pergunta curta ao modelo de texto (usada para detectar notícia repetida de outra fonte).
+async function askText(prompt) {
+  const res = await fetch(NVIDIA_URL, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(60_000),
+    body: JSON.stringify({
+      model: MODEL, temperature: 0, max_tokens: 2000,
+      messages: [{ role: 'system', content: '/no_think' }, { role: 'user', content: prompt }],
+    }),
+  });
+  if (!res.ok) throw new Error(`NVIDIA ${res.status}`);
+  return ((await res.json()).choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
+}
+
+// Títulos dos últimos 3 dias: a mesma notícia de outro site não vira matéria nova.
+const recentTitles = (await db`select title from posts where created_at > now() - interval '3 days'`).map((r) => r.title);
+
 let created = 0;
 for (const feed of FEEDS) {
   try {
@@ -478,6 +497,13 @@ for (const feed of FEEDS) {
           await skipLater(item.link);
           continue;
         }
+        const same = await findSameStory(out.title, recentTitles, askText)
+          .catch((e) => { console.error(`  repetida? não conferiu (${e.message})`); return null; });
+        if (same) {
+          console.log(`- repetida (já tem "${same}"): ${item.link}`);
+          await skipLater(item.link);
+          continue;
+        }
         const niche = out.categoria || feed.niche;
         const cover = await findCover(out.image_query, niche, out.title);
         // Sem capa não publica: o item fica para a próxima rodada.
@@ -489,6 +515,7 @@ for (const feed of FEEDS) {
           niche: dbNiche(niche), tags: out.tags, meta_description: out.meta_description,
           source_url: item.link, source_article_id: item.link,
         });
+        recentTitles.push(out.title);
         done++; created++;
         console.log(`+ [${niche}] ${out.title}`);
       } catch (e) {
