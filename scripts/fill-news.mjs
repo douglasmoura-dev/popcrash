@@ -9,13 +9,15 @@
 //   MAX_PER_FEED     (opcional) padrão 1 notícia nova por feed a cada execução
 //   MAX_PER_RUN      (opcional) padrão 3 notícias novas no total a cada execução (menos volume, matérias mais completas)
 //   AUTO_PUBLISH     (opcional) 1 = publica direto, sem passar pela aprovação do /admin
+//   AUTO_APPROVE     (opcional) 0 = desliga o agente de aprovação (scripts/approve-agent.mjs); APPROVE_MAX, APPROVE_MIN_CONF
 //   R2_* / IMG_PUBLIC_URL (opcionais) artes de reserva por categoria no R2, ver scripts/fallback-covers.mjs
 //
 // Capas: primeiro Wikimedia Commons (só CC0, domínio público, CC BY e CC BY-SA, com crédito),
 // depois uma arte de reserva da categoria (banco próprio no R2, marcada como ilustração). Nunca usa a imagem da matéria original.
 import postgres from 'postgres';
 import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX, uploadPublic } from './fallback-covers.mjs';
-import { composeDual, dualCredit } from './dual-cover.mjs';
+import { composeMulti, multiCredit } from './multi-cover.mjs';
+import { runApprovalAgent } from './approve-agent.mjs';
 import { isPublicHttps, assertPublicHost } from './safe-url.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { initVision, coverMatches, resetChecks, smallCandidates } from './cover-check.mjs';
@@ -157,7 +159,7 @@ async function rewriteOnce(item, niche, maxTokens, strict = false) {
             'Use categoria "descartar" quando não for notícia para o PopCrash: loteria, oferta ou preço, guia de compra ou lista de produtos recomendados, tutorial ("como fazer"), resumo de programa ou vídeo, assunto fora dessas categorias, ou quando o texto da fonte não tiver informação suficiente para escrever a notícia (nunca escreva sobre a falta de texto). ' +
             'Marque "brasil": true só quando a notícia tem ligação direta com o Brasil: acontece no Brasil, envolve pessoa, empresa, estúdio, evento ou produção brasileira, ou traz lançamento, preço, estreia, serviço ou mudança que vale no Brasil; notícia só de fora é false. ' +
             'meta_description entre 120 e 155 caracteres, com o nome principal e o fato novo; primeiro parágrafo do content responde o quê, quem e quando; use <h2> com subtítulos descritivos quando o texto tiver mais de 3 parágrafos; tags são os termos que as pessoas buscam (nomes próprios primeiro). ' +
-            'Responda só com JSON válido: {"categoria":"games|filmes|cultura_pop|tech_ai|descartar","brasil":true,"title":"até 65 caracteres","excerpt":"até 200 caracteres","content":"HTML usando apenas <p>, <h2>, <ul>, <li>, <strong>, <em>","tags":["até 5"],"meta_description":"120 a 155 caracteres","image_query":"nome exato do tema principal como aparece em lojas e catálogos (ex.: nome oficial do jogo, filme ou produto), sem palavras extras","image_query_2":"só quando a notícia é sobre duas pessoas ou duas coisas em destaque (ex.: ator e personagem, dois jogos, duas empresas): nome exato da segunda; senão vazio","image_prompt":"descrição em inglês de uma ilustração editorial sobre o tema, sem texto, sem logotipos e sem rosto de pessoas reais","blocos":[]} ' +
+            'Responda só com JSON válido: {"categoria":"games|filmes|cultura_pop|tech_ai|descartar","brasil":true,"title":"até 65 caracteres","excerpt":"até 200 caracteres","content":"HTML usando apenas <p>, <h2>, <ul>, <li>, <strong>, <em>","tags":["até 5"],"meta_description":"120 a 155 caracteres","image_query":"nome exato do tema principal como aparece em lojas e catálogos (ex.: nome oficial do jogo, filme ou produto), sem palavras extras","image_query_2":"só quando a notícia é sobre duas ou três pessoas ou coisas em destaque (ex.: ator e personagem, dois jogos, três empresas): nome exato da segunda; senão vazio","image_query_3":"só quando são três em destaque (ex.: Embracer, EA e Ubisoft): nome exato da terceira; senão vazio","image_prompt":"descrição em inglês de uma ilustração editorial sobre o tema, sem texto, sem logotipos e sem rosto de pessoas reais","blocos":[]} ' +
             'Em "blocos" (opcional, lista vazia quando a notícia não pede) você pode pôr até 3 blocos visuais, só com fatos que estão na notícia: ' +
             '{"component":"FichaJogo","nome":"nome do jogo","plataformas":["..."],"lancamento":"data","desenvolvedora":"...","publicadora":"...","genero":"..."} (só campos citados na notícia; omita o resto); ' +
             '{"component":"Destaques","titulo":"Em resumo","itens":["2 a 5 frases curtas com os pontos principais, com suas palavras"]}; ' +
@@ -239,6 +241,7 @@ function validateOutput(o, item) {
     meta_description: plain(o?.meta_description, 160) || null,
     image_query: plain(o?.image_query, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
     image_query_2: plain(o?.image_query_2, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
+    image_query_3: plain(o?.image_query_3, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
     image_prompt: plain(o?.image_prompt, 500),
     brasil: o?.brasil === true,
     surface: surfaceFor(o, item),
@@ -330,28 +333,42 @@ async function upscaledCover() {
   return null;
 }
 
-// Matéria sobre duas pessoas ou coisas: uma foto validada de cada, lado a lado. Sem as duas, volta para capa única.
-async function coverFor(out, niche) {
-  const second = out.image_query_2;
-  let a = null;
-  // fallbackLive(): o domínio público do R2 serve imagens; sem isso a capa dupla sairia quebrada no site.
-  if (second && out.image_query && second.toLowerCase() !== out.image_query.toLowerCase() && fallbackLive()) {
+// Matéria sobre 2 ou 3 pessoas ou coisas: uma foto validada de cada, lado a lado. Faltou a 3ª, monta com 2;
+// faltou a 2ª, volta para capa única.
+function coverQueries(out) {
+  const seen = new Set();
+  return [out.image_query, out.image_query_2, out.image_query_3].filter((q) => {
+    const k = (q || '').toLowerCase();
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+async function coverFor(out, niche, generic = true) {
+  const queries = coverQueries(out);
+  const found = [];
+  // fallbackLive(): o domínio público do R2 serve imagens; sem isso a capa montada sairia quebrada no site.
+  if (queries.length > 1 && queries[0] === out.image_query && fallbackLive()) {
     try {
-      a = await findCover(out.image_query, niche, out.title, false);
-      const b = a?.cover_url && await findCover(second, niche, out.title, false);
-      if (!a?.cover_url || !b?.cover_url) console.log(`[capas] capa dupla sem foto de "${a?.cover_url ? second : out.image_query}": usando capa única`);
-      if (b?.cover_url && b.cover_url !== a.cover_url) {
-        const { key, ...file } = await composeDual(a.cover_url, b.cover_url);
+      for (const q of queries) {
+        const c = await findCover(q, niche, out.title, false);
+        if (c?.cover_url && !found.some((f) => f.cover_url === c.cover_url)) found.push(c);
+        else console.log(`[capas] capa múltipla sem foto de "${q}"`);
+        if (found.length === 0) break;
+      }
+      if (found.length > 1) {
+        const { key, ...file } = await composeMulti(found.map((c) => c.cover_url));
         const url = await uploadPublic(key, file);
         if (url) {
-          console.log(`[capas] capa dupla: ${out.image_query} + ${second}`);
-          return { cover_url: url, ...dualCredit(a, b) };
+          console.log(`[capas] capa com ${found.length} fotos: ${queries.join(' + ')}`);
+          return { cover_url: url, ...multiCredit(found) };
         }
       }
-    } catch (e) { console.error(`[capas] capa dupla falhou (${e.message}), usando capa única`); }
+    } catch (e) { console.error(`[capas] capa múltipla falhou (${e.message}), usando capa única`); }
   }
   // Reaproveita a 1ª foto já validada; só busca de novo se não houver.
-  return a?.cover_url ? a : findCover(out.image_query, niche, out.title);
+  return found[0]?.cover_url ? found[0] : findCover(out.image_query, niche, out.title, generic);
 }
 
 // Slug único sem corrida: tenta inserir com o slug; se outro processo já pegou, tenta o próximo sufixo.
@@ -384,8 +401,9 @@ if (!DEDUPE_COL) {
 // Matéria nova entra como pendente e só vai ao ar quando aprovada no backoffice (/admin).
 // O valor depende do banco: texto livre, CHECK ou enum. Mesma regra de src/lib/post-status.ts (o script
 // roda fora do Next e não importa TS); mudou lá, mude aqui. Se não houver status de rascunho, publica direto como antes.
-async function pendingStatus() {
-  if (!COLUMNS.has('status')) return null;
+// Devolve a lista de status aceitos (null = texto livre).
+async function allowedStatuses() {
+  if (!COLUMNS.has('status')) return [];
   let allowed = null;
   if (COLUMN_TYPES.get('status') === 'USER-DEFINED') {
     allowed = (await db`SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
@@ -398,9 +416,13 @@ async function pendingStatus() {
     const def = defs.map((r) => r.d).find((d) => /\bstatus\b/.test(d));
     if (def) allowed = [...def.matchAll(/'([^']+)'/g)].map((m) => m[1]);
   }
-  return ['draft', 'pending'].find((v) => !allowed || allowed.includes(v)) ?? null;
+  return allowed;
 }
-const PENDING = process.env.AUTO_PUBLISH === '1' ? null : await pendingStatus();
+const ALLOWED = await allowedStatuses();
+// Sem coluna status, ALLOWED é [] e nada é aceito.
+const statusFrom = (prefs) => prefs.find((v) => !ALLOWED || ALLOWED.includes(v)) ?? null;
+const DRAFT = statusFrom(['draft', 'pending']);
+const PENDING = process.env.AUTO_PUBLISH === '1' ? null : DRAFT;
 console.log(PENDING ? `Matérias novas entram como "${PENDING}" (aprovar em /admin).` : 'Matérias novas são publicadas direto.');
 
 const esc = (s = '') => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -685,4 +707,11 @@ for (const feed of FEEDS) {
 }
 
 console.log(`Fim: ${created} notícia(s) nova(s).`);
+
+// Agente de aprovação: troca capa genérica por foto real e aprova/reprova como o Douglas faria (scripts/approve-agent.mjs).
+await runApprovalAgent({
+  db, ask: askText, columns: COLUMNS, fallbackPrefix: FALLBACK_PREFIX, withCredit,
+  statuses: { pending: DRAFT, published: 'published', rejected: statusFrom(['archived', 'rejected']) },
+  realCover: (out, niche) => coverFor(out, niche, false),
+}).catch((e) => console.error(`[aprovação] ${errMsg(e)}`));
 await db.end();

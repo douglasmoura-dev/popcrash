@@ -10,7 +10,7 @@ import { ArticleCover } from '@/components/ArticleCover';
 import { formatDate, isoDate } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { searchCovers, type CoverOption } from '@/lib/cover-search';
-import { setCover, setStatus } from '../../actions';
+import { setCover, setMontage, setStatus } from '../../actions';
 import '../../admin.css';
 
 export const dynamic = 'force-dynamic';
@@ -75,20 +75,35 @@ function CoverOptionCard({ id, c }: { id: number; c: CoverOption }) {
       <img src={c.cover_url} alt={c.label} loading="lazy" />
       <p title={c.cover_credit}>{c.label || c.cover_credit}</p>
       <button className="adm-btn adm-approve">Usar esta</button>
+      <label className="adm-pick">
+        <input type="checkbox" name="pick" form="montar"
+          value={JSON.stringify({ u: c.cover_url, c: c.cover_credit, l: c.cover_license, s: c.cover_source_url ?? '' })} />
+        Montar
+      </label>
     </form>
   );
 }
 
 async function CoverPicker({ id, title, q, erro }: { id: number; title: string; q: string; erro?: string }) {
-  const results = q ? await searchCovers(q) : [];
+  // Vários assuntos separados por + ou ; (ex.: "Embracer + EA + Ubisoft"): busca cada um, para montar a capa.
+  const terms = [...new Set(q.split(/\s*[+;]\s*/).map((t) => t.trim()).filter(Boolean))].slice(0, 3);
+  const results = (await Promise.all(terms.map(async (t) => (await searchCovers(t))
+    .map((r) => ({ ...r, source: terms.length > 1 ? `${t} · ${r.source}` : r.source }))))).flat();
   return (
     <section className="adm-covers" id="capa">
       <h2>Trocar capa</h2>
       {erro && <p className="adm-error" role="alert">Não troquei a capa: {erro}</p>}
       <form method="get" action={`/admin/posts/${id}#capa`} className="adm-search">
-        <input name="q" defaultValue={q || title} placeholder="Nome do jogo, filme, série…" />
+        <input name="q" defaultValue={q || title} placeholder="Nome do jogo, filme, série… (vários: A + B + C)" />
         <button className="adm-btn">Buscar nos bancos de imagem</button>
       </form>
+      {results.length > 0 && (
+        <form id="montar" action={setMontage} className="adm-montage">
+          <input type="hidden" name="id" value={id} />
+          <span>Marque 2 ou 3 imagens em &quot;Montar&quot; (ex.: uma de cada empresa) para juntar lado a lado.</span>
+          <button className="adm-btn adm-approve">Montar capa com as marcadas</button>
+        </form>
+      )}
       {results.map((r) => (
         <div key={r.source} className="adm-source">
           <h3>{r.source} <small>{r.error ? `erro: ${r.error}` : `${r.items.length} resultado(s)`}</small></h3>

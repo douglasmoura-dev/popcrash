@@ -12,6 +12,7 @@ import {
 import { checkCredentials } from '@/lib/admin-password';
 import { firstRegistrationOpen } from '@/lib/admin-passkey';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
+import { montageCredit, montageUrl } from '@/lib/cover-montage';
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
 async function requireAdmin() {
@@ -180,16 +181,23 @@ function creditTail(content: string, credit: string, license: string) {
   return credit ? `${base}<p><em>Imagem: ${esc(credit)}${license ? `, ${esc(license)}` : ''}</em></p>` : base;
 }
 
+type CoverValues = { url: string; credit: string; license: string; sourceUrl: string | null };
+
 async function saveCover(form: FormData, id: number) {
   const url = await assertImage(parseCoverUrl(field(form, 'cover_url', 2000)));
-  const credit = field(form, 'cover_credit', 300);
-  const license = field(form, 'cover_license', 120);
   const source = field(form, 'cover_source_url', 2000);
-  const sourceUrl = /^https?:\/\//.test(source) ? source : null;
+  await writeCover(id, {
+    url: url.toString(),
+    credit: field(form, 'cover_credit', 300),
+    license: field(form, 'cover_license', 120),
+    sourceUrl: /^https?:\/\//.test(source) ? source : null,
+  });
+}
 
+async function writeCover(id: number, { url, credit, license, sourceUrl }: CoverValues) {
   const { columns } = await postsSchema();
   await db.begin(async (tx) => {
-    await tx.unsafe('UPDATE posts SET cover_url = $1 WHERE id = $2', [url.toString(), id]);
+    await tx.unsafe('UPDATE posts SET cover_url = $1 WHERE id = $2', [url, id]);
     if (columns.has('cover_credit')) await tx.unsafe('UPDATE posts SET cover_credit = $1 WHERE id = $2', [credit || null, id]);
     if (columns.has('cover_license')) await tx.unsafe('UPDATE posts SET cover_license = $1 WHERE id = $2', [license || null, id]);
     if (columns.has('cover_source_url')) await tx.unsafe('UPDATE posts SET cover_source_url = $1 WHERE id = $2', [sourceUrl, id]);
@@ -201,6 +209,46 @@ async function saveCover(form: FormData, id: number) {
     }
   });
   console.info(`[admin] post ${id}: capa trocada para ${url}`);
+}
+
+// Capa montada: 2 ou 3 opções marcadas na busca viram uma capa só, com o crédito de todas.
+// Cada opção chega como JSON {u, c, l, s}; cada foto é conferida (host público, é imagem) antes de salvar.
+async function saveMontage(form: FormData, id: number) {
+  const picks = form.getAll('pick').slice(0, 4).map((v) => {
+    try {
+      const o: unknown = JSON.parse(String(v).slice(0, 5000));
+      return o && typeof o === 'object' ? (o as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  }).filter((o): o is Record<string, unknown> => o !== null);
+  if (picks.length < 2 || picks.length > 3) throw new Error('marque 2 ou 3 imagens para montar a capa');
+  const s = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const covers = await Promise.all(picks.map(async (p) => {
+    await assertImage(parseCoverUrl(s(p.u, 2000)));
+    const src = s(p.s, 2000);
+    return { url: s(p.u, 2000), cover_credit: s(p.c, 300), cover_license: s(p.l, 120), cover_source_url: /^https?:\/\//.test(src) ? src : null };
+  }));
+  const credit = montageCredit(covers);
+  await writeCover(id, {
+    url: montageUrl(covers.map((c) => c.url)),
+    credit: credit.cover_credit.slice(0, 300),
+    license: credit.cover_license.slice(0, 120),
+    sourceUrl: credit.cover_source_url,
+  });
+}
+
+export async function setMontage(form: FormData) {
+  await requireAdmin();
+  const id = postId(form);
+  let erro = '';
+  try {
+    await saveMontage(form, id);
+  } catch (e) {
+    erro = e instanceof Error ? e.message : 'não deu para montar a capa';
+  }
+  refresh(id);
+  redirect(erro ? `/admin/posts/${id}?erro=${encodeURIComponent(erro.slice(0, 200))}#capa` : `/admin/posts/${id}`);
 }
 
 // Erro de capa volta como aviso na própria página (em produção o Next esconde a mensagem e quebra a tela).

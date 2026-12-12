@@ -49,3 +49,5 @@
 }
 .adm-env { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
 .adm-center h2 { font-size: 18px; margin-top: 32px; }
+.adm-pick { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); cursor: pointer; }
+.adm-montage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0; font-size: 13px; color: var(--text-2); }
