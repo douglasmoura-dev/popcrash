@@ -72,7 +72,7 @@ async function upload(key, { body, type }) {
   const res = await r2().fetch(objectUrl(key), {
     method: 'PUT',
     body,
-    headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=31536000, immutable' },
+    headers: { 'Content-Type': type },
   });
   if (!res.ok) throw new Error(`R2 PUT ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
