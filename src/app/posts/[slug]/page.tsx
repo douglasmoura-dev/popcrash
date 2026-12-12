@@ -9,7 +9,9 @@ import { formatDate } from '@/components/niches';
 import type { Metadata } from 'next';
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const [post] = await db`SELECT title, meta_description, excerpt, cover_url FROM posts WHERE slug = ${params.slug}`;
+  const [post] = await db`
+    SELECT title, meta_description, excerpt, cover_url FROM posts WHERE slug = ${params.slug}
+  `;
   if (!post) return {};
   const description = post.meta_description || post.excerpt || '';
   const cover = safeUrl(post.cover_url);
@@ -38,7 +40,7 @@ export default async function PostPage({ params }: { params: { slug: string } })
   const coverUrl = safeUrl(post.cover_url);
   const coverSourceUrl = safeUrl(post.cover_source_url);
   const sourceUrl = safeUrl(post.source_url);
-  const sourceHost = sourceUrl ? new URL(sourceUrl).hostname.replace(/^www\./, '') : null;
+  const sourceHost = sourceUrl?.startsWith('http') ? new URL(sourceUrl).hostname.replace(/^www\./, '') : sourceUrl;
 
   return (
     <>
