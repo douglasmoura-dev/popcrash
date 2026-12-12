@@ -1,0 +1,27 @@
+import { scrypt, timingSafeEqual, createHash } from 'node:crypto';
+import { signingKey } from '@/lib/admin-auth';
+
+// Senha guardada só como hash scrypt em ADMIN_PASSWORD_HASH (gerado por scripts/admin-hash.mjs):
+//   scrypt$N$r$p$sal(base64url)$hash(base64url)
+function scryptAsync(pw: string, salt: Buffer, len: number, opt: { N: number; r: number; p: number }) {
+  return new Promise<Buffer>((resolve, reject) =>
+    scrypt(pw, salt, len, { ...opt, maxmem: 256 * 1024 * 1024 }, (err, key) => (err ? reject(err) : resolve(key))),
+  );
+}
+
+const sha = (v: string) => createHash('sha256').update(v).digest();
+
+export async function checkCredentials(user: string, password: string) {
+  const stored = signingKey();
+  const expectedUser = process.env.ADMIN_USER;
+  if (!stored || !expectedUser) return false;
+  const [, n, r, p, salt, hash] = stored.split('$');
+  const want = Buffer.from(hash ?? '', 'base64url');
+  if (!want.length) return false;
+  const got = await scryptAsync(password.slice(0, 1024), Buffer.from(salt, 'base64url'), want.length,
+    { N: Number(n), r: Number(r), p: Number(p) });
+  // Compara usuário e senha sempre (sem atalho), em tempo constante.
+  const userOk = timingSafeEqual(sha(user), sha(expectedUser));
+  const passOk = timingSafeEqual(got, want);
+  return userOk && passOk;
+}

@@ -1,12 +1,14 @@
-// Sessão do backoffice: cookie assinado com HMAC usando ADMIN_PASSWORD como chave.
-// Trocar a senha derruba todas as sessões. Usa só Web Crypto, para rodar também no middleware (edge).
+// Tokens assinados do backoffice (sessão, pré-login e desafio da passkey), com HMAC-SHA256.
+// A chave é ADMIN_PASSWORD_HASH: trocar a senha derruba todas as sessões. Só Web Crypto, para rodar no middleware.
 export const SESSION_COOKIE = 'popcrash_admin';
+export const PRE_COOKIE = 'popcrash_admin_pre';
+export const CHALLENGE_COOKIE = 'popcrash_admin_chal';
 export const SESSION_DAYS = 7;
+
+export type TokenKind = 'session' | 'pre' | 'chal-auth' | 'chal-reg';
 
 const enc = new TextEncoder();
 const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-
-const sha256 = async (v: string) => hex(await crypto.subtle.digest('SHA-256', enc.encode(v)));
 
 async function hmac(secret: string, data: string) {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -14,45 +16,44 @@ async function hmac(secret: string, data: string) {
 }
 
 // Comparação em tempo constante de strings do mesmo tamanho.
-function safeEqual(a: string, b: string) {
+export function safeEqual(a: string, b: string) {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
 
-const secret = () => {
-  const s = process.env.ADMIN_PASSWORD;
-  // Fecha por padrão: sem senha forte configurada (20+ caracteres), ninguém entra.
-  return s && s.length >= 20 ? s : null;
+// Fecha por padrão: sem usuário e hash de senha configurados, ninguém entra.
+export const signingKey = () => {
+  const h = process.env.ADMIN_PASSWORD_HASH;
+  return process.env.ADMIN_USER && h?.startsWith('scrypt$') ? h : null;
 };
 
-export async function checkPassword(input: string) {
-  const s = secret();
-  if (!s) return false;
-  // Reduz a entrada a um hash de tamanho fixo antes do HMAC: o tempo não depende do tamanho da senha.
-  return safeEqual(await hmac(s, `pw:${await sha256(input)}`), await hmac(s, `pw:${await sha256(s)}`));
+// Formato: kind.expiração.payload(base64url).assinatura
+export async function signToken(kind: TokenKind, payload: string, ttlMs: number) {
+  const key = signingKey();
+  if (!key) throw new Error('backoffice não configurado');
+  const exp = Date.now() + ttlMs;
+  const body = `${kind}.${exp}.${btoa(payload).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+  return `${body}.${await hmac(key, body)}`;
 }
 
-export async function createSession() {
-  const s = secret();
-  if (!s) throw new Error('ADMIN_PASSWORD não configurada');
-  const exp = Date.now() + SESSION_DAYS * 86_400_000;
-  return `${exp}.${await hmac(s, `session:${exp}`)}`;
+// Devolve o payload se o token for do tipo certo, estiver no prazo e com assinatura válida; senão null.
+export async function readToken(kind: TokenKind, token: string | undefined): Promise<string | null> {
+  const key = signingKey();
+  if (!key || !token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 4 || parts[0] !== kind || !/^\d{13}$/.test(parts[1]) || Number(parts[1]) < Date.now()) return null;
+  const body = parts.slice(0, 3).join('.');
+  if (!safeEqual(parts[3], await hmac(key, body))) return null;
+  return atob(parts[2].replace(/-/g, '+').replace(/_/g, '/'));
 }
 
-export async function validSession(token: string | undefined) {
-  const s = secret();
-  if (!s || !token) return false;
-  const [exp, sig] = token.split('.');
-  if (!/^\d{13}$/.test(exp || '') || !sig || Number(exp) < Date.now()) return false;
-  return safeEqual(sig, await hmac(s, `session:${exp}`));
-}
+export const validSession = async (token: string | undefined) => (await readToken('session', token)) === 'admin';
 
-// Freio contra força bruta no login: a cada erro do mesmo IP a espera dobra (2 s, 4 s, 8 s… até 15 min).
-// O contador por IP fica na memória da instância; o limite que vale para todas as instâncias é a trava global
-// no Postgres (ver guardedCheck em src/app/admin/actions.ts). Com senha de 20+ caracteres aleatórios (~120 bits)
-// e ~1 tentativa a cada 2 s no total, adivinhar levaria muito mais que a idade do universo.
+// Freio contra força bruta por IP: a cada erro a espera dobra (2 s, 4 s, 8 s… até 15 min).
+// Fica na memória da instância; o limite que vale para todas as instâncias é a trava global no Postgres
+// (guardedCheck em src/app/admin/actions.ts). E sem a passkey a senha sozinha não abre o backoffice.
 const failures = new Map<string, { count: number; until: number }>();
 const MAX_TRACKED = 5000;
 
