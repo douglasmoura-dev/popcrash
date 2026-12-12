@@ -1,6 +1,7 @@
 // Arte oficial de divulgação (capas de loja e catálogos públicos), sempre com crédito.
 // Fontes sem chave: Steam, Xbox/Microsoft Store, Nintendo (eShop Europa), PlayStation Store (jogos); AniList (anime/mangá).
-// Fontes com chave, ligadas só se a variável existir: RAWG_API_KEY (jogos), TMDB_API_KEY (filmes/séries).
+// A PS Store não tem API pública: a busca lê os dados da própria página e, se o formato mudar, simplesmente não acha nada.
+// Fonte com token, ligada só se a variável existir: TMDB_READ_TOKEN (token de leitura v4 do TMDB, vai no header).
 const TIMEOUT = 15000;
 
 const norm = (t = '') => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -26,8 +27,18 @@ const art = (url, name, source, page) => ({
   cover_source_url: page,
 });
 
+// Espaça as chamadas para o mesmo host (no mínimo 1 s entre elas) para não sobrecarregar as APIs públicas.
+const lastCall = new Map();
+async function politeFetch(url, init = {}) {
+  const host = new URL(url).host;
+  const wait = (lastCall.get(host) || 0) + 1000 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastCall.set(host, Date.now());
+  return fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT) });
+}
+
 async function getJson(url, init = {}) {
-  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT) });
+  const res = await politeFetch(url, init);
   if (!res.ok) throw new Error(`${new URL(url).host} ${res.status}`);
   return res.json();
 }
@@ -39,21 +50,11 @@ async function steam(query) {
     `https://store.steampowered.com/app/${item.id}/`) : null;
 }
 
-async function rawg(query) {
-  const key = process.env.RAWG_API_KEY;
-  if (!key) return null;
-  const data = await getJson(`https://api.rawg.io/api/games?key=${encodeURIComponent(key)}&search=${encodeURIComponent(query)}&page_size=5`);
-  const g = (data.results || []).find((r) => r.background_image?.startsWith('https://') && sameTitle(query, r.name));
-  return g ? art(g.background_image, g.name, 'RAWG', `https://rawg.io/games/${encodeURIComponent(g.slug)}`) : null;
-}
-
 async function tmdb(query) {
-  const key = process.env.TMDB_API_KEY;
-  if (!key) return null;
-  // Aceita a chave v3 (api_key) ou o token de leitura v4 (Bearer).
-  const v4 = key.length > 40;
-  const url = `https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(query)}&language=pt-BR${v4 ? '' : `&api_key=${encodeURIComponent(key)}`}`;
-  const data = await getJson(url, v4 ? { headers: { Authorization: `Bearer ${key}` } } : {});
+  const token = process.env.TMDB_READ_TOKEN;
+  if (!token) return null;
+  const data = await getJson(`https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(query)}&language=pt-BR`,
+    { headers: { Authorization: `Bearer ${token}` } });
   const m = (data.results || []).find((r) => (r.backdrop_path || r.poster_path)
     && ['movie', 'tv'].includes(r.media_type)
     && [r.title, r.name, r.original_title, r.original_name].some((t) => t && sameTitle(query, t)));
@@ -95,16 +96,22 @@ async function nintendo(query) {
 }
 
 // PlayStation Store: não tem API pública; lê os dados que a própria página de busca já traz (__NEXT_DATA__).
-function* walk(node) {
-  if (!node || typeof node !== 'object') return;
-  yield node;
-  for (const v of Object.values(node)) yield* walk(v);
+// Percorre o JSON sem recursão, com limite de profundidade e de nós.
+function* walk(root, maxDepth = 40, maxNodes = 50000) {
+  const stack = [[root, 0]];
+  let seen = 0;
+  while (stack.length && seen < maxNodes) {
+    const [node, depth] = stack.pop();
+    if (!node || typeof node !== 'object') continue;
+    seen++;
+    yield node;
+    if (depth < maxDepth) for (const v of Object.values(node)) stack.push([v, depth + 1]);
+  }
 }
 const PS_ROLES = ['MASTER', 'GAMEHUB_COVER_ART', 'BACKGROUND', 'SCREENSHOT'];
 async function playstation(query) {
-  const res = await fetch(`https://store.playstation.com/pt-br/search/${encodeURIComponent(query)}`, {
+  const res = await politeFetch(`https://store.playstation.com/pt-br/search/${encodeURIComponent(query)}`, {
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PopCrashBot/1.0; +https://popcrash.com.br)', 'Accept-Language': 'pt-BR' },
-    signal: AbortSignal.timeout(TIMEOUT),
   });
   if (!res.ok) throw new Error(`store.playstation.com ${res.status}`);
   const html = await res.text();
@@ -133,7 +140,7 @@ async function anilist(query) {
 }
 
 // Ordem de tentativa por categoria (antes do Wikimedia Commons e da arte própria do R2).
-const SOURCES = { games: [steam, xbox, nintendo, playstation, rawg], cultura_pop: [tmdb, anilist], tech_ai: [] };
+const SOURCES = { games: [steam, xbox, nintendo, playstation], cultura_pop: [tmdb, anilist], tech_ai: [] };
 
 export async function officialArt(query, niche) {
   for (const source of SOURCES[niche] || []) {

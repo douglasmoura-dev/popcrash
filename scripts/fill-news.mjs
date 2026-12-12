@@ -114,6 +114,7 @@ async function rewriteOnce(item, niche, maxTokens) {
   const res = await fetch(NVIDIA_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(180_000),
     body: JSON.stringify({
       model: MODEL,
       temperature: 0.5,
