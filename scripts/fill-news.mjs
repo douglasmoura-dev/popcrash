@@ -203,14 +203,24 @@ async function findCover(query, prompt) {
   }
 }
 
-// Slug único; consulta com parâmetros posicionais ($1, $2).
-async function uniqueSlug(title) {
-  const base = slugify(title, { lower: true, strict: true, locale: 'pt' }).slice(0, 90) || 'noticia';
+// Slug único sem corrida: tenta inserir com o slug; se outro processo já pegou, tenta o próximo sufixo.
+// O ON CONFLICT (slug) DO NOTHING garante que duas execuções simultâneas nunca falhem pelo mesmo slug.
+async function insertPost(row) {
+  const base = slugify(row.title, { lower: true, strict: true, locale: 'pt' }).slice(0, 90) || 'noticia';
   const [{ count }] = await db.unsafe(
     'SELECT COUNT(*)::int AS count FROM posts WHERE slug = $1 OR slug LIKE $2',
     [base, `${base}-%`],
   );
-  return count > 0 ? `${base}-${count}` : base;
+  for (let n = count; n < count + 20; n++) {
+    const slug = n === 0 ? base : `${base}-${n}`;
+    const inserted = await db`
+      INSERT INTO posts ${db({ ...row, slug })}
+      ON CONFLICT (slug) DO NOTHING
+      RETURNING id
+    `;
+    if (inserted.length) return slug;
+  }
+  throw new Error('não achou slug livre');
 }
 
 // Confere na hora do fetch que o host resolve só para IP público (evita DNS apontando para rede interna).
@@ -242,16 +252,14 @@ for (const feed of FEEDS) {
       if (exists) continue;
       try {
         const out = await rewrite(item, feed.niche);
-        const slug = await uniqueSlug(out.title);
         const cover = (await findCover(out.image_query, out.image_prompt)) || {};
-        await db`
-          INSERT INTO posts (title, slug, content, excerpt, cover_url, cover_credit, cover_license, cover_source_url,
-                             niche, tags, meta_description, source_url, source_article_id)
-          VALUES (${out.title}, ${slug}, ${out.content}, ${out.excerpt},
-                  ${cover.cover_url ?? null}, ${cover.cover_credit ?? null}, ${cover.cover_license ?? null}, ${cover.cover_source_url ?? null},
-                  ${feed.niche}, ${db.array(out.tags)},
-                  ${out.meta_description}, ${item.link}, ${item.link})
-        `;
+        await insertPost({
+          title: out.title, content: out.content, excerpt: out.excerpt,
+          cover_url: cover.cover_url ?? null, cover_credit: cover.cover_credit ?? null,
+          cover_license: cover.cover_license ?? null, cover_source_url: cover.cover_source_url ?? null,
+          niche: feed.niche, tags: out.tags, meta_description: out.meta_description,
+          source_url: item.link, source_article_id: item.link,
+        });
         done++; created++;
         console.log(`+ [${feed.niche}] ${out.title}`);
       } catch (e) {

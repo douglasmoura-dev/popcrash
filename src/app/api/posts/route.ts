@@ -29,17 +29,14 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(posts);
 }
 
-// Limite simples em memória (um container): 30 escritas por minuto por IP.
-const WINDOW_MS = 60_000;
-const MAX_WRITES = 30;
-const hits = new Map<string, number[]>();
-function rateLimited(ip: string): boolean {
-  const now = Date.now();
-  const recent = (hits.get(ip) || []).filter((t) => now - t < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-  if (hits.size > 10_000) hits.clear();
-  return recent.length > MAX_WRITES;
+// Limite global de escrita contado no próprio banco (vale para qualquer número de instâncias):
+// no máximo 30 posts criados por minuto.
+const MAX_WRITES_PER_MIN = 30;
+async function rateLimited(): Promise<boolean> {
+  const [{ count }] = await db.unsafe(
+    "SELECT COUNT(*)::int AS count FROM posts WHERE created_at > now() - interval '1 minute'",
+  );
+  return count >= MAX_WRITES_PER_MIN;
 }
 
 const str = (v: unknown, max: number) => (typeof v === 'string' && v ? v.slice(0, max) : null);
@@ -65,13 +62,23 @@ function parsePost(body: Record<string, unknown>) {
   };
 }
 
-async function uniqueSlug(title: string) {
-  const base = slugify(title, { lower: true, strict: true, locale: 'pt' }).slice(0, 90) || 'noticia';
+// Slug único sem corrida: insere com ON CONFLICT (slug) DO NOTHING e, se outro request pegou o slug, tenta o próximo.
+async function insertPost(p: NonNullable<ReturnType<typeof parsePost>>) {
+  const base = slugify(p.title, { lower: true, strict: true, locale: 'pt' }).slice(0, 90) || 'noticia';
   const [{ count }] = await db.unsafe(
     'SELECT COUNT(*)::int AS count FROM posts WHERE slug = $1 OR slug LIKE $2',
     [base, `${base}-%`],
   );
-  return count > 0 ? `${base}-${count}` : base;
+  for (let n = count; n < count + 20; n++) {
+    const slug = n === 0 ? base : `${base}-${n}`;
+    const [post] = await db`
+      INSERT INTO posts ${db({ ...p, slug })}
+      ON CONFLICT (slug) DO NOTHING
+      RETURNING *
+    `;
+    if (post) return post;
+  }
+  throw new Error('sem slug livre');
 }
 
 export async function POST(req: NextRequest) {
@@ -80,25 +87,15 @@ export async function POST(req: NextRequest) {
   if (!token || req.headers.get('authorization') !== `Bearer ${token}`) {
     return NextResponse.json({ error: 'não autorizado' }, { status: 401 });
   }
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local';
-  if (rateLimited(ip)) {
-    return NextResponse.json({ error: 'muitas requisições' }, { status: 429 });
-  }
-
   try {
     const p = parsePost(await req.json());
     if (!p) {
       return NextResponse.json({ error: 'title e content são obrigatórios' }, { status: 400 });
     }
-    const slug = await uniqueSlug(p.title);
-    const [post] = await db`
-      INSERT INTO posts (title, slug, content, excerpt, cover_url, cover_credit, cover_license, cover_source_url,
-                         niche, tags, meta_description, source_url, source_article_id)
-      VALUES (${p.title}, ${slug}, ${p.content}, ${p.excerpt}, ${p.cover_url}, ${p.cover_credit}, ${p.cover_license},
-              ${p.cover_source_url}, ${p.niche}, ${db.array(p.tags)}, ${p.meta_description}, ${p.source_url},
-              ${p.source_article_id})
-      RETURNING *
-    `;
+    if (await rateLimited()) {
+      return NextResponse.json({ error: 'muitas requisições' }, { status: 429 });
+    }
+    const post = await insertPost(p);
     return NextResponse.json(post, { status: 201 });
   } catch {
     return NextResponse.json({ error: 'erro ao salvar o post' }, { status: 500 });
