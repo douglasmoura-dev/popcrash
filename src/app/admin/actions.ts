@@ -1,5 +1,7 @@
 'use server';
 
+import { lookup } from 'node:dns/promises';
+import { BlockList } from 'node:net';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -98,8 +100,27 @@ function parseCoverUrl(raw: string) {
   return u;
 }
 
+// Resolve o host e recusa IP privado/interno (o mesmo bloqueio do fill-news). Sem seguir redirect,
+// para um 30x não levar a requisição para dentro da rede.
+const PRIVATE = new BlockList();
+for (const [a, p] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
+  ['172.16.0.0', 12], ['192.168.0.0', 16], ['224.0.0.0', 4], ['240.0.0.0', 4]] as const) PRIVATE.addSubnet(a, p, 'ipv4');
+for (const [a, p] of [['::', 128], ['::1', 128], ['fc00::', 7], ['fe80::', 10]] as const) PRIVATE.addSubnet(a, p, 'ipv6');
+
+function isPrivate({ address, family }: { address: string; family: number }) {
+  const mapped = family === 6 && address.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+  if (mapped) return PRIVATE.check(mapped[1], 'ipv4');
+  return PRIVATE.check(address, family === 6 ? 'ipv6' : 'ipv4');
+}
+
+async function assertPublicHost(u: URL) {
+  const addrs = await lookup(u.hostname, { all: true }).catch(() => []);
+  if (addrs.length === 0 || addrs.some(isPrivate)) throw new Error('host da capa não permitido');
+}
+
 async function assertImage(u: URL) {
-  const init = { redirect: 'follow' as const, cache: 'no-store' as const, signal: AbortSignal.timeout(8000) };
+  await assertPublicHost(u);
+  const init = { redirect: 'manual' as const, cache: 'no-store' as const, signal: AbortSignal.timeout(8000) };
   let res = await fetch(u, { ...init, method: 'HEAD' }).catch(() => null);
   if (!res?.ok) res = await fetch(u, { ...init, headers: { Range: 'bytes=0-0' } }).catch(() => null);
   res?.body?.cancel().catch(() => {});

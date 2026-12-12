@@ -6,6 +6,8 @@ export const SESSION_DAYS = 7;
 const enc = new TextEncoder();
 const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
+const sha256 = async (v: string) => hex(await crypto.subtle.digest('SHA-256', enc.encode(v)));
+
 async function hmac(secret: string, data: string) {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return hex(await crypto.subtle.sign('HMAC', key, enc.encode(data)));
@@ -21,15 +23,15 @@ function safeEqual(a: string, b: string) {
 
 const secret = () => {
   const s = process.env.ADMIN_PASSWORD;
-  // Fecha por padrão: sem senha forte configurada, ninguém entra.
-  return s && s.length >= 12 ? s : null;
+  // Fecha por padrão: sem senha forte configurada (20+ caracteres), ninguém entra.
+  return s && s.length >= 20 ? s : null;
 };
 
 export async function checkPassword(input: string) {
   const s = secret();
   if (!s) return false;
-  // Compara os HMACs (mesmo tamanho) em vez das senhas, para não vazar o tamanho.
-  return safeEqual(await hmac(s, `pw:${input}`), await hmac(s, `pw:${s}`));
+  // Reduz a entrada a um hash de tamanho fixo antes do HMAC: o tempo não depende do tamanho da senha.
+  return safeEqual(await hmac(s, `pw:${await sha256(input)}`), await hmac(s, `pw:${await sha256(s)}`));
 }
 
 export async function createSession() {
@@ -48,7 +50,10 @@ export async function validSession(token: string | undefined) {
 }
 
 // Freio contra força bruta no login: a cada erro do mesmo IP a espera dobra (2 s, 4 s, 8 s… até 15 min).
-// Fica em memória da instância (sem mudar o banco); somado à senha forte, torna adivinhar inviável.
+// LIMITAÇÃO CONHECIDA: o contador fica na memória de cada instância da Vercel, então não é compartilhado
+// entre instâncias nem sobrevive a cold start (o banco de produção não ganha tabela nova por decisão do dono).
+// A defesa principal é a senha: mínimo de 20 caracteres aleatórios (~120 bits), o que já torna força bruta
+// inviável mesmo sem esse freio; ele só atrasa tentativas em sequência na mesma instância.
 const failures = new Map<string, { count: number; until: number }>();
 const MAX_TRACKED = 5000;
 
