@@ -143,7 +143,7 @@ async function anilist(query) {
 }
 
 // Ordem de tentativa por categoria (antes do Wikimedia Commons e da arte própria do R2).
-const SOURCES = { games: [steam, xbox, nintendo, playstation], cultura_pop: [tmdb, anilist], tech_ai: [] };
+const SOURCES = { games: [steam, xbox, nintendo, playstation], cultura_pop: [tmdb, anilist], filmes: [tmdb], tech_ai: [] };
 
 export async function officialArt(query, niche) {
   for (const source of SOURCES[niche] || []) {
@@ -158,7 +158,7 @@ export async function officialArt(query, niche) {
 }
 
 // Banco de imagens livres (Openverse: fotos com licença CC/domínio público de várias fontes), com crédito do autor.
-const GENERIC = { games: 'video game', cultura_pop: 'cinema', tech_ai: 'technology' };
+const GENERIC = { games: 'video game', cultura_pop: 'cinema', filmes: 'cinema', tech_ai: 'technology' };
 export async function freeStock(query, niche) {
   for (const q of [query, GENERIC[niche] || 'news'].filter(Boolean)) {
     try {

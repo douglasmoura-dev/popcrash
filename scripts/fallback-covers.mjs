@@ -143,7 +143,8 @@ export const FALLBACK_PREFIX = `${PUBLIC_URL}/fallback/`;
 
 // Arte de reserva para a categoria (sorteada), ou null se não houver.
 export function pickFallback(niche) {
-  const keys = available.get(niche) || [];
+  // Filmes usa as artes de Cultura Pop (cinema, pipoca, claquete).
+  const keys = available.get(niche === 'filmes' ? 'cultura_pop' : niche) || [];
   if (!keys.length) return null;
   const key = keys[Math.floor(Math.random() * keys.length)];
   return {
