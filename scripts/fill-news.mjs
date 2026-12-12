@@ -21,6 +21,7 @@ import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
 import { buildSurface, withSurface, surfaceText, youtubeIds } from './a2ui.mjs';
+import { isTrailerNews, pickTrailer, pageVideos, addTrailer, hasTrailer, surfaceWithTrailer } from './trailer.mjs';
 import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
 import { lookup } from 'node:dns/promises';
@@ -167,12 +168,11 @@ async function rewriteOnce(item, niche, maxTokens, strict = false) {
             '{"component":"FichaJogo","nome":"nome do jogo","plataformas":["..."],"lancamento":"data","desenvolvedora":"...","publicadora":"...","genero":"..."} (só campos citados na notícia; omita o resto); ' +
             '{"component":"Destaques","titulo":"Em resumo","itens":["2 a 5 frases curtas com os pontos principais, com suas palavras"]}; ' +
             '{"component":"Comparacao","titulo":"...","esquerda":{"rotulo":"...","itens":["..."]},"direita":{"rotulo":"...","itens":["..."]}} (só quando a notícia compara duas coisas, como versões, edições ou consoles); ' +
-            '{"component":"Numeros","itens":[{"valor":"número como está na notícia","rotulo":"o que ele mede"}]} (2 a 4 números da notícia); ' +
-            '{"component":"Trailer","videoId":"id do vídeo do YouTube","titulo":"..."} (só se a mensagem trouxer "Vídeos:" com o id).',
+            '{"component":"Numeros","itens":[{"valor":"número como está na notícia","rotulo":"o que ele mede"}]} (2 a 4 números da notícia).',
         },
         {
           role: 'user',
-          content: `Nicho: ${niche}\n${item.videos?.length ? `Vídeos: ${item.videos.slice(0, 3).join(', ')}\n` : ''}<noticia>\nTítulo: ${noTags(item.title, 300)}\n\n${noTags(item.text)}\n</noticia>`,
+          content: `Nicho: ${niche}\n<noticia>\nTítulo: ${noTags(item.title, 300)}\n\n${noTags(item.text)}\n</noticia>`,
         },
       ],
     }),
@@ -230,8 +230,8 @@ const plain = (v, max) => (typeof v === 'string' ? stripHtml(v).slice(0, max) : 
 const A2UI_NICHES = (process.env.A2UI_NICHES ?? 'games').split(',').map((s) => s.trim()).filter(Boolean);
 function surfaceFor(o, item) {
   if (!item || !A2UI_NICHES.includes(o?.categoria) || !Array.isArray(o?.blocos)) return null;
-  // Trailer só com vídeo que a própria fonte cita: id inventado não entra.
-  const blocks = o.blocos.filter((b) => b?.component !== 'Trailer' || item.videos?.includes(b.videoId));
+  // Trailer não vem da IA: é posto pelo código com vídeo da fonte confirmado no YouTube (trailer.mjs).
+  const blocks = o.blocos.filter((b) => b?.component !== 'Trailer');
   return buildSurface(blocks, `${item.title} ${item.text}`);
 }
 
@@ -527,6 +527,35 @@ async function backfillCovers() {
 }
 await backfillCovers().catch((e) => console.error(`[capas] backfill: ${errMsg(e)}`));
 
+// Notícia de trailer/teaser (qualquer nicho) leva o trailer oficial: vídeo do RSS ou da página da fonte.
+async function trailerFor(item, out) {
+  if (!isTrailerNews(`${item.title} ${out?.title || ''}`)) return null;
+  const ids = item.videos?.length ? item.videos : await pageVideos(item.link, fetchFeed);
+  return pickTrailer(ids);
+}
+
+// Matérias já gravadas que falam de trailer e ainda não têm o bloco: busca o vídeo na fonte. Até 15 por rodada;
+// as que não acharam vídeo ficam anotadas no container para não buscar de novo a cada rodada.
+const NO_TRAILER_FILE = join(tmpdir(), 'popcrash-sem-trailer.json');
+async function backfillTrailers() {
+  const tried = new Set(await readFile(NO_TRAILER_FILE, 'utf8').then(JSON.parse).catch(() => []));
+  const rows = await db.unsafe(
+    "select id, title, content, source_url from posts where (title ~* '\\m(trailers?|teasers?)\\M' or content ~* '\\m(trailers?|teasers?)\\M') order by created_at desc limit 200",
+  );
+  let done = 0;
+  for (const row of rows) {
+    if (done >= 15 || tried.has(row.id) || !isPublicHttps(row.source_url || '') || hasTrailer(row.content)) continue;
+    done++;
+    const video = await pickTrailer(await pageVideos(row.source_url, fetchFeed));
+    const content = video && addTrailer(row.content, video);
+    if (!content) { tried.add(row.id); continue; }
+    await db.unsafe('update posts set content = $1 where id = $2', [content, row.id]);
+    console.log(`[trailer] adicionado em "${row.title}": ${video.titulo}`);
+  }
+  await writeFile(NO_TRAILER_FILE, JSON.stringify([...tried].slice(-5000))).catch(() => {});
+}
+await backfillTrailers().catch((e) => console.error(`[trailer] backfill: ${errMsg(e)}`));
+
 // Links que a IA descartou (loteria, guia, sem texto...): guardados no container para não gastar a IA de novo.
 const SKIP_FILE = join(tmpdir(), 'popcrash-descartadas.json');
 const skipped = new Set(await readFile(SKIP_FILE, 'utf8').then(JSON.parse).catch(() => []));
@@ -587,6 +616,7 @@ for (const feed of FEEDS) {
           continue;
         }
         const niche = out.categoria || feed.niche;
+        out.surface = surfaceWithTrailer(out.surface, await trailerFor(item, out));
         const cover = await findCover(out.image_query, niche, out.title);
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');
