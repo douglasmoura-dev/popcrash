@@ -50,10 +50,9 @@ export async function validSession(token: string | undefined) {
 }
 
 // Freio contra força bruta no login: a cada erro do mesmo IP a espera dobra (2 s, 4 s, 8 s… até 15 min).
-// LIMITAÇÃO CONHECIDA: o contador fica na memória de cada instância da Vercel, então não é compartilhado
-// entre instâncias nem sobrevive a cold start (o banco de produção não ganha tabela nova por decisão do dono).
-// A defesa principal é a senha: mínimo de 20 caracteres aleatórios (~120 bits), o que já torna força bruta
-// inviável mesmo sem esse freio; ele só atrasa tentativas em sequência na mesma instância.
+// O contador por IP fica na memória da instância; o limite que vale para todas as instâncias é a trava global
+// no Postgres (ver guardedCheck em src/app/admin/actions.ts). Com senha de 20+ caracteres aleatórios (~120 bits)
+// e ~1 tentativa a cada 2 s no total, adivinhar levaria muito mais que a idade do universo.
 const failures = new Map<string, { count: number; until: number }>();
 const MAX_TRACKED = 5000;
 
