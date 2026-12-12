@@ -59,16 +59,20 @@ const strip = (s = '', max = 200) => String(s).replace(/[\r\n<>]/g, ' ').slice(0
 
 // true = pode usar a capa. Sem modelo de visão, aceita (comportamento antigo).
 // generic = foto genérica da categoria (última opção): só precisa ser neutra e adequada.
-export async function coverMatches(cover, { title, subject, niche, generic = false }) {
+export async function coverMatches(cover, { title, subject, niche, generic = false, official = false }) {
   if (!model || !cover?.cover_url) return Boolean(cover?.cover_url);
   if (checks >= MAX_CHECKS) return false;
   checks++;
   const question = generic
     ? `Esta imagem vai ser capa genérica de uma notícia da categoria "${strip(niche, 30)}" de um site de games, filmes e tecnologia. ` +
       'Ela é uma foto neutra e adequada ao tema da categoria, sem pessoas em destaque, sem política e sem texto? Responda só SIM ou NAO.'
-    : `Notícia: "${strip(title)}". Tema principal: "${strip(subject, 80)}". ` +
-      'Esta imagem mostra exatamente esse tema (o jogo, filme, série, produto, empresa ou pessoa certo, não outro parecido) ' +
-      'e serve como capa da notícia? Responda só SIM ou NAO.';
+    : official
+      // Arte de loja/catálogo já casou pelo nome: só confirma que é da mesma franquia (remake, edição ou versão antiga valem).
+      ? `Notícia: "${strip(title)}". Tema: "${strip(subject, 80)}". Esta imagem é arte oficial desse jogo/filme/série ` +
+        'ou da mesma franquia (versão original, remake ou outra edição também valem)? Responda só SIM ou NAO.'
+      : `Notícia: "${strip(title)}". Tema principal: "${strip(subject, 80)}". ` +
+        'Esta imagem mostra claramente esse tema (o próprio jogo, filme, série, produto, empresa ou pessoa, não outro parecido, ' +
+        'nem um brinquedo, chaveiro, cosplay ou objeto relacionado) e serve como capa da notícia? Responda só SIM ou NAO.';
   try {
     let ok;
     try {
