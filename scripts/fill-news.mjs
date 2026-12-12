@@ -197,9 +197,11 @@ async function steamCover(query) {
   const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
   if (!res.ok) return null;
   for (const item of (await res.json()).items || []) {
-    const name = new Set(norm(item.name));
-    const hits = words.filter((w) => name.has(w)).length;
-    if (Number.isInteger(item.id) && hits >= Math.min(2, words.length)) {
+    const name = norm(item.name);
+    const hits = words.filter((w) => name.includes(w)).length;
+    // Bate se o nome do jogo inteiro está na busca ("Palworld update") ou se 2+ palavras coincidem.
+    const whole = name.length > 0 && name.every((w) => words.includes(w));
+    if (Number.isInteger(item.id) && (whole || hits >= Math.min(2, words.length))) {
       return {
         cover_url: `https://cdn.cloudflare.steamstatic.com/steam/apps/${item.id}/header.jpg`,
         cover_credit: `${item.name} (divulgação / Steam)`,
@@ -330,7 +332,8 @@ await ensureLibrary();
 
 // Matéria de oferta (12.12, cupom, "abaixo de R$") não é notícia.
 const PROMO = /desconto|promo[çc][ãa]o|oferta|cupom|cashback|black friday|cyber monday|\b(11|12)\.\1\b|abaixo de r\$|por r\$|menor pre[çc]o|pre[çc]o baixo|mercado livre|amazon prime day|achadinho/i;
-const isPromo = (item) => PROMO.test(`${item.title} ${(item.text || '').slice(0, 400)}`);
+const PROMO_PATH = /\/(descontos|achados|ofertas|promocoes|cupons?)\//i;
+const isPromo = (item) => PROMO_PATH.test(item.link) || PROMO.test(`${item.title} ${(item.text || '').slice(0, 400)}`);
 
 const errMsg = (e) => (e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message);
 
