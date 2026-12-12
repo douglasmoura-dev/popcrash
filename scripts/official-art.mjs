@@ -11,16 +11,24 @@ const norm = (t = '') => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(
 // Palavras genéricas que a IA põe na busca de imagem e que não fazem parte do título.
 const GENERIC_WORDS = new Set(['anime', 'manga', 'game', 'games', 'jogo', 'update', 'trailer', 'movie', 'film', 'filme',
   'series', 'serie', 'season', 'temporada', 'new', 'release', 'launch', 'gameplay', 'poster', 'cover', 'art', 'official',
-  'ps5', 'ps4', 'xbox', 'switch', 'pc', 'nintendo', 'playstation', 'steam', 'the']);
+  'ps5', 'ps4', 'xbox', 'switch', 'pc', 'nintendo', 'playstation', 'steam', 'the', 'remake', 'remaster', 'dlc',
+  'screenshot', 'screenshots', 'logo', 'photo', 'image']);
 const STOP = new Set(['the', 'of', 'no', 'de', 'do', 'da', 'and', 'e', 'a', 'o', 'to', 'in']);
 export function sameTitle(query, title) {
-  const words = norm(query).filter((w) => !GENERIC_WORDS.has(w));
-  const name = norm(title).filter((w) => !STOP.has(w));
+  const words = norm(query).filter((w) => !GENERIC_WORDS.has(w) && !STOP.has(w));
+  const name = norm(title).filter((w) => !STOP.has(w) && !GENERIC_WORDS.has(w));
   if (words.length === 0 || name.length === 0) return false;
-  const hits = words.filter((w) => name.includes(w)).length;
-  // Nome inteiro presente na busca, ou 2+ palavras em comum cobrindo ao menos metade do nome do produto
-  // (evita "Kinect Adventures" casar com "Horse Club Adventures").
-  return name.every((w) => words.includes(w)) || (hits >= Math.min(2, words.length) && hits * 2 >= name.length);
+  // Nome inteiro do produto presente na busca ("Palworld update" -> "Palworld"), ou a busca inteira dentro
+  // do nome ("Palworld" -> "Palworld Deluxe"). Palavras soltas em comum não bastam: "Star Wars KOTOR" não é "LEGO Star Wars".
+  return name.every((w) => words.includes(w)) || words.every((w) => name.includes(w));
+}
+
+// Para fotos de banco (Commons/Openverse): ao menos metade das palavras da busca no título/descrição da foto.
+export function aboutQuery(query, text) {
+  const words = norm(query).filter((w) => !GENERIC_WORDS.has(w) && !STOP.has(w));
+  const have = new Set(norm(text));
+  const hits = words.filter((w) => have.has(w)).length;
+  return words.length > 0 && hits >= Math.ceil(words.length / 2);
 }
 
 const art = (url, name, source, page) => ({
@@ -158,14 +166,18 @@ export async function officialArt(query, niche) {
 }
 
 // Banco de imagens livres (Openverse: fotos com licença CC/domínio público de várias fontes), com crédito do autor.
-const GENERIC = { games: 'video game', cultura_pop: 'cinema', filmes: 'cinema', tech_ai: 'technology' };
+// Termos concretos: "technology" sozinho trazia foto de político em escritório.
+const GENERIC = { games: 'video game controller', cultura_pop: 'comic books', filmes: 'movie theater', tech_ai: 'circuit board' };
 export async function freeStock(query, niche) {
   for (const q of [query, GENERIC[niche] || 'news'].filter(Boolean)) {
     try {
       const data = await getJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=10`);
-      const ok = (data.results || []).filter((r) => r.url?.startsWith('https://') && (r.width || 0) >= 800 && (r.width || 0) >= (r.height || 0));
+      const big = (data.results || []).filter((r) => r.url?.startsWith('https://') && (r.width || 0) >= 800 && (r.width || 0) >= (r.height || 0));
+      // Foto só se o título/tags dela falarem do assunto (Openverse devolve qualquer coisa: político para "technology").
+      const ok = big.filter((r) => aboutQuery(q, `${r.title || ''} ${(r.tags || []).map((t) => t.name).join(' ')}`));
       // Sorteia entre as boas para as matérias não repetirem sempre a mesma foto genérica.
-      const img = ok[Math.floor(Math.random() * ok.length)];
+      // Última opção (termo genérico sem nenhuma foto conferida): a mais relevante da busca, para não ficar sem capa.
+      const img = ok[Math.floor(Math.random() * ok.length)] || (q === query ? null : big[0]);
       if (img) {
         const lic = `${(img.license || '').toUpperCase()} ${img.license_version || ''}`.trim();
         return {
