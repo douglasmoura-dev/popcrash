@@ -2,13 +2,22 @@
 // (1200x630, padrão de capa/OG) com uma faixa laranja do PopCrash no meio. Cada foto já passou pela checagem de visão.
 import sharp from 'sharp';
 import { createHash } from 'node:crypto';
+import { isPublicHttps, assertPublicHost } from './safe-url.mjs';
 
 const W = 1200, H = 630, GAP = 8, ORANGE = '#FF6A00';
 const HALF = (W - GAP) / 2;
 const MAX_BYTES = 15 * 1024 * 1024;
 
-async function download(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'PopCrashBot/1.0' } });
+// Baixa a foto seguindo até 3 redirecionamentos, conferindo a cada salto que o destino é https e público.
+async function download(url, hops = 3) {
+  if (!isPublicHttps(url)) throw new Error('URL de imagem não permitida');
+  await assertPublicHost(url);
+  const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'PopCrashBot/1.0' } });
+  const next = res.headers.get('location');
+  if (res.status >= 300 && res.status < 400 && next) {
+    if (hops <= 0) throw new Error('redirecionamentos demais');
+    return download(new URL(next, url).toString(), hops - 1);
+  }
   if (!res.ok) throw new Error(`imagem ${res.status}`);
   if (!/^image\//.test(res.headers.get('content-type') || '')) throw new Error('não é imagem');
   const buf = Buffer.from(await res.arrayBuffer());

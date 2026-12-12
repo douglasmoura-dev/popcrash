@@ -16,6 +16,7 @@
 import postgres from 'postgres';
 import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX, uploadPublic } from './fallback-covers.mjs';
 import { composeDual, dualCredit } from './dual-cover.mjs';
+import { isPublicHttps, assertPublicHost } from './safe-url.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { initVision, coverMatches, resetChecks } from './cover-check.mjs';
 import { findSameStory } from './same-story.mjs';
@@ -25,8 +26,6 @@ import { buildSurface, withSurface, surfaceText, youtubeIds } from './a2ui.mjs';
 import { isTrailerNews, pickTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
 import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
-import { lookup } from 'node:dns/promises';
-import net from 'node:net';
 import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -84,14 +83,6 @@ const BRASIL_ONLY = process.env.BRASIL_ONLY !== '0';
 const BLOCKED = /(^|\.)cinemacomrapadura\.com\.br$/i;
 
 // FEEDS só aceita https público (sem IP, localhost ou nomes internos), para não virar SSRF.
-const isPublicHttps = (url) => {
-  try {
-    const u = new URL(url);
-    const h = u.hostname;
-    return u.protocol === 'https:' && h.includes('.') && !/^[\d.]+$/.test(h) && !h.includes(':') &&
-      !/(^|\.)(localhost|local|internal|lan)$/i.test(h);
-  } catch { return false; }
-};
 const FEEDS = (process.env.FEEDS ? JSON.parse(process.env.FEEDS) : DEFAULT_FEEDS)
   .filter((f) => {
     const ok = typeof f?.niche === 'string' && isPublicHttps(f?.url) && !BLOCKED.test(new URL(f.url).hostname);
@@ -320,9 +311,11 @@ async function findCover(query, niche, title = query, generic = true) {
 // Matéria sobre duas pessoas ou coisas: uma foto validada de cada, lado a lado. Sem as duas, volta para capa única.
 async function coverFor(out, niche) {
   const second = out.image_query_2;
+  let a = null;
+  // fallbackLive(): o domínio público do R2 serve imagens; sem isso a capa dupla sairia quebrada no site.
   if (second && out.image_query && second.toLowerCase() !== out.image_query.toLowerCase() && fallbackLive()) {
     try {
-      const a = await findCover(out.image_query, niche, out.title, false);
+      a = await findCover(out.image_query, niche, out.title, false);
       const b = a?.cover_url && await findCover(second, niche, out.title, false);
       if (b?.cover_url && b.cover_url !== a.cover_url) {
         const { key, ...file } = await composeDual(a.cover_url, b.cover_url);
@@ -334,7 +327,8 @@ async function coverFor(out, niche) {
       }
     } catch (e) { console.error(`[capas] capa dupla falhou (${e.message}), usando capa única`); }
   }
-  return findCover(out.image_query, niche, out.title);
+  // Reaproveita a 1ª foto já validada; só busca de novo se não houver.
+  return a?.cover_url ? a : findCover(out.image_query, niche, out.title);
 }
 
 // Slug único sem corrida: tenta inserir com o slug; se outro processo já pegou, tenta o próximo sufixo.
@@ -421,27 +415,6 @@ async function insertPost(fullRow) {
     if (inserted.length) return slug;
   }
   throw new Error('não achou slug livre');
-}
-
-// Confere na hora do fetch que o host resolve só para IP público (evita DNS apontando para rede interna).
-const PRIVATE = new net.BlockList();
-for (const [a, p] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
-  ['172.16.0.0', 12], ['192.168.0.0', 16], ['224.0.0.0', 4], ['240.0.0.0', 4]]) PRIVATE.addSubnet(a, p, 'ipv4');
-// Não pôr ::ffff:0:0/96 aqui: o BlockList do Node casa todo IPv4 com essa faixa e bloquearia qualquer host.
-for (const [a, p] of [['::', 128], ['::1', 128], ['fc00::', 7], ['fe80::', 10]]) PRIVATE.addSubnet(a, p, 'ipv6');
-
-// IPv6 que embute IPv4 (::ffff:10.0.0.1) é conferido como IPv4.
-function isPrivate({ address, family }) {
-  const mapped = family === 6 && address.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
-  if (mapped) return PRIVATE.check(mapped[1], 'ipv4');
-  return PRIVATE.check(address, family === 6 ? 'ipv6' : 'ipv4');
-}
-
-async function assertPublicHost(url) {
-  const addrs = await lookup(new URL(url).hostname, { all: true });
-  if (!addrs.length || addrs.some(isPrivate)) {
-    throw new Error('host resolve para IP não público');
-  }
 }
 
 // Segue até 3 redirecionamentos, conferindo a cada salto que o destino é https e público.
