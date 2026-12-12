@@ -1,3 +1,4 @@
+import { isValidElement, type ReactNode } from 'react';
 import { splitContent } from '../../scripts/a2ui.mjs';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
@@ -87,16 +88,82 @@ function Numeros({ b }: { b: Block }) {
   );
 }
 
-const CATALOG: Record<string, (p: { b: Block }) => JSX.Element> = { FichaJogo, Trailer, Comparacao, Destaques, Numeros };
-
-export function A2uiBlocks({ blocks }: { blocks: Block[] }) {
-  if (!blocks.length) return null;
+// Barras horizontais: largura proporcional ao maior valor (só CSS, sem JS).
+function Barras({ b }: { b: Block }) {
+  const max = Math.max(...b.itens.map((i: Block) => i.valor));
+  const fmt = (v: number) => `${v.toLocaleString('pt-BR')}${b.unidade ? ` ${b.unidade}` : ''}`;
   return (
-    <div className="a2ui">
-      {blocks.map((b, i) => {
-        const C = CATALOG[b.component];
-        return C ? <C key={i} b={b} /> : null;
-      })}
-    </div>
+    <figure className="a2ui-block a2ui-barras">
+      {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
+      <ul>
+        {b.itens.map((i: Block, k: number) => (
+          <li key={k}>
+            <span className="a2ui-bar-label">{i.rotulo}</span>
+            <span className="a2ui-bar-track" aria-hidden="true">
+              <span className="a2ui-bar" style={{ width: `${max ? Math.max(2, (i.valor / max) * 100) : 0}%` }} />
+            </span>
+            <strong>{fmt(i.valor)}</strong>
+          </li>
+        ))}
+      </ul>
+    </figure>
   );
+}
+
+function Tabela({ b }: { b: Block }) {
+  return (
+    <figure className="a2ui-block a2ui-tabela">
+      {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
+      <div className="a2ui-scroll">
+        <table>
+          <thead>
+            <tr>{b.colunas.map((c: string, i: number) => <th key={i} scope="col">{c}</th>)}</tr>
+          </thead>
+          <tbody>
+            {b.linhas.map((l: string[], i: number) => (
+              <tr key={i}>
+                {l.map((x, j) => (j === 0 ? <th key={j} scope="row">{x}</th> : <td key={j}>{x}</td>))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </figure>
+  );
+}
+
+const CATALOG: Record<string, (p: { b: Block }) => JSX.Element> = { FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela };
+
+const renderBlock = (b: Block, key: number | string) => {
+  const C = CATALOG[b.component];
+  return C ? <div className="a2ui" key={key}><C b={b} /></div> : null;
+};
+
+// Texto com os blocos no meio, como numa resposta de chat: cada bloco entra depois do parágrafo "apos";
+// sem "apos", os blocos são espalhados pelo texto. nodes = saída de renderContent (nós de topo).
+// Conta parágrafos e listas; subtítulo não conta (bloco nunca fica entre o <h2> e o texto dele).
+const isParagraph = (n: ReactNode) => isValidElement(n) && !['h2', 'h3'].includes(n.type as string);
+
+export function MateriaBody({ nodes, blocks }: { nodes: ReactNode[]; blocks: Block[] }) {
+  const total = nodes.filter(isParagraph).length;
+  const at = blocks.map((b, i) => (Number.isInteger(b.apos) ? Math.min(b.apos, total) : Math.round(((i + 1) * total) / (blocks.length + 1))));
+  const out: ReactNode[] = [];
+  let text: ReactNode[] = [];
+  const flush = () => {
+    if (text.length) out.push(<div className="prose" key={`t${out.length}`}>{text}</div>);
+    text = [];
+  };
+  const blocksAt = (n: number) => blocks.forEach((b, i) => {
+    if (at[i] !== n) return;
+    flush();
+    out.push(renderBlock(b, `b${i}`));
+  });
+  blocksAt(0);
+  let seen = 0;
+  for (const n of nodes) {
+    text.push(n);
+    if (isParagraph(n)) blocksAt(++seen);
+  }
+  flush();
+  return <>{out}</>;
 }
