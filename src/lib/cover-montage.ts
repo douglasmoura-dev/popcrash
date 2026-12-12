@@ -2,6 +2,7 @@
 // A Vercel não tem o R2, então a capa é gerada sob demanda em /capa-montada e fica no cache da CDN.
 // Só gera a montagem que está salva em alguma matéria (cover_url), para a rota não virar proxy de imagem aberto.
 import sharp from 'sharp';
+import { db } from './db.ts';
 import { SITE_URL } from './seo.ts';
 import { isPublicHttps, safeFetch } from './safe-url.ts';
 
@@ -61,4 +62,10 @@ export function montageCredit(covers: Credit[]) {
     cover_license: join('cover_license'),
     cover_source_url: covers.find((c) => c.cover_source_url)?.cover_source_url ?? null,
   };
+}
+
+// A montagem só existe se estiver salva no cover_url de alguma matéria (consulta parametrizada).
+export async function isSavedMontage(url: string): Promise<boolean> {
+  const [row] = await db.unsafe('SELECT 1 FROM posts WHERE cover_url = $1 LIMIT 1', [url]);
+  return Boolean(row);
 }
