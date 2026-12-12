@@ -100,6 +100,13 @@ async function upload(key, { body, type }) {
   if (!res.ok) throw new Error(`R2 PUT ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
 
+// Sobe uma imagem pronta (ex.: capa dupla) e devolve a URL pública; só quando o domínio público serve o bucket.
+export async function uploadPublic(key, file) {
+  if (!enabled() || available.size === 0) return null;
+  await upload(key, file);
+  return `${PUBLIC_URL}/${key}`;
+}
+
 // Artes disponíveis por categoria, preenchida por ensureLibrary().
 const available = new Map();
 

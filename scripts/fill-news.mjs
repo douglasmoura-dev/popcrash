@@ -14,7 +14,8 @@
 // Capas: primeiro Wikimedia Commons (só CC0, domínio público, CC BY e CC BY-SA, com crédito),
 // depois uma arte de reserva da categoria (banco próprio no R2, marcada como ilustração). Nunca usa a imagem da matéria original.
 import postgres from 'postgres';
-import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX } from './fallback-covers.mjs';
+import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX, uploadPublic } from './fallback-covers.mjs';
+import { composeDual, dualCredit } from './dual-cover.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { initVision, coverMatches, resetChecks } from './cover-check.mjs';
 import { findSameStory } from './same-story.mjs';
@@ -163,7 +164,7 @@ async function rewriteOnce(item, niche, maxTokens, strict = false) {
             'Use categoria "descartar" quando não for notícia para o PopCrash: loteria, oferta ou preço, guia de compra ou lista de produtos recomendados, tutorial ("como fazer"), resumo de programa ou vídeo, assunto fora dessas categorias, ou quando o texto da fonte não tiver informação suficiente para escrever a notícia (nunca escreva sobre a falta de texto). ' +
             'Marque "brasil": true só quando a notícia tem ligação direta com o Brasil: acontece no Brasil, envolve pessoa, empresa, estúdio, evento ou produção brasileira, ou traz lançamento, preço, estreia, serviço ou mudança que vale no Brasil; notícia só de fora é false. ' +
             'meta_description entre 120 e 155 caracteres, com o nome principal e o fato novo; primeiro parágrafo do content responde o quê, quem e quando; use <h2> com subtítulos descritivos quando o texto tiver mais de 3 parágrafos; tags são os termos que as pessoas buscam (nomes próprios primeiro). ' +
-            'Responda só com JSON válido: {"categoria":"games|filmes|cultura_pop|tech_ai|descartar","brasil":true,"title":"até 65 caracteres","excerpt":"até 200 caracteres","content":"HTML usando apenas <p>, <h2>, <ul>, <li>, <strong>, <em>","tags":["até 5"],"meta_description":"120 a 155 caracteres","image_query":"nome exato do tema principal como aparece em lojas e catálogos (ex.: nome oficial do jogo, filme ou produto), sem palavras extras","image_prompt":"descrição em inglês de uma ilustração editorial sobre o tema, sem texto, sem logotipos e sem rosto de pessoas reais","blocos":[]} ' +
+            'Responda só com JSON válido: {"categoria":"games|filmes|cultura_pop|tech_ai|descartar","brasil":true,"title":"até 65 caracteres","excerpt":"até 200 caracteres","content":"HTML usando apenas <p>, <h2>, <ul>, <li>, <strong>, <em>","tags":["até 5"],"meta_description":"120 a 155 caracteres","image_query":"nome exato do tema principal como aparece em lojas e catálogos (ex.: nome oficial do jogo, filme ou produto), sem palavras extras","image_query_2":"só quando a notícia é sobre duas pessoas ou duas coisas em destaque (ex.: ator e personagem, dois jogos, duas empresas): nome exato da segunda; senão vazio","image_prompt":"descrição em inglês de uma ilustração editorial sobre o tema, sem texto, sem logotipos e sem rosto de pessoas reais","blocos":[]} ' +
             'Em "blocos" (opcional, lista vazia quando a notícia não pede) você pode pôr até 3 blocos visuais, só com fatos que estão na notícia: ' +
             '{"component":"FichaJogo","nome":"nome do jogo","plataformas":["..."],"lancamento":"data","desenvolvedora":"...","publicadora":"...","genero":"..."} (só campos citados na notícia; omita o resto); ' +
             '{"component":"Destaques","titulo":"Em resumo","itens":["2 a 5 frases curtas com os pontos principais, com suas palavras"]}; ' +
@@ -244,6 +245,7 @@ function validateOutput(o, item) {
     tags: Array.isArray(o?.tags) ? o.tags.map((t) => plain(t, 40)).filter(Boolean).slice(0, 5) : [],
     meta_description: plain(o?.meta_description, 160) || null,
     image_query: plain(o?.image_query, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
+    image_query_2: plain(o?.image_query_2, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
     image_prompt: plain(o?.image_prompt, 500),
     brasil: o?.brasil === true,
     surface: surfaceFor(o, item),
@@ -296,20 +298,43 @@ async function tryCover(fn, query) {
 // Ordem: arte oficial de divulgação (lojas e catálogos) -> Wikimedia Commons -> arte própria do R2
 // -> banco de imagens livres (Openverse). Matéria nunca é publicada sem capa.
 // title: título da matéria, usado pelo modelo de visão para conferir se a capa corresponde ao assunto.
-async function findCover(query, niche, title = query) {
+// generic = false: só foto específica do assunto (sem arte de reserva da categoria), usada na capa dupla.
+async function findCover(query, niche, title = query, generic = true) {
   resetChecks();
-  const accept = (cover, generic = false, official = false) =>
-    coverMatches(cover, { title, subject: query || title, niche, generic, official });
+  const accept = (cover, isGeneric = false, official = false) =>
+    coverMatches(cover, { title, subject: query || title, niche, generic: isGeneric, official });
   const official = query ? await officialArt(query, niche, accept) : null;
   if (official) return official;
   const commons = query ? await tryCover((q) => commonsCover(q, accept), query) : null;
   if (commons) return commons;
-  const own = pickFallback(niche);
-  if (own && await accept(own, true)) return own;
+  if (generic) {
+    const own = pickFallback(niche);
+    if (own && await accept(own, true)) return own;
+  }
   const used = new Set((await db.unsafe(
     "select cover_url from posts where created_at > now() - interval '30 days' and coalesce(cover_url, '') <> ''",
   )).map((r) => r.cover_url));
   return freeStock(query, niche, accept, used);
+}
+
+// Matéria sobre duas pessoas ou coisas: uma foto validada de cada, lado a lado. Sem as duas, volta para capa única.
+async function coverFor(out, niche) {
+  const second = out.image_query_2;
+  if (second && out.image_query && second.toLowerCase() !== out.image_query.toLowerCase() && fallbackLive()) {
+    try {
+      const a = await findCover(out.image_query, niche, out.title, false);
+      const b = a?.cover_url && await findCover(second, niche, out.title, false);
+      if (b?.cover_url && b.cover_url !== a.cover_url) {
+        const { key, ...file } = await composeDual(a.cover_url, b.cover_url);
+        const url = await uploadPublic(key, file);
+        if (url) {
+          console.log(`[capas] capa dupla: ${out.image_query} + ${second}`);
+          return { cover_url: url, ...dualCredit(a, b) };
+        }
+      }
+    } catch (e) { console.error(`[capas] capa dupla falhou (${e.message}), usando capa única`); }
+  }
+  return findCover(out.image_query, niche, out.title);
 }
 
 // Slug único sem corrida: tenta inserir com o slug; se outro processo já pegou, tenta o próximo sufixo.
@@ -638,7 +663,7 @@ for (const feed of FEEDS) {
         }
         const niche = out.categoria || feed.niche;
         out.surface = surfaceWithTrailer(out.surface, await trailerFor(item, out));
-        const cover = await findCover(out.image_query, niche, out.title);
+        const cover = await coverFor(out, niche);
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');
         await insertPost({
