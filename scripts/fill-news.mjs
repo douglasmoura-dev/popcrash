@@ -206,11 +206,25 @@ async function findCover(query, prompt) {
 // Slug único sem corrida: tenta inserir com o slug; se outro processo já pegou, tenta o próximo sufixo.
 // O ON CONFLICT DO NOTHING garante que duas execuções simultâneas nunca falhem pelo mesmo slug.
 // Grava só as colunas que existem na tabela: o banco é o de produção do site e não é migrado por este script.
-const COLUMNS = new Set(
-  (await db`SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'posts'`).map((r) => r.column_name),
+const COLUMN_TYPES = new Map(
+  (await db`SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'posts'`)
+    .map((r) => [r.column_name, r.data_type]),
 );
+const isText = (col) => ['text', 'character varying'].includes(COLUMN_TYPES.get(col));
+// source_article_id só recebe o link se for coluna de texto (em produção ela é integer).
+const COLUMNS = new Set([...COLUMN_TYPES.keys()].filter((c) => c !== 'source_article_id' || isText(c)));
+// Coluna usada para não repetir notícia: o link da matéria original.
+const DEDUPE_COL = ['source_article_id', 'source_url'].find((c) => COLUMNS.has(c) && isText(c));
+const DEDUPE_SQL = {
+  source_article_id: 'SELECT 1 FROM posts WHERE source_article_id = $1 LIMIT 1',
+  source_url: 'SELECT 1 FROM posts WHERE source_url = $1 LIMIT 1',
+};
 if (!COLUMNS.has('title') || !COLUMNS.has('slug') || !COLUMNS.has('content')) {
   console.error('Tabela posts não encontrada ou sem title/slug/content');
+  process.exit(1);
+}
+if (!DEDUPE_COL) {
+  console.error('Tabela posts sem coluna de texto para o link da fonte (source_url/source_article_id)');
   process.exit(1);
 }
 
@@ -263,19 +277,34 @@ async function assertPublicHost(url) {
   }
 }
 
+// Segue até 3 redirecionamentos, conferindo a cada salto que o destino é https e público.
+async function fetchFeed(url, hops = 3, visited = new Set()) {
+  if (!isPublicHttps(url)) throw new Error(`redirecionamento para URL não permitida: ${url}`);
+  if (visited.has(url)) throw new Error('redirecionamento em loop');
+  visited.add(url);
+  await assertPublicHost(url);
+  const res = await fetch(url, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PopCrashBot/1.0; +https://popcrash.com.br)' },
+    redirect: 'manual', signal: AbortSignal.timeout(20000),
+  });
+  const next = res.headers.get('location');
+  if (res.status >= 300 && res.status < 400 && next) {
+    if (hops <= 0) throw new Error('redirecionamentos demais');
+    return fetchFeed(new URL(next, url).toString(), hops - 1, visited);
+  }
+  return res;
+}
+
 let created = 0;
 for (const feed of FEEDS) {
   try {
-    await assertPublicHost(feed.url);
-    const res = await fetch(feed.url, {
-      headers: { 'User-Agent': 'PopCrashBot/1.0' }, redirect: 'error', signal: AbortSignal.timeout(20000),
-    });
+    const res = await fetchFeed(feed.url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const items = parseFeed(await res.text());
     let done = 0;
     for (const item of items) {
       if (done >= MAX_PER_FEED) break;
-      const [exists] = await db.unsafe('SELECT 1 FROM posts WHERE source_article_id = $1 LIMIT 1', [item.link]);
+      const [exists] = await db.unsafe(DEDUPE_SQL[DEDUPE_COL], [item.link]);
       if (exists) continue;
       try {
         const out = await rewrite(item, feed.niche);
