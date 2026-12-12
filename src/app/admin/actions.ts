@@ -81,36 +81,63 @@ const esc = (s = '') => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/
 const CREDIT_TAIL = /<p><em>Imagem: [^<]*<\/em><\/p>\s*$/;
 const field = (form: FormData, k: string, max: number) => String(form.get(k) ?? '').trim().slice(0, max);
 
-export async function setCover(form: FormData) {
-  await requireAdmin();
-  const id = postId(form);
-  const url = field(form, 'cover_url', 2000);
-  let parsed: URL;
+// Só aceita imagem de host público, conferindo que o link responde com content-type de imagem (até 15 MB).
+const MAX_BYTES = 15 * 1024 * 1024;
+function parseCoverUrl(raw: string) {
+  let u: URL;
   try {
-    parsed = new URL(url);
+    u = new URL(raw);
   } catch {
     throw new Error('URL da capa inválida');
   }
-  if (parsed.protocol !== 'https:') throw new Error('a capa precisa ser https');
+  if (u.protocol !== 'https:') throw new Error('a capa precisa ser https');
+  const host = u.hostname;
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal') || /^[\d.]+$/.test(host) || host.includes(':')) {
+    throw new Error('host da capa não permitido');
+  }
+  return u;
+}
+
+async function assertImage(u: URL) {
+  const init = { redirect: 'follow' as const, cache: 'no-store' as const, signal: AbortSignal.timeout(8000) };
+  let res = await fetch(u, { ...init, method: 'HEAD' }).catch(() => null);
+  if (!res?.ok) res = await fetch(u, { ...init, headers: { Range: 'bytes=0-0' } }).catch(() => null);
+  res?.body?.cancel().catch(() => {});
+  if (!res?.ok) throw new Error('a capa não abriu (link quebrado?)');
+  if (!(res.headers.get('content-type') ?? '').startsWith('image/')) throw new Error('o link da capa não é uma imagem');
+  const size = Number(res.headers.get('content-length') ?? 0);
+  if (res.status === 200 && size > MAX_BYTES) throw new Error('imagem grande demais (máx. 15 MB)');
+}
+
+function creditTail(content: string, credit: string, license: string) {
+  const base = content.replace(CREDIT_TAIL, '');
+  return credit ? `${base}<p><em>Imagem: ${esc(credit)}${license ? `, ${esc(license)}` : ''}</em></p>` : base;
+}
+
+export async function setCover(form: FormData) {
+  await requireAdmin();
+  const id = postId(form);
+  const url = parseCoverUrl(field(form, 'cover_url', 2000));
+  await assertImage(url);
   const credit = field(form, 'cover_credit', 300);
   const license = field(form, 'cover_license', 120);
   const source = field(form, 'cover_source_url', 2000);
   const sourceUrl = /^https?:\/\//.test(source) ? source : null;
 
   const { columns } = await postsSchema();
-  const set: Record<string, string | null> = { cover_url: parsed.toString() };
-  if (columns.has('cover_credit')) set.cover_credit = credit || null;
-  if (columns.has('cover_license')) set.cover_license = license || null;
-  if (columns.has('cover_source_url')) set.cover_source_url = sourceUrl;
-  if (!columns.has('cover_credit')) {
-    // Sem coluna de crédito, o crédito fica no fim do texto (mesma regra do fill-news).
-    const [row] = await db.unsafe('SELECT content FROM posts WHERE id = $1', [id]);
-    if (!row) throw new Error('matéria não encontrada');
-    const base = String(row.content).replace(CREDIT_TAIL, '');
-    set.content = credit ? `${base}<p><em>Imagem: ${esc(credit)}${license ? `, ${esc(license)}` : ''}</em></p>` : base;
-  }
-  await db`UPDATE posts SET ${db(set)} WHERE id = ${id}`;
-  console.info(`[admin] post ${id}: capa trocada para ${set.cover_url}`);
+  await db.begin(async (tx) => {
+    await tx.unsafe('UPDATE posts SET cover_url = $1 WHERE id = $2', [url.toString(), id]);
+    if (columns.has('cover_credit')) await tx.unsafe('UPDATE posts SET cover_credit = $1 WHERE id = $2', [credit || null, id]);
+    if (columns.has('cover_license')) await tx.unsafe('UPDATE posts SET cover_license = $1 WHERE id = $2', [license || null, id]);
+    if (columns.has('cover_source_url')) await tx.unsafe('UPDATE posts SET cover_source_url = $1 WHERE id = $2', [sourceUrl, id]);
+    if (!columns.has('cover_credit')) {
+      // Sem coluna de crédito, o crédito fica no fim do texto (mesma regra do fill-news).
+      const [row] = await tx.unsafe('SELECT content FROM posts WHERE id = $1', [id]);
+      if (!row) throw new Error('matéria não encontrada');
+      await tx.unsafe('UPDATE posts SET content = $1 WHERE id = $2', [creditTail(String(row.content), credit, license), id]);
+    }
+  });
+  console.info(`[admin] post ${id}: capa trocada para ${url}`);
   refresh(id);
   redirect(`/admin/posts/${id}`);
 }
