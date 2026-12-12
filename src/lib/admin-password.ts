@@ -1,4 +1,4 @@
-import { scrypt, timingSafeEqual, createHash, randomBytes } from 'node:crypto';
+import { scrypt, timingSafeEqual, createHash } from 'node:crypto';
 import { signingKey } from '@/lib/admin-auth';
 
 // Senha guardada só como hash scrypt em ADMIN_PASSWORD_HASH (gerado por scripts/admin-hash.mjs):
@@ -30,10 +30,3 @@ export async function checkCredentials(user: string, password: string) {
   return userOk && passOk;
 }
 
-// Gera o hash no formato acima (usado pela página de configuração inicial e equivalente a scripts/admin-hash.mjs).
-const PARAMS = { N: 32768, r: 8, p: 1 };
-export async function hashPassword(password: string) {
-  const salt = randomBytes(16);
-  const hash = await scryptAsync(password, salt, 32, PARAMS);
-  return `scrypt$${PARAMS.N}$${PARAMS.r}$${PARAMS.p}$${salt.toString('base64url')}$${hash.toString('base64url')}`;
-}
