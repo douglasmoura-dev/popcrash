@@ -301,15 +301,49 @@ async function fetchFeed(url, hops = 3, visited = new Set()) {
 await pickModel();
 await ensureLibrary();
 
+// Matéria de oferta (12.12, cupom, "abaixo de R$") não é notícia.
+const PROMO = /desconto|promo[çc][ãa]o|oferta|cupom|cashback|black friday|cyber monday|\b(11|12)\.\1\b|abaixo de r\$|por r\$|menor pre[çc]o|pre[çc]o baixo|mercado livre|amazon prime day|achadinho/i;
+const isPromo = (item) => PROMO.test(`${item.title} ${(item.text || '').slice(0, 400)}`);
+
+const errMsg = (e) => (e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message);
+
+// Acha o RSS anunciado na home do site (<link rel="alternate" type="application/rss+xml">).
+async function discoverFeed(url) {
+  const home = new URL('/', url).href;
+  const res = await fetchFeed(home);
+  if (!res.ok) return null;
+  const html = (await res.text()).slice(0, 300000);
+  for (const tag of html.match(/<link\b[^>]*>/gi) || []) {
+    if (!/rel=["']?alternate/i.test(tag) || !/application\/(rss|atom)\+xml/i.test(tag)) continue;
+    const href = tag.match(/href=["']([^"']+)["']/i)?.[1];
+    if (href) return new URL(href.replace(/&amp;/g, '&'), home).href;
+  }
+  return null;
+}
+
+// Baixa o feed; se a URL configurada sumiu (4xx ou não é XML), tenta o RSS da home.
+async function loadItems(url) {
+  let res = await fetchFeed(url);
+  let body = res.ok ? await res.text() : '';
+  if (!/<(rss|feed|rdf:RDF)\b/i.test(body)) {
+    const found = await discoverFeed(url);
+    if (!found || found === url) throw new Error(res.ok ? 'resposta não é RSS' : `HTTP ${res.status}`);
+    console.log(`feed ${url}: usando ${found}`);
+    res = await fetchFeed(found);
+    if (!res.ok) throw new Error(`HTTP ${res.status} em ${found}`);
+    body = await res.text();
+  }
+  return parseFeed(body);
+}
+
 let created = 0;
 for (const feed of FEEDS) {
   try {
-    const res = await fetchFeed(feed.url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const items = parseFeed(await res.text());
+    const items = await loadItems(feed.url);
     let done = 0;
     for (const item of items) {
       if (done >= MAX_PER_FEED) break;
+      if (isPromo(item)) continue;
       const [exists] = await db.unsafe(DEDUPE_SQL[DEDUPE_COL], [item.link]);
       if (exists) continue;
       try {
@@ -325,11 +359,11 @@ for (const feed of FEEDS) {
         done++; created++;
         console.log(`+ [${feed.niche}] ${out.title}`);
       } catch (e) {
-        console.error(`x ${item.link}: ${e.message}`);
+        console.error(`x ${item.link}: ${errMsg(e)}`);
       }
     }
   } catch (e) {
-    console.error(`feed ${feed.url}: ${e.message}`);
+    console.error(`feed ${feed.url}: ${errMsg(e)}`);
   }
 }
 
