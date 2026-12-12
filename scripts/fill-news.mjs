@@ -7,17 +7,14 @@
 //   NVIDIA_MODEL     (opcional) padrão meta/llama-3.3-70b-instruct
 //   FEEDS            (opcional) JSON: [{"niche":"games","url":"https://..."}]
 //   MAX_PER_FEED     (opcional) padrão 3 notícias novas por feed a cada execução
-//   NVIDIA_IMAGE_MODEL (opcional) padrão black-forest-labs/flux.1-schnell, gera a capa quando o Commons não acha nada
-//   COVERS_DIR       (opcional) pasta das capas geradas, padrão /app/data/covers (volume persistente)
-//   AI_COVERS        (opcional) "1" liga a capa gerada por IA; só faz sentido se o site servir COVERS_DIR em /covers
+//   R2_* / IMG_PUBLIC_URL (opcionais) artes de reserva por categoria no R2, ver scripts/fallback-covers.mjs
 //
 // Capas: primeiro Wikimedia Commons (só CC0, domínio público, CC BY e CC BY-SA, com crédito),
-// depois imagem gerada por IA na NVIDIA (mesma chave), marcada como gerada por IA. Nunca usa a imagem da matéria original.
+// depois uma arte de reserva da categoria (banco próprio no R2, marcada como ilustração). Nunca usa a imagem da matéria original.
 import postgres from 'postgres';
+import { ensureLibrary, pickFallback } from './fallback-covers.mjs';
 import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import net from 'node:net';
 
@@ -164,39 +161,10 @@ async function commonsCover(query) {
   return null;
 }
 
-const COVERS_DIR = process.env.COVERS_DIR || '/app/data/covers';
-const IMAGE_MODEL = process.env.NVIDIA_IMAGE_MODEL || 'black-forest-labs/flux.1-schnell';
-
-async function aiCover(prompt) {
-  if (!prompt || process.env.AI_COVERS !== '1') return null;
-  const res = await fetch(`https://ai.api.nvidia.com/v1/genai/${IMAGE_MODEL}`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ prompt, width: 1344, height: 768, steps: 4, seed: 0 }),
-  });
-  if (!res.ok) throw new Error(`NVIDIA imagem ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const b64 = (await res.json()).artifacts?.[0]?.base64;
-  if (!b64) return null;
-  const ext = b64.startsWith('iVBOR') ? 'png' : 'jpg';
-  const file = `${randomUUID()}.${ext}`;
-  mkdirSync(COVERS_DIR, { recursive: true });
-  writeFileSync(`${COVERS_DIR}/${file}`, Buffer.from(b64, 'base64'));
-  return {
-    cover_url: `/covers/${file}`,
-    cover_credit: 'Imagem gerada por IA',
-    cover_license: null,
-    cover_source_url: null,
-  };
-}
-
-async function findCover(query, prompt) {
+async function findCover(query, niche) {
   try {
     const found = query ? await commonsCover(query) : null;
-    return found || (await aiCover(prompt));
+    return found || pickFallback(niche);
   } catch (e) {
     console.error(`capa "${query}": ${e.message}`);
     return null;
@@ -295,6 +263,8 @@ async function fetchFeed(url, hops = 3, visited = new Set()) {
   return res;
 }
 
+await ensureLibrary();
+
 let created = 0;
 for (const feed of FEEDS) {
   try {
@@ -308,7 +278,7 @@ for (const feed of FEEDS) {
       if (exists) continue;
       try {
         const out = await rewrite(item, feed.niche);
-        const cover = (await findCover(out.image_query, out.image_prompt)) || {};
+        const cover = (await findCover(out.image_query, feed.niche)) || {};
         await insertPost({
           title: out.title, content: withCredit(out.content, cover), excerpt: out.excerpt,
           cover_url: cover.cover_url ?? null, cover_credit: cover.cover_credit ?? null,
