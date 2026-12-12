@@ -189,10 +189,59 @@ const stockCover = (img) => {
 };
 
 // Fotos do Openverse para o termo: só as do tema (título/tags), em ordem aleatória para não repetir sempre a mesma.
-async function stockCandidates(q) {
+async function openverse(q) {
   const data = await getJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=20`);
   const big = (data.results || []).filter((r) => r.url?.startsWith('https://') && (r.width || 0) >= 800 && (r.width || 0) >= (r.height || 0));
-  return shuffle(big.filter((r) => aboutQuery(q, `${r.title || ''} ${(r.tags || []).map((t) => t.name).join(' ')}`)));
+  return shuffle(big.filter((r) => aboutQuery(q, `${r.title || ''} ${(r.tags || []).map((t) => t.name).join(' ')}`))).map(stockCover);
+}
+
+// Pexels (licença Pexels: uso comercial grátis, crédito recomendado). Só com PEXELS_API_KEY.
+async function pexels(q) {
+  const key = process.env.PEXELS_API_KEY;
+  if (!key) return [];
+  const data = await getJson(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&orientation=landscape&per_page=15`,
+    { headers: { Authorization: key } });
+  return shuffle((data.photos || []).filter((p) => p.src?.large2x?.startsWith('https://') && aboutQuery(q, p.alt || '')))
+    .map((p) => ({
+      cover_url: p.src.large2x,
+      cover_credit: `${p.photographer || 'autor desconhecido'} / Pexels`,
+      cover_license: 'licença Pexels',
+      cover_source_url: p.url || null,
+    }));
+}
+
+// Unsplash (licença Unsplash: uso comercial grátis). Só com UNSPLASH_ACCESS_KEY.
+// As regras da API pedem avisar o download quando a foto é usada (download_location).
+async function unsplash(q) {
+  const key = process.env.UNSPLASH_ACCESS_KEY;
+  if (!key) return [];
+  const data = await getJson(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&orientation=landscape&per_page=15`,
+    { headers: { Authorization: `Client-ID ${key}`, 'Accept-Version': 'v1' } });
+  return shuffle((data.results || []).filter((p) => p.urls?.regular?.startsWith('https://')
+    && aboutQuery(q, `${p.alt_description || ''} ${p.description || ''}`)))
+    .map((p) => ({
+      cover_url: p.urls.regular,
+      cover_credit: `${p.user?.name || 'autor desconhecido'} / Unsplash`,
+      cover_license: 'licença Unsplash',
+      cover_source_url: p.links?.html || null,
+      onUse: () => p.links?.download_location?.startsWith('https://api.unsplash.com/')
+        && politeFetch(p.links.download_location, { headers: { Authorization: `Client-ID ${key}` } }).catch(() => {}),
+    }));
+}
+
+// Bancos em ordem de qualidade: Pexels e Unsplash (se houver chave) antes do Openverse.
+const STOCK = [pexels, unsplash, openverse];
+
+async function stockCandidates(q) {
+  const all = [];
+  for (const source of STOCK) {
+    try {
+      all.push(...(await source(q)).slice(0, 4));
+    } catch (e) {
+      console.error(`capa ${source.name} "${q}": ${e.message}`);
+    }
+  }
+  return all;
 }
 
 // Primeiro foto do tema; senão uma foto genérica da categoria. Cada uma passa por accept(capa, genérica).
@@ -200,13 +249,11 @@ async function stockCandidates(q) {
 export async function freeStock(query, niche, accept = async () => true, used = new Set()) {
   const terms = [[query, false], [GENERIC[niche] || 'news', true]].filter(([q]) => q);
   for (const [q, generic] of terms) {
-    try {
-      for (const img of (await stockCandidates(q)).filter((r) => !used.has(r.url)).slice(0, 4)) {
-        const cover = stockCover(img);
-        if (await accept(cover, generic)) return cover;
+    for (const { onUse, ...cover } of (await stockCandidates(q)).filter((c) => !used.has(c.cover_url)).slice(0, 6)) {
+      if (await accept(cover, generic)) {
+        onUse?.();
+        return cover;
       }
-    } catch (e) {
-      console.error(`capa openverse "${q}": ${e.message}`);
     }
   }
   return null;
