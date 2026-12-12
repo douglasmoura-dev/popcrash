@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
-import { FeaturedCard, NicheTag, PostCard, type CardPost } from '@/components/PostCard';
-import { NICHES, formatDate, nicheLabel } from '@/components/niches';
+import { FeaturedCard, PostCard, type CardPost } from '@/components/PostCard';
+import { NICHES, nicheLabel } from '@/components/niches';
 
 export default async function HomePage({
   searchParams,
@@ -23,13 +23,34 @@ export default async function HomePage({
         ORDER BY created_at DESC LIMIT 20
       `) as unknown as CardPost[];
 
-  const [featured, ...rest] = posts;
-  const side = rest.slice(0, 3);
-  const grid = rest.slice(3);
+  const [lead, ...rest] = posts;
+  const secondary = rest.slice(0, 2);
+  const grid = rest.slice(2);
+  const ticker = posts.slice(0, 6);
 
   return (
     <>
       <SiteHeader active={niche} />
+
+      {ticker.length > 0 && (
+        <div className="ticker" aria-label="Últimas notícias">
+          <div className="container ticker-inner">
+            <span className="ticker-label">
+              <span>Agora</span>
+            </span>
+            <div className="ticker-track">
+              <div className="ticker-items">
+                {[...ticker, ...ticker].map((p, i) => (
+                  <Link key={`${p.id}-${i}`} href={`/posts/${p.slug}`} aria-hidden={i >= ticker.length || undefined} tabIndex={i >= ticker.length ? -1 : undefined}>
+                    {p.title}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <main className="container page">
         {niche && (
           <div className="section-head">
@@ -37,24 +58,15 @@ export default async function HomePage({
           </div>
         )}
 
-        {!featured ? (
+        {!lead ? (
           <p className="empty">Nenhuma matéria publicada ainda. Volte daqui a pouco.</p>
         ) : (
           <>
-            <section className="hero">
-              <FeaturedCard post={featured} />
-              {side.length > 0 && (
-                <aside className="side-list">
-                  <h2 className="side-title">Últimas</h2>
-                  {side.map((p) => (
-                    <Link key={p.id} href={`/posts/${p.slug}`} className="side-item">
-                      <NicheTag niche={p.niche} />
-                      <h3>{p.title}</h3>
-                      <time>{formatDate(p.created_at)}</time>
-                    </Link>
-                  ))}
-                </aside>
-              )}
+            <section className={secondary.length ? 'hero' : 'hero hero-single'}>
+              <FeaturedCard post={lead} />
+              {secondary.map((p) => (
+                <FeaturedCard key={p.id} post={p} size="md" />
+              ))}
             </section>
 
             {grid.length > 0 && (

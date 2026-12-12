@@ -9,11 +9,14 @@ import { formatDate } from '@/components/niches';
 import type { Metadata } from 'next';
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const [post] = await db`SELECT title, meta_description, excerpt FROM posts WHERE slug = ${params.slug}`;
+  const [post] = await db`SELECT title, meta_description, excerpt, cover_url FROM posts WHERE slug = ${params.slug}`;
   if (!post) return {};
+  const description = post.meta_description || post.excerpt || '';
+  const cover = safeUrl(post.cover_url);
   return {
     title: `${post.title} — PopCrash`,
-    description: post.meta_description || post.excerpt || '',
+    description,
+    openGraph: { title: post.title, description, type: 'article', ...(cover ? { images: [cover] } : {}) },
   };
 }
 
@@ -49,7 +52,9 @@ export default async function PostPage({ params }: { params: { slug: string } })
             <NicheTag niche={post.niche} />
             <h1>{post.title}</h1>
             {post.excerpt && <p className="lead">{post.excerpt}</p>}
-            <time>{formatDate(post.created_at, true)}</time>
+            <div className="article-meta">
+              <time>{formatDate(post.created_at, true)}</time>
+            </div>
           </header>
 
           {coverUrl && (

@@ -14,7 +14,11 @@ export type CardPost = {
 
 export function NicheTag({ niche }: { niche: string | null }) {
   if (!niche) return null;
-  return <span className={`tag n-${niche}`}>{nicheLabel(niche)}</span>;
+  return (
+    <span className="tag">
+      <span>{nicheLabel(niche)}</span>
+    </span>
+  );
 }
 
 function Cover({ post, className }: { post: CardPost; className: string }) {
@@ -26,14 +30,15 @@ function Cover({ post, className }: { post: CardPost; className: string }) {
   );
 }
 
-export function FeaturedCard({ post }: { post: CardPost }) {
+// Destaque grande ("lead") e destaques secundários: imagem de fundo com título por cima.
+export function FeaturedCard({ post, size = 'lg' }: { post: CardPost; size?: 'lg' | 'md' }) {
   return (
-    <Link href={`/posts/${post.slug}`} className="featured">
+    <Link href={`/posts/${post.slug}`} className={`featured featured-${size}`}>
       <Cover post={post} className="featured-img" />
       <div className="featured-body">
         <NicheTag niche={post.niche} />
         <h2>{post.title}</h2>
-        {post.excerpt && <p>{post.excerpt}</p>}
+        {size === 'lg' && post.excerpt && <p>{post.excerpt}</p>}
         <time>{formatDate(post.created_at, true)}</time>
       </div>
     </Link>
@@ -45,9 +50,9 @@ export function PostCard({ post }: { post: CardPost }) {
     <Link href={`/posts/${post.slug}`} className="card">
       <div className="card-media">
         <Cover post={post} className="card-img" />
+        <NicheTag niche={post.niche} />
       </div>
       <div className="card-body">
-        <NicheTag niche={post.niche} />
         <h3>{post.title}</h3>
         {post.excerpt && <p>{post.excerpt}</p>}
         <time>{formatDate(post.created_at)}</time>
