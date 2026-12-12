@@ -5,7 +5,10 @@ import { db } from '@/lib/db';
 // Passkeys do admin numa tabela própria e pequena (admin_passkeys); a tabela posts não muda.
 // Guarda só a chave pública: o segredo fica no dispositivo do Douglas e nunca sai dele.
 export const RP_ID = process.env.ADMIN_RP_ID || 'popcrash.com.br';
-export const ORIGIN = process.env.ADMIN_ORIGIN || `https://${RP_ID}`;
+// O site responde em popcrash.com.br e www.popcrash.com.br; o rpID (domínio raiz) vale para os dois.
+export const ORIGINS: string[] = process.env.ADMIN_ORIGIN
+  ? process.env.ADMIN_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+  : [`https://${RP_ID}`, `https://www.${RP_ID}`];
 export const RP_NAME = 'PopCrash Backoffice';
 
 let ready: Promise<unknown> | null = null;
