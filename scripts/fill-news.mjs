@@ -204,8 +204,27 @@ async function findCover(query, prompt) {
 }
 
 // Slug único sem corrida: tenta inserir com o slug; se outro processo já pegou, tenta o próximo sufixo.
-// O ON CONFLICT (slug) DO NOTHING garante que duas execuções simultâneas nunca falhem pelo mesmo slug.
-async function insertPost(row) {
+// O ON CONFLICT DO NOTHING garante que duas execuções simultâneas nunca falhem pelo mesmo slug.
+// Grava só as colunas que existem na tabela: o banco é o de produção do site e não é migrado por este script.
+const COLUMNS = new Set(
+  (await db`SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'posts'`).map((r) => r.column_name),
+);
+if (!COLUMNS.has('title') || !COLUMNS.has('slug') || !COLUMNS.has('content')) {
+  console.error('Tabela posts não encontrada ou sem title/slug/content');
+  process.exit(1);
+}
+
+const esc = (s = '') => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// Sem coluna de crédito no banco, o crédito da foto vai no fim do texto (exigência das licenças CC BY/BY-SA).
+function withCredit(content, cover) {
+  if (!cover.cover_credit || COLUMNS.has('cover_credit')) return content;
+  const license = cover.cover_license ? `, ${esc(cover.cover_license)}` : '';
+  return `${content}<p><em>Imagem: ${esc(cover.cover_credit)}${license}</em></p>`;
+}
+
+async function insertPost(fullRow) {
+  const row = Object.fromEntries(Object.entries(fullRow).filter(([k]) => COLUMNS.has(k)));
   const base = slugify(row.title, { lower: true, strict: true, locale: 'pt' }).slice(0, 90) || 'noticia';
   const [{ count }] = await db.unsafe(
     'SELECT COUNT(*)::int AS count FROM posts WHERE slug = $1 OR slug LIKE $2',
@@ -215,7 +234,7 @@ async function insertPost(row) {
     const slug = n === 0 ? base : `${base}-${n}`;
     const inserted = await db`
       INSERT INTO posts ${db({ ...row, slug })}
-      ON CONFLICT (slug) DO NOTHING
+      ON CONFLICT DO NOTHING
       RETURNING id
     `;
     if (inserted.length) return slug;
@@ -254,7 +273,7 @@ for (const feed of FEEDS) {
         const out = await rewrite(item, feed.niche);
         const cover = (await findCover(out.image_query, out.image_prompt)) || {};
         await insertPost({
-          title: out.title, content: out.content, excerpt: out.excerpt,
+          title: out.title, content: withCredit(out.content, cover), excerpt: out.excerpt,
           cover_url: cover.cover_url ?? null, cover_credit: cover.cover_credit ?? null,
           cover_license: cover.cover_license ?? null, cover_source_url: cover.cover_source_url ?? null,
           niche: feed.niche, tags: out.tags, meta_description: out.meta_description,
