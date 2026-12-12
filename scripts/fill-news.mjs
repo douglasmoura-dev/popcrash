@@ -12,7 +12,7 @@
 // Capas: primeiro Wikimedia Commons (só CC0, domínio público, CC BY e CC BY-SA, com crédito),
 // depois uma arte de reserva da categoria (banco próprio no R2, marcada como ilustração). Nunca usa a imagem da matéria original.
 import postgres from 'postgres';
-import { ensureLibrary, pickFallback } from './fallback-covers.mjs';
+import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX } from './fallback-covers.mjs';
 import { officialArt, freeStock } from './official-art.mjs';
 import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
@@ -319,7 +319,7 @@ await pickModel();
 await ensureLibrary();
 
 // Matéria de oferta (12.12, cupom, "abaixo de R$") não é notícia.
-const PROMO = /desconto|promo[çc][ãa]o|oferta|cupom|cashback|black friday|cyber monday|\b(11|12)\.\1\b|abaixo de r\$|por r\$|menor pre[çc]o|pre[çc]o baixo|mercado livre|amazon prime day|achadinho/i;
+const PROMO = /desconto|promo[çc][ãa]o|oferta|cupom|cashback|black friday|cyber monday|\b(11|12)\.\1\b|abaixo de r\$|por r\$|menor pre[çc]o|pre[çc]o baixo|mercado livre|amazon prime day|achadinho|loteria|mega-sena|lotof[áa]cil|quina|resultado d[ao] (sorteio|concurso)/i;
 const PROMO_PATH = /\/(descontos|achados|ofertas|promocoes|cupons?)\//i;
 const isPromo = (item) => PROMO_PATH.test(item.link) || PROMO.test(`${item.title} ${(item.text || '').slice(0, 400)}`);
 
@@ -355,16 +355,34 @@ async function loadItems(url) {
 }
 
 // Matérias antigas sem capa: tenta achar uma (pelo título) e completa. Até 20 por rodada.
+// Lojas buscam mal com o título inteiro: tenta o trecho antes de ":" e depois as 3, 2 e 1 primeiras palavras.
+function titleQueries(title) {
+  const head = title.split(/[:|–—-]/)[0].trim();
+  const words = head.split(/\s+/);
+  return [...new Set([head, ...[3, 2, 1].map((n) => words.slice(0, n).join(' '))])].filter((q) => q.length > 2);
+}
+
+async function coverForTitle(title, niche) {
+  for (const q of titleQueries(title)) {
+    const official = await officialArt(q, niche);
+    if (official) return official;
+  }
+  return findCover(title, niche);
+}
+
+// Matérias sem capa (ou com arte do R2 enquanto o domínio público não serve): completa. Até 10 por rodada.
 async function backfillCovers() {
+  const broken = fallbackLive() ? '' : `${FALLBACK_PREFIX}%`;
   const rows = await db.unsafe(
-    "select id, title, niche, content from posts where (cover_url is null or cover_url = '') order by created_at desc limit 20",
+    "select id, title, niche, content, cover_url from posts where cover_url is null or cover_url = '' or ($1 <> '' and cover_url like $1) order by created_at desc limit 10",
+    [broken],
   );
   for (const row of rows) {
-    const cover = await findCover(row.title, row.niche);
-    if (!cover?.cover_url) continue;
-    await db.unsafe('update posts set cover_url = $1, content = $2 where id = $3 and (cover_url is null or cover_url = \'\')',
-      [cover.cover_url, withCredit(row.content, cover), row.id]);
-    console.log(`[capas] capa adicionada em "${row.title}"`);
+    const cover = await coverForTitle(row.title, row.niche);
+    if (!cover?.cover_url || cover.cover_url === row.cover_url) continue;
+    const content = row.cover_url ? row.content.replace(/<p><em>Imagem: [^<]*<\/em><\/p>$/, '') : row.content;
+    await db.unsafe('update posts set cover_url = $1, content = $2 where id = $3', [cover.cover_url, withCredit(content, cover), row.id]);
+    console.log(`[capas] capa ${row.cover_url ? 'trocada' : 'adicionada'} em "${row.title}"`);
   }
 }
 await backfillCovers().catch((e) => console.error(`[capas] backfill: ${errMsg(e)}`));

@@ -12,12 +12,15 @@ const norm = (t = '') => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(
 const GENERIC_WORDS = new Set(['anime', 'manga', 'game', 'games', 'jogo', 'update', 'trailer', 'movie', 'film', 'filme',
   'series', 'serie', 'season', 'temporada', 'new', 'release', 'launch', 'gameplay', 'poster', 'cover', 'art', 'official',
   'ps5', 'ps4', 'xbox', 'switch', 'pc', 'nintendo', 'playstation', 'steam', 'the']);
+const STOP = new Set(['the', 'of', 'no', 'de', 'do', 'da', 'and', 'e', 'a', 'o', 'to', 'in']);
 export function sameTitle(query, title) {
   const words = norm(query).filter((w) => !GENERIC_WORDS.has(w));
-  const name = norm(title);
+  const name = norm(title).filter((w) => !STOP.has(w));
   if (words.length === 0 || name.length === 0) return false;
   const hits = words.filter((w) => name.includes(w)).length;
-  return name.every((w) => words.includes(w)) || hits >= Math.min(2, words.length);
+  // Nome inteiro presente na busca, ou 2+ palavras em comum cobrindo ao menos metade do nome do produto
+  // (evita "Kinect Adventures" casar com "Horse Club Adventures").
+  return name.every((w) => words.includes(w)) || (hits >= Math.min(2, words.length) && hits * 2 >= name.length);
 }
 
 const art = (url, name, source, page) => ({
@@ -160,7 +163,9 @@ export async function freeStock(query, niche) {
   for (const q of [query, GENERIC[niche] || 'news'].filter(Boolean)) {
     try {
       const data = await getJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=10`);
-      const img = (data.results || []).find((r) => r.url?.startsWith('https://') && (r.width || 0) >= 800 && (r.width || 0) >= (r.height || 0));
+      const ok = (data.results || []).filter((r) => r.url?.startsWith('https://') && (r.width || 0) >= 800 && (r.width || 0) >= (r.height || 0));
+      // Sorteia entre as boas para as matérias não repetirem sempre a mesma foto genérica.
+      const img = ok[Math.floor(Math.random() * ok.length)];
       if (img) {
         const lic = `${(img.license || '').toUpperCase()} ${img.license_version || ''}`.trim();
         return {
