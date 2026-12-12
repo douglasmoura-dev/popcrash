@@ -136,8 +136,21 @@ export async function runApprovalAgent(deps) {
     [statuses.pending, MAX],
   );
   if (drafts.length === 0) return;
-  const examples = await loadExamples(db, statuses);
-  for (const post of drafts) {
-    await reviewPost(post, examples, deps).catch((e) => console.error(`[aprovação] post ${post.id}: ${e.message}`));
+  // Uma execução por vez no banco todo (advisory lock numa conexão reservada): duas instâncias nunca mexem
+  // na mesma matéria. Dentro da execução, as matérias são tratadas em sequência.
+  const conn = await db.reserve();
+  try {
+    const [{ got }] = await conn.unsafe('select pg_try_advisory_lock(hashtext($1), hashtext($2)) as got', ['popcrash', 'approve-agent']);
+    if (!got) { console.log('[aprovação] outra execução em andamento: pulando'); return; }
+    try {
+      const examples = await loadExamples(db, statuses);
+      for (const post of drafts) {
+        await reviewPost(post, examples, deps).catch((e) => console.error(`[aprovação] post ${post.id}: ${e.message}`));
+      }
+    } finally {
+      await conn.unsafe('select pg_advisory_unlock(hashtext($1), hashtext($2))', ['popcrash', 'approve-agent']);
+    }
+  } finally {
+    conn.release();
   }
 }
