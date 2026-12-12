@@ -140,10 +140,11 @@ export default async function PostPage({ params }: { params: { slug: string } })
 
           {sourceUrl && (
             <p className="source">
-              Fonte:{' '}
+              Fonte original:{' '}
               <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
                 {sourceHost}
               </a>
+              . Texto reescrito pela redação do PopCrash com base nessa reportagem.
             </p>
           )}
         </article>
