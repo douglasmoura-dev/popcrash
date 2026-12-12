@@ -1,7 +1,7 @@
 // Arte oficial de divulgação (capas de loja e catálogos públicos), sempre com crédito.
 // Fontes sem chave: Steam, Xbox/Microsoft Store, Nintendo (eShop Europa), PlayStation Store (jogos); AniList (anime/mangá).
 // A PS Store não tem API pública: a busca lê os dados da própria página e, se o formato mudar, simplesmente não acha nada.
-// Fontes com chave, ligadas só se a variável existir: TMDB_READ_TOKEN ou TMDB_API_KEY (filmes e séries), RAWG_API_KEY (jogos).
+// Fonte com token: TMDB_READ_TOKEN (filmes e séries, token v4 no header). Sem ele, a fonte falha com aviso no log.
 const TIMEOUT = 15000;
 
 // Algarismos romanos viram números e siglas comuns viram o nome ("GTA VI" = "Grand Theft Auto 6").
@@ -76,17 +76,12 @@ async function steam(query) {
     ? art(header, item.name, 'Steam', `https://store.steampowered.com/app/${item.id}/`) : null;
 }
 
-function tmdbAuth() {
-  if (process.env.TMDB_READ_TOKEN) return { qs: '', init: { headers: { Authorization: `Bearer ${process.env.TMDB_READ_TOKEN}` } } };
-  if (process.env.TMDB_API_KEY) return { qs: `&api_key=${encodeURIComponent(process.env.TMDB_API_KEY)}`, init: {} };
-  return null;
-}
-
 // Filmes e séries juntos (search/multi).
 async function tmdb(query) {
-  const auth = tmdbAuth();
-  if (!auth) return null;
-  const data = await getJson(`https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(query)}&language=pt-BR&include_adult=false${auth.qs}`, auth.init);
+  const token = process.env.TMDB_READ_TOKEN;
+  if (!token) throw new Error('TMDB_READ_TOKEN não configurado');
+  const data = await getJson(`https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(query)}&language=pt-BR&include_adult=false`,
+    { headers: { Authorization: `Bearer ${token}` } });
   const m = (data.results || []).find((r) => (r.backdrop_path || r.poster_path)
     && ['movie', 'tv'].includes(r.media_type)
     && [r.title, r.name, r.original_title, r.original_name].some((t) => t && sameTitle(query, t)));
@@ -96,14 +91,6 @@ async function tmdb(query) {
     `https://www.themoviedb.org/${m.media_type}/${m.id}`);
 }
 
-// RAWG: catálogo amplo de jogos. Só com RAWG_API_KEY.
-async function rawg(query) {
-  const key = process.env.RAWG_API_KEY;
-  if (!key) return null;
-  const data = await getJson(`https://api.rawg.io/api/games?search=${encodeURIComponent(query)}&page_size=6&key=${encodeURIComponent(key)}`);
-  const g = (data.results || []).find((r) => r.background_image?.startsWith('https://') && sameTitle(query, r.name || ''));
-  return g ? art(g.background_image, g.name, 'RAWG', `https://rawg.io/games/${encodeURIComponent(g.slug)}`) : null;
-}
 
 
 const https = (u = '') => (u.startsWith('//') ? `https:${u}` : u);
@@ -181,8 +168,8 @@ async function anilist(query) {
 }
 
 // Todas as fontes valem para qualquer matéria (série, jogo, filme, anime...): a categoria só define a ordem.
-const ALL = [steam, xbox, nintendo, playstation, rawg, tmdb, anilist];
-const FIRST = { games: [steam, xbox, nintendo, playstation, rawg], cultura_pop: [tmdb, anilist], filmes: [tmdb] };
+const ALL = [steam, xbox, nintendo, playstation, tmdb, anilist];
+const FIRST = { games: [steam, xbox, nintendo, playstation], cultura_pop: [tmdb, anilist], filmes: [tmdb] };
 const SOURCES = Object.fromEntries(['games', 'cultura_pop', 'filmes', 'tech_ai'].map((n) => {
   const first = FIRST[n] || [];
   return [n, [...first, ...ALL.filter((f) => !first.includes(f))]];
