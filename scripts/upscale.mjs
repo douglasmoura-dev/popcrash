@@ -12,6 +12,7 @@ const BIN = process.env.REALESRGAN_BIN || '/opt/realesrgan/realesrgan-ncnn-vulka
 const MIN_SOURCE = 400; // abaixo disso nem a ampliação salva
 const MAX_BYTES = 15 * 1024 * 1024;
 const TARGET = 1600;
+const MODEL = process.env.REALESRGAN_MODEL || 'realesr-animevideov3';
 
 let available;
 export async function upscaleOn() {
@@ -21,7 +22,7 @@ export async function upscaleOn() {
 }
 
 const run = (args) => new Promise((resolve, reject) => {
-  execFile(BIN, args, { timeout: 300_000, cwd: '/opt/realesrgan' }, (err, _out, stderr) =>
+  execFile(BIN, args, { timeout: 240_000, cwd: '/opt/realesrgan' }, (err, _out, stderr) =>
     (err ? reject(new Error(`realesrgan: ${(stderr || err.message).slice(-200)}`)) : resolve()));
 });
 
@@ -37,8 +38,10 @@ export async function upscale(url, width, fetcher) {
     const input = join(dir, 'in.png');
     const output = join(dir, 'out.png');
     await writeFile(input, await sharp(buf).png().toBuffer());
-    // x4 (realesrgan-x4plus) e depois reduz para TARGET: melhor que ampliar 2x direto.
-    await run(['-i', input, '-o', output, '-n', 'realesrgan-x4plus', '-s', '4']);
+    // realesr-animevideov3: modelo leve (o realesrgan-x4plus leva vários minutos na CPU do VPS).
+    // Escala mínima que passa de MIN_COVER_WIDTH; depois reduz para TARGET.
+    const scale = String(Math.min(4, Math.max(2, Math.ceil(MIN_COVER_WIDTH / width))));
+    await run(['-i', input, '-o', output, '-n', MODEL, '-s', scale]);
     const body = await sharp(await readFile(output)).resize({ width: TARGET, withoutEnlargement: true }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
     return { body, type: 'image/jpeg' };
   } finally {
