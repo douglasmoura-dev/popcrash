@@ -4,7 +4,6 @@
 // sem mudança de schema, invisível para cleanHtml/stripTags e para o crédito no fim do texto.
 
 export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v1';
-export const COMPONENTS = ['FichaJogo', 'Trailer', 'Comparacao', 'Destaques', 'Numeros'];
 
 const MARK = /^\s*<!--a2ui:([A-Za-z0-9_-]+)-->/;
 const MAX_BLOCKS = 4;
@@ -21,48 +20,55 @@ const digitsInSource = (v, source) => {
   return !!nums && nums.every((n) => source.includes(n));
 };
 
-// Valida um bloco: só componentes do catálogo, só props conhecidas, só texto puro. Inválido vira null.
-function block(c, source) {
-  switch (c?.component) {
-    case 'FichaJogo': {
-      const nome = str(c.nome, 80);
-      if (!nome || !inSource(nome, source)) return null;
-      const keep = (v) => v && inSource(v, source);
-      const out = { component: 'FichaJogo', nome };
-      const plataformas = list(c.plataformas, 8, 30).filter(keep);
-      if (plataformas.length) out.plataformas = plataformas;
-      for (const k of ['lancamento', 'desenvolvedora', 'publicadora', 'genero']) {
-        const v = str(c[k], 60);
-        if (keep(v)) out[k] = v;
-      }
-      return Object.keys(out).length > 2 ? out : null;
-    }
-    case 'Trailer': {
-      const videoId = str(c.videoId, 11);
-      if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
-      return { component: 'Trailer', videoId, titulo: str(c.titulo, 100) || 'Trailer' };
-    }
-    case 'Comparacao': {
-      const lado = (l) => ({ rotulo: str(l?.rotulo, 40), itens: list(l?.itens, 6, 120) });
-      const a = lado(c.esquerda);
-      const b = lado(c.direita);
-      if (!a.rotulo || !b.rotulo || !a.itens.length || !b.itens.length) return null;
-      return { component: 'Comparacao', titulo: str(c.titulo, 80), esquerda: a, direita: b };
-    }
-    case 'Destaques': {
-      const itens = list(c.itens, 5, 160);
-      return itens.length >= 2 ? { component: 'Destaques', titulo: str(c.titulo, 60) || 'Em resumo', itens } : null;
-    }
-    case 'Numeros': {
-      const itens = (Array.isArray(c.itens) ? c.itens : [])
-        .map((i) => ({ valor: str(i?.valor, 24), rotulo: str(i?.rotulo, 60) }))
-        .filter((i) => i.valor && i.rotulo && digitsInSource(i.valor, source))
-        .slice(0, 4);
-      return itens.length >= 2 ? { component: 'Numeros', itens } : null;
-    }
-    default:
-      return null;
+// Validadores por componente: só props conhecidas e texto puro. Inválido vira null.
+function fichaJogo(c, source) {
+  const nome = str(c.nome, 80);
+  if (!nome || !inSource(nome, source)) return null;
+  const keep = (v) => v && inSource(v, source);
+  const out = { component: 'FichaJogo', nome };
+  const plataformas = list(c.plataformas, 8, 30).filter(keep);
+  if (plataformas.length) out.plataformas = plataformas;
+  for (const k of ['lancamento', 'desenvolvedora', 'publicadora', 'genero']) {
+    const v = str(c[k], 60);
+    if (keep(v)) out[k] = v;
   }
+  return Object.keys(out).length > 2 ? out : null;
+}
+
+function trailer(c) {
+  const videoId = str(c.videoId, 11);
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
+  return { component: 'Trailer', videoId, titulo: str(c.titulo, 100) || 'Trailer' };
+}
+
+const lado = (l) => ({ rotulo: str(l?.rotulo, 40), itens: list(l?.itens, 6, 120) });
+const ladoOk = (l) => l.rotulo && l.itens.length > 0;
+function comparacao(c) {
+  const esquerda = lado(c.esquerda);
+  const direita = lado(c.direita);
+  if (!ladoOk(esquerda) || !ladoOk(direita)) return null;
+  return { component: 'Comparacao', titulo: str(c.titulo, 80), esquerda, direita };
+}
+
+function destaques(c) {
+  const itens = list(c.itens, 5, 160);
+  return itens.length >= 2 ? { component: 'Destaques', titulo: str(c.titulo, 60) || 'Em resumo', itens } : null;
+}
+
+function numeros(c, source) {
+  const itens = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ valor: str(i?.valor, 24), rotulo: str(i?.rotulo, 60) }))
+    .filter((i) => i.valor && i.rotulo && digitsInSource(i.valor, source))
+    .slice(0, 4);
+  return itens.length >= 2 ? { component: 'Numeros', itens } : null;
+}
+
+const VALIDATORS = { FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros };
+
+// Valida um bloco contra o catálogo. Com source, fatos da ficha e números também precisam estar na fonte.
+function block(c, source) {
+  const validate = Object.hasOwn(VALIDATORS, c?.component) ? VALIDATORS[c.component] : null;
+  return validate ? validate(c, source) : null;
 }
 
 // Recebe a lista de blocos (da IA ou do banco) e monta a superfície A2UI validada, ou null.
@@ -83,7 +89,8 @@ export function buildSurface(blocks, source = '') {
   };
 }
 
-// Blocos na ordem do root, já validados de novo (o que vem do banco também não é confiável).
+// Blocos na ordem do root, revalidados na leitura (o que vem do banco não é confiável).
+// Aqui a checagem é de estrutura e catálogo; a checagem de fatos contra a fonte é feita ao gravar (buildSurface).
 export function surfaceBlocks(surface) {
   const s = surface?.createSurface;
   if (surface?.version !== '1.0' || s?.catalogId !== CATALOG_ID || !Array.isArray(s.components)) return [];
