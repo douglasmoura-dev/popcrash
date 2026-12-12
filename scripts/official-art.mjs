@@ -72,8 +72,12 @@ async function steam(query) {
   // Jogos novos têm a arte num caminho com hash: o endereço certo vem do appdetails (o antigo .../header.jpg dá 404).
   const details = await getJson(`https://store.steampowered.com/api/appdetails?appids=${item.id}&filters=basic`);
   const header = details?.[item.id]?.data?.header_image;
-  return typeof header === 'string' && header.startsWith('https://')
-    ? art(header, item.name, 'Steam', `https://store.steampowered.com/app/${item.id}/`) : null;
+  if (typeof header !== 'string' || !header.startsWith('https://')) return null;
+  // header_image tem só 460px: tenta antes a arte grande (library_hero, 1920px), no caminho com hash e no antigo.
+  const page = `https://store.steampowered.com/app/${item.id}/`;
+  const hero = header.split('?')[0].replace(/header\.jpg$/, 'library_hero.jpg');
+  const plain = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${item.id}/library_hero.jpg`;
+  return [...new Set([hero, plain, header])].map((u) => art(u, item.name, 'Steam', page));
 }
 
 // Filmes e séries juntos (search/multi).
@@ -125,7 +129,10 @@ async function nintendo(query) {
   const g = (data.response?.docs || []).find((d) => (d.image_url_h2x1_s || d.image_url) && sameTitle(query, d.title));
   if (!g) return null;
   const page = g.url ? `https://www.nintendo.com${g.url.startsWith('/') ? '' : '/'}${g.url}` : 'https://www.nintendo.com/pt-pt/';
-  return art(https(g.image_url_h2x1_s || g.image_url), g.title, 'Nintendo', page);
+  // A Nintendo serve a mesma arte em vários tamanhos: troca a de 500px pela de 1600px (a checagem de tamanho confere).
+  const url = https(g.image_url_h2x1_s || g.image_url);
+  const big = url.replace(/image\d+w(\.\w+)$/, 'image1600w$1');
+  return [...new Set([big, url])].map((u) => art(u, g.title, 'Nintendo', page));
 }
 
 // PlayStation Store: não tem API pública; lê os dados que a própria página de busca já traz (__NEXT_DATA__).
@@ -184,8 +191,10 @@ const SOURCES = Object.fromEntries(['games', 'cultura_pop', 'filmes', 'tech_ai']
 export async function officialArt(query, niche, accept = async () => true) {
   for (const source of SOURCES[niche] || ALL) {
     try {
-      const found = await source(query);
-      if (found && await accept(found, false, true)) return found;
+      // Uma fonte pode devolver várias artes (ex.: Steam grande e pequena): fica a primeira aceita.
+      for (const found of [].concat((await source(query)) || [])) {
+        if (await accept(found, false, true)) return found;
+      }
     } catch (e) {
       console.error(`capa ${source.name} "${query}": ${e.message}`);
     }
@@ -210,7 +219,7 @@ const stockCover = (img) => {
 // Fotos do Openverse para o termo: só as do tema (título/tags), em ordem aleatória para não repetir sempre a mesma.
 async function openverse(q) {
   const data = await getJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=20`);
-  const big = (data.results || []).filter((r) => r.url?.startsWith('https://') && (r.width || 0) >= 800 && (r.width || 0) >= (r.height || 0));
+  const big = (data.results || []).filter((r) => r.url?.startsWith('https://') && (r.width || 0) >= 1200 && (r.width || 0) >= (r.height || 0));
   return shuffle(big.filter((r) => aboutQuery(q, `${r.title || ''} ${(r.tags || []).map((t) => t.name).join(' ')}`))).map(stockCover);
 }
 
@@ -239,7 +248,8 @@ async function unsplash(q) {
   return shuffle((data.results || []).filter((p) => p.urls?.regular?.startsWith('https://')
     && aboutQuery(q, `${p.alt_description || ''} ${p.description || ''}`)))
     .map((p) => ({
-      cover_url: p.urls.regular,
+      // regular tem 1080px: pede 1600px da original (URL dinâmica do Unsplash).
+      cover_url: p.urls.raw?.startsWith('https://') ? `${p.urls.raw}&w=1600&fit=max&q=80` : p.urls.regular,
       cover_credit: `${p.user?.name || 'autor desconhecido'} / Unsplash`,
       cover_license: 'licença Unsplash',
       cover_source_url: p.links?.html || null,

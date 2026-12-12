@@ -9,7 +9,11 @@ export type CoverOption = {
 };
 export type SourceResult = { source: string; items: CoverOption[]; error?: string };
 
+import sharp from 'sharp';
+
 const TIMEOUT = 8000;
+// Capa abaixo disso sai pequena e borrada no site: some da lista do /admin.
+export const MIN_COVER_WIDTH = Number(process.env.MIN_COVER_WIDTH || 1200);
 const UA = 'PopCrashBot/1.0 (https://popcrash.com.br)';
 const https = (u = '') => (u.startsWith('//') ? `https:${u}` : u);
 const isHttps = (u: unknown): u is string => typeof u === 'string' && u.startsWith('https://');
@@ -43,7 +47,8 @@ async function steam(q: string) {
   return list(data, 'items')
     .filter((i) => Number.isInteger(i.id))
     .slice(0, 6)
-    .map((i) => promo(`https://cdn.cloudflare.steamstatic.com/steam/apps/${num(i, 'id')}/header.jpg`, str(i, 'name'), 'Steam',
+    // library_hero (1920px) em vez do header (460px, sai borrado como capa).
+    .map((i) => promo(`https://cdn.cloudflare.steamstatic.com/steam/apps/${num(i, 'id')}/library_hero.jpg`, str(i, 'name'), 'Steam',
       `https://store.steampowered.com/app/${num(i, 'id')}/`));
 }
 
@@ -76,7 +81,7 @@ async function nintendo(q: string) {
   return list(obj(data, 'response'), 'docs')
     .map((g) => {
       const page = str(g, 'url');
-      return promo(https(str(g, 'image_url_h2x1_s') || str(g, 'image_url')), str(g, 'title'), 'Nintendo',
+      return promo(https(str(g, 'image_url_h2x1_s') || str(g, 'image_url')).replace(/image\d+w(\.\w+)$/, 'image1600w$1'), str(g, 'title'), 'Nintendo',
         page ? `https://www.nintendo.com${page.startsWith('/') ? '' : '/'}${page}` : null);
     })
     .filter((o) => isHttps(o.cover_url));
@@ -169,9 +174,9 @@ async function unsplash(q: string): Promise<CoverOption[]> {
   const data = await getJson(`https://api.unsplash.com/search/photos?${new URLSearchParams({ query: q, orientation: 'landscape', per_page: '8' })}`,
     { headers: { Authorization: `Client-ID ${key}`, 'Accept-Version': 'v1' } });
   return list(data, 'results')
-    .filter((p) => isHttps(str(obj(p, 'urls'), 'regular')))
+    .filter((p) => isHttps(str(obj(p, 'urls'), 'raw')))
     .map((p) => ({
-      cover_url: str(obj(p, 'urls'), 'regular'),
+      cover_url: `${str(obj(p, 'urls'), 'raw')}&w=1600&fit=max&q=80`,
       cover_credit: `${str(obj(p, 'user'), 'name') || 'autor desconhecido'} / Unsplash`,
       cover_license: 'licença Unsplash',
       cover_source_url: str(obj(p, 'links'), 'html') || null,
@@ -227,7 +232,7 @@ async function commons(q: string) {
 async function openverse(q: string) {
   const data = await getJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=12`);
   return list(data, 'results')
-    .filter((r) => isHttps(str(r, 'url')) && num(r, 'width') >= 800 && num(r, 'width') >= num(r, 'height'))
+    .filter((r) => isHttps(str(r, 'url')) && num(r, 'width') >= MIN_COVER_WIDTH && num(r, 'width') >= num(r, 'height'))
     .slice(0, 8)
     .map((img): CoverOption => {
       const lic = `${str(img, 'license').toUpperCase()} ${str(img, 'license_version')}`.trim();
@@ -246,10 +251,27 @@ const SOURCES: [string, (q: string) => Promise<CoverOption[]>][] = [
   ['TMDB (filmes e séries)', tmdb], ['AniList', anilist], ['Wikimedia Commons', commons], ['Openverse', openverse], ['Pexels', pexels], ['Unsplash', unsplash],
 ];
 
+// Largura real da imagem (baixa e lê o cabeçalho). Só https e só imagem; erro conta como pequena.
+async function widthOf(url: string): Promise<number> {
+  try {
+    if (!isHttps(url)) return 0;
+    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), headers: { 'User-Agent': UA } });
+    if (!res.ok || !(res.headers.get('content-type') || '').startsWith('image/')) return 0;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > 15 * 1024 * 1024) return 0;
+    return (await sharp(buf).metadata()).width ?? 0;
+  } catch { return 0; }
+}
+
+async function bigOnly(items: CoverOption[]): Promise<CoverOption[]> {
+  const widths = await Promise.all(items.map((c) => widthOf(c.cover_url)));
+  return items.filter((_, i) => widths[i] >= MIN_COVER_WIDTH);
+}
+
 export async function searchCovers(query: string): Promise<SourceResult[]> {
   const q = query.trim().slice(0, 120);
   if (!q) return [];
-  const results = await Promise.allSettled(SOURCES.map(([, fn]) => fn(q)));
+  const results = await Promise.allSettled(SOURCES.map(async ([, fn]) => bigOnly(await fn(q))));
   return results.map((r, i) => ({
     source: SOURCES[i][0],
     items: r.status === 'fulfilled' ? r.value : [],

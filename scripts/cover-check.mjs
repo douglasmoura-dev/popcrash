@@ -14,6 +14,8 @@ const MAX_INLINE = 180_000; // imagem embutida em base64 tem limite no endpoint 
 const MAX_CHECKS = 8; // por matéria, para não gastar demais
 let model;
 let checks = 0;
+import { bigEnough } from './image-size.mjs';
+
 let safeFetch = fetch;
 
 // fetcher: fetch que só segue destinos https públicos (o do fill-news), usado para baixar a imagem.
@@ -69,7 +71,10 @@ const productName = (cover) => String(cover.cover_credit || '').replace(/\s*\(di
 // true = pode usar a capa. Sem modelo de visão, aceita (comportamento antigo).
 // generic = foto genérica da categoria (última opção): só precisa ser neutra e adequada.
 export async function coverMatches(cover, { title, subject, niche, generic = false, official = false }) {
-  if (!model || !cover?.cover_url) return Boolean(cover?.cover_url);
+  if (!cover?.cover_url) return false;
+  // Antes da visão: imagem abaixo da largura mínima sai borrada no site.
+  if (!(await bigEnough(cover.cover_url, safeFetch))) return false;
+  if (!model) return true;
   if (checks >= MAX_CHECKS) return false;
   checks++;
   const question = generic
