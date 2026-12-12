@@ -40,5 +40,4 @@ DROP TRIGGER IF EXISTS posts_set_updated_at ON posts;
 CREATE TRIGGER posts_set_updated_at BEFORE UPDATE ON posts
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
--- RLS fica em db/rls.sql e só é aplicado com RLS=1 (scripts/migrate.mjs), porque o banco de produção
--- é compartilhado com o site da Vercel e ligar RLS para o papel errado esconderia os posts do site.
+-- Sem RLS: o banco não tem API pública (nada de PostgREST); só o site e o fill-news acessam, com o mesmo usuário.
