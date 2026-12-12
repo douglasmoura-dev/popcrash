@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isTrailerNews, pickTrailer, findTrailer, addTrailer, hasTrailer, surfaceWithTrailer, matchesSubject, dropWrongTrailer } from '../../scripts/trailer.mjs';
+import { isTrailerNews, titleSubject, pickTrailer, findTrailer, addTrailer, hasTrailer, surfaceWithTrailer, matchesSubject, dropWrongTrailer } from '../../scripts/trailer.mjs';
 import { buildSurface, splitContent, withSurface } from '../../scripts/a2ui.mjs';
 
 const oembed = (titles: Record<string, string>) => async (url: string) => {
@@ -73,4 +73,24 @@ test('aceita "Sneak Peek" como teaser e busca no YouTube só vídeo oficial', as
   assert.equal((await findTrailer(['qwdMjc7qKwA'], ['Fallout'], fetchFn))?.videoId, 'qwdMjc7qKwA');
   assert.equal((await findTrailer([], ['Como Treinar o Seu Dragão 2'], fetchFn))?.videoId, 'oficialofic');
   assert.equal(await findTrailer([], [null], fetchFn), null);
+});
+
+test('titleSubject corta no verbo da manchete', () => {
+  assert.equal(titleSubject('Until Dawn 2 ganha trailer e data de lançamento no PS5'), 'Until Dawn 2');
+  assert.equal(titleSubject('Fallout: 3ª temporada ganha teaser'), 'Fallout');
+  assert.equal(titleSubject('Artificial'), 'Artificial');
+});
+
+test('busca aceita canal oficial sem "official" no título e recusa canal de fã', async () => {
+  const videos: Record<string, [string, string]> = {
+    fanchannel1: ['Until Dawn 2 - Announce Trailer', 'Gamer Fan BR'],
+    psoficial01: ['Until Dawn 2 - Announce Trailer | PS5 Games', 'PlayStation'],
+  };
+  const fetchFn = async (url: string) => {
+    if (url.includes('/results?')) return { ok: true, text: async () => '"videoId":"fanchannel1" "videoId":"psoficial01"' };
+    const id = decodeURIComponent(url).match(/v=([\w-]{11})/)![1];
+    return { ok: true, json: async () => ({ title: videos[id][0], author_name: videos[id][1] }) };
+  };
+  const v = await findTrailer([], [null, titleSubject('Until Dawn 2 ganha trailer e data de lançamento no PS5')], fetchFn as any);
+  assert.equal(v?.videoId, 'psoficial01');
 });
