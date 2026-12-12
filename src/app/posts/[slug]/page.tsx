@@ -8,6 +8,7 @@ import { NicheTag, PostCard, toCard } from '@/components/PostCard';
 import { formatDate, isoDate, nicheByKey, nichePath } from '@/components/niches';
 import { SITE_NAME, SITE_URL, absUrl, clip, publisher } from '@/lib/seo';
 import { JsonLd } from '@/components/JsonLd';
+import { ArticleCover } from '@/components/ArticleCover';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 
@@ -60,28 +61,6 @@ async function getRelated(niche: string, id: number) {
     ORDER BY created_at DESC LIMIT 3
   `;
   return rows.map(toCard);
-}
-
-function ArticleCover({ post, url }: { post: Record<string, any>; url: string }) {
-  const creditUrl = safeUrl(post.cover_source_url);
-  return (
-    <figure className="article-cover">
-      <img src={url} alt={post.title} decoding="async" />
-      {post.cover_credit && (
-        <figcaption>
-          Foto:{' '}
-          {creditUrl ? (
-            <a href={creditUrl} target="_blank" rel="noopener noreferrer">
-              {post.cover_credit}
-            </a>
-          ) : (
-            post.cover_credit
-          )}
-          {post.cover_license ? `, ${post.cover_license}` : ''}
-        </figcaption>
-      )}
-    </figure>
-  );
 }
 
 function articleLd(post: Record<string, any>, sourceUrl: string | null) {
