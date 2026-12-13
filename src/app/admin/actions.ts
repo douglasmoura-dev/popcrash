@@ -329,6 +329,7 @@ export async function setAiCover(form: FormData) {
     console.info(`[admin] post ${id}: capa por IA gerada`);
   } catch (e) {
     erro = e instanceof Error ? e.message : 'não deu para gerar a capa';
+    console.error(`[admin] post ${id}: capa por IA falhou: ${erro}`);
   }
   refresh(id);
   redirect(erro ? `/admin/posts/${id}?erro=${encodeURIComponent(erro.slice(0, 200))}#capa` : `/admin/posts/${id}#capa`);
