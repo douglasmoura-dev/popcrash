@@ -12,30 +12,62 @@ const useHydrated = () => {
   return on;
 };
 
-export function TabelaInterativa({ titulo, colunas, linhas }: { titulo?: string; colunas: string[]; linhas: string[][] }) {
+// Análise da tabela (#140), calculada na geração: colunas iguais, maior/menor por coluna, variação contra a referência.
+type Analise = { iguais?: boolean[]; extremos?: Record<string, { max: number; min: number }>; deltas?: Record<string, (Record<string, any> | null)[]> };
+const fmtPct = (d: Record<string, any> | null | undefined) => {
+  if (!d || d.sentido === 'estavel') return '';
+  if (d.tipo === 'pontos') return `${d.diferenca > 0 ? '+' : ''}${String(d.diferenca).replace('.', ',')} p.p.`;
+  return typeof d.percentual === 'number' ? `${d.percentual > 0 ? '+' : ''}${String(d.percentual).replace('.', ',')}%` : '';
+};
+
+export function TabelaInterativa({ titulo, colunas, linhas, analise = {}, baseline }: { titulo?: string; colunas: string[]; linhas: string[][]; analise?: Analise; baseline?: string }) {
   const on = useHydrated();
   const [sort, setSort] = useState<{ col: number; dir: SortDir } | null>(null);
   const [q, setQ] = useState('');
+  const [soDif, setSoDif] = useState(false);
+  // Índice original de cada linha, para a análise continuar certa depois de ordenar/filtrar.
   const rows = useMemo(() => {
-    const f = filterRows(linhas, q);
+    const comIdx = linhas.map((l, i) => [...l, String(i)]);
+    const f = comIdx.filter((r) => filterRows([r.slice(0, -1)], q).length > 0);
     return sort ? sortRows(f, sort.col, sort.dir) : f;
   }, [linhas, q, sort]);
+  const iguais = analise.iguais || [];
+  const temIguais = iguais.some(Boolean);
+  const visivel = (j: number) => j === 0 || !(soDif && iguais[j]);
   const toggle = (col: number) => setSort((s) => (s?.col === col ? { col, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { col, dir: 'asc' }));
   const ariaSort = (i: number) => (sort?.col === i ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined);
+  const marca = (orig: number, j: number) => {
+    const e = analise.extremos?.[j];
+    if (!e || e.max === e.min) return null;
+    return orig === e.max ? <span className="a2ui-extremo">maior</span> : orig === e.min ? <span className="a2ui-extremo">menor</span> : null;
+  };
+  const delta = (orig: number, j: number) => {
+    const t = fmtPct(analise.deltas?.[j]?.[orig]);
+    return t ? <span className="a2ui-delta-cel">{t}{baseline ? ` vs ${baseline}` : ''}</span> : null;
+  };
   return (
     <figure className="a2ui-block a2ui-tabela">
       {titulo && <figcaption className="a2ui-title">{titulo}</figcaption>}
-      {on && linhas.length >= FILTER_MIN_ROWS && (
-        <label className="a2ui-filtro">
-          <span>Filtrar</span>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Digite para filtrar" />
-        </label>
+      {on && (linhas.length >= FILTER_MIN_ROWS || temIguais) && (
+        <div className="a2ui-tabela-ctrl">
+          {linhas.length >= FILTER_MIN_ROWS && (
+            <label className="a2ui-filtro">
+              <span>Filtrar</span>
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Digite para filtrar" />
+            </label>
+          )}
+          {temIguais && (
+            <button type="button" className="a2ui-sort" aria-pressed={soDif} onClick={() => setSoDif((v) => !v)}>
+              {soDif ? 'Mostrar tudo' : 'Só diferenças'}
+            </button>
+          )}
+        </div>
       )}
       <div className="a2ui-scroll">
         <table>
           <thead>
             <tr>
-              {colunas.map((c, i) => (
+              {colunas.map((c, i) => visivel(i) && (
                 <th key={i} scope="col" aria-sort={ariaSort(i)}>
                   {on ? (
                     <button type="button" className="a2ui-sort" onClick={() => toggle(i)}>
@@ -47,13 +79,19 @@ export function TabelaInterativa({ titulo, colunas, linhas }: { titulo?: string;
             </tr>
           </thead>
           <tbody>
-            {rows.map((l, i) => (
-              <tr key={i}>{l.map((x, j) => (j === 0 ? <th key={j} scope="row">{x}</th> : <td key={j}>{x}</td>))}</tr>
-            ))}
+            {rows.map((l, i) => {
+              const orig = Number(l[l.length - 1]);
+              return (
+                <tr key={i}>{l.slice(0, -1).map((x, j) => !visivel(j) ? null : j === 0
+                  ? <th key={j} scope="row">{x}{baseline === x ? <span className="a2ui-extremo">referência</span> : null}</th>
+                  : <td key={j}>{x === '—' ? <span className="a2ui-ausente">não informado</span> : x}{marca(orig, j)}{delta(orig, j)}</td>)}</tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
       {on && q && <p className="a2ui-filtro-info" aria-live="polite">{rows.length} de {linhas.length} linhas</p>}
+      {temIguais && <p className="a2ui-nota-fonte">Iguais em todos: {colunas.filter((_, j) => iguais[j]).join(', ')}. Maior/menor e variações calculados pelo PopCrash.</p>}
     </figure>
   );
 }

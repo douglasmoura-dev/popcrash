@@ -50,6 +50,7 @@ function Trailer({ b }: { b: Block }) {
   );
 }
 
+// Comparacao (#140): o que é igual nos dois lados fica em "Em comum" (calculado), separado das diferenças. Sem JS.
 function Comparacao({ b }: { b: Block }) {
   return (
     <section className="a2ui-block a2ui-comparacao">
@@ -58,12 +59,16 @@ function Comparacao({ b }: { b: Block }) {
         {[b.esquerda, b.direita].map((lado: Block, i: number) => (
           <div key={i}>
             <h3>{lado.rotulo}</h3>
-            <ul>
-              {lado.itens.map((t: string, j: number) => <li key={j}>{t}</li>)}
-            </ul>
+            {lado.itens.length ? <ul>{lado.itens.map((t: string, j: number) => <li key={j}>{t}</li>)}</ul> : <p className="a2ui-nota-fonte">Nada além do que é comum.</p>}
           </div>
         ))}
       </div>
+      {b.comum?.length > 0 && (
+        <details className="a2ui-comum">
+          <summary>Em comum ({b.comum.length})</summary>
+          <ul>{b.comum.map((t: string, j: number) => <li key={j}>{t}</li>)}</ul>
+        </details>
+      )}
     </section>
   );
 }
@@ -517,7 +522,7 @@ function Serie({ b }: { b: Block }) {
 
 // Tabela e Cronologia são ilhas interativas (#53): ordenar/filtrar e navegar, com o mesmo HTML sem JS.
 function Tabela({ b }: { b: Block }) {
-  return <TabelaInterativa titulo={b.titulo} colunas={b.colunas} linhas={b.linhas} />;
+  return <TabelaInterativa titulo={b.titulo} colunas={b.colunas} linhas={b.linhas} analise={b.analise} baseline={b.baseline} />;
 }
 
 const TIPO: Record<string, string> = { filme: 'Ficha do filme', serie: 'Ficha da série', anime: 'Ficha do anime', documentario: 'Ficha do documentário' };

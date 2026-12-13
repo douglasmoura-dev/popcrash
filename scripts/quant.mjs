@@ -94,3 +94,55 @@ export function tendencia(valores, unidade = '') {
   const vale = pts.reduce((m, p) => (p.v < m.v ? p : m)).i;
   return { direcao, variacao: variacao(pts[0].v, pts.at(-1).v, unidade), pico, vale, lacunas: valores.length - pts.length };
 }
+
+// #140 (SmartComparison): quantidades com unidade conversível, para comparar células de tabela.
+const UNIDADES = {
+  kb: ['bytes', 1 / 1024], mb: ['bytes', 1], gb: ['bytes', 1024], tb: ['bytes', 1024 * 1024],
+  mhz: ['freq', 1], ghz: ['freq', 1000],
+  ms: ['tempo', 0.001], s: ['tempo', 1], seg: ['tempo', 1], min: ['tempo', 60], h: ['tempo', 3600], horas: ['tempo', 3600], hora: ['tempo', 3600],
+  w: ['potencia', 1], kw: ['potencia', 1000],
+};
+const QTD = /^(R\$|US\$|€|£)?\s?(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)\s?([\p{L}%/]+(?:\/s)?)?$/u;
+const toNumBr = (s) => Number(String(s).replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
+/** "16 GB" -> { valor: 16, dim: 'bytes', base: 16384 }; texto que não é só quantidade -> null. */
+export function quantidade(texto = '') {
+  const m = String(texto).trim().match(QTD);
+  if (!m) return null;
+  const valor = toNumBr(m[2]);
+  if (!Number.isFinite(valor)) return null;
+  const u = (m[3] || '').toLowerCase();
+  const conv = Object.hasOwn(UNIDADES, u) ? UNIDADES[u] : null;
+  const dim = m[1] ? `moeda:${m[1]}` : conv ? conv[0] : `u:${u}`;
+  return { valor, dim, base: conv ? valor * conv[1] : valor };
+}
+
+export const AUSENTE = /^(—|–|-|n\/?d|n\/?a|nao informado|não informado|sem dado|\?)$/i;
+
+/**
+ * Análise de uma tabela (linhas = itens, colunas = atributos; coluna 0 = nome):
+ * iguais[col] (todas as linhas com o mesmo valor: some no filtro "só diferenças"), extremos por coluna numérica
+ * (maior/menor, sem dizer qual é melhor) e, com baseline (índice da linha de referência), a variação de cada célula.
+ */
+export function analiseTabela(linhas, baseline = -1) {
+  const cols = linhas[0]?.length ?? 0;
+  const iguais = [];
+  const extremos = {};
+  const deltas = {};
+  for (let j = 1; j < cols; j++) {
+    const vals = linhas.map((l) => l[j]);
+    iguais[j] = vals.every((v) => v === vals[0]);
+    const qs = vals.map((v) => (AUSENTE.test(v) ? null : quantidade(v)));
+    const presentes = qs.filter(Boolean);
+    const numerica = presentes.length >= 2 && qs.every((q, i) => q || AUSENTE.test(vals[i])) && presentes.every((q) => q.dim === presentes[0].dim);
+    if (!numerica || iguais[j]) continue;
+    const idx = qs.map((q, i) => (q ? i : -1)).filter((i) => i >= 0);
+    extremos[j] = {
+      max: idx.reduce((a, i) => (qs[i].base > qs[a].base ? i : a)),
+      min: idx.reduce((a, i) => (qs[i].base < qs[a].base ? i : a)),
+    };
+    const ref = qs[baseline];
+    const unidade = ref?.dim === 'u:%' ? '%' : ref?.dim === 'tempo' ? 's' : '';
+    if (ref) deltas[j] = qs.map((q, i) => (q && i !== baseline ? variacao(ref.base, q.base, unidade) : null));
+  }
+  return { iguais, extremos, deltas };
+}
