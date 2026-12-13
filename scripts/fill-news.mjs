@@ -467,6 +467,15 @@ const REFAZER = process.env.REFAZER === '1';
 const REFAZER_MAX = Math.min(Math.max(Number(process.env.REFAZER_MAX) || 50, 1), 500);
 const REFAZER_GAP_MS = Math.max(Number(process.env.REFAZER_GAP_MS) || 3000, 1000);
 const pause = () => new Promise((r) => setTimeout(r, REFAZER_GAP_MS));
+// Prazo total do REFAZER (padrão 20 min): para antes do timeout da tarefa do Coolify, para o log sair inteiro.
+const REFAZER_BUDGET_MS = Math.max(Number(process.env.REFAZER_BUDGET_MS) || 20 * 60_000, 60_000);
+const REFAZER_START = Date.now();
+const secs = () => Math.round((Date.now() - REFAZER_START) / 1000);
+const refazerSemTempo = (what) => {
+  if (Date.now() - REFAZER_START < REFAZER_BUDGET_MS) return false;
+  console.log(`[refazer] prazo de ${Math.round(REFAZER_BUDGET_MS / 60_000)} min esgotado: parando ${what}`);
+  return true;
+};
 console.log(PENDING ? `Matérias novas entram como "${PENDING}" (aprovar em /admin).` : 'Matérias novas são publicadas direto.');
 
 const esc = (s = '') => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -642,15 +651,16 @@ async function refazerCapas() {
   );
   let fixed = 0;
   for (const [i, post] of rows.entries()) {
+    if (refazerSemTempo('as capas')) break;
     await pause();
-    console.log(`[refazer] capa ${i + 1}/${rows.length}: post ${post.id} "${post.title}" (antes: ${post.cover_url})`);
+    console.log(`[refazer] ${secs()}s capa ${i + 1}/${rows.length}: post ${post.id} "${post.title}" (antes: ${post.cover_url})`);
     const ok = await fixGenericCover(post, {
       db, ask: askText, fallbackPrefix: FALLBACK_PREFIX, withCredit, columns: COLUMNS,
       realCover: (out, niche) => coverFor(out, niche, false),
     }).catch((e) => { console.error(`[refazer] capa do post ${post.id}: ${errMsg(e)}`); return false; });
     if (ok) fixed++;
   }
-  console.log(`[refazer] capas genéricas: ${fixed} de ${rows.length} trocadas por foto real`);
+  console.log(`[refazer] ${secs()}s capas genéricas: ${fixed} de ${rows.length} trocadas por foto real`);
 }
 // Uma execução de REFAZER por vez no banco todo: lock de sessão numa conexão reservada (chave fixa, só deste modo).
 // O lock cai sozinho quando a conexão fecha no fim (db.end) ou se o processo morrer.
@@ -779,8 +789,9 @@ async function backfillBlocks() {
   const todo = (await blockRows()).filter((row) => needsBlocks(row, tried)).slice(0, REFAZER ? REFAZER_MAX : 5);
   for (const [i, row] of todo.entries()) {
     if (REFAZER) {
+      if (refazerSemTempo('os blocos')) break;
       await pause();
-      console.log(`[refazer] blocos ${i + 1}/${todo.length}: post ${row.id} "${row.title}"`);
+      console.log(`[refazer] ${secs()}s blocos ${i + 1}/${todo.length}: post ${row.id} "${row.title}"`);
     }
     tried.add(row.id);
     await addBlocks(row).catch((e) => {
@@ -792,7 +803,7 @@ async function backfillBlocks() {
 }
 await backfillBlocks().catch((e) => console.error(`[blocos] backfill: ${errMsg(e)}`));
 if (REFAZER) {
-  console.log('[refazer] capas e blocos concluídos; feed e aprovação pulados');
+  console.log(`[refazer] ${secs()}s capas e blocos concluídos; feed e aprovação pulados`);
   await db.end();
   process.exit(0);
 }
