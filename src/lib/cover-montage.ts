@@ -79,7 +79,9 @@ export async function composeCropped(parts: Crop[]): Promise<Buffer> {
   const areas = slices(parts.length);
   const pics = await Promise.all(parts.map(async (p, i) => {
     const sw = areas[i].width;
-    const img = sharp(p.buf).rotate();
+    // Aplica a orientação EXIF antes de medir (o navegador já mostra girada; sem isso o recorte sai trocado).
+    const upright = await sharp(p.buf).rotate().toBuffer();
+    const img = sharp(upright);
     const { width: iw = 0, height: ih = 0 } = await img.metadata();
     if (!iw || !ih) throw new Error('imagem ilegível');
     const s = Math.max(sw / iw, H / ih) * clamp(p.z, 1, 3);
