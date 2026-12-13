@@ -153,3 +153,15 @@ test('Galeria só com https de host conhecido, crédito e licença', () => {
   const s: any = buildSurface([{ component: 'Galeria', imagens: [ok, { ...ok, url: 'https://image.tmdb.org/t/p/w780/b.jpg' }, { ...ok, url: 'http://upload.wikimedia.org/c.jpg' }, { ...ok, url: 'https://evil.example/d.jpg' }, { ...ok, licenca: '' }] }]);
   assert.equal(s.createSurface.components[1].imagens.length, 2);
 });
+
+test('#53: Quiz só com resposta certa que está na fonte', () => {
+  const s: any = buildSurface([{ component: 'Quiz', perguntas: [
+    { pergunta: 'Quem dirige o filme?', opcoes: ['Denis Villeneuve', 'Fulano'], correta: 0, explicacao: 'Ele dirigiu os dois anteriores.' },
+    { pergunta: 'Inventada?', opcoes: ['Beltrano', 'Ciclano'], correta: 1 },
+    { pergunta: 'Índice ruim', opcoes: ['Denis Villeneuve', 'X'], correta: 5 },
+  ] }], filme);
+  const q = s.createSurface.components[1];
+  assert.equal(q.perguntas.length, 1);
+  assert.equal(q.titulo, 'Teste rápido');
+  assert.equal(splitContent(withSurface('', s)).blocks[0].perguntas[0].correta, 0);
+});

@@ -1,6 +1,6 @@
 import { isValidElement, type ReactNode } from 'react';
 import { splitContent } from '../../scripts/a2ui.mjs';
-import { TabelaInterativa, CronologiaInterativa } from './A2uiInteractive';
+import { TabelaInterativa, CronologiaInterativa, QuizInterativo } from './A2uiInteractive';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
 // Renderiza no servidor, com HTML semântico e só com o DS (classes .a2ui-*): bom para SEO.
@@ -186,8 +186,12 @@ function Galeria({ b }: { b: Block }) {
   );
 }
 
+function Quiz({ b }: { b: Block }) {
+  return <QuizInterativo titulo={b.titulo} perguntas={b.perguntas} />;
+}
+
 const CATALOG: Record<string, (p: { b: Block }) => JSX.Element> = {
-  FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria,
+  FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz,
 };
 
 // No /admin, cada bloco mostra os trechos da fonte que o sustentam (evidências gravadas na geração).

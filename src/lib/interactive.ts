@@ -47,3 +47,15 @@ export function step(current: number, delta: number, total: number): number {
 
 // Tabela só ganha filtro quando tem linhas suficientes para valer a pena.
 export const FILTER_MIN_ROWS = 6;
+
+// Quiz: acertos entre as perguntas respondidas (resposta = índice da opção, ou undefined se não respondeu).
+export function quizScore(corretas: number[], respostas: (number | undefined)[]): { acertos: number; respondidas: number } {
+  let acertos = 0;
+  let respondidas = 0;
+  corretas.forEach((c, i) => {
+    if (respostas[i] === undefined) return;
+    respondidas++;
+    if (respostas[i] === c) acertos++;
+  });
+  return { acertos, respondidas };
+}

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { sortRows, filterRows, step, FILTER_MIN_ROWS, type SortDir } from '../lib/interactive';
+import { sortRows, filterRows, step, quizScore, FILTER_MIN_ROWS, type SortDir } from '../lib/interactive';
 
 // Ilhas interativas dos blocos A2UI (#53). O primeiro render (servidor e cliente) é igual ao bloco estático:
 // todo o conteúdo no HTML, indexável e legível sem JS. Os controles só aparecem depois da hidratação.
@@ -86,6 +86,53 @@ export function CronologiaInterativa({ titulo, eventos }: { titulo: string; even
           <span aria-live="polite">{cur + 1} de {eventos.length}</span>
           <button type="button" onClick={() => go(1)} disabled={cur === eventos.length - 1} aria-label="Próximo evento">→</button>
         </div>
+      )}
+    </section>
+  );
+}
+
+type Pergunta = { pergunta: string; opcoes: string[]; correta: number; explicacao?: string };
+
+// Quiz: sem JS, as opções são uma lista e a resposta fica no <details> (no HTML, indexável).
+// Com JS, cada opção vira botão; depois de responder, mostra se acertou e a explicação.
+export function QuizInterativo({ titulo, perguntas }: { titulo: string; perguntas: Pergunta[] }) {
+  const on = useHydrated();
+  const [resp, setResp] = useState<(number | undefined)[]>([]);
+  const pick = (q: number, o: number) => setResp((r) => (r[q] === undefined ? Object.assign([...r], { [q]: o }) : r));
+  const { acertos, respondidas } = quizScore(perguntas.map((p) => p.correta), resp);
+  return (
+    <section className="a2ui-block a2ui-quiz" aria-label={titulo}>
+      <h2 className="a2ui-title">{titulo}</h2>
+      {perguntas.map((p, qi) => {
+        const r = resp[qi];
+        return (
+          <fieldset key={qi} className="a2ui-quiz-q">
+            <legend>{p.pergunta}</legend>
+            <ol>
+              {p.opcoes.map((o, oi) => (
+                <li key={oi} data-estado={r === undefined ? undefined : oi === p.correta ? 'certa' : oi === r ? 'errada' : undefined}>
+                  {on ? (
+                    <button type="button" onClick={() => pick(qi, oi)} disabled={r !== undefined} aria-pressed={r === oi}>{o}</button>
+                  ) : o}
+                </li>
+              ))}
+            </ol>
+            {on && r !== undefined ? (
+              <p className="a2ui-quiz-fb" aria-live="polite">
+                <strong>{r === p.correta ? 'Acertou!' : `Resposta: ${p.opcoes[p.correta]}`}</strong>
+                {p.explicacao && <span> {p.explicacao}</span>}
+              </p>
+            ) : (
+              <details>
+                <summary>Ver resposta</summary>
+                <p>{p.opcoes[p.correta]}{p.explicacao && `. ${p.explicacao}`}</p>
+              </details>
+            )}
+          </fieldset>
+        );
+      })}
+      {on && respondidas === perguntas.length && perguntas.length > 1 && (
+        <p className="a2ui-quiz-total" aria-live="polite">Você acertou {acertos} de {perguntas.length}.</p>
       )}
     </section>
   );

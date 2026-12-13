@@ -347,3 +347,13 @@ h1, h2, h3 { margin: 0; }
 .a2ui-nav { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px; color: var(--muted); }
 .a2ui-nav button { min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font-size: 18px; cursor: pointer; }
 .a2ui-nav button:disabled { opacity: .4; cursor: default; }
+.a2ui-quiz-q { border: 0; margin: 0 0 16px; padding: 0; }
+.a2ui-quiz-q legend { font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.a2ui-quiz-q ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; color: var(--text-2); }
+.a2ui-quiz-q button { width: 100%; min-height: 44px; padding: 8px 12px; text-align: left; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.a2ui-quiz-q button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.a2ui-quiz-q button:disabled { cursor: default; }
+.a2ui-quiz-q li[data-estado="certa"] button { border-color: #2e9d5b; }
+.a2ui-quiz-q li[data-estado="errada"] button { border-color: var(--orange); opacity: .8; }
+.a2ui-quiz-q details, .a2ui-quiz-fb { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.a2ui-quiz-total { margin: 0; font-weight: 700; color: var(--amber); }

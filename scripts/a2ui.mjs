@@ -3,7 +3,7 @@
 // A superfície vai no começo do content como comentário HTML <!--a2ui:BASE64URL-->:
 // sem mudança de schema, invisível para cleanHtml/stripTags e para o crédito no fim do texto.
 
-// Catálogo versionado: v2 = v1 + Elenco, Cronologia, Calendario, FichaTitulo e Galeria; posição e evidências
+// Catálogo versionado: v2 = v1 + Elenco, Cronologia, Calendario, FichaTitulo, Galeria e Quiz; posição e evidências
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 import { evidenceSource, supports, numberWithUnit, together, roleOf } from './evidence.mjs';
 
@@ -198,9 +198,22 @@ function numeros(c, source, ev) {
   return itens.length >= 2 ? { component: 'Numeros', itens } : null;
 }
 
+// Quiz (#53): 1 a 3 perguntas sobre a notícia; a resposta certa tem que estar na fonte.
+// Sem JS a resposta fica num <details>; com JS a pessoa clica na opção e vê se acertou.
+function quiz(c, source) {
+  const perguntas = (Array.isArray(c.perguntas) ? c.perguntas : [])
+    .map((q) => ({ pergunta: str(q?.pergunta, 160), opcoes: list(q?.opcoes, 4, 80), correta: q?.correta, explicacao: str(q?.explicacao, 200) }))
+    .filter((q) => q.pergunta && q.opcoes.length >= 2 && Number.isInteger(q.correta) && q.correta >= 0 && q.correta < q.opcoes.length)
+    .filter((q) => inSource(q.opcoes[q.correta], source) || (/\d/.test(q.opcoes[q.correta]) && digitsInSource(q.opcoes[q.correta], source)))
+    .map((q) => (q.explicacao ? q : { pergunta: q.pergunta, opcoes: q.opcoes, correta: q.correta }))
+    .filter(firstOf)
+    .slice(0, 3);
+  return perguntas.length ? { component: 'Quiz', titulo: str(c.titulo, 60) || 'Teste rápido', perguntas } : null;
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
-  FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria,
+  FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz,
 };
 
 // Valida um bloco contra o catálogo. Com source, fatos da ficha e números também precisam estar na fonte.
@@ -296,7 +309,7 @@ export function youtubeIds(html = '') {
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return surfaceBlocks(surface)
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto)])
+    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao])])
     .filter(Boolean)
     .join(' ');
 }
