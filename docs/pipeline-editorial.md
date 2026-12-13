@@ -15,3 +15,7 @@ Fluxo da matéria: fontes → plano narrativo → composição A2UI → validaç
 - Plugar o schema do documento editorial da #93 (plano narrativo, blocos de texto/mídia de primeira classe).
 - Fonte/licença por bloco gravadas na geração (depende do merge do PR #99, que mexe em `scripts/a2ui.mjs`).
 - Edição de texto dos blocos e do corpo no /admin.
+
+## Documento editorial (#93)
+- O preview mostra a estrutura do documento (`readDoc`): intenção, seções com papel e blocos, e se é documento gravado ou migrado do texto.
+- Editar blocos numa matéria com `<!--pcdoc:-->` recompõe o documento com a mesma intenção (`fromLegacy`), para não ficar desatualizado.

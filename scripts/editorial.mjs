@@ -3,6 +3,7 @@
 // a superfície é remontada com buildSurface, que revalida catálogo e mantém as evidências gravadas.
 import { CODE_ONLY, buildSurface, withSurface, splitContent } from './a2ui.mjs';
 import { paragraphs } from './visual-plan.mjs';
+import { readDoc, fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 
 // Origem de cada bloco, para o editor separar evidência de ilustração:
 // - codigo: montado e conferido pelo código (vídeo oficial, imagens com licença), nunca pela IA;
@@ -52,10 +53,30 @@ export function contentWithBlocks(content, blocks) {
 }
 
 // Executa a operação direto no content (o que a server action do /admin usa).
+// Se a matéria já tem o documento editorial (#93, <!--pcdoc:--> no fim), ele é recomposto com a mesma intenção,
+// para o documento não ficar com os blocos antigos.
 export function editContent(content, op) {
-  const { html, blocks } = splitContent(content);
+  const { html, blocks } = splitContent(stripDoc(content));
   const next = editBlocks(blocks, op, { total: paragraphs(html).length });
-  return contentWithBlocks(content, next);
+  const edited = contentWithBlocks(stripDoc(content), next);
+  const atual = readDoc(content);
+  if (atual.origem !== 'documento') return edited;
+  return withDoc(edited, fromLegacy(edited, { intencao: atual.doc.intencao }));
+}
+
+// Estrutura editorial para o preview: intenção, origem (documento gravado ou migrado do legado) e seções.
+export function editorialStructure(post) {
+  const { doc, origem } = readDoc(post?.content, { title: String(post?.title ?? '') });
+  if (!doc) return null;
+  return {
+    intencao: doc.intencao,
+    origem,
+    secoes: doc.secoes.map((s) => ({
+      papel: s.papel,
+      titulo: s.titulo,
+      blocos: s.blocos.map((b) => (b.tipo === 'a2ui' ? `A2UI ${b.bloco.component}` : b.tipo)),
+    })),
+  };
 }
 
 const CREDIT_TAIL = /<p><em>Imagem: [^<]*<\/em><\/p>\s*$/;
@@ -66,7 +87,7 @@ const MIN_PARAGRAPHS = 3;
 export function editorialChecks(post) {
   const issues = [];
   const add = (level, msg) => issues.push({ level, msg });
-  const { html, blocks } = splitContent(post?.content);
+  const { html, blocks } = splitContent(stripDoc(post?.content));
   if (!String(post?.title ?? '').trim()) add('bloqueia', 'Matéria sem título.');
   if (!post?.cover_url) add('bloqueia', 'Matéria sem capa.');
   else if (!String(post?.cover_credit ?? '').trim() && !CREDIT_TAIL.test(html)) add('bloqueia', 'Capa sem crédito.');
