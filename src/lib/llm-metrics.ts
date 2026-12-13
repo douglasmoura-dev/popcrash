@@ -35,12 +35,16 @@ export type Metrics = {
   nichos: [string, { n: number; usd: number }][];
 };
 
-const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
-const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+// Os dados vêm do jsonb gravado pelo fill-news: tudo é conferido antes de somar ou exibir
+// (número finito e não negativo, textos curtos, listas limitadas); o resto vira 0 ou some.
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(v, 1e9) : 0);
+const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : null);
+const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 50).map(text).filter((x): x is string => x !== null) : []);
 const top = (m: Map<string, number>, n = 8) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
 const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) || 0) + 1);
 
-export function aggregate(rows: RunData[]): Metrics {
+export function aggregate(input: unknown): Metrics {
+  const rows = (Array.isArray(input) ? input : []).filter((r): r is RunData => !!r && typeof r === 'object');
   const modelos = new Map<string, number>();
   const niveis = new Map<string, number>();
   const comps = new Map<string, number>();
@@ -53,14 +57,16 @@ export function aggregate(rows: RunData[]): Metrics {
     ms += num(r.ms_total);
     falhas += num(r.failures);
     cache += num(r.cached);
-    if (r.model) bump(modelos, `${r.provider || '?'}:${r.model}`);
-    if (r.tier) bump(niveis, r.tier);
+    const model = text(r.model);
+    if (model) bump(modelos, `${text(r.provider) || '?'}:${model}`);
+    const tier = text(r.tier);
+    if (tier) bump(niveis, tier);
     const c = list(r.componentes);
     if (!c.length) semBlocos++;
     c.forEach((x) => bump(comps, x));
     list(r.rejeitados).forEach((x) => bump(rejs, x));
     if (list(r.fallbacks).length) comFallback++;
-    const k = r.nicho || 'sem nicho';
+    const k = text(r.nicho) || 'sem nicho';
     const cur = nichos.get(k) || { n: 0, usd: 0 };
     nichos.set(k, { n: cur.n + 1, usd: cur.usd + num(r.usd) });
   }

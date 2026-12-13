@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { SESSION_COOKIE, validSession } from '@/lib/admin-auth';
 import { db } from '@/lib/db';
 import { aggregate, type RunData } from '@/lib/llm-metrics';
 import '../admin.css';
@@ -24,6 +27,8 @@ function Lista({ titulo, itens, vazio }: { titulo: string; itens: [string, numbe
 
 // Painel de custo e qualidade da IA (diretriz Free First). Lê só a tabela llm_runs; nenhuma IA aqui.
 export default async function IaPage({ searchParams }: { searchParams: { d?: string } }) {
+  // O middleware já exige sessão em /admin/*; checagem repetida aqui por defesa em profundidade.
+  if (!(await validSession(cookies().get(SESSION_COOKIE)?.value))) redirect('/admin/login');
   const dias = PERIODOS.find((p) => String(p) === searchParams.d) ?? 7;
   const [{ ok }] = await db`SELECT to_regclass('public.llm_runs') IS NOT NULL AS ok`;
   const rows: RunData[] = ok

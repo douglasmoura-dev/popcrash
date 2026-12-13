@@ -27,3 +27,12 @@ test('lista vazia e dados ruins não quebram', () => {
   assert.equal(m.semBlocos, 1);
   assert.equal(aggregate([]).custoMedio, 0);
 });
+
+test('valores negativos, linhas inválidas e textos longos são saneados', () => {
+  const m = aggregate([null, 3, { usd: -5, model: 'x'.repeat(500), provider: 'p', nicho: '  ' }]);
+  assert.equal(m.materias, 1);
+  assert.equal(m.custoTotal, 0);
+  assert.equal(m.modelos[0][0].length, 'p:'.length + 80);
+  assert.deepEqual(m.nichos, [['sem nicho', { n: 1, usd: 0 }]]);
+  assert.equal(aggregate('lixo').materias, 0);
+});
