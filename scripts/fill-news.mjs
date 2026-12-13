@@ -9,6 +9,7 @@
 //   MAX_PER_FEED     (opcional) padrão 1 notícia nova por feed a cada execução
 //   MAX_PER_RUN      (opcional) padrão 3 notícias novas no total a cada execução (menos volume, matérias mais completas)
 //   AUTO_PUBLISH     (opcional) 1 = publica direto, sem passar pela aprovação do /admin
+//   REFAZER          (opcional) 1 = só refaz matérias antigas (capa genérica -> foto real, blocos A2UI nas publicadas); REFAZER_MAX, REFAZER_GAP_MS
 //   AUTO_APPROVE     (opcional) 0 = desliga o agente de aprovação (scripts/approve-agent.mjs); APPROVE_MAX, APPROVE_MIN_CONF
 //   R2_* / IMG_PUBLIC_URL (opcionais) artes de reserva por categoria no R2, ver scripts/fallback-covers.mjs
 //
@@ -18,7 +19,7 @@ import { fetchWithRetry } from './retry.mjs';
 import postgres from 'postgres';
 import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX, uploadPublic } from './fallback-covers.mjs';
 import { composeMulti, multiCredit } from './multi-cover.mjs';
-import { runApprovalAgent } from './approve-agent.mjs';
+import { runApprovalAgent, fixGenericCover } from './approve-agent.mjs';
 import { isPublicHttps, assertPublicHost } from './safe-url.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { initVision, coverMatches, resetChecks, smallCandidates } from './cover-check.mjs';
@@ -441,6 +442,14 @@ const ALLOWED = await allowedStatuses();
 const statusFrom = (prefs) => prefs.find((v) => !ALLOWED || ALLOWED.includes(v)) ?? null;
 const DRAFT = statusFrom(['draft', 'pending']);
 const PENDING = process.env.AUTO_PUBLISH === '1' ? null : DRAFT;
+
+// Refazer matérias antigas (pedido do Douglas, 13/12): REFAZER=1 roda só os backfills, sem feed nem agente de aprovação.
+// Troca capa genérica do R2 por foto real (1 a 3 assuntos, capa montada) e põe blocos A2UI também nas publicadas,
+// sem reescrever o texto. REFAZER_MAX limita quantas matérias por tipo; REFAZER_GAP_MS espaça as chamadas (evita 429).
+const REFAZER = process.env.REFAZER === '1';
+const REFAZER_MAX = Math.min(Math.max(Number(process.env.REFAZER_MAX) || 50, 1), 500);
+const REFAZER_GAP_MS = Math.max(Number(process.env.REFAZER_GAP_MS) || 3000, 1000);
+const pause = () => new Promise((r) => setTimeout(r, REFAZER_GAP_MS));
 console.log(PENDING ? `Matérias novas entram como "${PENDING}" (aprovar em /admin).` : 'Matérias novas são publicadas direto.');
 
 const esc = (s = '') => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -607,6 +616,38 @@ async function backfillMontages() {
 }
 await backfillMontages().catch((e) => console.error(`[capas] montadas: ${errMsg(e)}`));
 
+// REFAZER: capa genérica do R2 (qualquer status) vira foto real, pelo mesmo caminho do agente de aprovação.
+async function refazerCapas() {
+  const rows = await db.unsafe(
+    'select id, title, niche, excerpt, content, cover_url from posts where cover_url like $1 order by created_at desc limit $2',
+    [`${FALLBACK_PREFIX}%`, REFAZER_MAX],
+  );
+  let fixed = 0;
+  for (const post of rows) {
+    await pause();
+    const ok = await fixGenericCover(post, {
+      db, ask: askText, fallbackPrefix: FALLBACK_PREFIX, withCredit, columns: COLUMNS,
+      realCover: (out, niche) => coverFor(out, niche, false),
+    }).catch((e) => { console.error(`[refazer] capa do post ${post.id}: ${errMsg(e)}`); return false; });
+    if (ok) fixed++;
+  }
+  console.log(`[refazer] capas genéricas: ${fixed} de ${rows.length} trocadas por foto real`);
+}
+// Uma execução de REFAZER por vez no banco todo: lock de sessão numa conexão reservada (chave fixa, só deste modo).
+// O lock cai sozinho quando a conexão fecha no fim (db.end) ou se o processo morrer.
+const REFAZER_LOCK = '7310353637383902';
+if (REFAZER) {
+  const conn = await db.reserve();
+  const [{ got }] = await conn.unsafe('select pg_try_advisory_lock($1::bigint) as got', [REFAZER_LOCK]);
+  if (!got) {
+    console.log('[refazer] outra execução em andamento: saindo');
+    conn.release();
+    await db.end();
+    process.exit(0);
+  }
+  await refazerCapas();
+}
+
 // Notícia de trailer/teaser (qualquer nicho) leva o trailer oficial: vídeo do RSS ou da página da fonte.
 async function trailerFor(item, out) {
   if (!isTrailerNews(`${item.title} ${out?.title || ''}`)) return null;
@@ -685,39 +726,54 @@ async function blocksFor(row, source) {
   // Trailer/Galeria já gravados ficam; sem eles, só os blocos planejados.
   return existing.length ? buildSurface([...existing, ...splitContentBlocks(planned)]) : planned;
 }
-async function backfillBlocks() {
-  if (!COLUMNS.has('status') || !PENDING) return;
-  const tried = new Set(await readFile(NO_BLOCKS_FILE, 'utf8').then(JSON.parse).catch(() => []));
-  const rows = await db.unsafe(
-    'select id, title, niche, content, source_url from posts where status::text = $1 and niche = any($2) order by created_at desc limit 50',
-    [PENDING, A2UI_NICHES],
+// Uma matéria: lê a fonte, planeja os blocos e grava. Lança erro se a fonte falhar (o chamador tenta de novo depois).
+async function addBlocks(row) {
+  const res = await fetchFeed(row.source_url);
+  if (!res.ok) throw new Error(`fonte HTTP ${res.status}`);
+  const source = pageText(await res.text());
+  const surface = await blocksFor(row, source);
+  if (!surface || isCopy(surfaceText(surface), source)) {
+    console.log(`[blocos] sem blocos para "${row.title}"`);
+    return;
+  }
+  await db.unsafe('update posts set content = $1 where id = $2', [withSurface(row.content, surface), row.id]);
+  const names = surface.createSurface.components.slice(1).map((c) => c.component).join(', ');
+  console.log(`[blocos] adicionados em "${row.title}": ${names}`);
+}
+
+const needsBlocks = (row, tried) => !tried.has(row.id) && isPublicHttps(row.source_url || '')
+  && !splitContent(row.content).blocks.some((b) => b.component !== 'Trailer');
+
+// Rascunhos (e, refazendo, também as publicadas: só ganham blocos, o texto não muda).
+function blockRows() {
+  const statuses = [PENDING, REFAZER && 'published'].filter(Boolean);
+  return db.unsafe(
+    'select id, title, niche, content, source_url from posts where status::text = any($1) and niche = any($2) order by created_at desc limit $3',
+    // Busca o dobro porque parte das linhas cai no filtro needsBlocks (já tem bloco ou fonte inválida).
+    [statuses, A2UI_NICHES, REFAZER ? REFAZER_MAX * 2 : 50],
   );
-  let done = 0;
-  for (const row of rows) {
-    const has = splitContent(row.content).blocks.some((b) => b.component !== 'Trailer');
-    if (done >= 5 || has || tried.has(row.id) || !isPublicHttps(row.source_url || '')) continue;
-    done++;
+}
+
+async function backfillBlocks() {
+  if (!COLUMNS.has('status') || (!PENDING && !REFAZER)) return;
+  const tried = new Set(REFAZER ? [] : await readFile(NO_BLOCKS_FILE, 'utf8').then(JSON.parse).catch(() => []));
+  const todo = (await blockRows()).filter((row) => needsBlocks(row, tried)).slice(0, REFAZER ? REFAZER_MAX : 5);
+  for (const row of todo) {
+    if (REFAZER) await pause();
     tried.add(row.id);
-    try {
-      const res = await fetchFeed(row.source_url);
-      if (!res.ok) throw new Error(`fonte HTTP ${res.status}`);
-      const source = pageText(await res.text());
-      const surface = await blocksFor(row, source);
-      if (!surface || isCopy(surfaceText(surface), source)) {
-        console.log(`[blocos] sem blocos para "${row.title}"`);
-        continue;
-      }
-      await db.unsafe('update posts set content = $1 where id = $2', [withSurface(row.content, surface), row.id]);
-      const names = surface.createSurface.components.slice(1).map((c) => c.component).join(', ');
-      console.log(`[blocos] adicionados em "${row.title}": ${names}`);
-    } catch (e) {
+    await addBlocks(row).catch((e) => {
       tried.delete(row.id);
       console.error(`[blocos] "${row.title}": ${errMsg(e)}`);
-    }
+    });
   }
   await writeFile(NO_BLOCKS_FILE, JSON.stringify([...tried].slice(-5000))).catch(() => {});
 }
 await backfillBlocks().catch((e) => console.error(`[blocos] backfill: ${errMsg(e)}`));
+if (REFAZER) {
+  console.log('[refazer] capas e blocos concluídos; feed e aprovação pulados');
+  await db.end();
+  process.exit(0);
+}
 
 // Links que a IA descartou (loteria, guia, sem texto...): guardados no container para não gastar a IA de novo.
 const SKIP_FILE = join(tmpdir(), 'popcrash-descartadas.json');

@@ -97,7 +97,7 @@ const SUBJECTS_PROMPT = (safe) =>
   'um por linha, como aparecem em lojas, catálogos ou na Wikipédia. Só os nomes. Se não houver, responda NENHUM.';
 
 // Capa genérica: busca foto real (1 a 3 assuntos). Devolve true se a matéria ficou com capa real.
-async function fixGenericCover(post, { db, ask, fallbackPrefix, realCover, withCredit, columns }) {
+export async function fixGenericCover(post, { db, ask, fallbackPrefix, realCover, withCredit, columns }) {
   const subjects = parseSubjects(await ask(SUBJECTS_PROMPT(clean(`${post.title}. ${post.excerpt || ''}`, 400))));
   if (subjects.length === 0) return false;
   const cover = await realCover(
