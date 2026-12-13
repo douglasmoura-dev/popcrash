@@ -255,6 +255,16 @@ function surfaceFor(o, item) {
   return planSurface(Array.isArray(o?.blocos) ? o.blocos : [], `${item.title} ${item.text}`, o.categoria, o.content);
 }
 
+// Entidades para a busca de imagem (elenco, personagens, produtos): só nome limpo e tipo da lista fechada.
+const VISUAL_ENTITY_KINDS = ['person', 'character', 'series', 'film', 'game', 'anime', 'product', 'company'];
+function visualEntities(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map((e) => ({
+    nome: plain(e?.nome, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
+    tipo: VISUAL_ENTITY_KINDS.includes(e?.tipo) ? e.tipo : null,
+  })).filter((e) => e.nome && e.tipo).slice(0, 4);
+}
+
 function validateOutput(o, item) {
   const out = {
     categoria: NICHE_KEYS.includes(o?.categoria) || o?.categoria === 'descartar' ? o.categoria : null,
@@ -266,6 +276,7 @@ function validateOutput(o, item) {
     image_query: plain(o?.image_query, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
     image_query_2: plain(o?.image_query_2, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
     image_query_3: plain(o?.image_query_3, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
+    entidades_visuais: visualEntities(o?.entidades_visuais),
     image_prompt: plain(o?.image_prompt, 500),
     brasil: o?.brasil === true,
     // Lista fechada (INTENCOES): só decide a gramática de seções; qualquer outro valor da IA é descartado.

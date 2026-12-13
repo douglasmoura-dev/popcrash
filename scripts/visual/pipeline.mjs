@@ -4,7 +4,7 @@
 //           o que teria escolhido ([visual] sombra), para as evals compararem.
 //   on: o agente escolhe a capa primeiro; sem resultado, cai no caminho atual (matéria nunca fica sem capa).
 // Tudo na geração; nada na visita do leitor.
-import { visualRequest, ledger as newLedger } from './contracts.mjs';
+import { visualRequest, ledger as newLedger, ENTITY_KINDS } from './contracts.mjs';
 import { research, llmPlanner } from './research.mjs';
 import { validate as validateImage } from './validate.mjs';
 import { recordUse } from './library.mjs';
@@ -57,28 +57,56 @@ const toOldCover = (a) => ({
 
 /** Pedido de capa a partir da saída da IA (image_query = nome oficial do assunto). */
 export function coverRequest(query, out, niche, extra = {}) {
+  const t = typeof query === 'string' ? { name: query } : query;
   return visualRequest({
-    entity: { name: query, kind: kindFor(niche) },
+    entity: { name: t.name, kind: ENTITY_KINDS.includes(t.kind) ? t.kind : kindFor(niche) },
     context: { title: out.title || '', niche },
     purpose: 'cover', count: 1, ...extra,
   });
 }
 
+const MAX_ENTITY_TRIES = 4;
+const keyOf = (n) => String(n || '').trim().toLowerCase();
+
 /**
- * Capa pelo agente: 1 consulta = capa única; 2-3 consultas = montagem (compose) com crédito de todas.
- * Devolve { cover (formato antigo de posts) | null, results, cost }.
+ * Alvos da capa: os assuntos em destaque (image_query, _2, _3) e depois as entidades da matéria
+ * (out.entidades_visuais: elenco, personagens, produtos). O tipo vem da entidade quando o nome bate.
+ * Devolve { main: [{name, kind}], extra: [{name, kind}] }.
+ */
+export function coverTargets(queries, out = {}, niche) {
+  const ents = Array.isArray(out.entidades_visuais) ? out.entidades_visuais : [];
+  const kindOf = new Map(ents.map((e) => [keyOf(e.nome), e.tipo]));
+  const seen = new Set();
+  const take = (name, kind) => {
+    const k = keyOf(name);
+    if (!k || seen.has(k)) return null;
+    seen.add(k);
+    return { name: String(name).trim(), kind: kind || kindFor(niche) };
+  };
+  const main = queries.map((q) => (typeof q === 'string' ? take(q, kindOf.get(keyOf(q))) : take(q?.name, q?.kind))).filter(Boolean);
+  const extra = ents.map((e) => take(e.nome, e.tipo)).filter(Boolean).slice(0, MAX_ENTITY_TRIES);
+  return { main, extra };
+}
+
+/**
+ * Capa pelo agente: 1 assunto = capa única; 2-3 = montagem (compose) com crédito de todas.
+ * Assunto sem imagem validada não encerra a busca: tenta os outros e depois as entidades da matéria,
+ * até juntar quantas fotos os assuntos pediam (máx. 3). Devolve { cover | null, results, cost }.
  */
 export async function agentCover(queries, out, niche, deps, { compose, credit } = {}) {
   const cost = newLedger();
   const results = [];
   const picked = [];
   const usedHashes = [];
-  for (const q of queries) {
-    const req = coverRequest(q, out, niche, { constraints: { excludeHashes: usedHashes } });
+  const { main, extra } = coverTargets(queries, out, niche);
+  const want = Math.min(3, Math.max(1, main.length));
+  for (const t of [...main, ...extra]) {
+    if (picked.length >= want) break;
+    const req = coverRequest(t, out, niche, { constraints: { excludeHashes: usedHashes } });
     const r = await research(req, { ...deps, ledger: cost });
-    results.push({ query: q, from: r.from, abstained: r.abstained, reason: r.reason || null });
+    results.push({ query: t.name, kind: req.entity.kind, from: r.from, abstained: r.abstained, reason: r.reason || null });
     const a = r.assets[0];
-    if (!a) { if (picked.length === 0) break; continue; }
+    if (!a) continue;
     picked.push(a);
     if (a.phash) usedHashes.push(a.phash);
   }

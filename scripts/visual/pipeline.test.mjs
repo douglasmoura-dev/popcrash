@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visualMode, kindFor, agentCover, shadowLine, buildDeps, coverRequest } from './pipeline.mjs';
+import { visualMode, kindFor, agentCover, shadowLine, buildDeps, coverRequest, coverTargets } from './pipeline.mjs';
 import { candidate, verdict } from './contracts.mjs';
 
 const okV = async (c, r, { bytes }) => verdict({ identity: { pass: true, method: 'rule', score: 1 }, rights: { pass: true, method: 'rule' } }, { phash: bytes.toString('hex').padEnd(16, '0').slice(0, 16), width: 1920, height: 1080 });
@@ -27,7 +27,7 @@ test('capa única no formato antigo de posts', async () => {
   assert.equal(r.cover.cover_source_url, 'https://store.steampowered.com/app/1');
 });
 
-test('2 assuntos: monta e junta créditos; faltou a 1ª, nem tenta a 2ª', async () => {
+test('2 assuntos: monta e junta créditos; faltou a 1ª, usa a 2ª', async () => {
   const d = deps({ Mario: [cand('Mario', 1)], Sonic: [cand('Sonic', 2)] });
   const r = await agentCover(['Mario', 'Sonic'], out, 'games', d, {
     compose: async (urls) => `https://img.popcrash.com.br/m/${urls.length}.jpg`,
@@ -35,9 +35,9 @@ test('2 assuntos: monta e junta créditos; faltou a 1ª, nem tenta a 2ª', async
   });
   assert.equal(r.cover.cover_url, 'https://img.popcrash.com.br/m/2.jpg');
   assert.match(r.cover.cover_credit, /Mario.*\+.*Sonic/);
-  const none = await agentCover(['Nada', 'Sonic'], out, 'games', d);
-  assert.equal(none.cover, null);
-  assert.equal(none.results.length, 1);
+  const so2 = await agentCover(['Nada', 'Sonic'], out, 'games', d);
+  assert.equal(so2.cover.cover_url, 'https://cdn.x/2.jpg');
+  assert.equal(so2.results.length, 2);
 });
 
 test('montagem falhou: fica a capa única', async () => {
@@ -81,4 +81,21 @@ test('motor de capas: compõe com as fotos aprovadas, sobe no prefixo e soma cr�
   // sem direito: o motor recusa e o pipeline cai na foto/montagem
   await assert.rejects(editorialCover([{ ...picked[0], rights: 'unknown' }], { title: 'x' }, 'games', deps), /direito/);
   assert.equal(await editorialCover(picked, { title: 'x' }, 'games', { ...deps, store: null }), null);
+});
+
+test('assunto sem imagem: busca pelas entidades da matéria (elenco), com o tipo delas', async () => {
+  const kinds = [];
+  const d = deps({ 'Vanessa Morgan': [cand('Vanessa Morgan', 3)] });
+  d.adapters = [{ name: 'a', search: async (q, req) => { kinds.push(req?.entity?.kind); return q === 'Vanessa Morgan' ? [cand(q, 3)] : []; } }];
+  const o = { title: 'Wild Cards 4', image_query: 'Wild Cards', entidades_visuais: [{ nome: 'Wild Cards', tipo: 'series' }, { nome: 'Vanessa Morgan', tipo: 'person' }] };
+  const r = await agentCover(['Wild Cards'], o, 'filmes', d);
+  assert.equal(r.cover.cover_url, 'https://cdn.x/3.jpg');
+  assert.deepEqual(r.results.map((x) => [x.query, x.kind]), [['Wild Cards', 'series'], ['Vanessa Morgan', 'person']]);
+});
+
+test('coverTargets: sem repetir nome e no máximo 4 entidades extras', () => {
+  const o = { entidades_visuais: ['A', 'B', 'C', 'D', 'E', 'mario'].map((n) => ({ nome: n, tipo: 'character' })) };
+  const t = coverTargets(['Mario'], o, 'games');
+  assert.deepEqual(t.main, [{ name: 'Mario', kind: 'character' }]);
+  assert.equal(t.extra.length, 4);
 });

@@ -136,6 +136,8 @@ Variáveis: `VISUAL_DUP_DISTANCE` (10), `VISUAL_MIN_SHARPNESS` (3), `VISUAL_MIN_
 - Abstenção só vai para o cache quando nenhuma fonte falhou (fonte fora do ar não bloqueia a entidade por dias).
 - Pessoas (atores) dependem do TMDB configurado; sem chave, o adaptador não acha retratos.
 
+- Busca por entidades: o fill-news pede `entidades_visuais` (elenco, personagens, produtos, com tipo). Se um assunto não tem imagem validada, o agente tenta os outros e depois essas entidades (máx. 4), até juntar quantas fotos os assuntos pediam. O tipo da entidade vai no pedido (ex.: `person` liga o adaptador de pessoas).
+
 ## 9. Evals e observabilidade (#150)
 
 Corpus único com as evals entre modelos (motor free-first): `scripts/evals/corpus-100.json` guarda só o manifesto
