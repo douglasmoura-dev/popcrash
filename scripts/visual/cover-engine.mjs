@@ -35,14 +35,20 @@ const SCREEN_KINDS = new Set(['game', 'film', 'series', 'anime', 'event']);
  */
 export function rankDirections(post = {}, entities = [], assets = []) {
   if (assets.length && assets.every((a) => a.rights === 'ai_illustration')) return ['ai_concept'];
-  const n = Math.max(assets.length, 1);
-  const title = String(post.title || '');
   const kinds = entities.map((e) => e?.kind).filter(Boolean);
-  const kind = kinds[0] || '';
-  const tech = TECH_NICHES.has(post.niche);
-  if (n >= 3) return ['collage', 'comparison', 'cinematic', 'minimal'];
-  if (n === 2) return VERSUS.test(title) || (kinds.length >= 2 && kinds[0] === kinds[1]) ? ['comparison', 'collage', 'cinematic'] : ['collage', 'comparison', 'cinematic'];
-  const plain = assets[0]?.plainBg;
+  if (assets.length >= 3) return ['collage', 'comparison', 'cinematic', 'minimal'];
+  if (assets.length === 2) return pairRank(String(post.title || ''), kinds);
+  return singleRank(kinds[0] || '', TECH_NICHES.has(post.niche), Boolean(assets[0]?.plainBg));
+}
+
+// Duas imagens: comparativa quando o título opõe as duas ou são do mesmo tipo; senão colagem.
+function pairRank(title, kinds) {
+  const versus = VERSUS.test(title) || (kinds.length >= 2 && kinds[0] === kinds[1]);
+  return versus ? ['comparison', 'collage', 'cinematic'] : ['collage', 'comparison', 'cinematic'];
+}
+
+// Uma imagem: pelo tipo da entidade, nicho e fundo liso.
+function singleRank(kind, tech, plain) {
   if (kind === 'product' || plain) return tech ? ['product', 'tech', 'minimal'] : ['product', 'minimal', 'cinematic'];
   if (kind === 'person' || kind === 'character') return ['character', 'cinematic', 'minimal'];
   if (tech || kind === 'company' || kind === 'concept') return ['tech', 'minimal', 'cinematic'];
@@ -102,7 +108,7 @@ export async function analyze(input, hint = {}) {
   const border = await borderOf(buf);
   const focal = hint.focal && Number.isFinite(hint.focal.x) && Number.isFinite(hint.focal.y)
     ? { x: clamp(hint.focal.x, 0, 1), y: clamp(hint.focal.y, 0, 1) }
-    : await focalOf(buf, width, height);
+    : await focalOf(buf, width, height).catch(() => ({ x: 0.5, y: 0.5 })); // sem attention no libvips: centro
   const d = stats.dominant || { r: 40, g: 40, b: 40 };
   return {
     buf, width, height, focal, sha256: hashOf(input),
@@ -277,43 +283,10 @@ const DIRS = {
   },
 
   // Uma foto grande e as outras empilhadas ao lado (ou foto dentro de foto, com 2), com respiro escuro.
-  async collage({ W, H, assets, r, side }) {
-    const list = assets.slice(0, 4);
-    if (list.length < 2) return DIRS.minimal(arguments[0]);
-    const g = Math.max(8, Math.round(W / 120));
-    const layers = [];
-    const portrait = H > W;
-    if (list.length === 2) {
-      const big = await grade(await crop(list[0], W, H, 1.03), 'collage').toBuffer();
-      const iw = Math.round((portrait ? W : W * 0.34)), ih = Math.round(iw * (portrait ? 0.62 : 0.72));
-      const small = await grade(await crop(list[1], iw, ih, 1.02), 'collage').toBuffer();
-      const x = side === 'left' ? Math.round(W * 0.06) : W - iw - Math.round(W * 0.06);
-      const y = portrait ? H - ih - Math.round(H * 0.06) : Math.round(H * (0.12 + r() * 0.1));
-      const sx = portrait ? 0 : x;
-      layers.push({ input: big },
-        { input: svg(W, H, `<rect width="100%" height="100%" fill="${INK}" fill-opacity="0.18"/>`) },
-        { input: await shadow(iw, ih, g * 2), left: Math.max(0, sx - g * 2 + g), top: Math.max(0, y - g * 2 + g) },
-        { input: svg(iw + g, ih + g, `<rect width="100%" height="100%" fill="${ORANGE}"/>`), left: Math.max(0, sx - Math.round(g / 2)), top: y - Math.round(g / 2) },
-        { input: small, left: sx, top: y });
-      return layers;
-    }
-    const bigW = portrait ? W : Math.round(W * 0.58), bigH = portrait ? Math.round(H * 0.56) : H;
-    const rest = list.slice(1);
-    const bigLeft = portrait ? 0 : side === 'left' ? W - bigW : 0;
-    layers.push({ input: await grade(await crop(list[0], bigW, bigH, 1.03), 'collage').toBuffer(), left: bigLeft, top: 0 });
-    const cw = portrait ? Math.floor((W - g * (rest.length - 1)) / rest.length) : W - bigW - g;
-    const ch = portrait ? H - bigH - g : Math.floor((H - g * (rest.length - 1)) / rest.length);
-    for (let i = 0; i < rest.length; i++) {
-      const img = await grade(await crop(rest[i], cw, ch, 1.03), 'collage').toBuffer();
-      layers.push(portrait
-        ? { input: img, left: i * (cw + g), top: bigH + g }
-        : { input: img, left: bigLeft === 0 ? bigW + g : 0, top: i * (ch + g) });
-    }
-    const acc = Math.round(Math.min(W, H) * 0.05);
-    const ax = portrait ? W - acc - g : bigLeft === 0 ? bigW - acc / 2 : bigLeft - acc / 2;
-    const ay = portrait ? bigH - acc / 2 : Math.round(H * 0.5 - acc / 2);
-    layers.push({ input: svg(W, H, `<rect x="${ax}" y="${ay}" width="${acc}" height="${acc}" fill="${ORANGE}"/>`) });
-    return layers;
+  async collage(ctx) {
+    const list = ctx.assets.slice(0, 4);
+    if (list.length < 2) return DIRS.minimal(ctx);
+    return list.length === 2 ? collagePair(ctx, list) : collageGrid(ctx, list);
   },
 
   // Muito respiro: fundo desfocado e escurecido da própria foto, imagem inteira emoldurada fora do centro.
@@ -378,6 +351,43 @@ const DIRS = {
   },
 };
 
+// Colagem com 2: foto grande + foto menor emoldurada em laranja (foto dentro de foto).
+async function collagePair({ W, H, r, side }, list) {
+  const g = Math.max(8, Math.round(W / 120));
+  const portrait = H > W;
+  const big = await grade(await crop(list[0], W, H, 1.03), 'collage').toBuffer();
+  const iw = Math.round(portrait ? W : W * 0.34), ih = Math.round(iw * (portrait ? 0.62 : 0.72));
+  const small = await grade(await crop(list[1], iw, ih, 1.02), 'collage').toBuffer();
+  const x = portrait ? 0 : side === 'left' ? Math.round(W * 0.06) : W - iw - Math.round(W * 0.06);
+  const y = portrait ? H - ih - Math.round(H * 0.06) : Math.round(H * (0.12 + r() * 0.1));
+  return [
+    { input: big },
+    { input: svg(W, H, `<rect width="100%" height="100%" fill="${INK}" fill-opacity="0.18"/>`) },
+    { input: await shadow(iw, ih, g * 2), left: Math.max(0, x - g), top: Math.max(0, y - g) },
+    { input: svg(iw + g, ih + g, `<rect width="100%" height="100%" fill="${ORANGE}"/>`), left: Math.max(0, x - Math.round(g / 2)), top: y - Math.round(g / 2) },
+    { input: small, left: x, top: y },
+  ];
+}
+
+// Colagem com 3-4: uma grande e as outras em coluna (ou linha, no retrato), com um quadrado laranja de acento.
+async function collageGrid({ W, H, side }, list) {
+  const g = Math.max(8, Math.round(W / 120));
+  const portrait = H > W;
+  const bigW = portrait ? W : Math.round(W * 0.58), bigH = portrait ? Math.round(H * 0.56) : H;
+  const rest = list.slice(1);
+  const bigLeft = portrait || side !== 'left' ? 0 : W - bigW;
+  const layers = [{ input: await grade(await crop(list[0], bigW, bigH, 1.03), 'collage').toBuffer(), left: bigLeft, top: 0 }];
+  const cw = portrait ? Math.floor((W - g * (rest.length - 1)) / rest.length) : W - bigW - g;
+  const ch = portrait ? H - bigH - g : Math.floor((H - g * (rest.length - 1)) / rest.length);
+  const cellAt = (i) => (portrait ? { left: i * (cw + g), top: bigH + g } : { left: bigLeft === 0 ? bigW + g : 0, top: i * (ch + g) });
+  for (const [i, a] of rest.entries()) layers.push({ input: await grade(await crop(a, cw, ch, 1.03), 'collage').toBuffer(), ...cellAt(i) });
+  const acc = Math.round(Math.min(W, H) * 0.05);
+  const ax = portrait ? W - acc - g : (bigLeft === 0 ? bigW : bigLeft) - acc / 2;
+  const ay = portrait ? bigH - acc / 2 : Math.round(H * 0.5 - acc / 2);
+  layers.push({ input: svg(W, H, `<rect x="${ax}" y="${ay}" width="${acc}" height="${acc}" fill="${ORANGE}"/>`) });
+  return layers;
+}
+
 // Estrela de "crash" (explosão da marca) em SVG.
 function burst(cx, cy, rad, r) {
   const n = 12, pts = [];
@@ -436,54 +446,66 @@ async function figure({ W, H, a: full, side, tone, dir, reflect = false }) {
  * @param {{ direction: string, assets: Array<{ buf?: Buffer, analyzed?: object, rights: string, credit: string,
  *   sourcePage?: string, license?: string, focal?: {x:number,y:number} }>, title?: string, niche?: string,
  *   seed?: number|string, sizes?: string[], titleFont?: string }} input
- * @returns {Promise<{ main?: Buffer, og?: Buffer, mobile?: Buffer, preview?: Buffer, spec: { id: string, direction: string, label: string|null, warnings: string[] } & Record<string, any> }>}
+ * @returns {Promise<{ main?: Buffer, og?: Buffer, mobile?: Buffer, preview?: Buffer, spec: { id: string, direction: string, label: string|null, warnings: string[] } & Record<string, unknown> }>}
  */
 export async function composeCover(input) {
   const direction = COVER_DIRECTIONS.includes(input.direction) ? input.direction : 'cinematic';
-  const raw = (input.assets || []).slice(0, 4);
-  if (!raw.length) throw new Error('capa sem imagem');
-  for (const a of raw) if (!canPublish(a)) throw new Error(`imagem sem direito de uso comprovado (${a.rights || 'desconhecido'})`);
-  const isAi = raw.some((a) => a.rights === 'ai_illustration');
-  if (direction === 'ai_concept' && !raw.every((a) => a.rights === 'ai_illustration')) throw new Error('ai_concept só com ilustração de IA');
+  const raw = checkRights((input.assets || []).slice(0, 4), direction);
   const assets = await Promise.all(raw.map((a) => a.analyzed || analyze(a.buf, a)));
   const seed = typeof input.seed === 'number' ? input.seed >>> 0 : seedFor(input.seed ?? `${input.title || ''}|${direction}`);
-  const variant = seed % 2;
   // Respiro (onde ficaria o texto numa chamada) do lado oposto ao sujeito principal.
-  const side = assets[0].focal.x > 0.5 ? 'left' : 'right';
-  const warnings = [];
-  for (const a of assets) if (a.width < 1200 && direction !== 'collage' && direction !== 'comparison' && a === assets[0]) warnings.push(`imagem principal com ${a.width}px (menos que 1200px)`);
+  const ctx = { direction, assets, seed, variant: seed % 2, side: assets[0].focal.x > 0.5 ? 'left' : 'right', ai: raw.some((a) => a.rights === 'ai_illustration') || direction === 'ai_concept' };
   const out = {};
-  for (const size of input.sizes || ['main']) {
-    const [W, H] = SIZES[size] || SIZES.main;
-    const r = rng(seed); // mesma sequência em todos os tamanhos: a prévia e a capa final têm o mesmo desenho
-    const layers = await DIRS[direction]({ W, H, assets, r, side, variant });
-    const g = await grain(W, H, r, direction === 'tech' ? 10 : 14);
-    const k = W / 1200;
-    const mark = await sharp(SYMBOL_PNG).resize(Math.round((size === 'mobile' ? 84 : 64) * Math.max(k, 0.5))).toBuffer();
-    const m = Math.round(26 * Math.max(k, 0.5));
-    const markMeta = await sharp(mark).metadata();
-    const markLeft = side === 'left' ? m : W - markMeta.width - m;
-    const top = [];
-    if (isAi || direction === 'ai_concept') {
-      const lw = (await sharp(AI_LABEL_PNG).metadata()).width;
-      const lab = await sharp(AI_LABEL_PNG).resize(Math.round(lw * Math.max(k * 1.3, 0.7))).toBuffer();
-      top.push({ input: lab, left: m, top: m });
-    }
-    if (size === 'og' && input.title) top.push(...(await titleLayers(input.title, W, H, side, input.titleFont)));
-    const img = await sharp({ create: { width: W, height: H, channels: 3, background: INK } })
-      .composite([...layers, { input: g, blend: 'soft-light' }, { input: mark, left: markLeft, top: H - markMeta.height - m }, ...top])
-      .jpeg({ quality: size === 'preview' ? 72 : 86, mozjpeg: true, chromaSubsampling: '4:4:4' })
-      .toBuffer();
-    out[size] = img;
-  }
+  for (const size of input.sizes || ['main']) out[size] = await renderSize(size, ctx, input);
+  return { ...out, spec: buildSpec(ctx, raw) };
+}
+
+// Recusa imagem sem direito comprovado; ai_concept só com ilustração de IA.
+function checkRights(raw, direction) {
+  if (!raw.length) throw new Error('capa sem imagem');
+  for (const a of raw) if (!canPublish(a)) throw new Error(`imagem sem direito de uso comprovado (${a.rights || 'desconhecido'})`);
+  if (direction === 'ai_concept' && !raw.every((a) => a.rights === 'ai_illustration')) throw new Error('ai_concept só com ilustração de IA');
+  return raw;
+}
+
+async function renderSize(size, ctx, input) {
+  const [W, H] = SIZES[size] || SIZES.main;
+  const r = rng(ctx.seed); // mesma sequência em todos os tamanhos: a prévia e a capa final têm o mesmo desenho
+  const layers = await DIRS[ctx.direction]({ W, H, assets: ctx.assets, r, side: ctx.side, variant: ctx.variant });
+  const g = await grain(W, H, r, ctx.direction === 'tech' ? 10 : 14);
+  const k = Math.max(W / 1200, 0.5);
+  const m = Math.round(26 * k);
+  const top = ctx.ai ? [await aiLabel(W / 1200, m)] : [];
+  if (size === 'og' && input.title) top.push(...(await titleLayers(input.title, W, H, ctx.side, input.titleFont)));
+  return sharp({ create: { width: W, height: H, channels: 3, background: INK } })
+    .composite([...layers, { input: g, blend: 'soft-light' }, await brandMark(W, H, size === 'mobile' ? 84 : 64, k, m, ctx.side), ...top])
+    .jpeg({ quality: size === 'preview' ? 72 : 86, mozjpeg: true, chromaSubsampling: '4:4:4' })
+    .toBuffer();
+}
+
+// Símbolo PC no canto inferior do lado do respiro.
+async function brandMark(W, H, px, k, m, side) {
+  const mark = await sharp(SYMBOL_PNG).resize(Math.round(px * k)).toBuffer();
+  const { width = 0, height = 0 } = await sharp(mark).metadata();
+  return { input: mark, left: side === 'left' ? m : W - width - m, top: H - height - m };
+}
+
+// Selo "ILUSTRAÇÃO GERADA POR IA" no canto superior esquerdo, proporcional ao tamanho.
+async function aiLabel(k, m) {
+  const { width = 0 } = await sharp(AI_LABEL_PNG).metadata();
+  return { input: await sharp(AI_LABEL_PNG).resize(Math.round(width * Math.max(k * 1.3, 0.7))).toBuffer(), left: m, top: m };
+}
+
+function buildSpec({ direction, assets, seed, variant, side, ai }, raw) {
+  const main = assets[0];
+  const small = main.width < 1200 && !['collage', 'comparison'].includes(direction);
   const spec = {
     engine: ENGINE_VERSION, direction, seed, variant, side,
-    label: isAi || direction === 'ai_concept' ? 'ai' : null,
-    assets: assets.map((a, i) => ({ sha256: a.sha256, width: a.width, height: a.height, focal: a.focal, cutout: Boolean(a.plainBg) && ['product', 'character'].includes(direction) && i === 0, rights: raw[i].rights, credit: raw[i].credit })),
-    warnings,
+    label: ai ? 'ai' : null,
+    assets: assets.map((a, i) => ({ sha256: a.sha256, width: a.width, height: a.height, focal: a.focal, cutout: i === 0 && Boolean(a.plainBg) && ['product', 'character'].includes(direction), rights: raw[i].rights, credit: raw[i].credit })),
+    warnings: small ? [`imagem principal com ${main.width}px (menos que 1200px)`] : [],
   };
-  spec.id = createHash('sha1').update(JSON.stringify([spec.engine, direction, seed, spec.assets.map((a) => a.sha256)])).digest('hex').slice(0, 16);
-  return { ...out, spec };
+  return { ...spec, id: createHash('sha1').update(JSON.stringify([spec.engine, direction, seed, spec.assets.map((a) => a.sha256)])).digest('hex').slice(0, 16) };
 }
 
 // Título só na variante og (compartilhamento): Barlow Condensed da marca, se a fonte estiver disponível.
@@ -537,7 +559,7 @@ export async function woffToTtf(woff) {
 
 /**
  * Todas as direções que servem, já compostas em tamanho de prévia (admin: escolher, variar, aprovar).
- * @param {{ post: { title?: string, niche?: string }, entities?: { kind?: string }[], assets: any[], recent?: string[],
+ * @param {{ post: { title?: string, niche?: string }, entities?: { kind?: string }[], assets: Array<{ buf: Buffer, rights: string, credit: string, sourcePage?: string, license?: string, focal?: {x:number,y:number} }>, recent?: string[],
  *   seeds?: Record<string, number>, only?: string|null }} input
  */
 export async function previewAll({ post, entities = [], assets, recent = [], seeds = {}, only = null }) {

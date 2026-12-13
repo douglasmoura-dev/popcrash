@@ -372,31 +372,34 @@ const FREE = /^(cc0|pd|public domain|domínio público|cc[- ]by(-sa)?[- ]?\d(\.\
 const KINDS = new Set(['game', 'film', 'series', 'anime', 'person', 'character', 'company', 'product', 'event', 'concept']);
 const NICHE_KIND: Record<string, string> = { games: 'game', filmes: 'film', animes: 'anime', tech_ai: 'company' };
 
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+// Fotos escolhidas no admin (até 3); sem escolha, a capa atual (se não for montagem).
+function artPicks(rawPicks: unknown, post: Record<string, unknown>): ArtPick[] {
+  const list = Array.isArray(rawPicks) ? rawPicks.slice(0, 3) : [];
+  const picks = list.map((p) => ({ u: str(p?.u, 2000), c: str(p?.c, 300), l: str(p?.l, 120), s: str(p?.s, 2000) })).filter((p) => p.u);
+  if (picks.length) return picks;
+  const cur = String(post.cover_url ?? '');
+  if (!cur) throw new Error('a matéria não tem capa; escolha 1 a 3 imagens');
+  if (cur.includes('/capa-montada') || cur.includes('/capas/')) throw new Error('a capa atual já é uma montagem; escolha as fotos originais na busca');
+  return [{ u: cur, c: String(post.cover_credit ?? ''), l: String(post.cover_license ?? ''), s: String(post.cover_source_url ?? '') }];
+}
+
+// Baixa a foto (host público, é imagem) e decide o direito por código: IA, licença livre ou divulgação creditada.
+async function artAsset(p: ArtPick, i: number) {
+  if (!p.c) throw new Error(`falta o crédito da imagem ${i + 1}`);
+  const url = await assertImage(parseCoverUrl(p.u));
+  const rights = p.c === AI_CREDIT ? 'ai_illustration' : FREE.test(p.l) ? 'licensed' : 'press_kit';
+  return { buf: await downloadImage(url.toString()), credit: p.c, license: p.l, sourcePage: /^https:\/\//.test(p.s) ? p.s : url.toString(), rights };
+}
+
 async function artInput(id: number, rawPicks: unknown, rawKind: unknown) {
   const [post] = await db.unsafe('SELECT * FROM posts WHERE id = $1', [id]);
   if (!post) throw new Error('matéria não encontrada');
-  const s = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-  let picks = (Array.isArray(rawPicks) ? rawPicks : []).slice(0, 3).map((p) => ({ u: s(p?.u, 2000), c: s(p?.c, 300), l: s(p?.l, 120), s: s(p?.s, 2000) })).filter((p) => p.u);
-  if (!picks.length) {
-    const cur = String(post.cover_url ?? '');
-    if (!cur) throw new Error('a matéria não tem capa; escolha 1 a 3 imagens');
-    if (cur.includes('/capa-montada') || cur.includes('/capas/')) throw new Error('a capa atual já é uma montagem; escolha as fotos originais na busca');
-    picks = [{ u: cur, c: String(post.cover_credit ?? ''), l: String(post.cover_license ?? ''), s: String(post.cover_source_url ?? '') }];
-  }
-  const assets = await Promise.all(picks.map(async (p, i) => {
-    if (!p.c) throw new Error(`falta o crédito da imagem ${i + 1}`);
-    const url = await assertImage(parseCoverUrl(p.u));
-    const ai = p.c === AI_CREDIT;
-    return {
-      buf: await downloadImage(url.toString()),
-      credit: p.c, license: p.l, sourcePage: /^https:\/\//.test(p.s) ? p.s : url.toString(),
-      // Direito decidido por código: IA, licença livre, ou arte de divulgação creditada pelo editor.
-      rights: ai ? 'ai_illustration' : FREE.test(p.l) ? 'licensed' : 'press_kit',
-    };
-  }));
+  const picks = artPicks(rawPicks, post);
+  const assets = await Promise.all(picks.map(artAsset));
   const kind = typeof rawKind === 'string' && KINDS.has(rawKind) ? rawKind : NICHE_KIND[String(post.niche ?? '')] ?? '';
-  const meta = { title: String(post.title ?? ''), niche: String(post.niche ?? '') };
-  return { post: meta, picks, assets, entities: kind ? [{ kind }] : [] };
+  return { post: { title: String(post.title ?? ''), niche: String(post.niche ?? '') }, picks, assets, entities: kind ? [{ kind }] : [] };
 }
 
 export async function previewArt(postIdRaw: number, picks: ArtPick[], kind: string, only?: string, round = 0): Promise<{ cards: ArtCard[] } | { error: string }> {
