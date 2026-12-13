@@ -17,7 +17,8 @@ const decode = (s: string) =>
 type Node = { tag: string; children: (Node | string)[] };
 
 // Converte o HTML (já limpo: só tags simples e sem atributos) em elementos React, sem injetar HTML cru.
-export function renderContent(html: string, links: TermLink[] = []): ReactNode[] {
+// used: termos já ligados (compartilhado entre trechos da mesma matéria, para ligar só a 1ª menção).
+export function renderContent(html: string, links: TermLink[] = [], used: Set<string> = new Set()): ReactNode[] {
   const root: Node = { tag: 'root', children: [] };
   const stack: Node[] = [root];
   for (const [, text, close, tag] of cleanHtml(html).matchAll(/([^<]+)|<(\/?)([a-z0-9]+)\s*\/?>/gi)) {
@@ -34,7 +35,6 @@ export function renderContent(html: string, links: TermLink[] = []): ReactNode[]
     }
   }
   // Liga a primeira menção de cada pessoa/empresa/obra à página do tema (fora de títulos).
-  const used = new Set<string>();
   const linkText = (text: string, key: number): ReactNode =>
     linkTerms(text, links, used).map((p, i) =>
       typeof p === 'string' ? p : createElement(Link, { key: `${key}-${i}`, href: p.href, className: 'tema-link' }, p.text),

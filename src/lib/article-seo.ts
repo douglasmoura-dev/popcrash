@@ -2,6 +2,7 @@
 import { SITE_URL, absUrl, authorLd, clip, publisher } from './seo.ts';
 import { safeUrl } from './html.ts';
 import { isoDate, nicheByKey, nichePath } from '../components/niches.ts';
+import { wordCount } from './article-body.ts';
 
 type Post = Record<string, any>;
 const stripTags = (html: string) => html.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]*>/g, ' ');
@@ -25,6 +26,7 @@ export function articleLd(post: Post, sourceUrl: string | null) {
         datePublished: isoDate(post.created_at),
         dateModified: isoDate(post.updated_at ?? post.created_at),
         inLanguage: 'pt-BR',
+        wordCount: wordCount(post.content || ''),
         mainEntityOfPage: url,
         ...(nicheInfo ? { articleSection: nicheInfo.label } : {}),
         ...(Array.isArray(post.tags) && post.tags.length ? { keywords: post.tags.join(', ') } : {}),

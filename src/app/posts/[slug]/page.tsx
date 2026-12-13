@@ -11,6 +11,8 @@ import { AUTHOR, absUrl } from '@/lib/seo';
 import { articleLd, describe } from '@/lib/article-seo';
 import { JsonLd } from '@/components/JsonLd';
 import { ArticleCover } from '@/components/ArticleCover';
+import { ArticleDoc } from '@/components/ArticleDoc';
+import { articleBody } from '@/lib/article-body';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { tagPath, tagSlug, uniqueTags } from '@/lib/tags';
@@ -76,6 +78,7 @@ export default async function PostPage({ params }: { params: { slug: string } })
   const links = tags.filter((t) => (counts.get(tagSlug(t)) ?? 0) > 1).map((t) => ({ term: t, href: tagPath(t) }));
 
   const coverUrl = safeUrl(post.cover_url);
+  const generativo = articleBody(post.content);
   const body = splitContent(post.content);
   const sourceUrl = safeUrl(post.source_url);
   const sourceHost = sourceUrl?.startsWith('http') ? new URL(sourceUrl).hostname.replace(/^www\./, '') : sourceUrl;
@@ -103,7 +106,11 @@ export default async function PostPage({ params }: { params: { slug: string } })
 
           {coverUrl && <ArticleCover post={post} url={coverUrl} />}
 
-          <MateriaBody nodes={renderContent(body.html, links)} blocks={body.blocks} slug={post.slug} />
+          {generativo.kind === 'documento' ? (
+            <ArticleDoc doc={generativo.doc} links={links} slug={post.slug} />
+          ) : (
+            <MateriaBody nodes={renderContent(body.html, links)} blocks={body.blocks} slug={post.slug} />
+          )}
 
           {tags.length > 0 && (
             <nav className="temas" aria-label="Temas da matéria">

@@ -49,6 +49,18 @@ comparacao, Ficha/Numeros → evidencia, Cronologia → contexto, Destaques → 
 `fromLegacy(content, { title })` converte HTML + superfície A2UI em documento sem perder texto (testado:
 `docText(doc)` = texto do HTML original). A intenção é inferida do título/blocos (`guessIntencao`).
 
-Próximos passos: renderer SSR do documento (#96), layouts por papel/intenção (#94), gravação pelo fill-news.
+## Renderer SSR (#96)
+
+- `src/lib/article-body.ts` (`articleBody`): matéria com documento válido → `ArticleDoc`; sem documento ou corrompido →
+  renderer legado (`MateriaBody`). `GJ_KILL=1` no site força o legado (rollback sem redeploy do fill-news).
+  Quem decide gravar o documento é a geração (`scripts/gj-rollout.mjs`, `formatFor`).
+- `src/components/ArticleDoc.tsx`: tudo no servidor. Seção = `<section data-papel>` com `<h2 id>` e
+  `aria-labelledby`; subtítulo = `<h3>`; citação = `<figure><blockquote><figcaption>`; texto pelo mesmo
+  `renderContent` do legado (sem HTML cru; liga só a 1ª menção de cada tema na matéria toda); blocos A2UI pelo
+  catálogo, com interação só nos componentes de `A2uiInteractive`. Sem JS, todo o conteúdo fica visível.
+- SEO: canonical, Open Graph e NewsArticle continuam na página; `wordCount` entrou no NewsArticle (igual no
+  documento e no legado). `describe()` ignora os marcadores `<!--a2ui-->`/`<!--pcdoc-->`.
+
+Próximos passos: layouts por papel/intenção (#94) e gravação pelo fill-news.
 
 Testes: `node --test src/lib/article-doc.test.ts` (fixtures rotuladas, não são matérias reais).

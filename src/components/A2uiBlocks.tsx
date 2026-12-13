@@ -218,7 +218,7 @@ const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> =
 };
 
 // No /admin, cada bloco mostra os trechos da fonte que o sustentam (evidências gravadas na geração).
-const renderBlock = (b: Block, key: number | string, evidence = false, slug?: string) => {
+export const renderBlock = (b: Block, key: number | string, evidence = false, slug?: string) => {
   const C = CATALOG[b.component];
   if (!C) return null;
   return (
