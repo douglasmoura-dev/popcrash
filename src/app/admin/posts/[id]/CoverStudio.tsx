@@ -39,7 +39,13 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
   // O tipo do arquivo aqui é só ajuda visual; quem valida de verdade é o sharp no servidor (reprocessa os pixels).
   async function onFile(i: number, f?: File) {
     if (!f) return;
-    const small = await shrink(f).catch(() => f);
+    let small: File;
+    try {
+      small = await shrink(f);
+    } catch {
+      alert('Não consegui abrir esse arquivo como imagem. Tente JPG, PNG ou WebP.');
+      return;
+    }
     edit(i, { file: small, preview: URL.createObjectURL(small), u: '', c: slots[i].c || 'Arquivo enviado pela redação', s: '' });
   }
 

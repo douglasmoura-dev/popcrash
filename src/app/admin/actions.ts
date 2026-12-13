@@ -311,19 +311,20 @@ export async function setComposite(form: FormData) {
 }
 
 // Capa por IA: lê a matéria, gera a ilustração (NVIDIA), sobe no R2 e grava com crédito de ilustração por IA.
-// Uma geração por vez a cada 20 s (por instância): evita cliques repetidos gastando a cota da NVIDIA.
-let lastAi = 0;
+// Uma geração por vez no site inteiro: trava advisory no Postgres (vale para todas as instâncias da Vercel),
+// segurada enquanto a NVIDIA desenha. Clique repetido ou segunda aba recebe "já tem uma em andamento".
 export async function setAiCover(form: FormData) {
   await requireAdmin();
   const id = postId(form);
   let erro = '';
   try {
-    if (Date.now() - lastAi < 20_000) throw new Error('aguarde alguns segundos antes de gerar outra capa por IA');
-    lastAi = Date.now();
     const [post] = await db.unsafe('SELECT title, excerpt, content FROM posts WHERE id = $1', [id]);
     if (!post) throw new Error('matéria não encontrada');
-    const prompt = await promptFor(post as Record<string, unknown>, field(form, 'hint', 300));
-    const url = await generateAiCover(id, prompt);
+    const url = await db.begin(async (tx) => {
+      const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS got', [LOCK_NS, 'admin-ai-cover']);
+      if (!got) throw new Error('já tem uma capa por IA sendo gerada; espere terminar');
+      return generateAiCover(id, await promptFor(post as Record<string, unknown>, field(form, 'hint', 300)));
+    }) as string;
     await writeCover(id, { url, credit: AI_CREDIT, license: AI_LICENSE, sourceUrl: null });
     console.info(`[admin] post ${id}: capa por IA gerada`);
   } catch (e) {
