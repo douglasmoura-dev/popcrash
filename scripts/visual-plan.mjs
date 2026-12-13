@@ -63,7 +63,7 @@ function place(b, paras, i, count) {
 // Matéria de um assunto só (sem dado estruturado) não ganha só Destaques/Quiz/Enquete: visual desnecessário.
 // Composição editorial (#144): orçamento visual pelo tamanho do texto, bloco que só repete o texto sai, e ritmo
 // (dois blocos nunca no mesmo parágrafo; o de mais valor fica no lugar dele, os outros descem).
-/** @param {any[]} blocks @param {{ niche?: string, content?: string }} [opts] */
+/** @param {any[]} blocks @param {{ niche?: string, content?: string }} [opts] @returns {any[]} */
 export function planBlocks(blocks, { niche = '', content = '' } = {}) {
   const allowed = new Set(NICHE_COMPONENTS[niche] || []);
   const paras = paragraphs(content);
@@ -98,6 +98,7 @@ function repeteTexto(b, paras) {
 
 // Ritmo (#144): um bloco por parágrafo. Na ordem de valor, quem chega depois num parágrafo ocupado desce para o
 // próximo livre (até o fim do texto); sem lugar livre, fica onde estava (texto curto demais para espaçar).
+/** @param {any[]} planned @param {number} total @returns {any[]} */
 function ritmo(planned, total) {
   if (!total) return planned;
   const usados = new Set();
