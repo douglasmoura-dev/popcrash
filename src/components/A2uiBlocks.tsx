@@ -177,7 +177,7 @@ function Tabela({ b }: { b: Block }) {
 const TIPO: Record<string, string> = { filme: 'Ficha do filme', serie: 'Ficha da série', anime: 'Ficha do anime', documentario: 'Ficha do documentário' };
 function FichaTitulo({ b }: { b: Block }) {
   const rows: [string, string | undefined][] = [
-    ['Estreia', b.estreia], ['Onde ver', b.onde], ['Direção', b.direcao], ['Criação', b.criacao],
+    ['Estreia', b.estreia], ['Onde ver', b.plataformas?.length ? b.plataformas.join(', ') : b.onde], ['Direção', b.direcao], ['Criação', b.criacao],
     ['Temporadas', b.temporadas], ['Episódios', b.episodios], ['Gênero', b.genero], ['Classificação', b.classificacao],
   ];
   return (
@@ -199,7 +199,34 @@ function Elenco({ b }: { b: Block }) {
       <h2 className="a2ui-title">{b.titulo}</h2>
       <ul>
         {b.pessoas.map((p: Block, i: number) => (
-          <li key={i}><strong>{p.nome}</strong>{p.papel && <span>{p.papel}</span>}</li>
+          <li key={i}>
+            {p.foto && (
+              <figure className="a2ui-elenco-foto">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.foto.url} alt={p.nome} width={92} height={138} loading="lazy" decoding="async" />
+                <figcaption><a href={p.foto.pagina} rel="nofollow noopener" target="_blank">Foto: TMDB</a></figcaption>
+              </figure>
+            )}
+            <strong>{p.nome}</strong>{p.papel && <span>{p.papel}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// Personagens (#75): quem é quem, com a relação entre eles quando a fonte diz.
+function Personagens({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-personagens">
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      <ul>
+        {b.itens.map((p: Block, i: number) => (
+          <li key={i}>
+            <strong>{p.nome}</strong>
+            {p.relacao && <span className="a2ui-relacao">{p.relacao.tipo} {p.relacao.com}</span>}
+            {p.descricao && <p>{p.descricao}</p>}
+          </li>
         ))}
       </ul>
     </section>
@@ -269,7 +296,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 

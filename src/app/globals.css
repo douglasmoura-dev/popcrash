@@ -422,3 +422,12 @@ h1, h2, h3 { margin: 0; }
 .a2ui-citacao { margin: 0; border-left: 4px solid #FF6A00; padding-left: 1rem; }
 .a2ui-citacao blockquote { margin: 0; font-size: 1.15rem; font-style: italic; }
 .a2ui-citacao figcaption { margin-top: .4rem; font-size: .9rem; opacity: .8; }
+
+/* A2UI #75: fotos do elenco e personagens */
+.a2ui-elenco-foto { margin: 0 0 .35rem; }
+.a2ui-elenco-foto img { display: block; width: 92px; height: 138px; object-fit: cover; border-radius: 6px; background: #1a1a1a; }
+.a2ui-elenco-foto figcaption { font-size: .7rem; opacity: .7; }
+.a2ui-personagens ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .75rem; }
+.a2ui-personagens li { border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: .6rem .8rem; }
+.a2ui-personagens p { margin: .3rem 0 0; font-size: .9rem; }
+.a2ui-relacao { display: block; font-size: .8rem; color: #FFB000; }

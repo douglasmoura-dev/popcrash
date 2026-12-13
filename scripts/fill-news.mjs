@@ -30,6 +30,7 @@ import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
 import { buildSurface, validBlocks, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
 import { planBlocks, visualNiches } from './visual-plan.mjs';
+import { stripPhotos, withCastPhotos } from './cast-photos.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
 import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
@@ -152,8 +153,9 @@ const BLOCOS_GUIDE =
   '{"component":"Destaques","titulo":"Em resumo","itens":["2 a 5 frases curtas com os pontos principais, com suas palavras"]}; ' +
   '{"component":"Comparacao","titulo":"...","esquerda":{"rotulo":"...","itens":["..."]},"direita":{"rotulo":"...","itens":["..."]}} (só quando a notícia compara duas coisas, como versões, edições ou consoles); ' +
   '{"component":"Numeros","itens":[{"valor":"número como está na notícia","rotulo":"o que ele mede"}]} (2 a 4 números da notícia); ' +
-  '{"component":"FichaTitulo","nome":"nome do filme/série/anime","tipo":"filme|serie|anime|documentario","estreia":"...","onde":"cinema ou streaming","direcao":"...","criacao":"...","temporadas":"2","episodios":"8","genero":"..."} (só campos citados); ' +
-  '{"component":"Elenco","titulo":"Elenco","pessoas":[{"nome":"pessoa citada","papel":"personagem ou função"}]} (2 a 12 pessoas citadas); ' +
+  '{"component":"FichaTitulo","nome":"nome do filme/série/anime","tipo":"filme|serie|anime|documentario","estreia":"...","onde":"cinema ou streaming","plataformas":["serviços de streaming citados"],"classificacao":"classificação indicativa, se citada","direcao":"...","criacao":"...","temporadas":"2","episodios":"8","genero":"..."} (só campos citados); ' +
+  '{"component":"Elenco","titulo":"Elenco","pessoas":[{"nome":"pessoa citada","papel":"personagem ou função"}]} (2 a 12 pessoas citadas; sem foto, o site põe); ' +
+  '{"component":"Personagens","titulo":"Quem é quem","itens":[{"nome":"personagem citado","descricao":"quem é, com suas palavras","relacao":{"com":"outro personagem da lista","tipo":"ex.: filho de, irmã de"}}]} (2 a 10; relação só se a notícia diz); ' +
   '{"component":"Cronologia","titulo":"...","eventos":[{"data":"data como está na notícia","texto":"o que aconteceu, com suas palavras"}]} (2 a 8 eventos em ordem); ' +
   '{"component":"Calendario","titulo":"...","itens":[{"nome":"jogo, filme ou episódio","data":"data como está na notícia","onde":["plataforma ou serviço"]}]} (2 a 10 lançamentos ou estreias); ' +
   '{"component":"Quiz","titulo":"Teste rápido","perguntas":[{"pergunta":"pergunta sobre a notícia","opcoes":["2 a 4 opções"],"correta":0,"explicacao":"por que, com suas palavras"}]} (1 a 3 perguntas; a resposta certa tem que estar escrita na notícia; use no máximo 1 Quiz e só quando a notícia tem fatos bons para isso); ' +
@@ -255,7 +257,7 @@ const A2UI_NICHES = visualNiches();
 // Plano visual na geração: valida contra a fonte, escolhe por valor/nicho, tira redundância e posiciona.
 function plannedSurface(blocos, source, niche, content) {
   // Trailer e Galeria não vêm da IA: são postos pelo código (vídeo e imagens conferidos).
-  const blocks = validBlocks(blocos.filter((b) => !CODE_ONLY.has(b?.component)), source);
+  const blocks = validBlocks(stripPhotos(blocos.filter((b) => !CODE_ONLY.has(b?.component))), source);
   return buildSurface(planBlocks(blocks, { niche, content }), source);
 }
 function surfaceFor(o, item) {
@@ -780,7 +782,8 @@ async function addBlocks(row) {
   const res = await fetchFeed(row.source_url);
   if (!res.ok) throw new Error(`fonte HTTP ${res.status}`);
   const source = pageText(await res.text());
-  const surface = await blocksFor(row, source);
+  const planned = await blocksFor(row, source);
+  const surface = planned && await withCastPhotos(planned);
   if (!surface || isCopy(surfaceText(surface), source)) {
     console.log(`[blocos] sem blocos para "${row.title}"`);
     return;
@@ -894,6 +897,8 @@ for (const feed of feedOrder) {
         }
         const niche = out.categoria || feed.niche;
         out.surface = surfaceWithTrailer(out.surface, await trailerFor(item, out));
+        // Fotos do elenco vêm do TMDB pelo código (#75); sem foto confiável, fica só o nome.
+        if (out.surface) out.surface = await withCastPhotos(out.surface);
         const cover = await coverFor(out, niche);
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');

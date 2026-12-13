@@ -1,0 +1,50 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildSurface, surfaceBlocks, validBlocks } from '../../scripts/a2ui.mjs';
+import { personPhoto, stripPhotos, withCastPhotos } from '../../scripts/cast-photos.mjs';
+
+const src = 'Duna: Parte Três traz Timothée Chalamet como Paul e Zendaya como Chani. Leto II é filho de Paul e Chani. Estreia na HBO Max e no Prime Video.';
+const elenco = { component: 'Elenco', pessoas: [{ nome: 'Timothée Chalamet', papel: 'Paul' }, { nome: 'Zendaya', papel: 'Chani' }] };
+const fake = (results: any[]) => async () => ({ results });
+
+test('#75 foto só com nome idêntico e único no TMDB', async () => {
+  assert.deepEqual(await personPhoto('Zendaya', fake([{ id: 505710, name: 'Zendaya', profile_path: '/abc123.jpg' }])),
+    { url: 'https://image.tmdb.org/t/p/w185/abc123.jpg', credito: 'TMDB', pagina: 'https://www.themoviedb.org/person/505710' });
+  assert.equal(await personPhoto('Zendaya', fake([{ id: 1, name: 'Zendaya Coleman', profile_path: '/a.jpg' }])), null);
+  assert.equal(await personPhoto('Zendaya', fake([{ id: 1, name: 'Zendaya', profile_path: '/a.jpg' }, { id: 2, name: 'Zendaya', profile_path: '/b.jpg' }])), null);
+  assert.equal(await personPhoto('Zendaya', fake([{ id: 1, name: 'Zendaya', profile_path: '/../x.svg' }])), null);
+});
+
+test('#75 IA não põe foto; código põe e a evidência continua', async () => {
+  const ai = [{ ...elenco, pessoas: [{ nome: 'Zendaya', papel: 'Chani', foto: { url: 'https://image.tmdb.org/t/p/w185/x.jpg', credito: 'TMDB', pagina: 'https://www.themoviedb.org/person/1' } }, elenco.pessoas[0]] }];
+  const [clean] = validBlocks(stripPhotos(ai), src);
+  assert.ok(clean.pessoas.every((p: any) => !p.foto));
+  const s = buildSurface([clean], src);
+  const out = await withCastPhotos(s, async (q: string) => ({ results: q === 'Zendaya' ? [{ id: 7, name: 'Zendaya', profile_path: '/z.jpg' }] : [] }));
+  const [b] = surfaceBlocks(out);
+  assert.equal(b.pessoas.find((p: any) => p.nome === 'Zendaya').foto.url, 'https://image.tmdb.org/t/p/w185/z.jpg');
+  assert.ok(!b.pessoas.find((p: any) => p.nome === 'Timothée Chalamet').foto);
+  assert.ok(b.evidencias?.length);
+});
+
+test('#75 foto de outro host ou sem página do TMDB é descartada', () => {
+  const [b] = validBlocks([{ ...elenco, pessoas: [{ nome: 'Zendaya', foto: { url: 'https://evil.example/z.jpg', credito: 'TMDB', pagina: 'https://www.themoviedb.org/person/1' } }, { nome: 'Timothée Chalamet', foto: { url: 'https://image.tmdb.org/t/p/w185/a.jpg', credito: 'TMDB', pagina: 'https://evil.example' } }] }]);
+  assert.ok(b.pessoas.every((p: any) => !p.foto));
+});
+
+test('#75 Personagens: relação só quando a fonte liga os dois', () => {
+  const [b] = validBlocks([{ component: 'Personagens', itens: [
+    { nome: 'Leto II', descricao: 'Herdeiro', relacao: { com: 'Paul', tipo: 'filho de' } },
+    { nome: 'Paul', relacao: { com: 'Chani', tipo: 'marido de' } },
+    { nome: 'Chani' },
+    { nome: 'Alia', descricao: 'Irmã de Paul' },
+  ] }], src);
+  assert.deepEqual(b.itens.map((i: any) => i.nome), ['Leto II', 'Paul', 'Chani']);
+  assert.deepEqual(b.itens[0].relacao, { com: 'Paul', tipo: 'filho de' });
+  assert.ok(!b.itens[1].relacao);
+});
+
+test('#75 FichaTitulo: plataformas citadas', () => {
+  const [b] = validBlocks([{ component: 'FichaTitulo', nome: 'Duna: Parte Três', tipo: 'filme', plataformas: ['HBO Max', 'Prime Video', 'Netflix'], estreia: 'dezembro' }], src + ' Chega em dezembro.');
+  assert.deepEqual(b.plataformas, ['HBO Max', 'Prime Video']);
+});

@@ -81,9 +81,8 @@ async function steam(query) {
   return [...new Set([hero, plain, header])].map((u) => art(u, item.name, 'Steam', page));
 }
 
-// Filmes e séries juntos (search/multi).
-async function tmdb(query) {
-  // Token v4 no header; sem ele, chave v3 na query (o TMDB só aceita assim). A URL não vai para log.
+// Busca no TMDB. Token v4 no header; sem ele, chave v3 na query (o TMDB só aceita assim). A URL não vai para log.
+export async function tmdbSearch(kind, query) {
   const params = new URLSearchParams({ query, language: 'pt-BR', include_adult: 'false' });
   const token = process.env.TMDB_READ_TOKEN;
   const init = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
@@ -91,7 +90,12 @@ async function tmdb(query) {
     if (!process.env.TMDB_API_KEY) throw new Error('TMDB_READ_TOKEN/TMDB_API_KEY não configurado');
     params.set('api_key', process.env.TMDB_API_KEY);
   }
-  const data = await getJson(`https://api.themoviedb.org/3/search/multi?${params}`, init);
+  return getJson(`https://api.themoviedb.org/3/search/${kind}?${params}`, init);
+}
+
+// Filmes e séries juntos (search/multi).
+async function tmdb(query) {
+  const data = await tmdbSearch('multi', query);
   const m = (data.results || []).find((r) => (r.backdrop_path || r.poster_path)
     && ['movie', 'tv'].includes(r.media_type)
     && [r.title, r.name, r.original_title, r.original_name].some((t) => t && sameTitle(query, t)));

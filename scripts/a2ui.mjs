@@ -122,6 +122,9 @@ function fichaTitulo(c, source) {
     const v = str(c[k], 60);
     if (v && inSource(v, source)) out[k] = v;
   }
+  // Onde assistir em mais de um lugar (#75): cada plataforma citada na fonte.
+  const plataformas = list(c.plataformas, 6, 40).filter((v) => inSource(v, source));
+  if (plataformas.length) out.plataformas = plataformas;
   for (const k of ['temporadas', 'episodios']) {
     const v = str(String(c[k] ?? ''), 10);
     if (/^\d+$/.test(v) && digitsInSource(v, source)) out[k] = v;
@@ -130,14 +133,36 @@ function fichaTitulo(c, source) {
 }
 
 // Elenco: pessoas citadas na fonte (2 a 12), papel opcional.
+// Foto do elenco (#75): só TMDB, com crédito e página da pessoa (posta pelo código, ver cast-photos.mjs).
+const fotoOk = (f) => {
+  const url = imageUrl(f?.url);
+  const pagina = typeof f?.pagina === 'string' && /^https:\/\/www\.themoviedb\.org\/person\/\d+$/.test(f.pagina) ? f.pagina : '';
+  return url.startsWith('https://image.tmdb.org/') && f?.credito === 'TMDB' && pagina ? { url, credito: 'TMDB', pagina } : null;
+};
 function elenco(c, source, ev) {
   const pessoas = (Array.isArray(c.pessoas) ? c.pessoas : [])
-    .map((p) => ({ nome: str(p?.nome, 60), papel: str(p?.papel, 60) }))
+    .map((p) => ({ nome: str(p?.nome, 60), papel: str(p?.papel, 60), foto: fotoOk(p?.foto) }))
     .filter((p) => p.nome && inSource(p.nome, source))
-    .map((p) => (p.papel && (ev ? ev.keep(roleOf(ev.src, p.nome, p.papel)) : inSource(p.papel, source)) ? p : { nome: p.nome }))
+    .map((p) => (p.papel && (ev ? ev.keep(roleOf(ev.src, p.nome, p.papel)) : inSource(p.papel, source)) ? p : { nome: p.nome, foto: p.foto }))
+    .map(({ foto, ...p }) => (foto ? { ...p, foto } : p))
     .filter(firstOf)
     .slice(0, 12);
   return pessoas.length >= 2 ? { component: 'Elenco', titulo: str(c.titulo, 60) || 'Elenco', pessoas } : null;
+}
+
+// Personagens (#75, CharacterTree): quem é quem na história. Nome na fonte; relação ("filho de", "irmã de")
+// só quando a fonte cita os dois personagens e a relação na mesma frase.
+function personagens(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ nome: str(i?.nome, 50), descricao: str(i?.descricao, 140), com: str(i?.relacao?.com, 50), tipo: str(i?.relacao?.tipo, 30) }))
+    .filter((i) => i.nome && inSource(i.nome, source))
+    .filter(firstOf)
+    .slice(0, 10);
+  const names = new Set(raw.map((i) => norm(i.nome)));
+  const relOk = (i) => i.com && i.tipo && names.has(norm(i.com)) && norm(i.com) !== norm(i.nome)
+    && (!ev || (ev.keep(together(ev.src, i.nome, i.com)) && inSource(i.tipo, source)));
+  const itens = raw.map((i) => ({ nome: i.nome, ...(i.descricao ? { descricao: i.descricao } : {}), ...(relOk(i) ? { relacao: { com: i.com, tipo: i.tipo } } : {}) }));
+  return itens.length >= 2 ? { component: 'Personagens', titulo: str(c.titulo, 60) || 'Personagens', itens } : null;
 }
 
 // Data da fonte: os números dela precisam estar na fonte (ou o texto inteiro, como "2027").
@@ -264,7 +289,7 @@ function precos(c, source, ev) {
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -293,7 +318,8 @@ function block(c, source, depth = 0) {
   const ev = proofCtx(source);
   const out = validate ? validate(c, source, ev) : null;
   // Evidências: trechos da fonte que sustentam o bloco (gravados em @metadata; na leitura, mantidos como vieram).
-  const kept = ev?.got.length ? ev.got : c?.['@metadata']?.evidencias;
+  // Sem fonte (releitura/reconstrução da superfície), mantém as já gravadas, em @metadata ou já extraídas.
+  const kept = ev ? (ev.got.length ? ev.got : null) : (c?.['@metadata']?.evidencias ?? c?.evidencias);
   if (out && Array.isArray(kept)) out.evidencias = list(kept, 12, 200);
   return withPlacement(out, c);
 }
@@ -414,7 +440,7 @@ export function youtubeIds(html = '') {
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return leaves(surfaceBlocks(surface))
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : [])])
+    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : [])])
     .filter(Boolean)
     .join(' ');
 }
