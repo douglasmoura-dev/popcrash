@@ -45,7 +45,7 @@ export function variacao(antes, depois, unidade = '') {
   const percentual = round1(((depois - antes) / antes) * 100);
   const out = { tipo: 'relativa', diferenca, percentual, sentido };
   if (tipo === 'tempo' && depois > 0 && depois < antes) return { ...out, tipo: 'tempo', vezes: round1(antes / depois) };
-  if (tipo === 'vazao' && depois > antes) return { ...out, tipo: 'vazao', vezes: round1(depois / antes) };
+  if (tipo === 'vazao' && antes > 0 && depois > antes) return { ...out, tipo: 'vazao', vezes: round1(depois / antes) };
   return out;
 }
 
@@ -71,8 +71,9 @@ export function textoVariacao(v, unidade = '') {
 export const RESTO = 'Não detalhado';
 export function proporcoes(itens) {
   if (!Array.isArray(itens) || !itens.length) return null;
-  if (itens.some((i) => !(typeof i.valor === 'number' && Number.isFinite(i.valor) && i.valor >= 0 && i.valor <= 100))) return null;
-  if (itens.length === 1) return itens[0].valor > 0 ? { itens } : null;
+  // Parte com 0% não é parte da distribuição.
+  if (itens.some((i) => !(typeof i.valor === 'number' && Number.isFinite(i.valor) && i.valor > 0 && i.valor <= 100))) return null;
+  if (itens.length === 1) return { itens };
   const soma = round1(itens.reduce((n, i) => n + i.valor, 0));
   if (soma > 100.5) return null;
   if (soma >= 99.5) return { itens };

@@ -112,3 +112,15 @@ test('#137 plano: Variacao tira o Numeros redundante; número fora do texto da m
   assert.deepEqual(plan.map((b: any) => b.component), ['Variacao']);
   assert.equal(numerosDaMateria(valid, '<p>A RTX 5090 faz 120 fps.</p>').some((b: any) => b.component === 'Variacao'), false);
 });
+
+test('#137 review: métrica estável sai do bloco; 0% não entra; "alunos"/"milhares" não viram unidade', () => {
+  const src = 'A RTX 5090 roda Cyberpunk 2077 a 120 fps e a RTX 4090 fica em 80 fps. As duas usam 16 pinos.';
+  const [b] = validBlocks([{ component: 'Variacao', antes: 'RTX 4090', depois: 'RTX 5090', itens: [
+    { metrica: 'Cyberpunk 2077', antes: 80, depois: 120 }, { metrica: 'pinos', antes: 16, depois: 16 },
+  ] }], src);
+  assert.deepEqual(b.itens.map((i: any) => i.metrica), ['Cyberpunk 2077']);
+  assert.equal(proporcoes([{ rotulo: 'A', valor: 0 }, { rotulo: 'B', valor: 60 }]), null);
+  const [c]: any[] = fromText({ source: 'A turma passou de 10 para 20 alunos.' });
+  assert.equal(c.itens[0].unidade, undefined);
+  assert.equal(fromText({ source: 'O público passou de 3 milhares para 5 mil.' }).every((x: any) => x.itens[0].unidade !== 'mil' || x.itens[0].antes !== 3), true);
+});

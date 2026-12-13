@@ -725,10 +725,11 @@ function variacao(c, source, ev) {
   const rotulos = [rotuloAntes, rotuloDepois];
   const itens = (Array.isArray(c.itens) ? c.itens : [])
     .map((i) => variacaoItem(i, source, ev, rotulos, str(c.unidade, 20)))
-    .filter(Boolean)
+    // Métrica sem variação não acrescenta nada ao bloco.
+    .filter((i) => i && i.calculo.sentido !== 'estavel')
     .filter((i, k, a) => a.findIndex((x) => norm(x.metrica) === norm(i.metrica)) === k)
     .slice(0, 4);
-  if (!itens.length || itens.every((i) => i.calculo.sentido === 'estavel')) return null;
+  if (!itens.length) return null;
   return { component: 'Variacao', titulo: str(c.titulo, 80), antes: rotuloAntes, depois: rotuloDepois, itens, ...fonteOf(c, source) };
 }
 
@@ -738,7 +739,7 @@ const baseOk = (base, source) => !source || norm(base).split(/[^\p{L}\p{N}]+/u).
 function proporcao(c, source, ev) {
   const raw = (Array.isArray(c.itens) ? c.itens : [])
     .map((i) => ({ rotulo: str(i?.rotulo, 50), valor: toNum(i?.valor) }))
-    .filter((i) => i.rotulo && norm(i.rotulo) !== norm('Não detalhado') && Number.isFinite(i.valor) && (!source || numInSource(i.valor, source)))
+    .filter((i) => i.rotulo && norm(i.rotulo) !== norm('Não detalhado') && Number.isFinite(i.valor) && i.valor > 0 && (!source || numInSource(i.valor, source)))
     .filter((i, k, a) => a.findIndex((x) => norm(x.rotulo) === norm(i.rotulo)) === k)
     .slice(0, 8);
   const names = raw.map((i) => i.rotulo);

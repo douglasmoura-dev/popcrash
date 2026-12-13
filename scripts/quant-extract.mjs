@@ -5,7 +5,8 @@
 const NUM = /\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?/.source;
 const CUR = /(?:R\$|US\$|\$|€|£)/.source;
 const UNIT = /%|mil(?:h(?:ão|ões|oes))?|bilh(?:ão|ões|oes)|trilh(?:ão|ões|oes)|fps|ms|segundos?|minutos?|horas?|dias?|GB|TB|MB|GHz|MHz|W|tokens?(?:\/s)?|pontos|anos?/.source;
-const VAL = `(${CUR})?\\s?(${NUM})\\s?(${UNIT})?`;
+// Unidade só como palavra inteira e da lista conhecida ("20 alunos" não tem unidade; "milhares" não é "mil").
+const VAL = `(${CUR})?\\s?(${NUM})(?:\\s?(${UNIT})(?![\\p{L}\\p{N}]))?`;
 const VERB = /(?:passou|passaram|subiu|subiram|caiu|caíram|cresceu|cresceram|aumentou|aumentaram|diminuiu|diminuíram|saltou|saltaram|foi|foram|recuou|recuaram|baixou|baixaram|reduziu|reduziram|evoluiu|evoluíram)/.source;
 const SUBJ = /([\p{L}\p{N}][\p{L}\p{N} ]{2,60}?)/u.source;
 const WHEN1 = /(?:\s+(?:em|no|na)\s+(\d{4}|[\p{L}\p{N} ]{2,20}?))?/u.source;

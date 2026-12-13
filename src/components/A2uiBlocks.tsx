@@ -382,7 +382,7 @@ function Variacao({ b }: { b: Block }) {
     <figure className="a2ui-block a2ui-variacao">
       {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
       <div className="a2ui-variacao-grid">
-        {itens.map((i: Block, k: number) => {
+        {itens.filter((i: Block) => i.calculo).map((i: Block, k: number) => {
           const max = Math.max(i.antes, i.depois) || 1;
           const s = i.calculo?.sentido;
           return (
