@@ -30,10 +30,9 @@ export const TIERS = ['free', 'cheap', 'premium'];
 // Preços em US$ por 1M tokens: valores de referência; os do OpenRouter são lidos da API quando há chave
 // (loadPrices). Ajustar por LLM_CHAIN quando o provedor mudar a tabela.
 export const DEFAULT_CHAIN = [
-  { provider: 'nvidia', model: 'nvidia/nemotron-3-super-120b-a12b', tier: 'free', in: 0, out: 0 },
+  // 13/12: nemotron-3-super-120b, llama-4-maverick e qwen3-next respondem HTTP 410 (aposentados na NVIDIA).
+  { provider: 'nvidia', model: 'nvidia/nemotron-3-ultra-550b-a55b', tier: 'free', in: 0, out: 0 },
   { provider: 'nvidia', model: 'nvidia/nemotron-3.5-lightning-30b-a3b', tier: 'free', in: 0, out: 0 },
-  { provider: 'nvidia', model: 'meta/llama-4-maverick-17b-128e-instruct', tier: 'free', in: 0, out: 0 },
-  { provider: 'nvidia', model: 'qwen/qwen3-next-80b-a3b-instruct', tier: 'free', in: 0, out: 0 },
   { provider: 'openrouter', model: 'openrouter/free', tier: 'free', in: 0, out: 0 },
   { provider: 'deepseek', model: 'deepseek-chat', tier: 'cheap', in: 0.28, out: 0.42 },
   { provider: 'deepseek', model: 'deepseek-reasoner', tier: 'premium', in: 0.28, out: 0.42 },
