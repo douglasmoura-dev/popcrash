@@ -114,12 +114,23 @@ async function fixGenericCover(post, { db, ask, fallbackPrefix, realCover, withC
   return true;
 }
 
+const ACTIONS = new Set(['approve', 'reject']);
+
+// Só grava ação conhecida, em post de id inteiro que ainda está pendente (o where garante que nada fora da
+// fila de rascunhos muda), e só para os status configurados pelo fill-news.
+export function validDecision(action, post, statuses) {
+  if (!ACTIONS.has(action) || !Number.isSafeInteger(Number(post?.id)) || !statuses?.pending) return null;
+  const status = action === 'approve' ? statuses.published : statuses.rejected;
+  return typeof status === 'string' && status ? status : null;
+}
+
 async function applyDecision(db, statuses, post, action) {
-  if (action === 'approve') {
-    await db.unsafe('update posts set status = $1, created_at = now() where id = $2', [statuses.published, post.id]);
-  } else if (action === 'reject' && statuses.rejected) {
-    await db.unsafe('update posts set status = $1 where id = $2', [statuses.rejected, post.id]);
-  }
+  const status = validDecision(action, post, statuses);
+  if (!status) return;
+  const sql = action === 'approve'
+    ? 'update posts set status = $1, created_at = now() where id = $2 and status::text = $3'
+    : 'update posts set status = $1 where id = $2 and status::text = $3';
+  await db.unsafe(sql, [status, Number(post.id), statuses.pending]);
 }
 
 async function reviewPost(post, examples, deps) {
@@ -130,7 +141,9 @@ async function reviewPost(post, examples, deps) {
   }
   const injected = suspicious(post);
   const judge = injected ? { decisao: 'pendente', confianca: 0, motivo: 'texto com instrução para o modelo' } : await judgePost(examples, post, deps.ask);
-  const action = decide(judge, { genericCover, injected });
+  // A resposta do modelo também passa pelo filtro: se ela mesma trouxer instrução, nada muda.
+  const echoed = suspicious({ title: judge.motivo });
+  const action = decide(judge, { genericCover, injected: injected || echoed });
   await applyDecision(deps.db, deps.statuses, post, action);
   console.log(`[aprovação] ${action} (${judge.decisao} ${judge.confianca}) "${post.title}": ${judge.motivo}`);
 }
