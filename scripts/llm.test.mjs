@@ -93,7 +93,9 @@ test('chainFromEnv: sem chave o provedor sai; premium só com LLM_PREMIUM=1', ()
   assert.ok(!all.some((m) => m.tier === 'premium'));
   const tiers = all.map((m) => m.tier);
   assert.deepEqual(tiers, [...tiers].sort((a, b) => ['free', 'cheap', 'premium'].indexOf(a) - ['free', 'cheap', 'premium'].indexOf(b)));
-  assert.ok(chainFromEnv({ OPENROUTER_API_KEY: 'x', LLM_PREMIUM: '1' }).some((m) => m.tier === 'premium'));
+  assert.ok(chainFromEnv({ DEEPSEEK_API_KEY: 'x', LLM_PREMIUM: '1' }).some((m) => m.tier === 'premium'));
+  // Gemini cobra: fora da cadeia padrão mesmo com chave.
+  assert.ok(!chainFromEnv({ GEMINI_API_KEY: 'x', NVIDIA_API_KEY: 'x', LLM_PREMIUM: '1' }).some((m) => m.provider === 'gemini'));
 });
 
 test('custo estimado por 1M tokens', () => {

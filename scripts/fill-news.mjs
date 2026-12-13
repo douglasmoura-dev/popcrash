@@ -5,7 +5,7 @@
 //   DATABASE_URL     (obrigatória) Postgres do PopCrash
 //   NVIDIA_API_KEY   (obrigatória) chave de build.nvidia.com
 //   NVIDIA_MODEL     (opcional) preferido; se não estiver disponível, escolhe outro
-//   OPENROUTER_API_KEY / DEEPSEEK_API_KEY / GEMINI_API_KEY (opcionais) entram na cadeia free-first (scripts/llm.mjs);
+//   OPENROUTER_API_KEY / DEEPSEEK_API_KEY (opcionais) entram na cadeia free-first (scripts/llm.mjs);
 //                    LLM_CHAIN, LLM_PREMIUM, LLM_MAX_USD, LLM_CACHE_DIR; LLM_TELEMETRY_DB=1 grava telemetria em llm_runs
 //   FEEDS            (opcional) JSON: [{"niche":"games","url":"https://..."}]
 //   MAX_PER_FEED     (opcional) padrão 1 notícia nova por feed a cada execução
@@ -86,7 +86,7 @@ async function pickModel() {
   // Modelos NVIDIA fora da lista da conta saem da cadeia (evita 404/410 a cada matéria).
   CHAIN = (await loadPrices(chainFromEnv({ ...process.env, NVIDIA_MODEL: MODEL || '' })))
     .filter((m) => m.provider !== 'nvidia' || ids.has(m.model));
-  if (!CHAIN.length) throw new Error('nenhum modelo de chat disponível (NVIDIA fora e sem OPENROUTER/DEEPSEEK/GEMINI_API_KEY)');
+  if (!CHAIN.length) throw new Error('nenhum modelo de chat disponível (NVIDIA fora e sem OPENROUTER/DEEPSEEK_API_KEY)');
   console.log(`Cadeia de modelos: ${CHAIN.map((m) => `${m.provider}:${m.model}(${m.tier})`).join(' > ')}`);
 }
 const MAX_PER_FEED = Number(process.env.MAX_PER_FEED || 1);

@@ -19,7 +19,7 @@ motor editorial (código) seleciona, compõe, calcula, valida e faz fallback. Ne
 
 ## Arquitetura
 
-- `scripts/llm.mjs`: roteador. Cadeia grátis -> barata -> premium (premium só com `LLM_PREMIUM=1`).
+- `scripts/llm.mjs`: roteador. Cadeia grátis (NVIDIA, OpenRouter :free) -> barata (DeepSeek) -> premium (só com `LLM_PREMIUM=1`). Gemini fora da cadeia padrão (cobra; Douglas 13/12).
   Cai para o próximo em 429 (espera pelo Retry-After), 5xx, timeout, 401/403/404/410 (modelo fora para a execução) e
   saída inválida (validador do chamador). `preferTier` escala por qualidade (ex.: reescrita grátis copiou a fonte).
   Teto de custo por matéria (`LLM_MAX_USD`, padrão US$ 0,02). Cache por conteúdo + versão do prompt (7 dias).
