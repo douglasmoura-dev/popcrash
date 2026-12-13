@@ -7,6 +7,7 @@
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
 import { evidenceSource, supports, numberWithUnit, together, roleOf } from './evidence.mjs';
+import { parseDataBr, fusoOk } from './datas.mjs';
 import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount } from './a2ui-catalog.mjs';
 
 export { CATALOG_V1, CATALOG_ID, CODE_ONLY };
@@ -191,15 +192,46 @@ function cronologia(c, source) {
 }
 
 // Calendário de lançamentos/estreias: nome e data da fonte (2 a 10), plataformas opcionais.
+// Status de lançamento (#76): "adiado" só quando a fonte diz adiado/adiamento na frase do item.
+const ADIADO = /\badiad[oa]s?\b|\badiamento\b|\bpostergad[oa]\b/;
+const statusOf = (ev, nome) => ev.src.sentences.some((s) => {
+  const t = ev.src.text.slice(s.start, s.end);
+  return t.includes(norm(nome)) && ADIADO.test(t);
+});
+// Horário só com fuso explícito citado na fonte (ex.: "21h", "horário de Brasília").
+// Com a fonte, título, horário e fuso precisam estar na mesma frase.
+const sameSentence = (ev, parts) => ev.src.sentences.some((s) => {
+  const t = ev.src.text.slice(s.start, s.end);
+  return parts.every((p) => t.includes(norm(p)));
+});
+const horarioOf = (i, source, ev) => {
+  const horario = str(i?.horario, 12);
+  const fuso = str(i?.fuso, 30);
+  const nome = str(i?.nome, 80);
+  const ok = horario && fuso && fusoOk(fuso) && inSource(horario, source) && (!ev || sameSentence(ev, [nome, horario, fuso]));
+  return ok ? { horario, fuso } : {};
+};
+
 function calendario(c, source, ev) {
   const itens = (Array.isArray(c.itens) ? c.itens : [])
-    .map((i) => ({ nome: str(i?.nome, 80), data: str(i?.data, 30), onde: list(i?.onde, 6, 30).filter((o) => inSource(o, source)) }))
+    .map((i) => ({ nome: str(i?.nome, 80), data: str(i?.data, 30), onde: list(i?.onde, 6, 30).filter((o) => inSource(o, source)), ...horarioOf(i, source, ev), gravado: i?.status === 'adiado' }))
     .filter((i) => i.nome && inSource(i.nome, source) && dateOk(i.data, source))
     .filter((i, _, all) => !ev || ev.keep(/\d/.test(i.data) ? supports(ev.src, i.nome, i.data, all.map((x) => x.nome)) : together(ev.src, i.nome, i.data)))
-    .map((i) => (i.onde.length ? i : { nome: i.nome, data: i.data }))
+    // Com fonte, o status vem dela; na releitura (sem fonte), fica o que foi gravado.
+    .map(({ onde, gravado, ...i }) => ({ ...i, ...(onde.length ? { onde } : {}), ...((ev ? statusOf(ev, i.nome) : gravado) ? { status: 'adiado' } : {}) }))
     .filter(firstOf)
     .slice(0, 10);
   return itens.length >= 2 ? { component: 'Calendario', titulo: str(c.titulo, 60) || 'Calendário', itens } : null;
+}
+
+// Contagem (#76, Countdown): data completa escrita na fonte, ligada ao título; ISO calculada pelo código.
+function contagem(c, source, ev) {
+  const nome = str(c.nome, 80);
+  const data = str(c.data, 30);
+  const iso = parseDataBr(data);
+  if (!nome || !iso || !inSource(nome, source) || !inSource(data, source)) return null;
+  if (ev && !ev.keep(supports(ev.src, nome, data, [nome]))) return null;
+  return { component: 'Contagem', titulo: str(c.titulo, 60) || 'Contagem regressiva', nome, data, iso, ...horarioOf(c, source, ev) };
 }
 
 // Galeria: só imagens com crédito e licença, em https de hosts conhecidos (montada pelo código, nunca pela IA).
@@ -301,7 +333,7 @@ function precos(c, source, ev) {
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);

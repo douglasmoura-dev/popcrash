@@ -431,3 +431,9 @@ h1, h2, h3 { margin: 0; }
 .a2ui-personagens li { border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: .6rem .8rem; }
 .a2ui-personagens p { margin: .3rem 0 0; font-size: .9rem; }
 .a2ui-relacao { display: block; font-size: .8rem; color: #FFB000; }
+
+/* A2UI #76: contagem e status de lançamento */
+.a2ui-contagem-nome { font-weight: 800; font-size: 1.2rem; margin: 0; }
+.a2ui-contagem-dias { font-size: 2rem; font-weight: 800; color: #FF6A00; margin: .3rem 0 0; }
+.a2ui-status { font-style: normal; font-size: .75rem; font-weight: 700; text-transform: uppercase; color: #0E0E0E; background: #FFB000; border-radius: 4px; padding: 0 .35rem; }
+.a2ui-adiado time { text-decoration: line-through; opacity: .7; }
