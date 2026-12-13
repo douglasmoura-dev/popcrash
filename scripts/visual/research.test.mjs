@@ -103,6 +103,12 @@ test('com biblioteca: 2ª matéria da mesma entidade não faz chamada externa; a
     const r2 = await research(visualRequest({ entity: { name: 'Jogo Inexistente', kind: 'game' }, purpose: 'cover' }), none);
     assert.equal(r1.abstained && r2.abstained, true);
     assert.equal(r2.from, 'cache');
+
+    // Fonte fora do ar não grava abstenção: a próxima rodada tenta de novo.
+    const down = { ...deps, adapters: [{ name: 'fora', search: async () => { throw new Error('fetch failed'); } }] };
+    const q = visualRequest({ entity: { name: 'Jogo Com Fonte Fora', kind: 'game' }, purpose: 'cover' });
+    await research(q, down);
+    assert.equal((await research(q, down)).from, 'search');
   } finally { await db.end(); }
 });
 

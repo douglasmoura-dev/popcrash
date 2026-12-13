@@ -65,90 +65,115 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeo
  * @returns {Promise<import('./contracts.mjs').VisualResult>}
  */
 export async function research(request, deps) {
-  const { db, adapters = DEFAULT_ADAPTERS, validate, fetchImage, planner, store, postId, log = () => {} } = deps;
-  const cost = deps.ledger || newLedger();
-  const assets = [];
-  const known = [...request.constraints.excludeHashes];
-  const role = deps.role || request.purpose;
-  const done = (abstained, reason, from) => ({ request, assets, abstained, ...(reason ? { reason } : {}), from, cost: cost.snapshot() });
+  const ctx = {
+    request, deps, db: deps.db, log: deps.log || (() => {}), cost: deps.ledger || newLedger(),
+    assets: [], known: [...request.constraints.excludeHashes], role: deps.role || request.purpose, sourceErrors: 0,
+  };
+  const done = (abstained, reason, from) => ({ request, assets: ctx.assets, abstained, ...(reason ? { reason } : {}), from, cost: ctx.cost.snapshot() });
 
-  // 1. Biblioteca: reaproveita sem nenhuma chamada externa.
-  if (db) {
-    for (const a of await findAssets(db, request)) {
-      if (assets.length >= request.count) break;
-      assets.push(a);
-      known.push(a.phash);
-    }
-    if (assets.length >= request.count) {
-      cost.add('cacheHits');
-      await use(db, assets, postId, role);
-      return done(false, null, 'library');
-    }
-    // 2. Busca recente sem resultado: não repete (abstenção em cache).
-    const cached = await getSearch(db, request);
-    if (cached?.abstained && assets.length === 0) {
-      cost.add('cacheHits');
-      return done(true, 'sem imagem adequada (busca recente)', 'cache');
-    }
-    cost.add('cacheMisses');
-  }
+  const early = ctx.db ? await fromLibrary(ctx) : null; // 1-2. biblioteca e cache de busca
+  if (early) return done(early.abstained, early.reason, early.from);
 
-  // 3. Consultas: determinísticas + planner opcional.
-  let queries = baseQueries(request);
-  if (planner) {
-    try {
-      cost.add('llmCalls');
-      queries = [...new Set([...queries, ...cleanQueries(await planner(request))])].slice(0, 5);
-    } catch (e) { cost.add('failures'); log(`planner: ${e.message}`); }
-  }
-
-  // 4. Fontes em ordem, até completar a quantidade ou estourar o orçamento.
-  const seen = new Set(request.constraints.excludeUrls);
+  const queries = await planQueries(ctx); // 3. consultas determinísticas + planner opcional
   try {
-    await withTimeout((async () => {
-      for (const adapter of adapters) {
-        for (const q of queries) {
-          if (assets.length >= request.count || cost.over(request.budget)) return;
-          let found = [];
-          try {
-            cost.add('externalCalls');
-            found = await adapter.search(q, request, deps);
-          } catch (e) { cost.add('failures'); log(`${adapter.name} "${q}": ${e.message}`); continue; }
-          for (const cand of found.slice(0, MAX_PER_ADAPTER)) {
-            if (assets.length >= request.count || cost.over(request.budget)) return;
-            if (!cand || seen.has(cand.url) || !canPublish(cand)) continue;
-            seen.add(cand.url);
-            const asset = await tryCandidate(cand);
-            if (asset) assets.push(asset);
-          }
-        }
-      }
-    })(), request.budget.timeoutMs);
-  } catch (e) { cost.add('failures'); log(`pesquisa: ${e.message}`); }
+    await withTimeout(searchSources(ctx, queries), request.budget.timeoutMs); // 4. fontes em ordem
+  } catch (e) { ctx.cost.add('failures'); ctx.log(`pesquisa: ${e.message}`); }
 
-  async function tryCandidate(cand) {
-    let bytes;
-    try {
-      cost.add('externalCalls');
-      bytes = await fetchImage(cand.url);
-    } catch (e) { cost.add('failures'); log(`download ${cand.url}: ${e.message}`); return null; }
-    const v = await validate(cand, request, { bytes, known, ledger: cost }).catch((e) => { cost.add('failures'); log(`validação: ${e.message}`); return null; });
-    if (!v?.ok) return null;
-    known.push(v.phash);
-    const entities = [{ kind: request.entity.kind, name: request.entity.name, version: request.entity.version || '' },
-      ...(request.entity.aliases || []).map((name) => ({ kind: request.entity.kind, name, version: request.entity.version || '' }))];
-    if (!db) return { ...cand, url: cand.url, originalUrl: cand.url, phash: v.phash, width: v.width, height: v.height, focal: v.focal || null, entities, verdict: v };
-    const { asset } = await upsertAsset(db, { ...cand, framing: v.framing || request.framing }, v, { bytes, sha256: v.sha256 || sha(bytes), entities, store });
-    if (store && asset.url !== cand.url) cost.add('bytesStored', bytes.length);
-    return asset;
-  }
-
-  const abstained = assets.length === 0;
-  if (db) {
-    await putSearch(db, request, { assetIds: assets.map((a) => a.id).filter(Boolean), abstained, cost: cost.snapshot() });
-    await use(db, assets, postId, role);
+  const abstained = ctx.assets.length === 0;
+  // Fonte fora do ar: abstenção não vai para o cache (senão a falha bloquearia a entidade por dias).
+  if (ctx.db && !(abstained && ctx.sourceErrors > 0)) {
+    await putSearch(ctx.db, request, { assetIds: ctx.assets.map((a) => a.id).filter(Boolean), abstained, cost: ctx.cost.snapshot() });
+    await use(ctx.db, ctx.assets, deps.postId, ctx.role);
   }
   return done(abstained, abstained ? 'nenhuma imagem com identidade e direito comprovados' : null, 'search');
+}
+
+// Biblioteca: reaproveita sem chamada externa. Busca recente sem resultado: não repete.
+async function fromLibrary(ctx) {
+  const { db, request, cost, assets, known } = ctx;
+  for (const a of await findAssets(db, request)) {
+    if (assets.length >= request.count) break;
+    assets.push(a);
+    known.push(a.phash);
+  }
+  if (assets.length >= request.count) {
+    cost.add('cacheHits');
+    await use(db, assets, ctx.deps.postId, ctx.role);
+    return { abstained: false, from: 'library' };
+  }
+  const cached = await getSearch(db, request);
+  if (cached?.abstained && assets.length === 0) {
+    cost.add('cacheHits');
+    return { abstained: true, reason: 'sem imagem adequada (busca recente)', from: 'cache' };
+  }
+  cost.add('cacheMisses');
+  return null;
+}
+
+async function planQueries({ request, deps, cost, log }) {
+  const queries = baseQueries(request);
+  if (!deps.planner) return queries;
+  try {
+    cost.add('llmCalls');
+    return [...new Set([...queries, ...cleanQueries(await deps.planner(request))])].slice(0, 5);
+  } catch (e) {
+    cost.add('failures');
+    log(`planner: ${e.message}`);
+    return queries;
+  }
+}
+
+const full = ({ assets, request, cost }) => assets.length >= request.count || cost.over(request.budget);
+
+async function searchSources(ctx, queries) {
+  const seen = new Set(ctx.request.constraints.excludeUrls);
+  for (const adapter of ctx.deps.adapters || DEFAULT_ADAPTERS) {
+    for (const q of queries) {
+      if (full(ctx)) return;
+      const found = await searchOne(ctx, adapter, q);
+      for (const cand of found.slice(0, MAX_PER_ADAPTER)) {
+        if (full(ctx)) return;
+        if (!cand || seen.has(cand.url) || !canPublish(cand)) continue;
+        seen.add(cand.url);
+        const asset = await tryCandidate(ctx, cand);
+        if (asset) ctx.assets.push(asset);
+      }
+    }
+  }
+}
+
+async function searchOne(ctx, adapter, q) {
+  try {
+    ctx.cost.add('externalCalls');
+    return (await adapter.search(q, ctx.request, ctx.deps)) || [];
+  } catch (e) {
+    ctx.cost.add('failures');
+    ctx.sourceErrors++;
+    ctx.log(`${adapter.name} "${q}": ${e.message}`);
+    return [];
+  }
+}
+
+const entitiesOf = ({ entity }) => [entity.name, ...(entity.aliases || [])]
+  .map((name) => ({ kind: entity.kind, name, version: entity.version || '' }));
+
+// Baixa (seguro), valida (#146) e grava na biblioteca (#147). Reprovado ou com erro: null.
+async function tryCandidate(ctx, cand) {
+  const { request, cost, log, db, known } = ctx;
+  let bytes;
+  try {
+    cost.add('externalCalls');
+    bytes = await ctx.deps.fetchImage(cand.url);
+  } catch (e) { cost.add('failures'); log(`download ${cand.url}: ${e.message}`); return null; }
+  const v = await ctx.deps.validate(cand, request, { bytes, known, ledger: cost })
+    .catch((e) => { cost.add('failures'); log(`validação: ${e.message}`); return null; });
+  if (!v?.ok) return null;
+  known.push(v.phash);
+  const entities = entitiesOf(request);
+  if (!db) return { ...cand, originalUrl: cand.url, phash: v.phash, width: v.width, height: v.height, focal: v.focal || null, entities, verdict: v };
+  const { asset } = await upsertAsset(db, { ...cand, framing: v.framing || request.framing }, v, { bytes, sha256: v.sha256 || sha(bytes), entities, store: ctx.deps.store });
+  if (ctx.deps.store && asset.url !== cand.url) cost.add('bytesStored', bytes.length);
+  return asset;
 }
 
 async function use(db, assets, postId, role) {

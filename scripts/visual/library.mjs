@@ -102,8 +102,15 @@ export async function upsertAsset(db, cand, verdict, { bytes, sha256, entities, 
   const vars = {};
   if (store && bytes && mayStore(cand.rights)) {
     const base = `biblioteca/${sha256.slice(0, 2)}/${sha256.slice(0, 24)}`;
-    url = await store(`${base}.jpg`, await sharp(bytes).jpeg({ quality: 86, mozjpeg: true }).toBuffer(), 'image/jpeg');
-    for (const [w, buf] of Object.entries(await variants(bytes))) vars[w] = await store(`${base}-${w}.webp`, buf, 'image/webp');
+    // store devolve null quando o R2 público não está servindo: aí fica a URL original, sem variantes.
+    const saved = await store(`${base}.jpg`, await sharp(bytes).jpeg({ quality: 86, mozjpeg: true }).toBuffer(), 'image/jpeg');
+    if (saved) {
+      url = saved;
+      for (const [w, buf] of Object.entries(await variants(bytes))) {
+        const v = await store(`${base}-${w}.webp`, buf, 'image/webp');
+        if (v) vars[w] = v;
+      }
+    }
   }
   const [row] = await db.unsafe(
     `insert into visual_assets (sha256, phash, url, original_url, source, source_page, credit, license, rights, width, height,

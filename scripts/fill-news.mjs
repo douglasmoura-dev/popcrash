@@ -26,7 +26,9 @@ import { runApprovalAgent, fixGenericCover } from './approve-agent.mjs';
 import { isPublicHttps, assertPublicHost } from './safe-url.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { weakCoverName } from './cover-filter.mjs';
-import { initVision, coverMatches, resetChecks, smallCandidates, visionFailed } from './cover-check.mjs';
+import { initVision, coverMatches, resetChecks, smallCandidates, visionFailed, visionOn, askVision, verdict as visionYes } from './cover-check.mjs';
+import { visualMode, buildDeps, agentCover, recordCoverUse, shadowLine } from './visual/pipeline.mjs';
+import { loadClip } from './visual/clip.mjs';
 import { upscale, upscaleOn } from './upscale.mjs';
 import { createHash } from 'node:crypto';
 import { findSameStory } from './same-story.mjs';
@@ -428,7 +430,37 @@ function coverQueries(out) {
   });
 }
 
+// Pipeline visual (#145-#147), flag VISUAL_AGENT=off|shadow|on (padrão off). Dependências montadas uma vez por rodada.
+const VISUAL = visualMode();
+let visualDepsP = null;
+const visualDeps = () => (visualDepsP ||= (async () => buildDeps({
+  db, ask: askText, askVision: visionOn() ? askVision : null, parseYes: visionYes,
+  store: (key, body, type) => uploadPublic(key, { body, type }), clip: await loadClip(),
+}))());
+const composeR2 = async (urls) => {
+  if (!fallbackLive()) return null;
+  const { key, ...file } = await composeMulti(urls);
+  return uploadPublic(key, file);
+};
+const runAgent = async (out, niche) => agentCover(coverQueries(out), out, niche, await visualDeps(), { compose: composeR2, credit: multiCredit });
+
 async function coverFor(out, niche, generic = true) {
+  if (VISUAL === 'on' && out.image_query) {
+    try {
+      const agent = await runAgent(out, niche);
+      console.log(shadowLine(out.title, null, agent).replace('[visual] sombra', '[visual] agente'));
+      if (agent.cover?.cover_url) return agent.cover;
+    } catch (e) { console.error(`[visual] agente falhou (${errMsg(e)}); caminho atual`); }
+  }
+  const cover = await currentCoverFor(out, niche, generic);
+  if (VISUAL === 'shadow' && out.image_query) {
+    await runAgent(out, niche).then((agent) => console.log(shadowLine(out.title, cover, agent)))
+      .catch((e) => console.error(`[visual] sombra falhou: ${errMsg(e)}`));
+  }
+  return cover;
+}
+
+async function currentCoverFor(out, niche, generic = true) {
   const queries = coverQueries(out);
   const found = [];
   // fallbackLive(): o domínio público do R2 serve imagens; sem isso a capa montada sairia quebrada no site.
@@ -1046,6 +1078,7 @@ for (const feed of feedOrder) {
           niche: dbNiche(niche), tags: out.tags, meta_description: out.meta_description,
           source_url: item.link, source_article_id: item.link,
         });
+        if (VISUAL !== 'off') await recordCoverUse((await visualDeps()).db, cover, post?.id).catch(() => {});
         await saveTelemetry(post?.id, articleTelemetry(RUN, out, Date.now() - t0));
         recentTitles.push(out.title);
         done++; created++;
