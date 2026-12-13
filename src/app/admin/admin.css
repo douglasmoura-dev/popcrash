@@ -107,3 +107,4 @@
 .adm-file input { padding: 6px; }
 /* Prévia da montagem fica grudada no topo enquanto se escolhe nas fontes abaixo. */
 .adm-split-preview { position: sticky; top: 64px; z-index: 4; } /* sticky também posiciona os filhos absolutos */
+.adm-more { margin-top: 10px; }

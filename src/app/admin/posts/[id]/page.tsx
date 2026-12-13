@@ -178,7 +178,7 @@ async function CoverPicker({ id, post, q, erro }: { id: number; post: Post; q: s
   // Vários assuntos separados por + ou ; (ex.: "Embracer + EA"): busca cada um, para montar a capa dividida.
   const terms = [...new Set(q.split(/\s*[+;]\s*/).map((t) => t.trim()).filter(Boolean))].slice(0, 3);
   const groups = (await Promise.all(terms.map(async (t) => (await searchCovers(t))
-    .map((r) => ({ ...r, source: terms.length > 1 ? `${t} · ${r.source}` : r.source }))))).flat();
+    .map((r) => ({ ...r, term: t, base: r.source, source: terms.length > 1 ? `${t} · ${r.source}` : r.source }))))).flat();
   const url = safeUrl(post.cover_url);
   return (
     <CoverStudio id={id} q={q} title={String(post.title)} erro={erro} groups={groups as CoverGroup[]}
