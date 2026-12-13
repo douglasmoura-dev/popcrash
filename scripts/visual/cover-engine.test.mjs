@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import { createHash } from 'node:crypto';
-import { analyze, composeCover, directionFor, previewAll, rankDirections, COVER_DIRECTIONS, SIZES } from './cover-engine.mjs';
+import { readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { analyze, composeCover, directionFor, previewAll, rankDirections, woffToTtf, COVER_DIRECTIONS, SIZES } from './cover-engine.mjs';
 
 const photo = (w, h, seed = 1) => {
   // Foto sintética com estrutura (degradê + formas, borda variada) e um "sujeito" claro à direita.
@@ -14,6 +18,13 @@ const photo = (w, h, seed = 1) => {
 const studio = () => sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1000"><rect width="100%" height="100%" fill="#f4f4f4"/><rect x="450" y="350" width="500" height="300" rx="60" fill="#1d1f24"/></svg>')).jpeg().toBuffer();
 const asset = (buf, extra = {}) => ({ buf, rights: 'press_kit', credit: 'Steam', sourcePage: 'https://store.steampowered.com/app/1', ...extra });
 const md5 = (b) => createHash('md5').update(b).digest('hex');
+// Diferença média por canal entre duas imagens na mesma região.
+async function diff(a, b, region) {
+  const [x, y] = await Promise.all([a, b].map((img) => sharp(img).extract(region).raw().toBuffer()));
+  let d = 0;
+  for (let i = 0; i < x.length; i++) d += Math.abs(x[i] - y[i]);
+  return d / x.length;
+}
 
 test('direção por regra: quantidade, tipo, nicho e título', () => {
   assert.equal(rankDirections({ title: 'Switch 2 x PS5: qual vende mais' }, [{ kind: 'product' }, { kind: 'product' }], [{}, {}])[0], 'comparison');
@@ -78,13 +89,20 @@ test('recusa imagem sem direito comprovado e marca IA sempre', async () => {
   assert.equal(ai.spec.label, 'ai', 'IA em qualquer direção leva selo');
 });
 
-test('produto em estúdio sai recortado (fundo removido)', async () => {
+test('produto em estúdio sai recortado (nada do fundo do estúdio sobra)', async () => {
   const out = await composeCover({ direction: 'product', assets: [asset(await studio())], seed: 1 });
   assert.equal(out.spec.assets[0].cutout, true);
-  // O fundo claro do estúdio não pode sobrar nos cantos da capa.
-  const { data } = await sharp(out.main).extract({ left: 0, top: 0, width: 40, height: 40 }).raw().toBuffer({ resolveWithObject: true });
-  const mean = data.reduce((s, v) => s + v, 0) / data.length;
-  assert.ok(mean < 120, `canto claro demais (${mean})`);
+  // O estúdio é cinza claro (#f4f4f4). Depois do recorte, pixel cinza claro neutro não pode sobrar na capa.
+  const { data, info } = await sharp(out.main).raw().toBuffer({ resolveWithObject: true });
+  let studioPx = 0;
+  for (let i = 0; i < data.length; i += info.channels) {
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+    if (r > 225 && g > 225 && b > 225 && Math.max(r, g, b) - Math.min(r, g, b) < 12) studioPx++;
+  }
+  assert.ok(studioPx / (info.width * info.height) < 0.002, `sobrou fundo de estúdio: ${studioPx} px`);
+  // O produto (retângulo escuro) continua lá: o centro do objeto é escuro e não foi apagado.
+  const { dominant } = await sharp(out.main).stats();
+  assert.ok(dominant.r < 120 && dominant.g < 120, 'capa dominada por fundo escuro/produto');
 });
 
 test('previewAll devolve as direções adequadas com uma recomendada', async () => {
@@ -104,4 +122,30 @@ test('imagem em tons de cinza não quebra a análise nem o recorte', async () =>
   assert.ok(a.plainBg, 'fundo liso detectado em cinza');
   const out = await composeCover({ direction: 'product', assets: [asset(gray)], seed: 2 });
   assert.equal(out.spec.assets[0].cutout, true);
+});
+
+test('selo de IA é gravado nos pixels (canto superior esquerdo) e só lá', async () => {
+  const p = await photo(1600, 900);
+  const real = await composeCover({ direction: 'cinematic', assets: [asset(p)], seed: 5 });
+  const ai = await composeCover({ direction: 'cinematic', assets: [asset(p, { rights: 'ai_illustration', credit: 'Ilustração gerada por IA / PopCrash' })], seed: 5 });
+  assert.ok(await diff(real.main, ai.main, { left: 26, top: 26, width: 300, height: 40 }) > 20, 'selo não apareceu');
+  assert.ok(await diff(real.main, ai.main, { left: 400, top: 200, width: 400, height: 300 }) < 1, 'o resto da capa deve ser igual');
+});
+
+test('og leva o título (fonte da marca) e preview sai em 600x315', async () => {
+  const woff = createRequire(import.meta.url).resolve('@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff');
+  const font = join(tmpdir(), 'barlow-test.ttf');
+  await writeFile(font, await woffToTtf(await readFile(woff)));
+  const out = await composeCover({ direction: 'cinematic', assets: [asset(await photo(1600, 900))], title: 'Título de teste', seed: 4, sizes: ['main', 'og', 'preview'], titleFont: font });
+  assert.deepEqual([(await sharp(out.preview).metadata()).width, (await sharp(out.preview).metadata()).height], SIZES.preview);
+  assert.ok(await diff(out.main, out.og, { left: 0, top: 300, width: 1200, height: 300 }) > 2, 'og sem título');
+});
+
+test('aceita todos os direitos publicáveis com crédito', async () => {
+  const p = await photo(1600, 900);
+  for (const rights of ['licensed', 'press_kit', 'stock', 'own']) {
+    const out = await composeCover({ direction: 'minimal', assets: [asset(p, { rights })], seed: 1 });
+    assert.equal(out.spec.assets[0].rights, rights);
+    assert.equal(out.spec.label, null);
+  }
 });
