@@ -8,7 +8,7 @@ const TIMEOUT = 15000;
 // Algarismos romanos viram números e siglas comuns viram o nome ("GTA VI" = "Grand Theft Auto 6").
 const ROMAN = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10', xi: '11', xii: '12' };
 const ALIAS = [[/\bgta\b/g, 'grand theft auto'], [/\bkotor\b/g, 'knights of the old republic'], [/\bcod\b/g, 'call of duty']];
-const norm = (t = '') => ALIAS.reduce((acc, [re, to]) => acc.replace(re, to),
+export const norm = (t = '') => ALIAS.reduce((acc, [re, to]) => acc.replace(re, to),
   t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' '))
   .split(/\s+/).map((w) => ROMAN[w] || w).filter((w) => w.length > 1 || /\d/.test(w));
 
