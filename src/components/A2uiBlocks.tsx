@@ -165,6 +165,34 @@ function Barras({ b }: { b: Block }) {
           </li>
         ))}
       </ul>
+      <Fonte b={b} />
+    </figure>
+  );
+}
+
+// Fonte e período dos números (#79), como a notícia cita.
+function Fonte({ b }: { b: Block }) {
+  if (!b.fonte && !b.periodo) return null;
+  return <p className="a2ui-nota-fonte">{[b.periodo, b.fonte && `Fonte: ${b.fonte}`].filter(Boolean).join(' · ')}</p>;
+}
+
+// Série (#79): colunas no tempo, com o valor escrito em cada uma (legível sem JS e por leitor de tela).
+function Serie({ b }: { b: Block }) {
+  const max = Math.max(...b.pontos.map((p: Block) => p.valor));
+  const fmt = (v: number) => `${v.toLocaleString('pt-BR')}${b.unidade ? ` ${b.unidade}` : ''}`;
+  return (
+    <figure className="a2ui-block a2ui-serie">
+      {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
+      <ol className="a2ui-serie-cols">
+        {b.pontos.map((p: Block, k: number) => (
+          <li key={k}>
+            <strong>{fmt(p.valor)}</strong>
+            <span className="a2ui-serie-col" aria-hidden="true" style={{ height: `${max ? Math.max(3, (p.valor / max) * 100) : 0}%` }} />
+            <span className="a2ui-serie-label">{p.rotulo}</span>
+          </li>
+        ))}
+      </ol>
+      <Fonte b={b} />
     </figure>
   );
 }
@@ -304,7 +332,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 

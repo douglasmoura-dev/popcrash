@@ -36,7 +36,9 @@ export const LIMITS = {
  */
 export const COMPONENTS = {
   Barras: { primitive: 'chart', intents: ['comparar', 'quantificar'], niches: ALL, origem: 'ia', interactive: false, v1: true, value: 1,
-    props: { titulo: 'string', unidade: 'string', itens: 'object[]{rotulo,valor:number}' } },
+    props: { titulo: 'string', unidade: 'string', itens: 'object[]{rotulo,valor:number}', fonte: 'string', periodo: 'string' } },
+  Serie: { primitive: 'chart', intents: ['quantificar', 'cronologia'], niches: ALL, origem: 'ia', interactive: false, value: 0.5,
+    props: { titulo: 'string', unidade: 'string', pontos: 'object[]{rotulo,valor:number}', fonte: 'string', periodo: 'string' } },
   Tabela: { primitive: 'grid', intents: ['comparar'], niches: ALL, origem: 'ia', interactive: true, v1: true, value: 2,
     props: { titulo: 'string', colunas: 'string[]', linhas: 'string[][]' } },
   FichaJogo: { primitive: 'card', intents: ['ficha'], niches: ['games'], origem: 'ia', interactive: false, v1: true, value: 3,
@@ -95,7 +97,7 @@ export const intentsOf = (name) => COMPONENTS[name]?.intents ?? [];
 
 // Quantos itens um bloco consome do orçamento.
 export const itemCount = (b) =>
-  ['itens', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes']
+  ['itens', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos']
     .reduce((n, k) => n + (Array.isArray(b?.[k]) ? b[k].length : 0), 0);
 
 // Descrição pública do catálogo (servida em /a2ui/catalog/v2): versão, limites, primitivos e props.

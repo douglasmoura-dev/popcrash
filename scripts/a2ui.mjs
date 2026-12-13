@@ -83,6 +83,27 @@ const numInSource = (n, source) => {
   return forms.some((f) => numberIn(f, source));
 };
 
+// Fonte dos dados (#79): instituto/empresa citado na notícia ("segundo a Comscore"); período, se citado.
+const fonteOf = (c, source) => {
+  const fonte = str(c.fonte, 40);
+  const periodo = str(c.periodo, 40);
+  return { ...(fonte && inSource(fonte, source) ? { fonte } : {}), ...(periodo && (inSource(periodo, source) || digitsInSource(periodo, source)) ? { periodo } : {}) };
+};
+
+// Série (#79): evolução de um número no tempo (bilheteria por fim de semana, vendas por mês, audiência por episódio).
+// Cada valor ligado ao seu período na fonte; 3 a 12 pontos, na ordem dada.
+function serie(c, source, ev) {
+  const raw = (Array.isArray(c.pontos) ? c.pontos : [])
+    .map((p) => ({ rotulo: str(p?.rotulo, 30), valor: typeof p?.valor === 'number' ? p.valor : Number(String(p?.valor ?? '').replace(',', '.')) }))
+    .filter((p) => p.rotulo && Number.isFinite(p.valor) && p.valor >= 0 && numInSource(p.valor, source));
+  const names = raw.map((p) => p.rotulo);
+  const pontos = raw.filter((p) => !ev || ev.keep(supports(ev.src, p.rotulo, String(p.valor), names))).filter(firstOf).slice(0, 12);
+  if (pontos.length < 3) return null;
+  let unidade = str(c.unidade, 16);
+  if (ev && unidade && !pontos.some((p) => numberWithUnit(ev.src, `${p.valor} ${unidade}`))) unidade = '';
+  return { component: 'Serie', titulo: str(c.titulo, 80), unidade, pontos, ...fonteOf(c, source) };
+}
+
 // Barras: compara um número entre vários itens (ex.: demissões por publisher). Valores precisam estar na fonte.
 function barras(c, source, ev) {
   const raw = (Array.isArray(c.itens) ? c.itens : [])
@@ -95,7 +116,7 @@ function barras(c, source, ev) {
   // Unidade só se a fonte usa essa unidade junto do número.
   let unidade = str(c.unidade, 16);
   if (ev && unidade && !itens.some((i) => numberWithUnit(ev.src, `${i.valor} ${unidade}`))) unidade = '';
-  return { component: 'Barras', titulo: str(c.titulo, 80), unidade, itens };
+  return { component: 'Barras', titulo: str(c.titulo, 80), unidade, itens, ...fonteOf(c, source) };
 }
 
 // Tabela: itens em linhas e atributos em colunas (2 a 4 colunas, 2 a 8 linhas). Números das células na fonte.
@@ -347,7 +368,7 @@ function precos(c, source, ev) {
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -498,7 +519,7 @@ export function youtubeIds(html = '') {
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return leaves(surfaceBlocks(surface))
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : [])])
+    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.pontos || []).map((p) => p.rotulo), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : [])])
     .filter(Boolean)
     .join(' ');
 }

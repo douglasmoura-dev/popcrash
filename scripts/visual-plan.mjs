@@ -27,6 +27,7 @@ export function blockEntities(b) {
   return out.filter((x) => typeof x === 'string' && x.trim());
 }
 const blockNumbers = (b) => (b.component === 'Secao' ? new Set((b.filhos || []).flatMap((f) => [...blockNumbers(f)])) : new Set([
+  ...(b.pontos || []).flatMap((p) => nums(p.valor)),
   ...(b.itens || []).flatMap((i) => (typeof i === 'object' ? nums(i.valor) : [])),
   ...(b.linhas || []).flatMap((l) => l.slice(1).flatMap(nums)),
 ]));

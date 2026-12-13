@@ -1274,5 +1274,70 @@
       "21h",
       "30 de outubro"
     ]
+  },
+  {
+    "id": "filmes-bilheteria-serie",
+    "nicho": "filmes",
+    "source": "Avatar 3 fez US$ 120 milhões no primeiro fim de semana, US$ 80 milhões no segundo fim de semana e US$ 45 milhões no terceiro fim de semana, segundo a Comscore. No Brasil, o filme vendeu 2 milhões de ingressos.",
+    "blocos": [
+      {
+        "component": "Serie",
+        "titulo": "Bilheteria nos EUA",
+        "unidade": "milhões",
+        "fonte": "Comscore",
+        "pontos": [
+          {
+            "rotulo": "primeiro fim de semana",
+            "valor": 120
+          },
+          {
+            "rotulo": "segundo fim de semana",
+            "valor": 80
+          },
+          {
+            "rotulo": "terceiro fim de semana",
+            "valor": 45
+          },
+          {
+            "rotulo": "quarto fim de semana",
+            "valor": 30
+          }
+        ]
+      },
+      {
+        "component": "Barras",
+        "itens": [
+          {
+            "rotulo": "primeiro fim de semana",
+            "valor": 120
+          },
+          {
+            "rotulo": "segundo fim de semana",
+            "valor": 80
+          }
+        ]
+      },
+      {
+        "component": "Numeros",
+        "itens": [
+          {
+            "valor": "2 milhões",
+            "rotulo": "ingressos no Brasil"
+          },
+          {
+            "valor": "US$ 120 milhões",
+            "rotulo": "estreia"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Serie",
+      "Numeros"
+    ],
+    "proibidos": [
+      "quarto",
+      "30"
+    ]
   }
 ]
