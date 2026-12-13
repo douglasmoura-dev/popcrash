@@ -68,3 +68,8 @@ test('ledger soma custo e respeita orçamento', () => {
   assert.equal(l.over({ maxExternalCalls: 3, maxVisionCalls: 3 }), true);
   assert.equal(l.snapshot().usd, 0.0004);
 });
+
+test('licenças: BY/BY-SA e domínio público sim; ND/NC não', () => {
+  for (const l of ['CC0', 'BY 4.0', 'BY-SA 3.0', 'domínio público', 'Public domain', 'PDM', 'CC BY-SA 4.0']) assert.equal(rightsFor('openverse', l), 'licensed', l);
+  for (const l of ['CC BY-ND 4.0', 'BY-NC 2.0', 'BY-NC-SA 4.0', 'All rights reserved']) assert.equal(rightsFor('openverse', l), 'unknown', l);
+});

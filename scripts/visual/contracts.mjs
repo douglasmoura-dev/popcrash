@@ -28,7 +28,8 @@ export const SOURCES = {
 //   own: arte do PopCrash (montagem, arte do R2). ai_illustration: ilustração gerada, sempre rotulada.
 export const RIGHTS = ['licensed', 'press_kit', 'stock', 'own', 'ai_illustration', 'unknown', 'revoked'];
 const PUBLISHABLE = new Set(['licensed', 'press_kit', 'stock', 'own', 'ai_illustration']);
-const FREE_LICENSE = /^(cc0|pd|public domain|cc[- ]by(-sa)?[- ]?\d(\.\d)?)/i;
+// CC BY e BY-SA (permitem recorte/montagem); ND e NC ficam de fora (capa é obra derivada e o site é comercial).
+const FREE_LICENSE = /^(cc0|pdm?\b|public domain|dom[ií]nio p[uú]blico|(cc[- ]?)?by(-sa)?[- ]?\d)/i;
 
 export const MIN_WIDTH = { cover: 1200, og: 1200, inline: 800, gallery: 640, avatar: 185, thumbnail: 320 };
 const DEFAULT_FRAMING = { cover: 'wide', og: 'wide', inline: 'any', gallery: 'scene', avatar: 'portrait', thumbnail: 'any' };
