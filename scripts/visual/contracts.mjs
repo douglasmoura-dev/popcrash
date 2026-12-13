@@ -193,7 +193,9 @@ export function ledger() {
   const n = { externalCalls: 0, visionCalls: 0, llmCalls: 0, tokens: 0, usd: 0, cacheHits: 0, cacheMisses: 0, bytesStored: 0, failures: 0 };
   return {
     add(kind, qty = 1, usd = 0) { if (Object.hasOwn(n, kind)) n[kind] += qty; n.usd += usd; },
-    over(budget) { return n.externalCalls >= budget.maxExternalCalls || n.visionCalls > budget.maxVisionCalls; },
+    // Busca externa esgotada: a pesquisa para. Visão esgotada só desliga a visão (canVision), não a busca.
+    over(budget) { return n.externalCalls >= budget.maxExternalCalls; },
+    canVision(budget) { return n.visionCalls < budget.maxVisionCalls; },
     snapshot() { return { ...n, usd: Math.round(n.usd * 1e6) / 1e6, ms: Date.now() - t0 }; },
   };
 }

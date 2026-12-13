@@ -66,6 +66,8 @@ test('ledger soma custo e respeita orçamento', () => {
   l.add('externalCalls', 3);
   l.add('visionCalls', 1, 0.0004);
   assert.equal(l.over({ maxExternalCalls: 3, maxVisionCalls: 3 }), true);
+  assert.equal(l.canVision({ maxVisionCalls: 1 }), false);
+  assert.equal(l.over({ maxExternalCalls: 4, maxVisionCalls: 0 }), false, 'sem visão a busca continua');
   assert.equal(l.snapshot().usd, 0.0004);
 });
 
