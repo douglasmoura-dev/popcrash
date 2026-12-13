@@ -66,6 +66,15 @@ comparacao, Ficha/Numeros → evidencia, Cronologia → contexto, Destaques → 
 O rewrite pede `intencao` à IA (validada contra a lista). Na gravação, `formatFor({ key: source_url, niche })`
 (`GJ_MODE`, padrão `off`) decide: `generativo` grava o documento (`applyFormat`), `sombra` só monta e loga, `legado` não mexe.
 
-Próximos passos: layouts por papel/intenção (#94).
+## Visual storytelling (#94)
+
+`src/lib/article-layout.ts` transforma cada seção em itens de layout (sem template por nicho):
+- abertura: 1º parágrafo = lede (`.materia-lede`); Trailer/Galeria logo depois, largos;
+- compactos seguidos (ficha, números, destaques) = par lado a lado (`.materia-grupo`), em vez de pilha de cards;
+- largos (tabela, barras, comparação, cronologia, mídia) sozinhos, largura total;
+- no máximo 2 visuais seguidos sem texto entre eles; o excedente cai e o texto nunca cai;
+- conclusão: Destaques vira fechamento (`.materia-fechamento`);
+- ritmo pela intenção: `comparacao`/`analise`/`lista` = denso; o resto = narrativo.
+No mobile tudo vira uma coluna.
 
 Testes: `node --test src/lib/article-doc.test.ts` (fixtures rotuladas, não são matérias reais).
