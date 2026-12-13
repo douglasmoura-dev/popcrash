@@ -311,17 +311,21 @@ export async function setComposite(form: FormData) {
 }
 
 // Capa por IA: lê a matéria, gera a ilustração (NVIDIA), sobe no R2 e grava com crédito de ilustração por IA.
+// Uma geração por vez a cada 20 s (por instância): evita cliques repetidos gastando a cota da NVIDIA.
+let lastAi = 0;
 export async function setAiCover(form: FormData) {
   await requireAdmin();
   const id = postId(form);
   let erro = '';
   try {
+    if (Date.now() - lastAi < 20_000) throw new Error('aguarde alguns segundos antes de gerar outra capa por IA');
+    lastAi = Date.now();
     const [post] = await db.unsafe('SELECT title, excerpt, content FROM posts WHERE id = $1', [id]);
     if (!post) throw new Error('matéria não encontrada');
     const prompt = await promptFor(post as Record<string, unknown>, field(form, 'hint', 300));
     const url = await generateAiCover(id, prompt);
     await writeCover(id, { url, credit: AI_CREDIT, license: AI_LICENSE, sourceUrl: null });
-    console.info(`[admin] post ${id}: capa por IA (${prompt.slice(0, 120)})`);
+    console.info(`[admin] post ${id}: capa por IA gerada`);
   } catch (e) {
     erro = e instanceof Error ? e.message : 'não deu para gerar a capa';
   }

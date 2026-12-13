@@ -36,6 +36,7 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
   const missingCredit = slots.some((p) => src(p) && !p.c.trim());
   const cropped = slots.some((p) => p.file || p.x !== 50 || p.y !== 50 || p.z !== 1);
 
+  // O tipo do arquivo aqui é só ajuda visual; quem valida de verdade é o sharp no servidor (reprocessa os pixels).
   async function onFile(i: number, f?: File) {
     if (!f) return;
     const small = await shrink(f).catch(() => f);
