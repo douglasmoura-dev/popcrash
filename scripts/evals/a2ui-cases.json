@@ -1158,5 +1158,69 @@
       "6.999",
       "PopCrash"
     ]
+  },
+  {
+    "id": "filmes-personagens-relacao",
+    "nicho": "filmes",
+    "source": "Duna: Parte Três traz Timothée Chalamet como Paul e Zendaya como Chani. Leto II é filho de Paul e Chani. Estreia na HBO Max e no Prime Video em dezembro.",
+    "blocos": [
+      {
+        "component": "FichaTitulo",
+        "nome": "Duna: Parte Três",
+        "tipo": "filme",
+        "plataformas": [
+          "HBO Max",
+          "Prime Video",
+          "Netflix"
+        ],
+        "estreia": "dezembro"
+      },
+      {
+        "component": "Elenco",
+        "pessoas": [
+          {
+            "nome": "Timothée Chalamet",
+            "papel": "Paul"
+          },
+          {
+            "nome": "Zendaya",
+            "papel": "Chani"
+          },
+          {
+            "nome": "Florence Pugh",
+            "papel": "Irulan"
+          }
+        ]
+      },
+      {
+        "component": "Personagens",
+        "itens": [
+          {
+            "nome": "Leto II",
+            "relacao": {
+              "com": "Paul",
+              "tipo": "filho de"
+            }
+          },
+          {
+            "nome": "Paul"
+          },
+          {
+            "nome": "Alia",
+            "descricao": "Irmã de Paul"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "FichaTitulo",
+      "Elenco",
+      "Personagens"
+    ],
+    "proibidos": [
+      "Netflix",
+      "Florence Pugh",
+      "Alia"
+    ]
   }
 ]
