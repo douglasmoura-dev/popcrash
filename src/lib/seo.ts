@@ -28,3 +28,16 @@ export const publisher = {
 
 export const xmlEscape = (s: string) =>
   s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]!);
+
+// Autoria: as matérias são da redação (texto feito com IA e revisado antes de publicar).
+export const AUTHOR = {
+  slug: 'redacao-popcrash',
+  name: 'Redação PopCrash',
+  path: '/autor/redacao-popcrash',
+};
+export const authorLd = {
+  '@type': 'Organization',
+  '@id': `${SITE_URL}${AUTHOR.path}#author`,
+  name: AUTHOR.name,
+  url: `${SITE_URL}${AUTHOR.path}`,
+};

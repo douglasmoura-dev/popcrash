@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { vote, voterHash } from '@/lib/poll';
 import { percentages } from '@/lib/poll-key';
+import { createLimiter } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
-const SLUG = /^[a-z0-9-]{1,200}$/;
+// Até 10 votos por minuto por IP (barra rajada; o voto repetido já é ignorado pela chave da tabela).
+const limiter = createLimiter(10, 60_000);
+
+const SLUG = /^[a-z0-9-]{1,200}$/; // vazio (prévia do /admin) não passa
 const KEY = /^[a-z0-9]{1,8}$/;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -38,6 +42,7 @@ export async function POST(req: NextRequest) {
   const opcao = Number(body.opcao);
   if (!SLUG.test(slug) || !KEY.test(poll)) return NextResponse.json({ error: 'dados' }, { status: 400 });
   const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+  if (!limiter.hit(ip || 'sem-ip')) return NextResponse.json({ error: 'limite' }, { status: 429 });
   const r = await vote(slug, poll, opcao, voterHash(ip, req.headers.get('user-agent') || ''));
   if (!r) return NextResponse.json({ error: 'enquete' }, { status: 404 });
   if (isJson) return NextResponse.json({ counts: r.counts });

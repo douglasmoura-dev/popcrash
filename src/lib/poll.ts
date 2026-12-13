@@ -16,7 +16,8 @@ function ensureTable() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       PRIMARY KEY (post_slug, poll, voter)
     )`);
-    // Mesmo padrão do lock-public: RLS ligado e sem acesso para anon/authenticated (o app usa o dono).
+    // Mesmo padrão do lock-public: RLS ligado, sem policy e sem acesso para anon/authenticated.
+    // De propósito: só o app (dono da tabela, que ignora RLS) lê e grava votos.
     await db.unsafe('ALTER TABLE poll_votes ENABLE ROW LEVEL SECURITY');
     await db.unsafe(`DO $$ BEGIN
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN REVOKE ALL ON poll_votes FROM anon; END IF;

@@ -1,9 +1,22 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { SESSION_COOKIE, validSession } from '@/lib/admin-auth';
+import { createLimiter } from '@/lib/rate-limit';
+
+// Busca pública: 30 consultas por minuto por IP (por instância).
+const searchLimiter = createLimiter(30, 60_000);
+const clientIp = (req: NextRequest) =>
+  req.ip || req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
 
 // Todo o /admin exige sessão completa (senha + passkey), menos as telas de login.
 const PUBLIC = new Set(['/admin/login', '/admin/login/passkey']);
 export async function middleware(req: NextRequest) {
+  if (req.nextUrl.pathname === '/busca') {
+    if (searchLimiter.hit(clientIp(req))) return NextResponse.next();
+    return new NextResponse('Muitas buscas seguidas. Tente de novo em um minuto.', {
+      status: 429,
+      headers: { 'Retry-After': '60', 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+  }
   if (PUBLIC.has(req.nextUrl.pathname)) return NextResponse.next();
   if (await validSession(req.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next();
   const url = req.nextUrl.clone();
@@ -12,4 +25,4 @@ export async function middleware(req: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-export const config = { matcher: ['/admin', '/admin/:path*'] };
+export const config = { matcher: ['/admin', '/admin/:path*', '/busca'] };
