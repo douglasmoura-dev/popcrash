@@ -44,24 +44,23 @@ export function evidenceSource(source = '') {
 const sentenceOf = (src, pos) => src.sentences.find((s) => pos >= s.start && pos < s.end);
 const snippet = (src, s) => src.raw.slice(s.start, s.end).trim().slice(0, 200);
 
+// Entidade citada mais perto antes de "at" na frase; sem nenhuma antes, a primeira depois ("1.400 demissões na Embracer").
+function ownerAt(src, s, at, names) {
+  const hits = names.flatMap((e) => nameAt(src.text, e).filter((p) => p >= s.start && p < s.end).map((p) => ({ e, p })));
+  const before = hits.filter((h) => h.p < at).sort((a, b) => b.p - a.p)[0];
+  return (before ?? hits.filter((h) => h.p > at).sort((a, b) => a.p - b.p)[0])?.e;
+}
+
 // O valor (número ou data) é da entidade? entities = todas as entidades do bloco (para saber quem está mais perto).
 export function supports(src, entity, value, entities) {
-  const nums = numbersOf(value);
-  if (!nums.length) return null;
-  const others = [...new Set(entities.map(norm))];
-  for (const at of numberAt(src.text, nums[0])) {
+  const [first, ...rest] = numbersOf(value);
+  if (!first) return null;
+  const names = [...new Set(entities.map(norm))];
+  for (const at of numberAt(src.text, first)) {
     const s = sentenceOf(src, at);
-    if (!s) continue;
-    let best = null;
-    for (const e of others) {
-      for (const p of nameAt(src.text, e)) if (p >= s.start && p < at && (!best || p > best.p)) best = { e, p };
-    }
-    // Sem entidade antes, vale a primeira citada depois na mesma frase ("1.400 demissões na Embracer").
-    if (!best) {
-      for (const e of others) for (const p of nameAt(src.text, e)) if (p > at && p < s.end && (!best || p < best.p)) best = { e, p };
-    }
-    const restOk = nums.slice(1).every((n) => numberAt(src.text.slice(s.start, s.end), n).length);
-    if (best?.e === norm(entity) && restOk) return snippet(src, s);
+    if (!s || ownerAt(src, s, at, names) !== norm(entity)) continue;
+    const sentence = src.text.slice(s.start, s.end);
+    if (rest.every((n) => numberAt(sentence, n).length)) return snippet(src, s);
   }
   return null;
 }
