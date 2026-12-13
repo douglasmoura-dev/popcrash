@@ -4,11 +4,17 @@
 // Acerto inclui posição quando o caso anota "posicao" (componente -> parágrafo).
 // Uso: node scripts/evals/a2ui-eval.mjs [--json]
 import { readFile } from 'node:fs/promises';
-import { buildSurface, validBlocks, withSurface, splitContent, surfaceBlocks, leaves, CODE_ONLY } from '../a2ui.mjs';
+import { buildSurface, validBlocks, numerosDaMateria, withSurface, splitContent, surfaceBlocks, leaves, CODE_ONLY } from '../a2ui.mjs';
 import { planBlocks } from '../visual-plan.mjs';
+import { comFallback } from '../quant-extract.mjs';
 
-// Mesmo caminho do fill-news: tira blocos só do código, valida contra a fonte e aplica o plano visual.
-export const planned = (c) => planBlocks(validBlocks(c.blocos.filter((b) => !CODE_ONLY.has(b?.component)), c.source), { niche: c.nicho, content: c.conteudo || '' });
+// Mesmo caminho do fill-news: tira blocos só do código, soma os fallbacks do motor (#137), valida contra a fonte
+// (e números contra o texto da matéria, quando o caso traz) e aplica o plano visual.
+export const planned = (c) => {
+  const blocos = comFallback(c.blocos.filter((b) => !CODE_ONLY.has(b?.component)), { source: c.source, html: c.conteudo || '' });
+  const valid = validBlocks(blocos, c.source);
+  return planBlocks(c.conteudo ? numerosDaMateria(valid, c.conteudo) : valid, { niche: c.nicho, content: c.conteudo || '' });
+};
 
 export const METAS = { acerto: 0.95, validade: 1, inventados: 0, duplicacoes: 0 };
 

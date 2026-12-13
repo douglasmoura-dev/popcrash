@@ -110,3 +110,20 @@ export function roleOf(src, person, role) {
   }
   return null;
 }
+
+// Uma frase da fonte com todos os números e pelo menos uma palavra (radical de 5 letras) do assunto
+// (ex.: "a bilheteria foi de US$ 80 milhões para US$ 120 milhões"). Usada por Variacao (#137).
+export function sameSentenceNumbers(src, values, subject = '') {
+  const nums = values.flatMap((v) => numbersOf(v).slice(0, 1));
+  if (nums.length !== values.length) return null;
+  const keys = [...new Set(norm(subject).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4).map((w) => w.slice(0, 5)))];
+  for (const at of numberAt(src.text, nums[0])) {
+    const s = sentenceOf(src, at);
+    if (!s) continue;
+    const sentence = src.text.slice(s.start, s.end);
+    if (!nums.every((n) => numberAt(sentence, n).length)) continue;
+    if (keys.length && !keys.some((k) => sentence.includes(k))) continue;
+    return snippet(src, s);
+  }
+  return null;
+}

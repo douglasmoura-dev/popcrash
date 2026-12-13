@@ -30,6 +30,7 @@ const PAPEL_DO_BLOCO = {
   Trailer: 'abertura', Galeria: 'evidencia', Quiz: 'conclusao', Enquete: 'conclusao', Secao: 'evidencia',
   // Blocos #85-#92: Requisitos, Premiacao e HistoricoPrecos ficam no padrão (evidencia).
   Rumores: 'contexto', Episodios: 'contexto', Recomendacoes: 'conclusao', Patches: 'contexto', TierList: 'conclusao', Objetos: 'contexto', Cenas: 'evidencia',
+  Variacao: 'evidencia', Proporcao: 'evidencia',
 };
 
 // Limites por matéria (protegem o render e o tamanho do content, nunca cortam texto de matéria normal):
