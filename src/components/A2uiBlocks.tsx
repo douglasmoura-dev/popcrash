@@ -191,9 +191,10 @@ function Quiz({ b }: { b: Block }) {
   return <QuizInterativo titulo={b.titulo} perguntas={b.perguntas} />;
 }
 
-// Enquete precisa da matéria (slug) para votar; no /admin (sem slug) só mostra as opções.
+// Enquete precisa da matéria (slug) e do POLL_SALT para votar; sem eles (ex.: /admin) só mostra as opções.
+const votacaoLigada = () => (process.env.POLL_SALT ?? '').length >= 32;
 function Enquete({ b, slug }: { b: Block; slug?: string }) {
-  return <EnqueteInterativa slug={slug} poll={pollKey(b.pergunta)} pergunta={b.pergunta} opcoes={b.opcoes} />;
+  return <EnqueteInterativa slug={votacaoLigada() ? slug : undefined} poll={pollKey(b.pergunta)} pergunta={b.pergunta} opcoes={b.opcoes} />;
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {

@@ -1,4 +1,4 @@
-import { createHash, createHmac } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { db } from '@/lib/db';
 import { splitContent } from '../../scripts/a2ui.mjs';
 import { pollKey } from './poll-key';
@@ -30,10 +30,10 @@ function ensureTable() {
   return ready;
 }
 
-// Sal secreto: POLL_SALT, ou derivado da DATABASE_URL (já é segredo do servidor). Nunca um valor fixo no código.
-const salt = () => process.env.POLL_SALT || createHash('sha256').update(['poll-salt', process.env.DATABASE_URL ?? ''].join('|')).digest('hex');
+// Sal secreto e estável: POLL_SALT (env do servidor, 32+ caracteres). Sem ele a votação fica desligada.
+export const pollEnabled = () => (process.env.POLL_SALT ?? '').length >= 32;
 export const voterHash = (ip: string, ua: string) =>
-  createHmac('sha256', salt()).update([ip, ua].join('|')).digest('base64url');
+  createHmac('sha256', process.env.POLL_SALT as string).update([ip, ua].join('|')).digest('base64url');
 
 type Bloco = { component?: string; pergunta?: string; opcoes?: string[] };
 

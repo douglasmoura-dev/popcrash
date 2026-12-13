@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { vote, voterHash } from '@/lib/poll';
+import { vote, voterHash, pollEnabled } from '@/lib/poll';
 import { percentages } from '@/lib/poll-key';
 import { createLimiter } from '@/lib/rate-limit';
 
@@ -34,6 +34,7 @@ async function readBody(req: NextRequest, isJson: boolean): Promise<Record<strin
 
 // POST JSON (com JS) devolve contagens; POST de formulário (sem JS) devolve uma página simples com o resultado.
 export async function POST(req: NextRequest) {
+  if (!pollEnabled()) return NextResponse.json({ error: 'desligada' }, { status: 503 });
   if (!sameOrigin(req)) return NextResponse.json({ error: 'origem' }, { status: 403 });
   const isJson = (req.headers.get('content-type') || '').includes('application/json');
   const body = await readBody(req, isJson);
