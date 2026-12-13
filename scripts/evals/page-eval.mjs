@@ -2,7 +2,8 @@
 // Home (desktop e celular): sem rolagem lateral, toda imagem com alt, LCP, capas distintas, sem arte genérica,
 // pelo menos 3 categorias nas primeiras matérias. Matérias (as N primeiras da home, desktop e celular): capa visível
 // sem rolar, capa com 1200px, alt, og:image que abre e é imagem, peso da página, LCP, sem rolagem lateral,
-// trailer carregado quando há bloco de trailer. Regressão visual: compara o screenshot com a base (EVAL_BASELINE).
+// trailer carregado quando há bloco de trailer, CLS ≤ 0,1. Sem JavaScript: h1, texto, canonical, indexável,
+// JSON-LD NewsArticle com paridade (headline = h1, imagem = og:image), blocos A2UI no HTML do servidor. Regressão visual: compara o screenshot com a base (EVAL_BASELINE).
 //   npm i -D playwright (ou global) e Chrome instalado.
 //   node scripts/evals/page-eval.mjs   (EVAL_SITE padrão https://www.popcrash.com.br; EVAL_N padrão 5;
 //        EVAL_SHOTS pasta dos screenshots; EVAL_BASELINE pasta base, criada no 1º uso; EVAL_OUT=arquivo.json)
@@ -16,6 +17,7 @@ const N = Math.min(Math.max(Number(process.env.EVAL_N) || 5, 1), 20);
 const SHOTS = process.env.EVAL_SHOTS || 'eval-shots';
 const BASELINE = process.env.EVAL_BASELINE || '';
 const LCP_MAX = Number(process.env.EVAL_LCP_MS || 2500);
+const CLS_MAX = Number(process.env.EVAL_CLS || 0.1);
 const WEIGHT_MAX = Number(process.env.EVAL_WEIGHT_KB || 3000) * 1024;
 const DIFF_MAX = Number(process.env.EVAL_DIFF_MAX || 0.15);
 
@@ -63,12 +65,15 @@ async function open(url, vp) {
   page.on('response', async (r) => { bytes += Number(r.headers()['content-length'] || 0); });
   await page.addInitScript(() => {
     window.__lcp = 0;
+    window.__cls = 0;
     new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });
   });
   const res = await page.goto(url, { waitUntil: 'load', timeout: 45000 });
   await page.waitForTimeout(1500);
   const info = await page.evaluate(() => ({
     lcp: window.__lcp,
+    cls: window.__cls,
     overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
     imgsSemAlt: [...document.images].filter((i) => !(i.getAttribute('alt') || '').trim() && i.getAttribute('aria-hidden') !== 'true').length,
     og: document.querySelector('meta[property="og:image"]')?.getAttribute('content') || '',
@@ -94,6 +99,7 @@ for (const [vpName, vp] of Object.entries(VIEWPORTS)) {
     sem_rolagem_lateral: !info.overflow,
     imagens_com_alt: info.imgsSemAlt === 0,
     lcp_ok: info.lcp > 0 && info.lcp <= LCP_MAX,
+    cls_ok: info.cls <= CLS_MAX,
     ...homeDiversity(unique),
     ...(diff == null ? {} : { regressao_visual: diff <= DIFF_MAX }),
   });
@@ -126,6 +132,7 @@ for (const href of links) {
       imagens_com_alt: info.imgsSemAlt === 0,
       sem_rolagem_lateral: !info.overflow,
       lcp_ok: info.lcp > 0 && info.lcp <= LCP_MAX,
+      cls_ok: info.cls <= CLS_MAX,
       peso_ok: bytes() <= WEIGHT_MAX,
       ...(trailerBlock ? { trailer_carrega: await trailerBlock.isVisible() } : {}),
       ...(diff == null ? {} : { regressao_visual: diff <= DIFF_MAX }),
@@ -133,9 +140,46 @@ for (const href of links) {
     await ctx.close();
   }
 }
+// Sem JavaScript (como um robô de busca simples): o conteúdo e o SEO precisam estar no HTML do servidor.
+for (const href of links) {
+  const ctx = await browser.newContext({ javaScriptEnabled: false });
+  const page = await ctx.newPage();
+  const res = await page.goto(`${SITE}${href}`, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => null);
+  const seo = await page.evaluate(() => {
+    const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].flatMap((s) => {
+      try { const d = JSON.parse(s.textContent || '{}'); return d['@graph'] || [d]; } catch { return []; }
+    });
+    const article = ld.find((d) => d['@type'] === 'NewsArticle') || {};
+    const h1 = document.querySelector('h1')?.textContent?.trim() || '';
+    return {
+      h1,
+      paragrafos: document.querySelectorAll('.prose p').length,
+      canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
+      robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') || '',
+      headline: article.headline || '',
+      ldImage: Array.isArray(article.image) ? article.image[0] : article.image || '',
+      og: document.querySelector('meta[property="og:image"]')?.getAttribute('content') || '',
+      blocosA2ui: document.querySelectorAll('.a2ui-block').length,
+      a2uiSemTexto: [...document.querySelectorAll('.a2ui-block')].filter((b) => !(b.textContent || '').trim()).length,
+      textoAntesDosBlocos: (document.querySelector('.prose')?.textContent || '').trim().length,
+    };
+  });
+  record(`${href} (sem JS)`, {
+    sem_js_abre: Boolean(res?.ok()),
+    sem_js_h1: Boolean(seo.h1),
+    sem_js_texto: seo.paragrafos >= 2,
+    sem_js_canonical: seo.canonical.includes(href),
+    sem_js_indexavel: !/noindex/i.test(seo.robots),
+    jsonld_newsarticle: Boolean(seo.headline),
+    jsonld_paridade: Boolean(seo.headline) && seo.h1.startsWith(seo.headline.replace(/…$/, '')),
+    jsonld_imagem_og: !seo.og || seo.ldImage === seo.og,
+    ...(seo.blocosA2ui ? { a2ui_ssr: seo.a2uiSemTexto === 0, texto_editorial_mantido: seo.textoAntesDosBlocos > 200 } : {}),
+  });
+  await ctx.close();
+}
 await browser.close();
 
 console.log(`\nPáginas: ${report.length} (${SITE})`);
 for (const [k, { ok, total }] of Object.entries(totals)) console.log(`  ${k.padEnd(24)} ${ok}/${total} (${Math.round(ok / total * 100)}%)`);
 if (process.env.EVAL_OUT) await writeFile(process.env.EVAL_OUT, JSON.stringify({ site: SITE, totals, report }, null, 1));
-if (['pagina_abre', 'capa_visivel_sem_rolar', 'og_image'].some((k) => totals[k] && totals[k].ok < totals[k].total)) process.exitCode = 1;
+if (['pagina_abre', 'capa_visivel_sem_rolar', 'og_image', 'sem_js_texto', 'jsonld_newsarticle', 'sem_js_indexavel'].some((k) => totals[k] && totals[k].ok < totals[k].total)) process.exitCode = 1;
