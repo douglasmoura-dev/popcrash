@@ -13,6 +13,8 @@ import { JsonLd } from '@/components/JsonLd';
 import { ArticleCover } from '@/components/ArticleCover';
 import type { Metadata } from 'next';
 import { cache } from 'react';
+import { tagPath, tagSlug, uniqueTags } from '@/lib/tags';
+import { tagCounts } from '@/lib/tag-queries';
 
 
 // Uma consulta por request, usada pelos metadados e pela página.
@@ -68,7 +70,10 @@ export default async function PostPage({ params }: { params: { slug: string } })
 
   const nicheInfo = nicheByKey(post.niche);
   const niche = nicheInfo?.key ?? null;
-  const related = niche ? await getRelated(niche, post.id) : [];
+  const tags = uniqueTags(post.tags);
+  const [related, counts] = await Promise.all([niche ? getRelated(niche, post.id) : [], tagCounts(tags.map(tagSlug))]);
+  // No texto, só liga quem tem outras matérias no site; os chips abaixo mostram todas as tags.
+  const links = tags.filter((t) => (counts.get(tagSlug(t)) ?? 0) > 1).map((t) => ({ term: t, href: tagPath(t) }));
 
   const coverUrl = safeUrl(post.cover_url);
   const body = splitContent(post.content);
@@ -98,7 +103,19 @@ export default async function PostPage({ params }: { params: { slug: string } })
 
           {coverUrl && <ArticleCover post={post} url={coverUrl} />}
 
-          <MateriaBody nodes={renderContent(body.html)} blocks={body.blocks} />
+          <MateriaBody nodes={renderContent(body.html, links)} blocks={body.blocks} />
+
+          {tags.length > 0 && (
+            <nav className="temas" aria-label="Temas da matéria">
+              <span className="temas-label">Mais sobre</span>
+              {tags.map((t) => (
+                <Link key={t} href={tagPath(t)} className="tema-chip">
+                  {t}
+                  {(counts.get(tagSlug(t)) ?? 0) > 1 && <span className="tema-n">{counts.get(tagSlug(t))}</span>}
+                </Link>
+              ))}
+            </nav>
+          )}
 
           {sourceUrl && (
             <p className="source">

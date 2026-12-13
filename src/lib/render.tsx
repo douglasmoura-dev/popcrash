@@ -1,5 +1,7 @@
 import { createElement, type ReactNode } from 'react';
+import Link from 'next/link';
 import { cleanHtml } from '@/lib/html';
+import { linkTerms, type TermLink } from '@/lib/tags';
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
 const decode = (s: string) =>
@@ -15,7 +17,7 @@ const decode = (s: string) =>
 type Node = { tag: string; children: (Node | string)[] };
 
 // Converte o HTML (já limpo: só tags simples e sem atributos) em elementos React, sem injetar HTML cru.
-export function renderContent(html: string): ReactNode[] {
+export function renderContent(html: string, links: TermLink[] = []): ReactNode[] {
   const root: Node = { tag: 'root', children: [] };
   const stack: Node[] = [root];
   for (const [, text, close, tag] of cleanHtml(html).matchAll(/([^<]+)|<(\/?)([a-z0-9]+)\s*\/?>/gi)) {
@@ -31,7 +33,16 @@ export function renderContent(html: string): ReactNode[] {
       stack.push(node);
     }
   }
-  const toReact = (n: Node | string, key: number): ReactNode =>
-    typeof n === 'string' ? n : createElement(n.tag, { key }, ...(n.tag === 'br' ? [] : n.children.map(toReact)));
-  return root.children.map(toReact);
+  // Liga a primeira menção de cada pessoa/empresa/obra à página do tema (fora de títulos).
+  const used = new Set<string>();
+  const linkText = (text: string, key: number): ReactNode =>
+    linkTerms(text, links, used).map((p, i) =>
+      typeof p === 'string' ? p : createElement(Link, { key: `${key}-${i}`, href: p.href, className: 'tema-link' }, p.text),
+    );
+  const toReact = (n: Node | string, key: number, inTitle = false): ReactNode => {
+    if (typeof n === 'string') return links.length && !inTitle ? linkText(n, key) : n;
+    const title = inTitle || n.tag === 'h2' || n.tag === 'h3';
+    return createElement(n.tag, { key }, ...(n.tag === 'br' ? [] : n.children.map((c, i) => toReact(c, i, title))));
+  };
+  return root.children.map((n, i) => toReact(n, i));
 }
