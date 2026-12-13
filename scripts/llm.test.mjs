@@ -168,3 +168,16 @@ test('LLM_MAX_USD inválido usa o padrão; erros não vazam chave', () => {
   assert.equal(maxUsdFrom({ LLM_MAX_USD: '0.5' }), 0.5);
   assert.ok(!redact('falhou Bearer nvapi-abcdefghijkl123 e sk-or-v1-abcdef123456').includes('abcdef'));
 });
+
+test('Nemotron vai sem raciocínio (senão gasta o max_tokens pensando); outros modelos não mudam', async () => {
+  resetHealth();
+  const bodies = [];
+  const f = async (url, init) => { bodies.push(JSON.parse(init.body)); return reply('ok'); };
+  const nemo = { provider: 'nvidia', model: 'nvidia/nemotron-3.5-lightning-30b-a3b', tier: 'free', in: 0, out: 0 };
+  await chat({ task: 't', messages: msgs }, { env, chain: [nemo], fetch: f });
+  await chat({ task: 't', messages: msgs, think: true }, { env, chain: [nemo], fetch: f });
+  await chat({ task: 't', messages: msgs }, { env, chain: [free2], fetch: f });
+  assert.deepEqual(bodies[0].chat_template_kwargs, { enable_thinking: false });
+  assert.equal(bodies[1].chat_template_kwargs, undefined);
+  assert.equal(bodies[2].chat_template_kwargs, undefined);
+});
