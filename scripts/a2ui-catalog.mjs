@@ -14,7 +14,7 @@ export const CATALOG_VERSION = '2.1.0';
 export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media'];
 
 // Intenções editoriais: o plano visual escolhe por intenção, não por widget.
-export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'avaliar', 'citar', 'apurar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir'];
+export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'avaliar', 'citar', 'apurar', 'recomendar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir'];
 
 export const NICHES = ['games', 'filmes', 'animes', 'cultura_pop', 'tech_ai'];
 const ALL = NICHES;
@@ -81,6 +81,9 @@ export const COMPONENTS = {
   // #86: requisitos oficiais por nível; cada valor no trecho da fonte do nível. Sem FPS estimado.
   Requisitos: { primitive: 'grid', intents: ['ficha', 'comparar'], niches: ['games', 'tech_ai'], origem: 'ia', interactive: false, value: 4.2,
     props: { titulo: 'string', jogo: 'string', niveis: 'object[]{nome,so?,cpu?,gpu?,ram?,vram?,armazenamento?,resolucao?,fps?}' } },
+  // #89: recomendações explicáveis (motivo) com filtros por gênero/plataforma/duração; link para a busca interna.
+  Recomendacoes: { primitive: 'selector', intents: ['recomendar'], niches: ALL, origem: 'ia', interactive: true, value: 6.5,
+    props: { titulo: 'string', base: 'string', itens: 'object[]{nome,motivo,genero?,duracao?,plataformas?:string[]}' } },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,

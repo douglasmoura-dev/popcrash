@@ -482,10 +482,29 @@ function requisitos(c, source) {
   return { component: 'Requisitos', titulo: str(c.titulo, 80) || 'Requisitos para PC', ...(jogo && inSource(jogo, source) ? { jogo } : {}), niveis };
 }
 
+// Recomendacoes (#89, RecommendationFinder): títulos citados na fonte com o motivo (palavras da IA) e atributos
+// para filtrar (gênero, plataformas, duração), cada atributo na mesma frase do título. Sem nota própria.
+function recomendacoes(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ nome: str(i?.nome, 80), motivo: str(i?.motivo, 140), genero: str(i?.genero, 40), duracao: str(i?.duracao, 30), plataformas: list(i?.plataformas, 6, 30) }))
+    .filter((i) => i.nome && i.motivo && inSource(i.nome, source));
+  const near = (nome, v) => v && (!ev ? inSource(v, source) : ev.keep(together(ev.src, nome, v)));
+  const itens = raw
+    .map((i) => {
+      if (ev) ev.keep(together(ev.src, i.nome, i.nome));
+      const plataformas = i.plataformas.filter((p) => near(i.nome, p));
+      return { nome: i.nome, motivo: i.motivo, ...(near(i.nome, i.genero) ? { genero: i.genero } : {}), ...(near(i.nome, i.duracao) ? { duracao: i.duracao } : {}), ...(plataformas.length ? { plataformas } : {}) };
+    })
+    .filter((i, idx, a) => a.findIndex((x) => norm(x.nome) === norm(i.nome)) === idx)
+    .slice(0, 8);
+  const base = str(c.base, 80);
+  return itens.length >= 2 ? { component: 'Recomendacoes', titulo: str(c.titulo, 80) || 'Para jogar ou assistir depois', ...(base && inSource(base, source) ? { base } : {}), itens } : null;
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -641,7 +660,7 @@ export function youtubeIds(html = '') {
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return leaves(surfaceBlocks(surface))
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.pontos || []).map((p) => p.rotulo), ...(b.component === 'Maratona' ? b.itens.map((i) => i.nome) : []), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : []), ...(b.component === 'Rumores' ? b.itens.map((i) => i.afirmacao) : [])])
+    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.pontos || []).map((p) => p.rotulo), ...(b.component === 'Maratona' ? b.itens.map((i) => i.nome) : []), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : []), ...(b.component === 'Rumores' ? b.itens.map((i) => i.afirmacao) : []), ...(b.component === 'Recomendacoes' ? b.itens.map((i) => i.motivo) : [])])
     .filter(Boolean)
     .join(' ');
 }

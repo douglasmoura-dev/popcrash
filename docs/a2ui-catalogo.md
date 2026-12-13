@@ -56,6 +56,7 @@ id de filho repetido ou em ciclo na superfície gravada (ignorado na leitura).
 | mostrar | vídeo/imagens conferidos pelo código | Trailer, Galeria |
 | interagir | fatos bons para teste ou tema de opinião | Quiz, Enquete |
 | ficha/comparar | requisitos oficiais de PC | Requisitos |
+| recomendar | lista do que jogar/assistir ou títulos parecidos | Recomendacoes (notas da crítica: Notas) |
 | apurar | rumor, vazamento, teoria de fãs ou desmentido | Rumores |
 
 ### Rumores (#85)
@@ -77,6 +78,13 @@ Requisitos de PC por nível (Mínimo, Recomendado, Ultra...). O nome do nível t
 Precisa de CPU ou GPU e de pelo menos 2 campos; a fonte tem que falar em requisitos. FPS só se a fonte diz (sem benchmark estimado).
 Comparação de edições usa os blocos que já existem (Tabela, Comparacao, Precos). Checador "meu PC roda?" e benchmarks interativos
 ficam para depois, porque precisam de base de desempenho verificável.
+
+### Recomendacoes (#89)
+
+Títulos citados na fonte (2 a 8), cada um com o motivo escrito pela IA (resultado explicável; entra na checagem anti-cópia).
+Gênero, duração e plataformas só se aparecem na mesma frase do título. Cada título linka para a busca interna (`/busca?q=`).
+Sem JS a lista vem inteira; com JS, botões filtram por gênero ou plataforma. Notas atribuídas (ReviewAggregator) usam o bloco
+Notas (#78): só veículo citado e nota dele, o PopCrash não dá nota própria.
 
 ## Evals
 
