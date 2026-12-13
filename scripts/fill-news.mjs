@@ -448,7 +448,7 @@ const PENDING = process.env.AUTO_PUBLISH === '1' ? null : DRAFT;
 // sem reescrever o texto. REFAZER_MAX limita quantas matérias por tipo; REFAZER_GAP_MS espaça as chamadas (evita 429).
 const REFAZER = process.env.REFAZER === '1';
 const REFAZER_MAX = Math.min(Math.max(Number(process.env.REFAZER_MAX) || 50, 1), 500);
-const REFAZER_GAP_MS = Math.max(Number(process.env.REFAZER_GAP_MS) || 3000, 0);
+const REFAZER_GAP_MS = Math.max(Number(process.env.REFAZER_GAP_MS) || 3000, 1000);
 const pause = () => new Promise((r) => setTimeout(r, REFAZER_GAP_MS));
 console.log(PENDING ? `Matérias novas entram como "${PENDING}" (aprovar em /admin).` : 'Matérias novas são publicadas direto.');
 
@@ -713,39 +713,44 @@ async function blocksFor(row, source) {
   // Trailer/Galeria já gravados ficam; sem eles, só os blocos planejados.
   return existing.length ? buildSurface([...existing, ...splitContentBlocks(planned)]) : planned;
 }
-async function backfillBlocks() {
-  if (!COLUMNS.has('status') || !PENDING) return;
-  const tried = new Set(REFAZER ? [] : await readFile(NO_BLOCKS_FILE, 'utf8').then(JSON.parse).catch(() => []));
-  // Refazendo, as publicadas também entram (só ganham blocos; o texto não muda).
-  const statuses = REFAZER ? [PENDING, 'published'] : [PENDING];
-  const rows = await db.unsafe(
+// Uma matéria: lê a fonte, planeja os blocos e grava. Lança erro se a fonte falhar (o chamador tenta de novo depois).
+async function addBlocks(row) {
+  const res = await fetchFeed(row.source_url);
+  if (!res.ok) throw new Error(`fonte HTTP ${res.status}`);
+  const source = pageText(await res.text());
+  const surface = await blocksFor(row, source);
+  if (!surface || isCopy(surfaceText(surface), source)) {
+    console.log(`[blocos] sem blocos para "${row.title}"`);
+    return;
+  }
+  await db.unsafe('update posts set content = $1 where id = $2', [withSurface(row.content, surface), row.id]);
+  const names = surface.createSurface.components.slice(1).map((c) => c.component).join(', ');
+  console.log(`[blocos] adicionados em "${row.title}": ${names}`);
+}
+
+const needsBlocks = (row, tried) => !tried.has(row.id) && isPublicHttps(row.source_url || '')
+  && !splitContent(row.content).blocks.some((b) => b.component !== 'Trailer');
+
+// Rascunhos (e, refazendo, também as publicadas: só ganham blocos, o texto não muda).
+function blockRows() {
+  const statuses = [PENDING, REFAZER && 'published'].filter(Boolean);
+  return db.unsafe(
     'select id, title, niche, content, source_url from posts where status::text = any($1) and niche = any($2) order by created_at desc limit $3',
     [statuses, A2UI_NICHES, REFAZER ? REFAZER_MAX * 2 : 50],
   );
-  const max = REFAZER ? REFAZER_MAX : 5;
-  let done = 0;
-  for (const row of rows) {
-    const has = splitContent(row.content).blocks.some((b) => b.component !== 'Trailer');
-    if (done >= max || has || tried.has(row.id) || !isPublicHttps(row.source_url || '')) continue;
-    done++;
+}
+
+async function backfillBlocks() {
+  if (!COLUMNS.has('status') || (!PENDING && !REFAZER)) return;
+  const tried = new Set(REFAZER ? [] : await readFile(NO_BLOCKS_FILE, 'utf8').then(JSON.parse).catch(() => []));
+  const todo = (await blockRows()).filter((row) => needsBlocks(row, tried)).slice(0, REFAZER ? REFAZER_MAX : 5);
+  for (const row of todo) {
     if (REFAZER) await pause();
     tried.add(row.id);
-    try {
-      const res = await fetchFeed(row.source_url);
-      if (!res.ok) throw new Error(`fonte HTTP ${res.status}`);
-      const source = pageText(await res.text());
-      const surface = await blocksFor(row, source);
-      if (!surface || isCopy(surfaceText(surface), source)) {
-        console.log(`[blocos] sem blocos para "${row.title}"`);
-        continue;
-      }
-      await db.unsafe('update posts set content = $1 where id = $2', [withSurface(row.content, surface), row.id]);
-      const names = surface.createSurface.components.slice(1).map((c) => c.component).join(', ');
-      console.log(`[blocos] adicionados em "${row.title}": ${names}`);
-    } catch (e) {
+    await addBlocks(row).catch((e) => {
       tried.delete(row.id);
       console.error(`[blocos] "${row.title}": ${errMsg(e)}`);
-    }
+    });
   }
   await writeFile(NO_BLOCKS_FILE, JSON.stringify([...tried].slice(-5000))).catch(() => {});
 }
