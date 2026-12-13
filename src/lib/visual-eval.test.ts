@@ -49,3 +49,13 @@ test('diversidade da home', () => {
   const d = homeDiversity([{ cover_url: 'a', niche: 'Games' }, { cover_url: 'a', niche: 'Filmes' }, { cover_url: `${R2}/fallback/x.jpg`, niche: 'Games' }]);
   assert.deepEqual(d, { home_capas_distintas: false, home_sem_generica: false, home_categorias: false });
 });
+
+import { parseNum } from '../../scripts/evals/visual.mjs';
+test('números em qualquer escrita', () => {
+  assert.equal(parseNum('1.400'), 1400);
+  assert.equal(parseNum('12,5'), 12.5);
+  assert.equal(parseNum('R$ 9.499'), 9499);
+  assert.equal(parseNum('1.400.000'), 1400000);
+  assert.equal(numberInText(1400, '<p>foram 1.400 jogos.</p>'), true);
+  assert.equal(numberInText('12.5', '<p>alta de 12,5%</p>'), true);
+});
