@@ -610,7 +610,8 @@ async function backfillCovers() {
     console.log(`[capas] capa ${row.cover_url ? 'trocada' : 'adicionada'} em "${row.title}"`);
   }
 }
-await backfillCovers().catch((e) => console.error(`[capas] backfill: ${errMsg(e)}`));
+// REFAZER pula os backfills da rodada normal: só capa genérica e blocos, para caber no tempo da tarefa.
+if (!REFAZER) await backfillCovers().catch((e) => console.error(`[capas] backfill: ${errMsg(e)}`));
 
 // Capas montadas no /admin (a Vercel não tem o R2): gera a imagem definitiva aqui, sobe no R2 e troca o cover_url.
 // Crédito já foi salvo pelo /admin; só a URL muda. Até 10 por rodada.
@@ -629,7 +630,7 @@ async function backfillMontages() {
     } catch (e) { console.error(`[capas] capa montada do post ${row.id}: ${e.message}`); }
   }
 }
-await backfillMontages().catch((e) => console.error(`[capas] montadas: ${errMsg(e)}`));
+if (!REFAZER) await backfillMontages().catch((e) => console.error(`[capas] montadas: ${errMsg(e)}`));
 
 // REFAZER: capa genérica do R2 (qualquer status) vira foto real, pelo mesmo caminho do agente de aprovação.
 async function refazerCapas() {
@@ -638,8 +639,9 @@ async function refazerCapas() {
     [`${FALLBACK_PREFIX}%`, REFAZER_MAX],
   );
   let fixed = 0;
-  for (const post of rows) {
+  for (const [i, post] of rows.entries()) {
     await pause();
+    console.log(`[refazer] capa ${i + 1}/${rows.length}: post ${post.id} "${post.title}" (antes: ${post.cover_url})`);
     const ok = await fixGenericCover(post, {
       db, ask: askText, fallbackPrefix: FALLBACK_PREFIX, withCredit, columns: COLUMNS,
       realCover: (out, niche) => coverFor(out, niche, false),
@@ -714,7 +716,7 @@ async function backfillTrailers() {
   }
   await writeFile(NO_TRAILER_FILE, JSON.stringify([...tried].slice(-5000))).catch(() => {});
 }
-await backfillTrailers().catch((e) => console.error(`[trailer] backfill: ${errMsg(e)}`));
+if (!REFAZER) await backfillTrailers().catch((e) => console.error(`[trailer] backfill: ${errMsg(e)}`));
 
 // Rascunhos (nichos de A2UI_NICHES) sem blocos: lê a fonte de novo e pede só os blocos, validados contra ela.
 // Até 5 por rodada; as que não renderam blocos ficam anotadas no container.
@@ -773,8 +775,11 @@ async function backfillBlocks() {
   if (!COLUMNS.has('status') || (!PENDING && !REFAZER)) return;
   const tried = new Set(REFAZER ? [] : await readFile(NO_BLOCKS_FILE, 'utf8').then(JSON.parse).catch(() => []));
   const todo = (await blockRows()).filter((row) => needsBlocks(row, tried)).slice(0, REFAZER ? REFAZER_MAX : 5);
-  for (const row of todo) {
-    if (REFAZER) await pause();
+  for (const [i, row] of todo.entries()) {
+    if (REFAZER) {
+      await pause();
+      console.log(`[refazer] blocos ${i + 1}/${todo.length}: post ${row.id} "${row.title}"`);
+    }
     tried.add(row.id);
     await addBlocks(row).catch((e) => {
       tried.delete(row.id);
