@@ -239,6 +239,18 @@ O plano visual (`scripts/visual-plan.mjs`) passa a compor a matéria inteira, de
 Limites da Secao revisados e mantidos (profundidade 2, até 3 filhos, 6 folhas, 60 itens): continuam sendo a proteção de render
 e tamanho; a #148 acrescenta a imagem como slot, sem abrir mais profundidade.
 
+### Imagem nos blocos (#148, Composable A2UI)
+
+Contrato em `docs/inteligencia-visual.md`. Sem componente novo: Secao, FichaJogo, FichaTitulo, Numeros, Citacao, Destaques,
+Variacao e Diagrama têm o slot `imagem` (`MEDIA_SLOT`). Na geração, a IA só pede
+(`{"pedido":{"entidade","tipo","enquadramento","alt"}}`), com a entidade citada na fonte; URL escrita pela IA é ignorada.
+`withImages(surface, resolver)` resolve os pedidos antes de gravar (no fill-news: biblioteca #147 com `VISUAL_AGENT=on|shadow`;
+o agente #145 entra no mesmo resolver) usando `visualRequest` e `resolvedImage` (só asset publicável). Pedido sem asset some.
+Na leitura só vale imagem resolvida: host permitido, alt, crédito e licença; página de origem só https. Até 2 imagens por matéria
+(`LIMITS.maxImages`); as demais saem. Renderização: `<img>` com largura/altura (sem salto de layout), `loading="lazy"`,
+`decoding="async"`, crédito com link e "Ilustração gerada por IA" quando for o caso; no desktop a imagem fica ao lado do bloco.
+Limitação: sem a flag ligada, nenhum bloco ganha imagem (comportamento atual).
+
 ## Evals
 
 `node scripts/evals/a2ui-eval.mjs` (metas da #54: acerto ≥95%, validade 100%, zero inventados e duplicações).
