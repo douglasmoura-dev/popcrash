@@ -167,6 +167,16 @@ matéria). Unidades diferentes nos dois lados ("800 mil para 1,2 milhão") não 
 Limitações: fontes conflitantes (dois valores diferentes para a mesma métrica) não são detectadas além da ligação valor-rótulo;
 o fallback só cobre o padrão "de A para B" (distribuições ainda dependem da IA apontar os percentuais).
 
+### Destaques com impacto (#138, ImpactSummary)
+
+Destaques ganhou `impactos` (2 a 4): para quem muda (`publico`), o que muda (`muda`, com as palavras da IA) e a limitação, se houver.
+Cada impacto precisa de uma frase da fonte que sustente a mudança (pelo menos 2 palavras e metade das palavras) e cite o público:
+todas as palavras que o distinguem ("PlayStation", "Series S"), ou a palavra genérica se for só "jogadores". A dimensão
+(preço, data, desempenho, acesso, conteúdo) é decidida pelo código a partir dessa frase. A limitação só fica se ela e a frase dela
+têm uma palavra de restrição ("só", "exceto", "a partir de", "não terá"). Impacto que repete um item do resumo cai.
+Sem impacto da fonte, nada é inventado: Destaques volta a ser só o resumo. Destaques com impacto conta como bloco informativo
+no plano (não é só complemento). Limitação: não há fallback sem IA para impacto, porque exige entender a consequência.
+
 ## Evals
 
 `node scripts/evals/a2ui-eval.mjs` (metas da #54: acerto ≥95%, validade 100%, zero inventados e duplicações).

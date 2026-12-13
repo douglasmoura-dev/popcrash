@@ -68,13 +68,28 @@ function Comparacao({ b }: { b: Block }) {
   );
 }
 
+// Destaques: resumo e, se houver, o impacto por público (#138): o que muda, para quem, e a limitação citada.
+const DIMENSAO: Record<string, string> = { preco: 'Preço', data: 'Data', desempenho: 'Desempenho', acesso: 'Acesso', conteudo: 'Conteúdo' };
 function Destaques({ b }: { b: Block }) {
+  const itens = Array.isArray(b.itens) ? b.itens : [];
+  const impactos = Array.isArray(b.impactos) ? b.impactos : [];
   return (
     <section className="a2ui-block a2ui-destaques">
       <h2 className="a2ui-title">{b.titulo}</h2>
-      <ul>
-        {b.itens.map((t: string, i: number) => <li key={i}>{t}</li>)}
-      </ul>
+      {itens.length > 0 && <ul>{itens.map((t: string, i: number) => <li key={i}>{t}</li>)}</ul>}
+      {impactos.length > 0 && (
+        <>
+          {itens.length > 0 && <h3 className="a2ui-impacto-titulo">O que muda e para quem</h3>}
+          <dl className="a2ui-impacto">
+            {impactos.map((i: Block, k: number) => (
+              <div key={k}>
+                <dt><span className="a2ui-impacto-tag">{DIMENSAO[i.dimensao] || 'Conteúdo'}</span> {i.publico}</dt>
+                <dd>{i.muda}{i.limitacao && <span className="a2ui-impacto-lim"><strong>Limitação:</strong> {i.limitacao}</span>}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
     </section>
   );
 }
