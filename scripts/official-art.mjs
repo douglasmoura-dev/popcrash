@@ -81,17 +81,52 @@ async function steam(query) {
   return [...new Set([hero, plain, header])].map((u) => art(u, item.name, 'Steam', page));
 }
 
-// Filmes e séries juntos (search/multi).
-async function tmdb(query) {
-  // Token v4 no header; sem ele, chave v3 na query (o TMDB só aceita assim). A URL não vai para log.
-  const params = new URLSearchParams({ query, language: 'pt-BR', include_adult: 'false' });
+// TMDB. Token v4 no header; sem ele, chave v3 na query (o TMDB só aceita assim). A URL não vai para log.
+async function tmdbGet(path, extra = {}) {
+  const params = new URLSearchParams({ language: 'pt-BR', ...extra });
   const token = process.env.TMDB_READ_TOKEN;
   const init = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
   if (!token) {
     if (!process.env.TMDB_API_KEY) throw new Error('TMDB_READ_TOKEN/TMDB_API_KEY não configurado');
     params.set('api_key', process.env.TMDB_API_KEY);
   }
-  const data = await getJson(`https://api.themoviedb.org/3/search/multi?${params}`, init);
+  return getJson(`https://api.themoviedb.org/3/${path}?${params}`, init);
+}
+export const tmdbSearch = (kind, query) => tmdbGet(`search/${kind}`, { query, include_adult: 'false' });
+
+// Galeria (#77): imagens de divulgação equivalentes (mesma proporção) do jogo ou título, com crédito e página.
+// Steam: capturas de tela da loja. TMDB: cenas (backdrops) do filme ou série.
+export async function steamScreenshots(name) {
+  const data = await getJson(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&cc=br&l=portuguese`);
+  const item = (data.items || []).find((i) => Number.isInteger(i.id) && sameTitle(name, i.name));
+  if (!item) return [];
+  const details = await getJson(`https://store.steampowered.com/api/appdetails?appids=${item.id}&filters=screenshots`);
+  const shots = details?.[item.id]?.data?.screenshots;
+  const page = `https://store.steampowered.com/app/${item.id}/`;
+  return (Array.isArray(shots) ? shots : [])
+    .map((sh) => sh?.path_full)
+    .filter((u) => typeof u === 'string' && u.startsWith('https://'))
+    .slice(0, 6)
+    .map((url, i) => ({ url: url.split('?')[0], alt: `Cena de ${item.name} (${i + 1})`, credito: `${item.name} / Steam`, licenca: 'Divulgação', pagina: page }));
+}
+
+export async function tmdbStills(name) {
+  const data = await tmdbSearch('multi', name);
+  const m = (data.results || []).find((r) => ['movie', 'tv'].includes(r.media_type)
+    && [r.title, r.name, r.original_title, r.original_name].some((t) => t && sameTitle(name, t)));
+  if (!m) return [];
+  const imgs = await tmdbGet(`${m.media_type}/${m.id}/images`, { include_image_language: 'null' });
+  const title = m.title || m.name;
+  return (imgs.backdrops || [])
+    .filter((b) => /^\/[\w-]+\.jpg$/.test(b.file_path || '') && b.aspect_ratio > 1.7 && b.aspect_ratio < 1.8)
+    .slice(0, 6)
+    .map((b, i) => ({ url: `https://image.tmdb.org/t/p/w780${b.file_path}`, alt: `Cena de ${title} (${i + 1})`, credito: `${title} / TMDB`, licenca: 'Divulgação',
+      pagina: `https://www.themoviedb.org/${m.media_type}/${m.id}` }));
+}
+
+// Filmes e séries juntos (search/multi).
+async function tmdb(query) {
+  const data = await tmdbSearch('multi', query);
   const m = (data.results || []).find((r) => (r.backdrop_path || r.poster_path)
     && ['movie', 'tv'].includes(r.media_type)
     && [r.title, r.name, r.original_title, r.original_name].some((t) => t && sameTitle(query, t)));

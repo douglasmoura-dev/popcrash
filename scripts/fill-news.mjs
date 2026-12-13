@@ -30,8 +30,13 @@ import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
 import { buildSurface, validBlocks, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
 import { planBlocks, visualNiches } from './visual-plan.mjs';
+import { stripPhotos, withCastPhotos } from './cast-photos.mjs';
+import { withGallery } from './gallery.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
 import slugify from 'slugify';
+// Matéria generativa: documento editorial (#93) e rollout por flag (GJ_MODE, #97). Ver docs/materia-generativa.md.
+import { applyFormat, INTENCOES } from './article-doc.mjs';
+import { formatFor } from './gj-rollout.mjs';
 import sanitizeHtml from 'sanitize-html';
 import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -142,21 +147,28 @@ const noTags = (s = '', max = 6000) => s.replace(/[<>]/g, ' ').slice(0, max);
 
 // Instruções dos blocos A2UI (catálogo em scripts/a2ui.mjs). Usadas na reescrita e no backfill de rascunhos.
 const BLOCOS_GUIDE =
-  'Em "blocos" você pode pôr até 4 blocos visuais que entram no meio do texto, como numa resposta do ChatGPT, só com fatos e números que estão na notícia. ' +
-  'Quando a notícia fala de mais de um assunto (várias empresas, jogos, filmes, produtos ou números), use 2 a 4 blocos: Barras para comparar um mesmo número entre os itens, Tabela para comparar os itens em colunas, Numeros e Destaques; notícia de um assunto só pode ter lista vazia. ' +
-  'Cada bloco pode ter "apos": número do parágrafo do content depois do qual ele aparece (0 = antes do texto); espalhe os blocos pelo texto, perto do parágrafo que fala daquilo. Formatos: ' +
+  'Em "blocos" ponha de 2 a 5 blocos visuais que entram no meio do texto, como numa resposta do ChatGPT, só com fatos e números que estão na notícia. Toda matéria deve ter blocos quando a notícia tiver dados para isso. ' +
+  'Notícia de um assunto só: ficha (FichaJogo ou FichaTitulo) com os dados citados, Numeros se houver 2 ou mais números, Cronologia se houver datas, Citacao se houver fala entre aspas, Elenco se houver pessoas, Notas se houver notas da crítica, Precos se houver preços, e Destaques no fim. ' +
+  'Notícia de mais de um assunto (várias empresas, jogos, filmes, produtos ou números): Barras para comparar um mesmo número entre os itens, Tabela para comparar os itens em colunas, Ranking para listas ordenadas, além de Numeros e Destaques. ' +
+'Cada bloco pode ter "apos": número do parágrafo do content depois do qual ele aparece (0 = antes do texto); espalhe os blocos pelo texto, perto do parágrafo que fala daquilo. Formatos: ' +
   '{"component":"Barras","titulo":"...","unidade":"ex.: demissões, milhões, %","itens":[{"rotulo":"item","valor":123}]} (2 a 8 itens, valor numérico exatamente como na notícia); ' +
   '{"component":"Tabela","titulo":"...","colunas":["Item","atributo 1","atributo 2"],"linhas":[["item 1","...","..."],["item 2","...","..."]]} (2 a 4 colunas, 2 a 8 linhas, primeira coluna é o item); ' +
   '{"component":"FichaJogo","nome":"nome do jogo","plataformas":["..."],"lancamento":"data","desenvolvedora":"...","publicadora":"...","genero":"..."} (só campos citados na notícia; omita o resto); ' +
   '{"component":"Destaques","titulo":"Em resumo","itens":["2 a 5 frases curtas com os pontos principais, com suas palavras"]}; ' +
   '{"component":"Comparacao","titulo":"...","esquerda":{"rotulo":"...","itens":["..."]},"direita":{"rotulo":"...","itens":["..."]}} (só quando a notícia compara duas coisas, como versões, edições ou consoles); ' +
   '{"component":"Numeros","itens":[{"valor":"número como está na notícia","rotulo":"o que ele mede"}]} (2 a 4 números da notícia); ' +
-  '{"component":"FichaTitulo","nome":"nome do filme/série/anime","tipo":"filme|serie|anime|documentario","estreia":"...","onde":"cinema ou streaming","direcao":"...","criacao":"...","temporadas":"2","episodios":"8","genero":"..."} (só campos citados); ' +
-  '{"component":"Elenco","titulo":"Elenco","pessoas":[{"nome":"pessoa citada","papel":"personagem ou função"}]} (2 a 12 pessoas citadas); ' +
+  '{"component":"FichaTitulo","nome":"nome do filme/série/anime","tipo":"filme|serie|anime|documentario","estreia":"...","onde":"cinema ou streaming","plataformas":["serviços de streaming citados"],"classificacao":"classificação indicativa, se citada","direcao":"...","criacao":"...","temporadas":"2","episodios":"8","genero":"..."} (só campos citados); ' +
+  '{"component":"Elenco","titulo":"Elenco","pessoas":[{"nome":"pessoa citada","papel":"personagem ou função"}]} (2 a 12 pessoas citadas; sem foto, o site põe); ' +
+  '{"component":"Personagens","titulo":"Quem é quem","itens":[{"nome":"personagem citado","descricao":"quem é, com suas palavras","relacao":{"com":"outro personagem da lista","tipo":"ex.: filho de, irmã de"}}]} (2 a 10; relação só se a notícia diz); ' +
   '{"component":"Cronologia","titulo":"...","eventos":[{"data":"data como está na notícia","texto":"o que aconteceu, com suas palavras"}]} (2 a 8 eventos em ordem); ' +
-  '{"component":"Calendario","titulo":"...","itens":[{"nome":"jogo, filme ou episódio","data":"data como está na notícia","onde":["plataforma ou serviço"]}]} (2 a 10 lançamentos ou estreias); ' +
+  '{"component":"Calendario","titulo":"...","itens":[{"nome":"jogo, filme ou episódio","data":"data como está na notícia","onde":["plataforma ou serviço"],"horario":"ex.: 21h, se citado","fuso":"ex.: horário de Brasília, se citado"}]} (2 a 10 lançamentos ou estreias; o site marca adiado sozinho); ' +
+  '{"component":"Contagem","nome":"jogo, filme ou série","data":"data completa como está na notícia, com dia, mês e ano","horario":"se citado","fuso":"se citado"} (no máximo 1, para o lançamento principal com data completa); ' +
   '{"component":"Quiz","titulo":"Teste rápido","perguntas":[{"pergunta":"pergunta sobre a notícia","opcoes":["2 a 4 opções"],"correta":0,"explicacao":"por que, com suas palavras"}]} (1 a 3 perguntas; a resposta certa tem que estar escrita na notícia; use no máximo 1 Quiz e só quando a notícia tem fatos bons para isso); ' +
   '{"component":"Enquete","pergunta":"pergunta de opinião para o leitor sobre a notícia","opcoes":["2 a 4 opções curtas"]} (no máximo 1; sem fatos, só opinião, linguagem neutra); ' +
+  '{"component":"Citacao","texto":"fala copiada exatamente como está entre aspas na notícia, até 220 caracteres","autor":"quem disse","cargo":"função, se citada"} (no máximo 1; só fala real entre aspas na notícia); ' +
+  '{"component":"Ranking","titulo":"...","itens":[{"nome":"item","valor":"número como está na notícia, opcional"}]} (3 a 10 itens na ordem da notícia, como mais vendidos, bilheteria ou notas); ' +
+  '{"component":"Notas","titulo":"Notas da crítica","itens":[{"veiculo":"site ou agregador citado","nota":"nota como está na notícia, ex.: 92 ou 9/10"}]} (só notas atribuídas a quem deu; nunca nota própria); ' +
+  '{"component":"Precos","titulo":"...","itens":[{"rotulo":"edição, plataforma ou loja","valor":"preço com moeda como está na notícia, ex.: R$ 349,90"}]} (só preços citados); ' +
   '{"component":"Secao","titulo":"...","layout":"grid|lista","filhos":[2 ou 3 blocos dos formatos acima]} (opcional: agrupa blocos curtos que se completam, como ficha + números, lado a lado; nunca Secao dentro de Secao).';
 
 async function rewriteOnce(item, niche, maxTokens, strict = false) {
@@ -186,7 +198,7 @@ async function rewriteOnce(item, niche, maxTokens, strict = false) {
             'Use categoria "descartar" quando não for notícia para o PopCrash: loteria, oferta ou preço, guia de compra ou lista de produtos recomendados, tutorial ("como fazer"), resumo de programa ou vídeo, assunto fora dessas categorias, ou quando o texto da fonte não tiver informação suficiente para escrever a notícia (nunca escreva sobre a falta de texto). ' +
             'Marque "brasil": true só quando a notícia tem ligação direta com o Brasil: acontece no Brasil, envolve pessoa, empresa, estúdio, evento ou produção brasileira, ou traz lançamento, preço, estreia, serviço ou mudança que vale no Brasil (anime: simulcast, dublagem, estreia em streaming ou mangá publicado no Brasil contam); notícia só de fora é false. ' +
             'meta_description entre 120 e 155 caracteres, com o nome principal e o fato novo; primeiro parágrafo do content responde o quê, quem e quando; use <h2> com subtítulos descritivos quando o texto tiver mais de 3 parágrafos; tags são os termos que as pessoas buscam: primeiro os nomes próprios citados (pessoas, empresas, estúdios, obras), um por tag e na grafia oficial, igual a como aparecem no texto, porque viram links para páginas que juntam todas as matérias do mesmo nome. ' +
-            'Responda só com JSON válido: {"categoria":"games|filmes|animes|cultura_pop|tech_ai|descartar","brasil":true,"title":"até 65 caracteres","excerpt":"até 200 caracteres","content":"HTML usando apenas <p>, <h2>, <ul>, <li>, <strong>, <em>","tags":["até 5"],"meta_description":"120 a 155 caracteres","image_query":"nome exato do tema principal como aparece em lojas e catálogos (ex.: nome oficial do jogo, filme ou produto), sem palavras extras","image_query_2":"só quando a notícia é sobre duas ou três pessoas ou coisas em destaque (ex.: ator e personagem, dois jogos, três empresas): nome exato da segunda; senão vazio","image_query_3":"só quando são três em destaque (ex.: Embracer, EA e Ubisoft): nome exato da terceira; senão vazio","image_prompt":"descrição em inglês de uma ilustração editorial sobre o tema, sem texto, sem logotipos e sem rosto de pessoas reais","blocos":[]} ' +
+            'Responda só com JSON válido: {"categoria":"games|filmes|animes|cultura_pop|tech_ai|descartar","brasil":true,"title":"até 65 caracteres","excerpt":"até 200 caracteres","content":"HTML usando apenas <p>, <h2>, <ul>, <li>, <strong>, <em>","intencao":"noticia|lancamento|trailer|analise|comparacao|lista|bastidores (o tipo de história)","tags":["até 5"],"meta_description":"120 a 155 caracteres","image_query":"nome exato do tema principal como aparece em lojas e catálogos (ex.: nome oficial do jogo, filme ou produto), sem palavras extras","image_query_2":"só quando a notícia é sobre duas ou três pessoas ou coisas em destaque (ex.: ator e personagem, dois jogos, três empresas): nome exato da segunda; senão vazio","image_query_3":"só quando são três em destaque (ex.: Embracer, EA e Ubisoft): nome exato da terceira; senão vazio","image_prompt":"descrição em inglês de uma ilustração editorial sobre o tema, sem texto, sem logotipos e sem rosto de pessoas reais","blocos":[]} ' +
             BLOCOS_GUIDE,
         },
         {
@@ -250,7 +262,7 @@ const A2UI_NICHES = visualNiches();
 // Plano visual na geração: valida contra a fonte, escolhe por valor/nicho, tira redundância e posiciona.
 function plannedSurface(blocos, source, niche, content) {
   // Trailer e Galeria não vêm da IA: são postos pelo código (vídeo e imagens conferidos).
-  const blocks = validBlocks(blocos.filter((b) => !CODE_ONLY.has(b?.component)), source);
+  const blocks = validBlocks(stripPhotos(blocos.filter((b) => !CODE_ONLY.has(b?.component))), source);
   return buildSurface(planBlocks(blocks, { niche, content }), source);
 }
 function surfaceFor(o, item) {
@@ -271,6 +283,8 @@ function validateOutput(o, item) {
     image_query_3: plain(o?.image_query_3, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
     image_prompt: plain(o?.image_prompt, 500),
     brasil: o?.brasil === true,
+    // Lista fechada (INTENCOES): só decide a gramática de seções; qualquer outro valor da IA é descartado.
+    intencao: typeof o?.intencao === 'string' && INTENCOES.includes(o.intencao) ? o.intencao : undefined,
     surface: surfaceFor(o, item),
   };
   if (!out.title || !out.content) throw new Error('resposta sem title/content válidos');
@@ -488,6 +502,15 @@ function withCredit(content, cover) {
   return `${content}<p><em>Imagem: ${esc(cover.cover_credit)}${license}</em></p>`;
 }
 
+// Matéria generativa (#93): no grupo 'generativo' do rollout (GJ_MODE, scripts/gj-rollout.mjs) grava o documento
+// editorial no fim do content; o HTML legado continua lá como fallback. 'sombra' só monta e loga.
+function generativeContent(content, out, { key, niche }) {
+  const formato = formatFor({ key, niche });
+  const r = applyFormat(content, formato, { title: out.title, intencao: out.intencao });
+  if (formato !== 'legado') console.log(`  [gj] ${formato}: documento ${r.doc ? `ok (${r.doc.intencao}, ${r.doc.secoes.length} seções)` : 'inválido, fica o legado'}`);
+  return r.content;
+}
+
 // Slug curto e legível: corta em até 75 caracteres sem quebrar palavra.
 function slugBase(title) {
   const full = slugify(title || '', { lower: true, strict: true, locale: 'pt' });
@@ -645,11 +668,19 @@ async function backfillMontages() {
 if (!REFAZER) await backfillMontages().catch((e) => console.error(`[capas] montadas: ${errMsg(e)}`));
 
 // REFAZER: capa genérica do R2 (qualquer status) vira foto real, pelo mesmo caminho do agente de aprovação.
+// Capas já tentadas sem foto real ficam num arquivo do container: o lote seguinte pula e avança na fila.
+const REFAZER_TRIED_FILE = join(tmpdir(), 'popcrash-refazer-capas.json');
+// REFAZER_SO=capas ou blocos roda só uma das partes (cada lote cabe no tempo da tarefa).
+const REFAZER_SO = ['capas', 'blocos'].includes(process.env.REFAZER_SO) ? process.env.REFAZER_SO : '';
+
 async function refazerCapas() {
-  const rows = await db.unsafe(
+  const tried = new Set(await readFile(REFAZER_TRIED_FILE, 'utf8').then(JSON.parse).catch(() => []));
+  const all = await db.unsafe(
     'select id, title, niche, excerpt, content, cover_url from posts where cover_url like $1 order by created_at desc limit $2',
-    [`${FALLBACK_PREFIX}%`, REFAZER_MAX],
+    [`${FALLBACK_PREFIX}%`, REFAZER_MAX + tried.size],
   );
+  const rows = all.filter((r) => !tried.has(r.id)).slice(0, REFAZER_MAX);
+  console.log(`[refazer] capas genéricas na fila: ${all.length} (${tried.size} já tentadas e puladas)`);
   let fixed = 0;
   for (const [i, post] of rows.entries()) {
     if (refazerSemTempo('as capas')) break;
@@ -660,6 +691,10 @@ async function refazerCapas() {
       realCover: (out, niche) => coverFor(out, niche, false),
     }).catch((e) => { console.error(`[refazer] capa do post ${post.id}: ${errMsg(e)}`); return false; });
     if (ok) fixed++;
+    else {
+      tried.add(post.id);
+      await writeFile(REFAZER_TRIED_FILE, JSON.stringify([...tried].slice(-5000))).catch(() => {});
+    }
   }
   console.log(`[refazer] ${secs()}s capas genéricas: ${fixed} de ${rows.length} trocadas por foto real`);
 }
@@ -677,7 +712,7 @@ if (REFAZER) {
     await db.end();
     process.exit(0);
   }
-  await refazerCapas();
+  if (REFAZER_SO !== 'blocos') await refazerCapas();
 }
 
 // Notícia de trailer/teaser (qualquer nicho) leva o trailer oficial: vídeo do RSS ou da página da fonte.
@@ -763,7 +798,8 @@ async function addBlocks(row) {
   const res = await fetchFeed(row.source_url);
   if (!res.ok) throw new Error(`fonte HTTP ${res.status}`);
   const source = pageText(await res.text());
-  const surface = await blocksFor(row, source);
+  const planned = await blocksFor(row, source);
+  const surface = planned && await withGallery(await withCastPhotos(planned)).catch(() => planned);
   if (!surface || isCopy(surfaceText(surface), source)) {
     console.log(`[blocos] sem blocos para "${row.title}"`);
     return;
@@ -804,7 +840,7 @@ async function backfillBlocks() {
   }
   await writeFile(NO_BLOCKS_FILE, JSON.stringify([...tried].slice(-5000))).catch(() => {});
 }
-await backfillBlocks().catch((e) => console.error(`[blocos] backfill: ${errMsg(e)}`));
+if (REFAZER_SO !== 'capas') await backfillBlocks().catch((e) => console.error(`[blocos] backfill: ${errMsg(e)}`));
 if (REFAZER) {
   console.log(`[refazer] ${secs()}s capas e blocos concluídos; feed e aprovação pulados`);
   // Conexão reservada sem release deixava o db.end() esperando para sempre (tarefa morria no timeout).
@@ -877,11 +913,14 @@ for (const feed of feedOrder) {
         }
         const niche = out.categoria || feed.niche;
         out.surface = surfaceWithTrailer(out.surface, await trailerFor(item, out));
+        // Fotos do elenco vêm do TMDB pelo código (#75); sem foto confiável, fica só o nome.
+        // Fotos e galeria são extras: se falharem, fica a superfície já validada.
+        if (out.surface) out.surface = await withGallery(await withCastPhotos(out.surface)).catch(() => out.surface);
         const cover = await coverFor(out, niche);
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');
         await insertPost({
-          title: out.title, content: withSurface(withCredit(out.content, cover), out.surface), excerpt: out.excerpt,
+          title: out.title, content: generativeContent(withSurface(withCredit(out.content, cover), out.surface), out, { key: item.link, niche }), excerpt: out.excerpt,
           cover_url: cover.cover_url ?? null, cover_credit: cover.cover_credit ?? null,
           cover_license: cover.cover_license ?? null, cover_source_url: cover.cover_source_url ?? null,
           niche: dbNiche(niche), tags: out.tags, meta_description: out.meta_description,

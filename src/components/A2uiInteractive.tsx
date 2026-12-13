@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { sortRows, filterRows, step, quizScore, FILTER_MIN_ROWS, type SortDir } from '../lib/interactive';
 import { percentages } from '../lib/poll-key';
+import { daysUntil } from '../../scripts/datas.mjs';
 
 // Ilhas interativas dos blocos A2UI (#53). O primeiro render (servidor e cliente) é igual ao bloco estático:
 // todo o conteúdo no HTML, indexável e legível sem JS. Os controles só aparecem depois da hidratação.
@@ -196,6 +197,22 @@ export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: str
           {erro && <p role="alert">Não deu para registrar o voto agora.</p>}
         </fieldset>
       </form>
+    </section>
+  );
+}
+
+// Contagem regressiva (#76): o HTML do servidor já traz a data; os dias que faltam são contados no navegador
+// (a página é cacheada, então o número não pode vir do servidor).
+export function ContagemInterativa({ titulo, nome, data, iso, horario, fuso }: { titulo: string; nome: string; data: string; iso: string; horario?: string; fuso?: string }) {
+  const on = useHydrated();
+  const dias = on ? daysUntil(iso) : null;
+  const falta = dias === null ? null : dias > 1 ? `Faltam ${dias} dias` : dias === 1 ? 'Falta 1 dia' : dias === 0 ? 'É hoje' : 'Já lançado';
+  return (
+    <section className="a2ui-block a2ui-contagem" aria-label={titulo}>
+      <h2 className="a2ui-title">{titulo}</h2>
+      <p className="a2ui-contagem-nome">{nome}</p>
+      <p><time dateTime={iso}>{data}</time>{horario && fuso && <span> · {horario} ({fuso})</span>}</p>
+      {falta && <p className="a2ui-contagem-dias" aria-live="polite">{falta}</p>}
     </section>
   );
 }

@@ -88,3 +88,15 @@ test('inline só deixa strong/em/b/i/br sem atributos', () => {
   assert.equal(inline('<p>a <strong class="x">b</strong> <img src=x> c < d</p>'), 'a <strong>b</strong> c &lt; d');
   assert.equal(docToHtml(null), '');
 });
+
+test('rollout: generativo grava o documento, sombra e legado não mudam o content', async () => {
+  const { applyFormat } = await import('../../scripts/article-doc.mjs');
+  const g = applyFormat(LEGADO, 'generativo', { title: 'Trailer de Silksong' });
+  assert.match(g.content, /<!--pcdoc:[A-Za-z0-9_-]+-->$/);
+  assert.equal(readDoc(g.content).doc?.intencao, 'trailer');
+  const s = applyFormat(LEGADO, 'sombra');
+  assert.equal(s.content, LEGADO);
+  assert.ok(s.doc);
+  assert.deepEqual(applyFormat(LEGADO, 'legado'), { content: LEGADO, doc: null });
+  assert.equal(applyFormat('', 'generativo').content, '');
+});

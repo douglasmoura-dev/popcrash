@@ -11,7 +11,7 @@ import { formatDate, isoDate } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { searchCovers, type CoverOption } from '@/lib/cover-search';
 import { editBlock, setCover, setMontage, setStatus } from '../../actions';
-import { editorialChecks, provenance } from '../../../../../scripts/editorial.mjs';
+import { editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
 import { paragraphs } from '../../../../../scripts/visual-plan.mjs';
 import '../../admin.css';
 
@@ -77,6 +77,22 @@ function Checks({ post }: { post: Post }) {
         </ul>
       )}
     </section>
+  );
+}
+
+// Estrutura do documento editorial (#93): intenção e seções com papel; "legado" = migrado na hora, não gravado.
+function Structure({ post }: { post: Post }) {
+  const e = editorialStructure(post);
+  if (!e) return null;
+  return (
+    <details className="adm-checks" aria-label="Estrutura editorial">
+      <summary><strong>Estrutura:</strong> {e.intencao} · {e.origem === 'documento' ? 'documento gravado' : 'migrado do texto (não gravado)'}</summary>
+      <ol>
+        {e.secoes.map((s: { papel: string; titulo?: string; blocos: string[] }, i: number) => (
+          <li key={i}><strong>{s.papel}</strong>{s.titulo ? ` — ${s.titulo}` : ''}: {s.blocos.join(', ')}</li>
+        ))}
+      </ol>
+    </details>
   );
 }
 
@@ -208,6 +224,7 @@ export default async function PreviewPage({ params, searchParams }: { params: { 
       <StatusBar id={id} post={post} />
       {searchParams.erro_status && <p className="adm-error" role="alert">{searchParams.erro_status.slice(0, 200)}</p>}
       <Checks post={post} />
+      <Structure post={post} />
       <BlockEditor id={id} post={post} erro={searchParams.erro_bloco?.slice(0, 200)} />
       <Preview post={post} />
       <CoverPicker id={id} title={String(post.title)} q={(searchParams.q ?? '').trim()} erro={searchParams.erro?.slice(0, 200)} />

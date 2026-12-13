@@ -7,7 +7,7 @@ import { NICHES, nicheComponents, valueOf, intentsOf } from './a2ui-catalog.mjs'
 
 // Componentes por nicho, vindos do registro do catálogo (A2UI_NICHES escolhe quais nichos recebem blocos).
 export const NICHE_COMPONENTS = Object.fromEntries(NICHES.map((n) => [n, nicheComponents(n)]));
-const MAX_PLANNED = 4;
+const MAX_PLANNED = 5;
 // Mesma intenção editorial (ex.: comparar) no máximo 2 vezes: seleção por intenção, não por widget.
 const MAX_PER_INTENT = 2;
 // Blocos que só complementam (resumo, quiz): não justificam visual sozinhos.
@@ -20,7 +20,8 @@ const nums = (v) => (String(v).match(/\d+(?:[.,]\d+)*/g) || []).map((n) => n.rep
 export function blockEntities(b) {
   if (b.component === 'Secao') return (b.filhos || []).flatMap(blockEntities);
   const out = [b.nome, b.esquerda?.rotulo, b.direita?.rotulo];
-  for (const i of b.itens || []) out.push(typeof i === 'string' ? null : i.rotulo || i.nome);
+  for (const i of b.itens || []) out.push(typeof i === 'string' ? null : i.rotulo || i.nome || i.veiculo);
+  out.push(b.autor);
   for (const l of b.linhas || []) out.push(l?.[0]);
   for (const p of b.pessoas || []) out.push(p.nome);
   return out.filter((x) => typeof x === 'string' && x.trim());
@@ -93,6 +94,6 @@ function fitsPlan(b, kept) {
   return !redundant(b, kept);
 }
 
-// Nichos com blocos (feature flag). Padrão: games, filmes e animes; os demais entram por A2UI_NICHES.
+// Nichos com blocos (feature flag). Padrão: todos; A2UI_NICHES restringe.
 export const visualNiches = (env = process.env.A2UI_NICHES) =>
-  (env ?? 'games,filmes,animes').split(',').map((s) => s.trim()).filter((n) => Object.hasOwn(NICHE_COMPONENTS, n));
+  (env ?? NICHES.join(',')).split(',').map((s) => s.trim()).filter((n) => Object.hasOwn(NICHE_COMPONENTS, n));

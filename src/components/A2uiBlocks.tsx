@@ -1,6 +1,6 @@
 import { isValidElement, type ReactNode } from 'react';
 import { splitContent } from '../../scripts/a2ui.mjs';
-import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa } from './A2uiInteractive';
+import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
@@ -91,6 +91,62 @@ function Numeros({ b }: { b: Block }) {
   );
 }
 
+// Ranking (#78): lista ordenada na ordem da fonte (posição = ordem do <ol>).
+function Ranking({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-ranking">
+      {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
+      <ol>
+        {b.itens.map((r: Block, i: number) => (
+          <li key={i}><span className="a2ui-ranking-pos">{i + 1}</span><span>{r.nome}</span>{r.valor && <strong>{r.valor}</strong>}</li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+// Notas (#78): sempre atribuídas ao veículo citado na fonte; o PopCrash não dá nota própria.
+function Notas({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-notas" aria-label={b.titulo || 'Notas da crítica'}>
+      {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
+      <dl>
+        {b.itens.map((n: Block, i: number) => (
+          <div key={i}><dt>{n.veiculo}</dt><dd>{n.nota}</dd></div>
+        ))}
+      </dl>
+      <p className="a2ui-nota-fonte">Notas atribuídas aos veículos citados na notícia.</p>
+    </section>
+  );
+}
+
+// Preços (#78): valor e moeda como a fonte publicou.
+function Precos({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-precos">
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      <table>
+        <tbody>
+          {b.itens.map((p: Block, i: number) => (
+            <tr key={i}><th scope="row">{p.rotulo}</th><td>{p.valor}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="a2ui-nota-fonte">Preços informados pela fonte na data da notícia; podem mudar.</p>
+    </section>
+  );
+}
+
+// Citação: fala real, copiada da fonte, com crédito.
+function Citacao({ b }: { b: Block }) {
+  return (
+    <figure className="a2ui-block a2ui-citacao">
+      <blockquote><p>{b.texto}</p></blockquote>
+      <figcaption>{b.autor}{b.cargo ? `, ${b.cargo}` : ''}</figcaption>
+    </figure>
+  );
+}
+
 // Barras horizontais: largura proporcional ao maior valor (só CSS, sem JS).
 function Barras({ b }: { b: Block }) {
   const max = Math.max(...b.itens.map((i: Block) => i.valor));
@@ -121,7 +177,7 @@ function Tabela({ b }: { b: Block }) {
 const TIPO: Record<string, string> = { filme: 'Ficha do filme', serie: 'Ficha da série', anime: 'Ficha do anime', documentario: 'Ficha do documentário' };
 function FichaTitulo({ b }: { b: Block }) {
   const rows: [string, string | undefined][] = [
-    ['Estreia', b.estreia], ['Onde ver', b.onde], ['Direção', b.direcao], ['Criação', b.criacao],
+    ['Estreia', b.estreia], ['Onde ver', b.plataformas?.length ? b.plataformas.join(', ') : b.onde], ['Direção', b.direcao], ['Criação', b.criacao],
     ['Temporadas', b.temporadas], ['Episódios', b.episodios], ['Gênero', b.genero], ['Classificação', b.classificacao],
   ];
   return (
@@ -143,7 +199,34 @@ function Elenco({ b }: { b: Block }) {
       <h2 className="a2ui-title">{b.titulo}</h2>
       <ul>
         {b.pessoas.map((p: Block, i: number) => (
-          <li key={i}><strong>{p.nome}</strong>{p.papel && <span>{p.papel}</span>}</li>
+          <li key={i}>
+            {p.foto && (
+              <figure className="a2ui-elenco-foto">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.foto.url} alt={p.nome} width={92} height={138} loading="lazy" decoding="async" />
+                <figcaption><a href={p.foto.pagina} rel="nofollow noopener" target="_blank">Foto: TMDB</a></figcaption>
+              </figure>
+            )}
+            <strong>{p.nome}</strong>{p.papel && <span>{p.papel}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// Personagens (#75): quem é quem, com a relação entre eles quando a fonte diz.
+function Personagens({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-personagens">
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      <ul>
+        {b.itens.map((p: Block, i: number) => (
+          <li key={i}>
+            <strong>{p.nome}</strong>
+            {p.relacao && <span className="a2ui-relacao">{p.relacao.tipo} {p.relacao.com}</span>}
+            {p.descricao && <p>{p.descricao}</p>}
+          </li>
         ))}
       </ul>
     </section>
@@ -160,15 +243,21 @@ function Calendario({ b }: { b: Block }) {
       <h2 className="a2ui-title">{b.titulo}</h2>
       <ul>
         {b.itens.map((i: Block, k: number) => (
-          <li key={k}>
+          <li key={k} className={i.status === 'adiado' ? 'a2ui-adiado' : undefined}>
             <time>{i.data}</time>
             <strong>{i.nome}</strong>
+            {i.status === 'adiado' && <em className="a2ui-status">Adiado</em>}
+            {i.horario && i.fuso && <span>{i.horario} ({i.fuso})</span>}
             {i.onde && <span>{i.onde.join(', ')}</span>}
           </li>
         ))}
       </ul>
     </section>
   );
+}
+
+function Contagem({ b }: { b: Block }) {
+  return <ContagemInterativa titulo={b.titulo} nome={b.nome} data={b.data} iso={b.iso} horario={b.horario} fuso={b.fuso} />;
 }
 
 function Galeria({ b }: { b: Block }) {
@@ -178,8 +267,10 @@ function Galeria({ b }: { b: Block }) {
       <div className="a2ui-grid">
         {b.imagens.map((im: Block, i: number) => (
           <figure key={i}>
-            <img src={im.url} alt={im.alt} loading="lazy" width={400} height={225} />
-            <figcaption>{im.credito} · {im.licenca}</figcaption>
+            <img src={im.url} alt={im.alt} loading="lazy" decoding="async" width={400} height={225} />
+            <figcaption>
+              {im.pagina ? <a href={im.pagina} rel="nofollow noopener" target="_blank">{im.credito}</a> : im.credito} · {im.licenca}
+            </figcaption>
           </figure>
         ))}
       </div>
@@ -213,7 +304,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 

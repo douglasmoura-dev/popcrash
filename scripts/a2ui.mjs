@@ -7,6 +7,7 @@
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
 import { evidenceSource, supports, numberWithUnit, together, roleOf } from './evidence.mjs';
+import { parseDataBr, fusoOk } from './datas.mjs';
 import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount } from './a2ui-catalog.mjs';
 
 export { CATALOG_V1, CATALOG_ID, CODE_ONLY };
@@ -122,6 +123,9 @@ function fichaTitulo(c, source) {
     const v = str(c[k], 60);
     if (v && inSource(v, source)) out[k] = v;
   }
+  // Onde assistir em mais de um lugar (#75): cada plataforma citada na fonte.
+  const plataformas = list(c.plataformas, 6, 40).filter((v) => inSource(v, source));
+  if (plataformas.length) out.plataformas = plataformas;
   for (const k of ['temporadas', 'episodios']) {
     const v = str(String(c[k] ?? ''), 10);
     if (/^\d+$/.test(v) && digitsInSource(v, source)) out[k] = v;
@@ -130,14 +134,48 @@ function fichaTitulo(c, source) {
 }
 
 // Elenco: pessoas citadas na fonte (2 a 12), papel opcional.
+// Foto do elenco (#75): só TMDB, com crédito e página da pessoa (posta pelo código, ver cast-photos.mjs).
+const fotoOk = (f) => {
+  const url = imageUrl(f?.url);
+  const pagina = typeof f?.pagina === 'string' && /^https:\/\/www\.themoviedb\.org\/person\/\d+$/.test(f.pagina) ? f.pagina : '';
+  return url.startsWith('https://image.tmdb.org/') && f?.credito === 'TMDB' && pagina ? { url, credito: 'TMDB', pagina } : null;
+};
 function elenco(c, source, ev) {
   const pessoas = (Array.isArray(c.pessoas) ? c.pessoas : [])
-    .map((p) => ({ nome: str(p?.nome, 60), papel: str(p?.papel, 60) }))
+    .map((p) => ({ nome: str(p?.nome, 60), papel: str(p?.papel, 60), foto: fotoOk(p?.foto) }))
     .filter((p) => p.nome && inSource(p.nome, source))
-    .map((p) => (p.papel && (ev ? ev.keep(roleOf(ev.src, p.nome, p.papel)) : inSource(p.papel, source)) ? p : { nome: p.nome }))
+    .map((p) => (p.papel && (ev ? ev.keep(roleOf(ev.src, p.nome, p.papel)) : inSource(p.papel, source)) ? p : { nome: p.nome, foto: p.foto }))
+    .map(({ foto, ...p }) => (foto ? { ...p, foto } : p))
     .filter(firstOf)
     .slice(0, 12);
   return pessoas.length >= 2 ? { component: 'Elenco', titulo: str(c.titulo, 60) || 'Elenco', pessoas } : null;
+}
+
+// Personagens (#75, CharacterTree): quem é quem na história. Nome na fonte; relação ("filho de", "irmã de")
+// só quando a fonte cita os dois personagens e a relação na mesma frase.
+function personagens(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ nome: str(i?.nome, 50), descricao: str(i?.descricao, 140), com: str(i?.relacao?.com, 50), tipo: str(i?.relacao?.tipo, 30) }))
+    .filter((i) => i.nome && inSource(i.nome, source))
+    .filter(firstOf)
+    .slice(0, 10);
+  const names = new Set(raw.map((i) => norm(i.nome)));
+  // Relação ("filho de") escrita entre os dois nomes, na mesma frase e perto: "Leto II é filho de Paul".
+  const between = (t, i) => {
+    const a = t.indexOf(norm(i.nome));
+    const b = t.indexOf(norm(i.com));
+    const r = t.indexOf(norm(i.tipo), Math.min(a, b));
+    return a >= 0 && b >= 0 && r > Math.min(a, b) && r < Math.max(a, b) && Math.abs(b - a) <= 80;
+  };
+  const relSentence = (i) => ev.src.sentences.find((st) => between(ev.src.text.slice(st.start, st.end), i));
+  const relOk = (i) => {
+    if (!i.com || !i.tipo || !names.has(norm(i.com)) || norm(i.com) === norm(i.nome)) return false;
+    if (!ev) return inSource(i.tipo, source);
+    const st = relSentence(i);
+    return st ? ev.keep(ev.src.raw.slice(st.start, st.end).trim().slice(0, 200)) : false;
+  };
+  const itens = raw.map((i) => ({ nome: i.nome, ...(i.descricao ? { descricao: i.descricao } : {}), ...(relOk(i) ? { relacao: { com: i.com, tipo: i.tipo } } : {}) }));
+  return itens.length >= 2 ? { component: 'Personagens', titulo: str(c.titulo, 60) || 'Personagens', itens } : null;
 }
 
 // Data da fonte: os números dela precisam estar na fonte (ou o texto inteiro, como "2027").
@@ -154,15 +192,46 @@ function cronologia(c, source) {
 }
 
 // Calendário de lançamentos/estreias: nome e data da fonte (2 a 10), plataformas opcionais.
+// Status de lançamento (#76): "adiado" só quando a fonte diz adiado/adiamento na frase do item.
+const ADIADO = /\badiad[oa]s?\b|\badiamento\b|\bpostergad[oa]\b/;
+const statusOf = (ev, nome) => ev.src.sentences.some((s) => {
+  const t = ev.src.text.slice(s.start, s.end);
+  return t.includes(norm(nome)) && ADIADO.test(t);
+});
+// Horário só com fuso explícito citado na fonte (ex.: "21h", "horário de Brasília").
+// Com a fonte, título, horário e fuso precisam estar na mesma frase.
+const sameSentence = (ev, parts) => ev.src.sentences.some((s) => {
+  const t = ev.src.text.slice(s.start, s.end);
+  return parts.every((p) => t.includes(norm(p)));
+});
+const horarioOf = (i, source, ev) => {
+  const horario = str(i?.horario, 12);
+  const fuso = str(i?.fuso, 30);
+  const nome = str(i?.nome, 80);
+  const ok = horario && fuso && fusoOk(fuso) && inSource(horario, source) && (!ev || sameSentence(ev, [nome, horario, fuso]));
+  return ok ? { horario, fuso } : {};
+};
+
 function calendario(c, source, ev) {
   const itens = (Array.isArray(c.itens) ? c.itens : [])
-    .map((i) => ({ nome: str(i?.nome, 80), data: str(i?.data, 30), onde: list(i?.onde, 6, 30).filter((o) => inSource(o, source)) }))
+    .map((i) => ({ nome: str(i?.nome, 80), data: str(i?.data, 30), onde: list(i?.onde, 6, 30).filter((o) => inSource(o, source)), ...horarioOf(i, source, ev), gravado: i?.status === 'adiado' }))
     .filter((i) => i.nome && inSource(i.nome, source) && dateOk(i.data, source))
     .filter((i, _, all) => !ev || ev.keep(/\d/.test(i.data) ? supports(ev.src, i.nome, i.data, all.map((x) => x.nome)) : together(ev.src, i.nome, i.data)))
-    .map((i) => (i.onde.length ? i : { nome: i.nome, data: i.data }))
+    // Com fonte, o status vem dela; na releitura (sem fonte), fica o que foi gravado.
+    .map(({ onde, gravado, ...i }) => ({ ...i, ...(onde.length ? { onde } : {}), ...((ev ? statusOf(ev, i.nome) : gravado) ? { status: 'adiado' } : {}) }))
     .filter(firstOf)
     .slice(0, 10);
   return itens.length >= 2 ? { component: 'Calendario', titulo: str(c.titulo, 60) || 'Calendário', itens } : null;
+}
+
+// Contagem (#76, Countdown): data completa escrita na fonte, ligada ao título; ISO calculada pelo código.
+function contagem(c, source, ev) {
+  const nome = str(c.nome, 80);
+  const data = str(c.data, 30);
+  const iso = parseDataBr(data);
+  if (!nome || !iso || !inSource(nome, source) || !inSource(data, source)) return null;
+  if (ev && !ev.keep(supports(ev.src, nome, data, [nome]))) return null;
+  return { component: 'Contagem', titulo: str(c.titulo, 60) || 'Contagem regressiva', nome, data, iso, ...horarioOf(c, source, ev) };
 }
 
 // Galeria: só imagens com crédito e licença, em https de hosts conhecidos (montada pelo código, nunca pela IA).
@@ -176,10 +245,24 @@ const imageUrl = (u) => {
     return '';
   }
 };
+// Página de origem da imagem (crédito com link): só https da loja Steam ou do TMDB, caminho fixo e sem usuário,
+// query ou fragmento (link público, nada de dado da sessão).
+const PAGINA_PATH = { 'store.steampowered.com': /^\/app\/\d+\/$/, 'www.themoviedb.org': /^\/(movie|tv)\/\d+$/ };
+const paginaOk = (u) => {
+  try {
+    const url = new URL(String(u));
+    const path = PAGINA_PATH[url.hostname];
+    return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash && !url.port && !!path && path.test(url.pathname)
+      ? `${url.origin}${url.pathname}` : '';
+  } catch {
+    return '';
+  }
+};
 function galeria(c) {
   const imagens = (Array.isArray(c.imagens) ? c.imagens : [])
-    .map((i) => ({ url: imageUrl(i?.url), alt: str(i?.alt, 120), credito: str(i?.credito, 120), licenca: str(i?.licenca, 40) }))
+    .map((i) => ({ url: imageUrl(i?.url), alt: str(i?.alt, 120), credito: str(i?.credito, 120), licenca: str(i?.licenca, 40), pagina: paginaOk(i?.pagina) }))
     .filter((i) => i.url && i.alt && i.credito && i.licenca)
+    .map(({ pagina, ...i }) => (pagina ? { ...i, pagina } : i))
     .filter(firstOf)
     .slice(0, 6);
   return imagens.length >= 2 ? { component: 'Galeria', titulo: str(c.titulo, 60), imagens } : null;
@@ -216,9 +299,55 @@ function enquete(c) {
   return pergunta && opcoes.length >= 2 ? { component: 'Enquete', pergunta, opcoes } : null;
 }
 
+// Citação: fala curta entre aspas, copiada exatamente da fonte, com quem disse (nome também na fonte).
+// Única exceção à regra anti-cópia (citação curta com crédito); fica fora do surfaceText.
+function citacao(c, source) {
+  const texto = str(c.texto, 220).replace(/^["“'”]+|["“'”]+$/g, '').trim();
+  const autor = str(c.autor, 60);
+  const cargo = str(c.cargo, 60);
+  if (texto.split(' ').length < 4 || !autor || !inSource(texto, source) || !inSource(autor, source)) return null;
+  return { component: 'Citacao', texto, autor, ...(cargo && inSource(cargo, source) ? { cargo } : {}) };
+}
+
+// Ranking: lista ordenada (mais vendidos, bilheteria, notas). Nome na fonte; valor, se houver, ligado ao item na fonte.
+function ranking(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ nome: str(i?.nome, 60), valor: str(typeof i?.valor === 'number' ? String(i.valor) : i?.valor, 30) }))
+    .filter((i) => i.nome && inSource(i.nome, source) && (!i.valor || digitsInSource(i.valor, source)));
+  const names = raw.map((i) => i.nome);
+  const itens = raw
+    .filter((i) => !i.valor || !ev || ev.keep(supports(ev.src, i.nome, i.valor, names)))
+    .map((i) => (i.valor ? i : { nome: i.nome }))
+    .filter(firstOf)
+    .slice(0, 10);
+  return itens.length >= 3 ? { component: 'Ranking', titulo: str(c.titulo, 80), itens } : null;
+}
+
+// Notas (#78): notas atribuídas a veículos/agregadores citados na fonte (nunca nota própria inventada).
+function notas(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ veiculo: str(i?.veiculo, 40), nota: str(typeof i?.nota === 'number' ? String(i.nota) : i?.nota, 12) }))
+    .filter((i) => i.veiculo && /\d/.test(i.nota) && inSource(i.veiculo, source) && digitsInSource(i.nota, source));
+  const names = raw.map((i) => i.veiculo);
+  const itens = raw.filter((i) => !ev || ev.keep(supports(ev.src, i.veiculo, i.nota, names))).filter(firstOf).slice(0, 8);
+  return itens.length ? { component: 'Notas', titulo: str(c.titulo, 80), itens } : null;
+}
+
+// Preços (#78): valor com moeda como está na fonte, ligado à edição/plataforma/loja do item.
+const MOEDA = /^(R\$|US\$|\$|€|£|¥)\s?\d/;
+function precos(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ rotulo: str(i?.rotulo, 50), valor: str(i?.valor, 20) }))
+    .filter((i) => i.rotulo && MOEDA.test(i.valor) && inSource(i.rotulo, source) && digitsInSource(i.valor, source));
+  const names = raw.map((i) => i.rotulo);
+  const itens = raw.filter((i) => !ev || ev.keep(supports(ev.src, i.rotulo, i.valor, names))).filter(firstOf).slice(0, 8);
+  return itens.length >= 1 ? { component: 'Precos', titulo: str(c.titulo, 80) || 'Preços', itens } : null;
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -247,7 +376,8 @@ function block(c, source, depth = 0) {
   const ev = proofCtx(source);
   const out = validate ? validate(c, source, ev) : null;
   // Evidências: trechos da fonte que sustentam o bloco (gravados em @metadata; na leitura, mantidos como vieram).
-  const kept = ev?.got.length ? ev.got : c?.['@metadata']?.evidencias;
+  // Sem fonte (releitura/reconstrução da superfície), mantém as já gravadas, em @metadata ou já extraídas.
+  const kept = ev ? (ev.got.length ? ev.got : null) : (c?.['@metadata']?.evidencias ?? c?.evidencias);
   if (out && Array.isArray(kept)) out.evidencias = list(kept, 12, 200);
   return withPlacement(out, c);
 }
@@ -368,7 +498,7 @@ export function youtubeIds(html = '') {
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return leaves(surfaceBlocks(surface))
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : [])])
+    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : [])])
     .filter(Boolean)
     .join(' ');
 }

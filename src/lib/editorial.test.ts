@@ -56,3 +56,33 @@ test('checagem editorial bloqueia sem capa/crédito/fonte e avisa dado sem evid�
   const creditoNoTexto = editorialChecks({ title: 't', excerpt: 'e', cover_url: 'https://x', source_url: 'https://f', content: `${texto}<p><em>Imagem: Fulano / Wikimedia Commons</em></p>` });
   assert.equal(creditoNoTexto.ok, true);
 });
+
+test('estrutura editorial: intenção e seções vindas do legado', async () => {
+  const { editorialStructure } = await import('../../scripts/editorial.mjs');
+  const e = editorialStructure({ title: 'Trailer de X', content: materia([barras, destaques]) });
+  assert.equal(e?.origem, 'legado');
+  assert.equal(e?.intencao, 'trailer');
+  assert.ok(e?.secoes.length);
+  assert.ok(e?.secoes.flatMap((s: any) => s.blocos).includes('A2UI Barras'));
+});
+
+test('editar blocos recompõe o documento gravado com a mesma intenção', async () => {
+  const { fromLegacy, withDoc, readDoc } = await import('../../scripts/article-doc.mjs');
+  const legado = materia([barras, destaques]);
+  const content = withDoc(legado, fromLegacy(legado, { intencao: 'analise' }));
+  const out = editContent(content, { type: 'remove', index: 0 });
+  const { doc, origem } = readDoc(out) as any;
+  assert.equal(origem, 'documento');
+  assert.equal(doc.intencao, 'analise');
+  const a2ui = doc.secoes.flatMap((s: any) => s.blocos).filter((b: any) => b.tipo === 'a2ui').map((b: any) => b.bloco.component);
+  assert.deepEqual(a2ui, ['Destaques']);
+  assert.deepEqual(splitContent(out).blocks.map((b: any) => b.component), ['Destaques']);
+  assert.equal((out.match(/<!--pcdoc:/g) || []).length, 1);
+});
+
+test('crédito no fim do texto vale mesmo com o documento gravado depois', async () => {
+  const { fromLegacy, withDoc } = await import('../../scripts/article-doc.mjs');
+  const legado = `${texto}<p><em>Imagem: Fulano / Wikimedia Commons</em></p>`;
+  const r = editorialChecks({ title: 't', excerpt: 'e', cover_url: 'https://x', source_url: 'https://f', content: withDoc(legado, fromLegacy(legado)) });
+  assert.equal(r.ok, true);
+});
