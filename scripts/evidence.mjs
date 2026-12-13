@@ -56,8 +56,9 @@ function ownerAt(src, s, at, names) {
   const hits = names.flatMap((e) => nameAt(src.text, e).filter((p) => p >= s.start && p < s.end).map((p) => ({ e, p })));
   const after = ownerRightAfter(src, at, hits);
   if (after) return after;
-  const before = hits.filter((h) => h.p < at).sort((a, b) => b.p - a.p)[0];
-  return (before ?? hits.filter((h) => h.p > at).sort((a, b) => a.p - b.p)[0])?.e;
+  // Na mesma posição, o nome mais longo ganha ("Switch 2" e não "Switch").
+  const before = hits.filter((h) => h.p < at).sort((a, b) => b.p - a.p || b.e.length - a.e.length)[0];
+  return (before ?? hits.filter((h) => h.p > at).sort((a, b) => a.p - b.p || b.e.length - a.e.length)[0])?.e;
 }
 
 // O valor (número ou data) é da entidade? entities = todas as entidades do bloco (para saber quem está mais perto).

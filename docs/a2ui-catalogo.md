@@ -188,6 +188,16 @@ HistoricoPrecos ganhou a variação do primeiro ao último preço citado.
 Fallback determinístico: "4,7 milhões no episódio 1, 5,7 milhões no episódio 2 e 8,2 milhões no episódio 4" (3+ pontos na mesma
 frase, mesma unidade) vira Serie sem IA, pelo mesmo validador. Limitação: séries espalhadas em várias frases ainda dependem da IA.
 
+### Comparação inteligente (#140, SmartComparison)
+
+Reuso de Tabela e Comparacao, sem componente novo. Tabela: célula sem dado ("—", "n/d") ou sem prova na fonte fica "não informado" (antes a linha inteira caía), nunca estimada; linha repetida ou só com ausentes sai;
+`baseline` (nome de uma linha) é o item de referência. A análise é do código (`analiseTabela` em `quant.mjs`): colunas iguais em
+todas as linhas (somem no botão "Só diferenças", com JS; sem JS a nota lista quais são iguais), maior e menor por coluna numérica
+com unidades convertidas (KB/MB/GB/TB, MHz/GHz, ms/s/min/h, W/kW; moedas só com a mesma moeda) e variação de cada célula contra
+a referência (percentual vira pontos percentuais). A tabela diz "maior"/"menor", nunca "melhor": vencedor precisa de critério.
+Comparacao: o que está igual nos dois lados vai para "Em comum" (`<details>`), separado das diferenças.
+Correção de evidência: na mesma posição, o nome mais longo é o dono do número ("Switch 2 tem 12 GB" é do Switch 2).
+
 ## Evals
 
 `node scripts/evals/a2ui-eval.mjs` (metas da #54: acerto ≥95%, validade 100%, zero inventados e duplicações).

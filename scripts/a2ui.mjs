@@ -7,7 +7,7 @@
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
 import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
-import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia } from './quant.mjs';
+import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
 import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount } from './a2ui-catalog.mjs';
 
@@ -66,11 +66,20 @@ function trailer(c) {
 
 const lado = (l) => ({ rotulo: str(l?.rotulo, 40), itens: list(l?.itens, 6, 120) });
 const ladoOk = (l) => l.rotulo && l.itens.length > 0;
+// #140: o que aparece nos dois lados (mesmo texto) vai para "comum", calculado pelo código; o filtro "só diferenças"
+// esconde isso. Lado que fica vazio depois de tirar o comum não compara nada.
 function comparacao(c) {
   const esquerda = lado(c.esquerda);
   const direita = lado(c.direita);
   if (!ladoOk(esquerda) || !ladoOk(direita)) return null;
-  return { component: 'Comparacao', titulo: str(c.titulo, 80), esquerda, direita };
+  const dir = new Set(direita.itens.map(norm));
+  // Na leitura, o comum gravado volta (já tinha saído dos dois lados).
+  const comum = uniq([...esquerda.itens.filter((t) => dir.has(norm(t))), ...list(c.comum, 6, 120)]).slice(0, 6);
+  const so = (l) => ({ ...l, itens: l.itens.filter((t) => !comum.some((x) => norm(x) === norm(t))) });
+  const e = so(esquerda);
+  const d = so(direita);
+  if (!e.itens.length && !d.itens.length) return null;
+  return { component: 'Comparacao', titulo: str(c.titulo, 80), esquerda: e, direita: d, ...(comum.length ? { comum } : {}) };
 }
 
 // Destaques: resumo (itens) e, opcional, impacto prático por público (#138, ImpactSummary): o que muda, para quem,
@@ -213,20 +222,29 @@ function barras(c, source, ev) {
 }
 
 // Tabela: itens em linhas e atributos em colunas (2 a 4 colunas, 2 a 8 linhas). Números das células na fonte.
+// #140: célula sem dado ("—", "n/d") vira "—" (dado ausente, nunca preenchido); "baseline" = item de referência
+// (nome de uma linha); a análise (colunas iguais, maior/menor por coluna, variação contra a referência, com unidades
+// convertidas: MB/GB, MHz/GHz, ms/s) é do código. A tabela diz maior/menor, nunca "melhor" (sem critério na fonte).
+const celula = (x) => { const t = str(typeof x === 'number' ? String(x) : x, 60); return AUSENTE.test(t) ? '—' : t; };
 function tabela(c, source, ev) {
   const colunas = list(c.colunas, 4, 30);
   if (colunas.length < 2) return null;
   const raw = (Array.isArray(c.linhas) ? c.linhas : [])
-    .map((l) => (Array.isArray(l) ? l.slice(0, colunas.length).map((x) => str(typeof x === 'number' ? String(x) : x, 60)) : []))
-    .filter((l) => l.length === colunas.length && l[0] && l.every((x) => !/\d/.test(x) || digitsInSource(x, source)));
-  // Célula com número: o número é do item da linha. Célula de texto: está na fonte.
+    .map((l) => (Array.isArray(l) ? l.slice(0, colunas.length).map(celula) : []))
+    .filter((l) => l.length === colunas.length && l[0] && l[0] !== '—');
+  // Célula com número: o número é do item da linha. Célula de texto: está na fonte. Célula sem prova vira "—"
+  // (dado ausente): a tabela nunca mostra o que a fonte não sustenta, e o resto da linha continua.
   const names = raw.map((l) => l[0]);
-  const cellOk = (l) => (x, j) => j === 0 || (/\d/.test(x) ? ev.keep(supports(ev.src, l[0], x, names)) : inSource(x, source));
-  const linhas = raw.filter((l) => !ev || l.every(cellOk(l))).filter(firstOf).slice(0, 8);
-  return linhas.length >= 2 ? { component: 'Tabela', titulo: str(c.titulo, 80), colunas, linhas } : null;
+  const cellOk = (l, x) => (/\d/.test(x) ? digitsInSource(x, source) && (!ev || ev.keep(supports(ev.src, l[0], x, names))) : inSource(x, source));
+  const linhas = raw.map((l) => l.map((x, j) => (j === 0 || x === '—' || cellOk(l, x) ? x : '—')))
+    .filter((l, i, a) => a.findIndex((m) => norm(m[0]) === norm(l[0])) === i).slice(0, 8);
+  // Linha só com ausentes não compara nada (sai); menos de 2 linhas, sem tabela.
+  const comDado = linhas.filter((l) => l.slice(1).some((x) => x !== '—'));
+  if (comDado.length < 2) return null;
+  const base = comDado.findIndex((l) => norm(l[0]) === norm(str(c.baseline, 60)));
+  return { component: 'Tabela', titulo: str(c.titulo, 80), colunas, linhas: comDado, ...(base >= 0 ? { baseline: comDado[base][0] } : {}), analise: analiseTabela(comDado, base) };
 }
 
-// Ficha de filme, série, anime ou documentário. Campos só quando estão na fonte.
 const TIPOS = new Set(['filme', 'serie', 'anime', 'documentario']);
 function fichaTitulo(c, source) {
   const nome = str(c.nome, 80);

@@ -2121,5 +2121,59 @@
     "blocos": [],
     "esperado": [],
     "proibidos": []
+  },
+  {
+    "id": "comparacao-switch",
+    "nicho": "games",
+    "source": "O Switch 2 tem 12 GB de RAM e tela de 7,9 polegadas. O Switch tem 4 GB de RAM e tela de 6,2 polegadas. Os dois são da Nintendo.",
+    "blocos": [
+      {
+        "component": "Tabela",
+        "baseline": "Switch",
+        "colunas": [
+          "Console",
+          "RAM",
+          "Tela",
+          "Bateria"
+        ],
+        "linhas": [
+          [
+            "Switch",
+            "4 GB",
+            "6,2 polegadas",
+            "—"
+          ],
+          [
+            "Switch 2",
+            "12 GB",
+            "7,9 polegadas",
+            "9 horas"
+          ]
+        ]
+      },
+      {
+        "component": "Comparacao",
+        "esquerda": {
+          "rotulo": "Switch",
+          "itens": [
+            "4 GB de RAM",
+            "Nintendo"
+          ]
+        },
+        "direita": {
+          "rotulo": "Switch 2",
+          "itens": [
+            "12 GB de RAM",
+            "Nintendo"
+          ]
+        }
+      }
+    ],
+    "esperado": [
+      "Tabela"
+    ],
+    "proibidos": [
+      "9 horas"
+    ]
   }
 ]
