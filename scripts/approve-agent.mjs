@@ -99,7 +99,7 @@ const SUBJECTS_PROMPT = (safe) =>
 // Capa genérica: busca foto real (1 a 3 assuntos). Devolve true se a matéria ficou com capa real.
 export async function fixGenericCover(post, { db, ask, fallbackPrefix, realCover, withCredit, columns }) {
   const subjects = parseSubjects(await ask(SUBJECTS_PROMPT(clean(`${post.title}. ${post.excerpt || ''}`, 400))));
-  if (subjects.length === 0) return false;
+  if (subjects.length === 0) { console.log(`[capas] post ${post.id}: IA não listou assuntos para a busca`); return false; }
   const cover = await realCover(
     { title: post.title, excerpt: post.excerpt, image_query: subjects[0], image_query_2: subjects[1], image_query_3: subjects[2] }, post.niche,
   );

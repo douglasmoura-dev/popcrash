@@ -118,3 +118,10 @@ test('defaultDeps traz validador e download seguro reais', async () => {
   assert.equal(typeof d.validate, 'function');
   await assert.rejects(d.fetchImage('http://127.0.0.1/x.jpg'), /não permitida/);
 });
+
+test('failedChecks: lista as checagens reprovadas com motivo', async () => {
+  const { failedChecks } = await import('./research.mjs');
+  assert.equal(failedChecks(null), 'sem veredito');
+  assert.equal(failedChecks({ checks: { rights: { pass: false, reason: 'sem licença' }, resolution: { pass: true }, identity: { pass: false } } }),
+    'rights (sem licença), identity');
+});

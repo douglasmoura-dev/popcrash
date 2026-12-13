@@ -101,7 +101,7 @@ async function fromLibrary(ctx) {
     await use(db, assets, ctx.deps.postId, ctx.role);
     return { abstained: false, from: 'library' };
   }
-  const cached = await getSearch(db, request);
+  const cached = ctx.deps.ignoreCache ? null : await getSearch(db, request);
   if (cached?.abstained && assets.length === 0) {
     cost.add('cacheHits');
     return { abstained: true, reason: 'sem imagem adequada (busca recente)', from: 'cache' };
@@ -131,6 +131,7 @@ async function searchSources(ctx, queries) {
     for (const q of queries) {
       if (full(ctx)) return;
       const found = await searchOne(ctx, adapter, q);
+      if (ctx.deps.debug) ctx.log(`${adapter.name} "${q}": ${found.length} candidata(s)`);
       for (const cand of found.slice(0, MAX_PER_ADAPTER)) {
         if (full(ctx)) return;
         if (!cand || seen.has(cand.url) || !canPublish(cand)) continue;
@@ -167,13 +168,23 @@ async function tryCandidate(ctx, cand) {
   } catch (e) { cost.add('failures'); log(`download ${cand.url}: ${e.message}`); return null; }
   const v = await ctx.deps.validate(cand, request, { bytes, known, ledger: cost })
     .catch((e) => { cost.add('failures'); log(`validação: ${e.message}`); return null; });
-  if (!v?.ok) return null;
+  if (!v?.ok) {
+    if (ctx.deps.debug) log(`recusada ${cand.source} ${cand.url.slice(0, 120)}: ${failedChecks(v)}`);
+    return null;
+  }
   known.push(v.phash);
   const entities = entitiesOf(request);
   if (!db) return { ...cand, originalUrl: cand.url, phash: v.phash, width: v.width, height: v.height, focal: v.focal || null, entities, verdict: v };
   const { asset } = await upsertAsset(db, { ...cand, framing: v.framing || request.framing }, v, { bytes, sha256: v.sha256 || sha(bytes), entities, store: ctx.deps.store });
   if (ctx.deps.store && asset.url !== cand.url) cost.add('bytesStored', bytes.length);
   return asset;
+}
+
+// Diagnóstico (VISUAL_DEBUG=1): quais checagens reprovaram, com o motivo quando houver.
+export function failedChecks(v) {
+  if (!v) return 'sem veredito';
+  const bad = Object.entries(v.checks || {}).filter(([, c]) => !c.pass);
+  return bad.map(([k, c]) => `${k}${c.reason ? ` (${String(c.reason).slice(0, 80)})` : ''}`).join(', ') || 'reprovada';
 }
 
 async function use(db, assets, postId, role) {

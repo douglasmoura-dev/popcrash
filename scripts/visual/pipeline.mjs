@@ -44,6 +44,9 @@ export async function buildDeps({ db, ask, askVision, parseYes, store, clip = nu
     planner: ask ? llmPlanner(ask) : undefined,
     validate: (cand, req, ctx) => validateImage(cand, req, { ...ctx, clip, vision }),
     log,
+    // VISUAL_DEBUG=1 loga cada candidata recusada; VISUAL_IGNORE_CACHE=1 refaz buscas que se abstiveram há pouco.
+    debug: process.env.VISUAL_DEBUG === '1',
+    ignoreCache: process.env.VISUAL_IGNORE_CACHE === '1',
   };
 }
 
