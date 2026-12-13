@@ -124,3 +124,32 @@ test('#137 review: métrica estável sai do bloco; 0% não entra; "alunos"/"milh
   assert.equal(c.itens[0].unidade, undefined);
   assert.equal(fromText({ source: 'O público passou de 3 milhares para 5 mil.' }).every((x: any) => x.itens[0].unidade !== 'mil' || x.itens[0].antes !== 3), true);
 });
+
+test('#137 review: fallback em vários formatos de frase', () => {
+  const casos: [string, number, number, string?][] = [
+    ['As vendas caíram de 18 milhões em 2023 para 12 milhões em 2024.', 18, 12, 'milhões'],
+    ['O preço subiu de R$ 4.499 para R$ 4.999 no Brasil.', 4499, 4999, 'R$'],
+    ['A nota média cresceu de 7,5 a 8,2 depois do patch.', 7.5, 8.2],
+    ['O tempo de carregamento diminuiu de 30 segundos para 12 segundos no PS5.', 30, 12, 'segundos'],
+    ['A participação aumentou de 12% para 15% no trimestre.', 12, 15, '%'],
+  ];
+  for (const [src, antes, depois, unidade] of casos) {
+    const [b] = validBlocks(fromText({ source: src }), src);
+    assert.ok(b, src);
+    assert.deepEqual([b.itens[0].antes, b.itens[0].depois], [antes, depois], src);
+    if (unidade) assert.equal(b.itens[0].unidade, unidade, src);
+  }
+  for (const src of ['O jogo foi adiado de março para junho.', 'Ele passou de fase.', 'A Sony vendeu 10 milhões de consoles.'])
+    assert.equal(validBlocks(fromText({ source: src }), src).filter((b: any) => b.component === 'Variacao').length, 0, src);
+});
+
+test('#137 review: Variacao inválida não vira bloco', () => {
+  const ok = { component: 'Variacao', antes: 'RTX 4090', depois: 'RTX 5090', itens: [{ metrica: 'Cyberpunk 2077', antes: 80, depois: 120 }] };
+  assert.equal(validBlocks([{ ...ok, depois: 'RTX 4090' }], gpu).length, 0);
+  assert.equal(validBlocks([{ ...ok, itens: [{ metrica: 'Cyberpunk 2077', antes: -80, depois: 120 }] }], gpu).length, 0);
+  assert.equal(validBlocks([{ ...ok, itens: [] }], gpu).length, 0);
+  assert.equal(validBlocks([{ ...ok, itens: [{ metrica: '', antes: 80, depois: 120 }] }], gpu).length, 0);
+  assert.equal(validBlocks([{ ...ok, itens: [{ metrica: 'Cyberpunk 2077', antes: 'oitenta', depois: 120 }] }], gpu).length, 0);
+  assert.equal(validBlocks([{ ...ok, antes: '' }], gpu).length, 0);
+  assert.equal(validBlocks([{ ...ok, itens: [{ metrica: 'Cyberpunk 2077', antes: 80, depois: 80 }] }], gpu).length, 0);
+});
