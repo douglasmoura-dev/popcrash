@@ -172,7 +172,8 @@ const IMAGE_HOSTS = /^(upload\.wikimedia\.org|thumb\.wikimedia\.org|img\.popcras
 const imageUrl = (u) => {
   try {
     const url = new URL(String(u));
-    return url.protocol === 'https:' && IMAGE_HOSTS.test(url.hostname) ? url.toString() : '';
+    // Sem usuário/senha na URL (nunca repassa credencial embutida).
+    return url.protocol === 'https:' && IMAGE_HOSTS.test(url.hostname) ? `${url.origin}${url.pathname}${url.search}` : '';
   } catch {
     return '';
   }
