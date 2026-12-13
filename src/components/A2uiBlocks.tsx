@@ -1,8 +1,10 @@
 import { isValidElement, type ReactNode } from 'react';
 import { splitContent } from '../../scripts/a2ui.mjs';
+import { TabelaInterativa, CronologiaInterativa } from './A2uiInteractive';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
-// Renderiza no servidor, com HTML semântico e só com o DS (classes .a2ui-*): bom para SEO e sem JS no cliente.
+// Renderiza no servidor, com HTML semântico e só com o DS (classes .a2ui-*): bom para SEO.
+// Tabela e Cronologia hidratam controles opcionais; sem JS o conteúdo é o mesmo.
 // Cada bloco já chega validado por splitContent: só componentes do catálogo e texto puro.
 
 type Block = Record<string, any>;
@@ -110,26 +112,9 @@ function Barras({ b }: { b: Block }) {
   );
 }
 
+// Tabela e Cronologia são ilhas interativas (#53): ordenar/filtrar e navegar, com o mesmo HTML sem JS.
 function Tabela({ b }: { b: Block }) {
-  return (
-    <figure className="a2ui-block a2ui-tabela">
-      {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
-      <div className="a2ui-scroll">
-        <table>
-          <thead>
-            <tr>{b.colunas.map((c: string, i: number) => <th key={i} scope="col">{c}</th>)}</tr>
-          </thead>
-          <tbody>
-            {b.linhas.map((l: string[], i: number) => (
-              <tr key={i}>
-                {l.map((x, j) => (j === 0 ? <th key={j} scope="row">{x}</th> : <td key={j}>{x}</td>))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </figure>
-  );
+  return <TabelaInterativa titulo={b.titulo} colunas={b.colunas} linhas={b.linhas} />;
 }
 
 const TIPO: Record<string, string> = { filme: 'Ficha do filme', serie: 'Ficha da série', anime: 'Ficha do anime', documentario: 'Ficha do documentário' };
@@ -165,16 +150,7 @@ function Elenco({ b }: { b: Block }) {
 }
 
 function Cronologia({ b }: { b: Block }) {
-  return (
-    <section className="a2ui-block a2ui-cronologia">
-      <h2 className="a2ui-title">{b.titulo}</h2>
-      <ol>
-        {b.eventos.map((e: Block, i: number) => (
-          <li key={i}><time>{e.data}</time><span>{e.texto}</span></li>
-        ))}
-      </ol>
-    </section>
-  );
+  return <CronologiaInterativa titulo={b.titulo} eventos={b.eventos} />;
 }
 
 function Calendario({ b }: { b: Block }) {
