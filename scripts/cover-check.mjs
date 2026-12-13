@@ -14,6 +14,7 @@ const MAX_INLINE = 180_000; // imagem embutida em base64 tem limite no endpoint 
 const MAX_CHECKS = 8; // por matéria, para não gastar demais
 let model;
 let checks = 0;
+import { fetchWithRetry } from './retry.mjs';
 import { bigEnough } from './image-size.mjs';
 
 let safeFetch = fetch;
@@ -43,7 +44,7 @@ async function inline(url) {
 }
 
 async function ask(imageUrl, question) {
-  const res = await fetch(`${API}/chat/completions`, {
+  const res = await fetchWithRetry(() => fetch(`${API}/chat/completions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(60000),
@@ -55,7 +56,7 @@ async function ask(imageUrl, question) {
         { type: 'image_url', image_url: { url: imageUrl } },
       ] }],
     }),
-  });
+  }));
   if (!res.ok) throw new Error(`visão ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const text = ((await res.json()).choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
   return verdict(text);
@@ -74,7 +75,12 @@ const productName = (cover) => String(cover.cover_credit || '').replace(/\s*\(di
 // true = pode usar a capa. Sem modelo de visão, aceita (comportamento antigo).
 // generic = foto genérica da categoria (última opção): só precisa ser neutra e adequada.
 // upscaled = imagem ampliada por IA: além do tema, não pode ter rosto nem texto em destaque (a ampliação inventa detalhe).
+// Última conferência terminou em erro (ex.: 429 depois das tentativas)? Os evals contam como "não medido".
+let failed = false;
+export const visionFailed = () => failed;
+
 export async function coverMatches(cover, { title, subject, niche, generic = false, official = false, upscaled = false }) {
+  failed = false;
   if (!cover?.cover_url) return false;
   // Antes da visão: imagem abaixo da largura mínima sai borrada no site.
   const onSmall = (width) => { if (!generic && !upscaled) small.push({ cover, width, ctx: { title, subject, niche, official } }); };
@@ -112,6 +118,7 @@ export async function coverMatches(cover, { title, subject, niche, generic = fal
     console.log(`  capa ${ok ? 'aprovada' : 'recusada'} pela visão: ${cover.cover_url}`);
     return ok;
   } catch (e) {
+    failed = true;
     console.error(`  conferência de capa falhou (${e.message}); capa recusada`);
     return false;
   }

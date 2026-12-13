@@ -10,7 +10,7 @@
 import postgres from 'postgres';
 import { writeFile } from 'node:fs/promises';
 import { imageSize } from '../image-size.mjs';
-import { coverMatches, resetChecks, askVision, visionOn } from '../cover-check.mjs';
+import { coverMatches, resetChecks, askVision, visionOn, visionFailed } from '../cover-check.mjs';
 import { titleSubject } from '../trailer.mjs';
 import { splitContent } from '../a2ui.mjs';
 import { visualChecks, MULTI_PATHS, montageCount } from './visual.mjs';
@@ -54,9 +54,10 @@ const GOOD = 'Termine a resposta com SIM ou NAO.';
 const clean = (s) => String(s).replace(/[\r\n<>"]/g, ' ').slice(0, 200);
 async function visionChecks(post) {
   const url = post.cover_url;
-  /** @type {Record<string, boolean>} */
+  /** @type {Record<string, boolean | null>} */
   const out = {};
-  const ask = async (k, q) => { out[k] = await askVision(url, `${q} ${GOOD}`).catch(() => false); };
+  // Erro do modelo (429 depois das tentativas, timeout) vira null = não medido, não conta como falha da capa.
+  const ask = async (k, q) => { out[k] = await askVision(url, `${q} ${GOOD}`).catch(() => null); };
   if (MULTI_PATHS.test(url)) {
     const qtd = montageCount(url);
     await ask('visao_multipla_itens', `Esta capa de notícia tem ${qtd} fotos lado a lado. Título da notícia: "${clean(post.title)}". ` +
@@ -64,7 +65,8 @@ async function visionChecks(post) {
     await ask('visao_multipla_equilibrio', 'As fotos lado a lado têm recorte equilibrado: em cada parte o assunto aparece centralizado e inteiro, sem parte vazia ou só de fundo? Responda SIM se o recorte está bom.');
   } else {
     resetChecks();
-    out.visao_bate_titulo = await coverMatches({ cover_url: url }, { title: post.title, subject: titleSubject(post.title) || post.title, niche: post.niche });
+    const ok = await coverMatches({ cover_url: url }, { title: post.title, subject: titleSubject(post.title) || post.title, niche: post.niche });
+    out.visao_bate_titulo = visionFailed() ? null : ok;
   }
   await ask('visao_recorte', 'Esta imagem é capa de notícia (recorte 1200x630). O recorte está bom, sem rosto ou assunto principal cortado pela borda? Responda SIM se está bom.');
   await ask('visao_sem_marca', 'A imagem está livre de marca d\'água, logotipo de outro site de notícias ou texto sobreposto de outro veículo? Responda SIM se está livre.');
@@ -82,9 +84,10 @@ for (const post of rows) {
     ...visualChecks(post, { ...size, usedBy, trailerTitle: await trailerTitle(post.content || ''), a2uiNiches }),
     ...(useVision && visionOn() && post.cover_url && /^https:\/\//.test(post.cover_url) ? await visionChecks(post) : {}),
   };
-  const fails = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
+  const fails = Object.entries(checks).filter(([, ok]) => ok === false).map(([k]) => k);
   for (const [k, ok] of Object.entries(checks)) {
-    totals[k] ??= { ok: 0, total: 0 };
+    totals[k] ??= { ok: 0, total: 0, skipped: 0 };
+    if (ok === null) { totals[k].skipped++; continue; }
     totals[k].total++;
     if (ok) totals[k].ok++;
   }
@@ -93,7 +96,10 @@ for (const post of rows) {
 }
 
 console.log(`\nMatérias: ${rows.length}${useVision ? '' : ' (sem juiz de visão)'}`);
-for (const [k, { ok, total }] of Object.entries(totals)) console.log(`  ${k.padEnd(28)} ${ok}/${total} (${Math.round(ok / total * 100)}%)`);
+for (const [k, { ok, total, skipped }] of Object.entries(totals)) {
+  const pct = total ? ` (${Math.round(ok / total * 100)}%)` : '';
+  console.log(`  ${k.padEnd(28)} ${ok}/${total}${pct}${skipped ? ` · não medido ${skipped}` : ''}`);
+}
 if (process.env.EVAL_OUT) await writeFile(process.env.EVAL_OUT, JSON.stringify({ totals, report }, null, 1));
 // Falha dura: matéria sem capa real ou sem crédito.
 if (['capa', 'capa_real', 'capa_credito'].some((k) => totals[k] && totals[k].ok < totals[k].total)) process.exitCode = 1;
