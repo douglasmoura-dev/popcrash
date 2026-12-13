@@ -82,9 +82,8 @@
 .adm-seg button { background: var(--surface-2); color: var(--text-2); border: 0; padding: 8px 14px; font: inherit; cursor: pointer; }
 .adm-seg button.is-on { background: var(--orange); color: #fff; font-weight: 700; }
 .adm-split { display: grid; gap: 12px; margin-bottom: 16px; }
-.adm-split-preview { display: grid; gap: 8px; background: var(--orange); aspect-ratio: 1200/630; max-width: 640px; border-radius: 6px; overflow: hidden; }
-.adm-split-preview img { width: 100%; height: 100%; object-fit: cover; }
-.adm-split-preview span { display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-size: 13px; }
+.adm-split-preview { position: relative; background: var(--orange); aspect-ratio: 1200/630; max-width: 640px; border-radius: 6px; overflow: hidden; }
+.adm-split-preview span { position: absolute; inset: 0; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-size: 13px; }
 .adm-slots { display: grid; gap: 12px; }
 .adm-slot { border: 1px solid var(--line); border-radius: 6px; padding: 8px; display: grid; gap: 6px; min-width: 0; }
 .adm-slot legend { font-size: 13px; color: var(--text-2); padding: 0 4px; }
@@ -99,12 +98,12 @@
 .adm-acc > summary { cursor: pointer; font-weight: 600; }
 .adm-acc[open] > summary { margin-bottom: 8px; }
 .adm-acc small { color: var(--muted); font-weight: 400; }
-.adm-crop { overflow: hidden; min-width: 0; }
-.adm-crop img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.adm-crop { position: absolute; top: 0; height: 100%; overflow: hidden; }
+.adm-crop img { display: block; }
 .adm-sliders { display: grid; gap: 4px; font-size: 12px; color: var(--text-2); }
 .adm-sliders label { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 6px; }
 .adm-sliders input { padding: 0; }
 .adm-file { display: grid; gap: 4px; font-size: 12px; color: var(--text-2); }
 .adm-file input { padding: 6px; }
 /* Prévia da montagem fica grudada no topo enquanto se escolhe nas fontes abaixo. */
-.adm-split-preview { position: sticky; top: 64px; z-index: 4; }
+.adm-split-preview { position: sticky; top: 64px; z-index: 4; } /* sticky também posiciona os filhos absolutos */

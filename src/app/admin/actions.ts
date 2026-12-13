@@ -16,7 +16,7 @@ import { composeCropped, downloadImage, montageCredit, montageUrl } from '@/lib/
 import { r2Ready, uploadR2 } from '@/lib/r2';
 import { editContent, editText, editorialChecks } from '../../../scripts/editorial.mjs';
 import { cleanHtml } from '@/lib/html';
-import { AI_CREDIT, AI_LICENSE, generateAiCover, promptFor } from '@/lib/ai-cover';
+import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage, startImage } from '@/lib/ai-cover';
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
 async function requireAdmin() {
@@ -311,28 +311,54 @@ export async function setComposite(form: FormData) {
 }
 
 // Capa por IA: lê a matéria, gera a ilustração (NVIDIA), sobe no R2 e grava com crédito de ilustração por IA.
-// Uma geração por vez no site inteiro: trava advisory no Postgres (vale para todas as instâncias da Vercel),
-// segurada enquanto a NVIDIA desenha. Clique repetido ou segunda aba recebe "já tem uma em andamento".
-export async function setAiCover(form: FormData) {
+// Capa por IA em duas etapas (a NVIDIA pode levar mais que o limite da função): startAi dispara e, se a imagem
+// não sair na hora, devolve o número do pedido; o navegador chama pollAi até sair. Disparo: uma vez por vez no
+// site inteiro (trava advisory no Postgres, vale para todas as instâncias).
+type AiResult = { done: true } | { pending: string } | { error: string };
+
+async function finishAi(id: number, step: Awaited<ReturnType<typeof startImage>>): Promise<AiResult> {
+  if ('reqId' in step) return { pending: step.reqId };
+  const url = await saveAiImage(id, step.img);
+  await writeCover(id, { url, credit: AI_CREDIT, license: AI_LICENSE, sourceUrl: null });
+  console.info(`[admin] post ${id}: capa por IA gerada`);
+  refresh(id);
+  return { done: true };
+}
+
+const aiError = (id: number, e: unknown): AiResult => {
+  const error = (e instanceof Error ? e.message : 'não deu para gerar a capa').slice(0, 200);
+  console.error(`[admin] post ${id}: capa por IA falhou: ${error}`);
+  return { error };
+};
+
+export async function startAi(postIdRaw: number, hint: string): Promise<AiResult> {
   await requireAdmin();
-  const id = postId(form);
-  let erro = '';
+  const id = Number(postIdRaw);
+  if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
   try {
+    if (!aiCoverReady()) throw new Error('geração por IA não configurada na Vercel');
     const [post] = await db.unsafe('SELECT title, excerpt, content FROM posts WHERE id = $1', [id]);
     if (!post) throw new Error('matéria não encontrada');
-    const url = await db.begin(async (tx) => {
+    const step = await db.begin(async (tx) => {
       const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS got', [LOCK_NS, 'admin-ai-cover']);
-      if (!got) throw new Error('já tem uma capa por IA sendo gerada; espere terminar');
-      return generateAiCover(id, await promptFor(post as Record<string, unknown>, field(form, 'hint', 300)));
-    }) as string;
-    await writeCover(id, { url, credit: AI_CREDIT, license: AI_LICENSE, sourceUrl: null });
-    console.info(`[admin] post ${id}: capa por IA gerada`);
+      if (!got) throw new Error('já tem uma capa por IA sendo disparada; espere alguns segundos');
+      return startImage(await promptFor(post as Record<string, unknown>, String(hint ?? '').slice(0, 300)));
+    });
+    return await finishAi(id, step as Awaited<ReturnType<typeof startImage>>);
   } catch (e) {
-    erro = e instanceof Error ? e.message : 'não deu para gerar a capa';
-    console.error(`[admin] post ${id}: capa por IA falhou: ${erro}`);
+    return aiError(id, e);
   }
-  refresh(id);
-  redirect(erro ? `/admin/posts/${id}?erro=${encodeURIComponent(erro.slice(0, 200))}#capa` : `/admin/posts/${id}#capa`);
+}
+
+export async function pollAi(postIdRaw: number, reqId: string): Promise<AiResult> {
+  await requireAdmin();
+  const id = Number(postIdRaw);
+  if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
+  try {
+    return await finishAi(id, await pollImage(String(reqId ?? '')));
+  } catch (e) {
+    return aiError(id, e);
+  }
 }
 
 // Erro de capa volta como aviso na própria página (em produção o Next esconde a mensagem e quebra a tela).

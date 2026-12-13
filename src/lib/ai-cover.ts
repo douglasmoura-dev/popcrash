@@ -12,7 +12,7 @@ const STYLE =
   'editorial illustration, bold shapes, cinematic lighting, orange (#FF6A00) and amber accents, wide 16:9 composition, ' +
   'no text, no letters, no logos, no brand marks, no real people, no recognizable faces, no photorealism';
 
-const IMAGE_MODELS = [process.env.NVIDIA_IMAGE_MODEL, 'black-forest-labs/flux-3-image-klein', 'black-forest-labs/flux.1-schnell', 'black-forest-labs/flux.1-dev']
+const IMAGE_MODELS = [process.env.NVIDIA_IMAGE_MODEL && process.env.NVIDIA_IMAGE_MODEL in { 'black-forest-labs/flux-3-image-klein': 1, 'black-forest-labs/flux.1-schnell': 1, 'black-forest-labs/flux.1-dev': 1 } ? process.env.NVIDIA_IMAGE_MODEL : '', 'black-forest-labs/flux-3-image-klein', 'black-forest-labs/flux.1-schnell', 'black-forest-labs/flux.1-dev']
   .filter(Boolean) as string[];
 const CHAT_MODELS = [process.env.NVIDIA_MODEL, 'nvidia/nemotron-3.5-lightning-30b-a3b', 'meta/llama-4-maverick-17b-128e-instruct']
   .filter(Boolean) as string[];
@@ -45,49 +45,59 @@ export async function promptFor(post: { title?: unknown; excerpt?: unknown; cont
   return `${hint || strip(String(post.title ?? ''))}, ${STYLE}`;
 }
 
-// Klein é destilado: 4 passos bastam e cabem no tempo da Vercel (20 passos estourava os 40 s).
+// Geração assíncrona: a NVIDIA segura a resposta até NVCF-POLL-SECONDS e depois devolve 202 + NVCF-REQID.
+// Sem esse cabeçalho a espera padrão é longa e a função da Vercel morria no timeout. Agora o /admin dispara,
+// recebe o reqId e o navegador pergunta de novo a cada poucos segundos (cada chamada cabe folgada no limite).
 const BODY: Record<string, (p: string) => object> = {
   'black-forest-labs/flux-3-image-klein': (prompt) => ({ prompt, width: 1344, height: 768, steps: 4 }),
+  'black-forest-labs/flux.1-schnell': (prompt) => ({ prompt, width: 1344, height: 768, steps: 4, seed: 0 }),
   'black-forest-labs/flux.1-dev': (prompt) => ({ prompt, width: 1344, height: 768, steps: 20, seed: 0 }),
 };
+const WAIT_S = 15; // quanto a NVIDIA segura cada chamada antes de devolver 202
+const CALL_TIMEOUT_MS = (WAIT_S + 10) * 1000;
+const pollHeaders = () => ({ ...auth(), 'NVCF-POLL-SECONDS': String(WAIT_S) });
+export type Step = { img: { body: Buffer; type: string } } | { reqId: string };
 
-// A NVIDIA responde 202 quando a fila demora: aí consulta o status até sair a imagem ou acabar o prazo.
-async function call(model: string, prompt: string, deadline: number): Promise<Response> {
-  const left = () => Math.max(1000, deadline - Date.now());
-  let res = await fetch(`https://ai.api.nvidia.com/v1/genai/${model}`, {
-    method: 'POST', headers: auth(), signal: AbortSignal.timeout(left()),
-    body: JSON.stringify((BODY[model] ?? ((p: string) => ({ prompt: p, width: 1344, height: 768, steps: 4, seed: 0 })))(prompt)),
-  });
-  while (res.status === 202 && Date.now() < deadline) {
-    const reqId = res.headers.get('nvcf-reqid');
-    if (!reqId || !/^[\w-]+$/.test(reqId)) break;
-    await new Promise((r) => setTimeout(r, 1500));
-    res = await fetch(`https://api.nvcf.nvidia.com/v2/nvcf/pex/status/${reqId}`, { headers: auth(), signal: AbortSignal.timeout(left()) });
+async function read(res: Response): Promise<Step> {
+  if (res.status === 202) {
+    const reqId = res.headers.get('nvcf-reqid') ?? '';
+    res.body?.cancel().catch(() => {});
+    if (!/^[\w-]{8,80}$/.test(reqId)) throw new Error('a NVIDIA não devolveu o número do pedido');
+    return { reqId };
   }
-  return res;
+  if (!res.ok) throw new Error(`NVIDIA imagem ${res.status}`);
+  const art = (await res.json()).artifacts?.[0];
+  if (!art?.base64 || (art.finishReason && art.finishReason !== 'SUCCESS')) throw new Error('a IA recusou ou não devolveu imagem');
+  return { img: { body: Buffer.from(art.base64, 'base64'), type: art.base64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg' } };
 }
 
-async function draw(prompt: string): Promise<{ body: Buffer; type: string }> {
-  const deadline = Date.now() + 42_000;
+export async function startImage(prompt: string): Promise<Step> {
   let last = 'nenhum modelo de imagem disponível na NVIDIA';
   for (const model of IMAGE_MODELS) {
-    if (Date.now() > deadline - 3000) { last = 'a IA demorou demais; tente de novo'; break; }
+    const body = BODY[model];
+    if (!body) continue; // modelo sem corpo conhecido não é chamado às cegas
     try {
-      const res = await call(model, prompt, deadline);
-      if (!res.ok || res.status === 202) { last = res.status === 202 ? 'a IA demorou demais; tente de novo' : `NVIDIA imagem ${res.status}`; continue; }
-      const art = (await res.json()).artifacts?.[0];
-      if (!art?.base64 || (art.finishReason && art.finishReason !== 'SUCCESS')) { last = 'a IA recusou ou não devolveu imagem'; continue; }
-      return { body: Buffer.from(art.base64, 'base64'), type: art.base64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg' };
+      const res = await fetch(`https://ai.api.nvidia.com/v1/genai/${model}`, {
+        method: 'POST', headers: pollHeaders(), body: JSON.stringify(body(prompt)), signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+      });
+      if (res.status === 404 || res.status === 410 || res.status >= 500) { last = `NVIDIA imagem ${res.status}`; continue; }
+      return await read(res);
     } catch (e) {
-      last = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'a IA demorou demais; tente de novo' : 'falha ao falar com a NVIDIA';
+      last = e instanceof Error ? e.message : 'falha ao falar com a NVIDIA';
     }
   }
   throw new Error(last);
 }
 
-export async function generateAiCover(postId: number, prompt: string): Promise<string> {
+export async function pollImage(reqId: string): Promise<Step> {
+  if (!/^[\w-]{8,80}$/.test(reqId)) throw new Error('pedido inválido');
+  const res = await fetch(`https://api.nvcf.nvidia.com/v2/nvcf/pex/status/${reqId}`, {
+    headers: pollHeaders(), signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+  });
+  return read(res);
+}
+
+export async function saveAiImage(postId: number, img: { body: Buffer; type: string }): Promise<string> {
   if (!aiCoverReady()) throw new Error('geração por IA não configurada na Vercel (faltam chaves da NVIDIA/R2)');
-  const img = await draw(prompt);
-  const key = `ai/${postId}-${Date.now()}.${img.type === 'image/png' ? 'png' : 'jpg'}`;
-  return uploadR2(key, img.body, img.type);
+  return uploadR2(`ai/${postId}-${Date.now()}.${img.type === 'image/png' ? 'png' : 'jpg'}`, img.body, img.type);
 }

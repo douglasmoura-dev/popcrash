@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { setAiCover, setComposite, setCover, setMontage } from '../../actions';
+import { pollAi, setComposite, setCover, setMontage, startAi } from '../../actions';
 
 type Slot = { u: string; c: string; l: string; s: string; x: number; y: number; z: number; file?: File; preview?: string };
 type Group = { source: string; error?: string; items: { cover_url: string; cover_credit: string; cover_license: string; cover_source_url?: string | null; label?: string }[] };
@@ -30,7 +30,60 @@ function dataUrlBlob(url: string): Blob {
 }
 
 // Mesmo recorte do servidor (composeCropped): cover + foco em % + zoom a partir do foco.
-const cropStyle = (p: Slot) => ({ objectPosition: `${p.x}% ${p.y}%`, transform: `scale(${p.z})`, transformOrigin: `${p.x}% ${p.y}%` });
+// Mesma conta do servidor (composeCropped em cover-montage.ts; mudou lá, mude aqui), em % da fatia:
+// a prévia mostra exatamente o pedaço que vai ser salvo.
+const CW = 1200, CH = 630, CGAP = 8;
+function slicesOf(n: number) {
+  const w = Math.floor((CW - CGAP * (n - 1)) / n);
+  return Array.from({ length: n }, (_, i) => ({ left: i * (w + CGAP), width: i === n - 1 ? CW - i * (w + CGAP) : w }));
+}
+function cropBox(p: Slot, sw: number, iw: number, ih: number) {
+  const s = Math.max(sw / iw, CH / ih) * Math.min(3, Math.max(1, p.z));
+  const rw = Math.max(sw, Math.round(iw * s)), rh = Math.max(CH, Math.round(ih * s));
+  const left = Math.round((rw - sw) * p.x / 100), top = Math.round((rh - CH) * p.y / 100);
+  return { position: 'absolute' as const, maxWidth: 'none', width: `${(rw / sw) * 100}%`, height: `${(rh / CH) * 100}%`, left: `${(-left / sw) * 100}%`, top: `${(-top / CH) * 100}%` };
+}
+
+function CropSlot({ p, sw, alt }: { p: Slot; sw: number; alt: string }) {
+  const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
+  return (
+    <img src={src(p)} alt={alt} onLoad={(e) => setDims({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+      style={dims ? cropBox(p, sw, dims.w, dims.h) : { width: '100%', height: '100%', objectFit: 'cover' }} />
+  );
+}
+
+const AI_MAX_WAIT_MS = 180_000;
+const AI_POLL_EVERY_MS = 2000;
+
+// Capa por IA: dispara e vai perguntando à NVIDIA (via servidor) até a imagem sair, por até 3 minutos.
+function AiCoverForm({ id }: { id: number }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  async function run(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    const t0 = Date.now();
+    const tick = () => setMsg(`Gerando… ${Math.round((Date.now() - t0) / 1000)} s`);
+    tick();
+    let r = await startAi(id, String(new FormData(e.currentTarget).get('hint') ?? ''));
+    while ('pending' in r && Date.now() - t0 < AI_MAX_WAIT_MS) {
+      tick();
+      await new Promise((ok) => setTimeout(ok, AI_POLL_EVERY_MS));
+      r = await pollAi(id, r.pending);
+    }
+    if ('done' in r) { setMsg('Pronto! Atualizando…'); location.reload(); return; }
+    setMsg(`Erro: ${'error' in r ? r.error : 'a IA não respondeu em 3 minutos; tente de novo'}`);
+    setBusy(false);
+  }
+  return (
+    <form onSubmit={run} className="adm-fields">
+      <input name="hint" maxLength={300} placeholder="Direção opcional (ex.: estádio lotado à noite, clima tenso)" />
+      <small className="adm-hint">A IA lê a matéria e desenha uma ilustração (sem pessoas reais, rostos, texto ou logos). Pode levar 1 a 2 minutos; deixe a página aberta. Substitui a capa atual, com crédito &quot;Ilustração gerada por IA&quot;.</small>
+      {msg && <p className={msg.startsWith('Erro') ? 'adm-error' : 'adm-hint'} role="status">{msg}</p>}
+      <button className="adm-btn adm-approve" disabled={busy}>{busy ? 'Gerando…' : 'Gerar capa com IA'}</button>
+    </form>
+  );
+}
 
 export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }: {
   id: number; aiReady: boolean; r2: boolean; current: { url: string; credit: string } | null; groups: Group[]; q: string; title: string; erro?: string;
@@ -60,7 +113,6 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
   const resize = (n: number) => setSlots((s) => Array.from({ length: n }, (_, i) => s[i] ?? { ...EMPTY }));
   const ready = slots.every((p) => src(p));
   const missingCredit = slots.some((p) => src(p) && !p.c.trim());
-  const cropped = slots.some((p) => p.file || p.preview || p.x !== 50 || p.y !== 50 || p.z !== 1);
 
   // O tipo do arquivo aqui é só ajuda visual; quem valida de verdade é o sharp no servidor (reprocessa os pixels).
   async function onFile(i: number, f?: File) {
@@ -83,8 +135,8 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
     sessionStorage.removeItem(key);
     const fd = new FormData();
     fd.set('id', String(id));
-    if (!r2 || !cropped) {
-      // Sem recorte: 1 imagem vira capa direta; 2-3 usam a montagem sob demanda (/capa-montada).
+    if (!r2) {
+      // Sem R2: 1 imagem vira capa direta; 2-3 usam a montagem sob demanda (/capa-montada), sem recorte.
       if (slots.length === 1) {
         const p = slots[0];
         Object.entries({ cover_url: p.u, cover_credit: p.c, cover_license: p.l, cover_source_url: p.s }).forEach(([k, v]) => fd.set(k, v));
@@ -113,14 +165,7 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
 
       <details className="adm-acc">
         <summary>Gerar ilustração com IA (a partir do texto)</summary>
-        {aiReady ? (
-          <form action={setAiCover} onSubmit={() => setBusy(true)} className="adm-fields">
-            <input type="hidden" name="id" value={id} />
-            <input name="hint" maxLength={300} placeholder="Direção opcional (ex.: estádio lotado à noite, clima tenso)" />
-            <small className="adm-hint">A IA lê a matéria e desenha uma ilustração (sem pessoas reais, rostos, texto ou logos). Leva até ~40 s e substitui a capa atual. Crédito: &quot;Ilustração gerada por IA&quot;.</small>
-            <button className="adm-btn adm-approve" disabled={busy}>{busy ? 'Gerando…' : 'Gerar capa com IA'}</button>
-          </form>
-        ) : <p className="adm-hint">Falta configurar as chaves da NVIDIA e do R2 na Vercel.</p>}
+        {aiReady ? <AiCoverForm id={id} /> : <p className="adm-hint">Falta configurar as chaves da NVIDIA e do R2 na Vercel.</p>}
       </details>
 
       <details className="adm-acc" open>
@@ -133,10 +178,12 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
           ))}
         </div>
         <form onSubmit={submit} className="adm-split">
-          <div className="adm-split-preview" style={{ gridTemplateColumns: `repeat(${slots.length}, 1fr)` }}>
-            {slots.map((p, i) => (src(p)
-              ? <div key={i} className="adm-crop"><img src={src(p)} alt={`Imagem ${i + 1}`} style={cropStyle(p)} /></div>
-              : <span key={i}>Imagem {i + 1}</span>))}
+          <div className="adm-split-preview">
+            {slicesOf(slots.length).map((a, i) => (
+              <div key={i} className="adm-crop" style={{ left: `${(a.left / CW) * 100}%`, width: `${(a.width / CW) * 100}%` }}>
+                {src(slots[i]) ? <CropSlot p={slots[i]} sw={a.width} alt={`Imagem ${i + 1}`} /> : <span>Imagem {i + 1}</span>}
+              </div>
+            ))}
           </div>
           <div className="adm-slots" style={{ gridTemplateColumns: `repeat(${slots.length}, 1fr)` }}>
             {slots.map((p, i) => (
