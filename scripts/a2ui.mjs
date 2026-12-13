@@ -321,14 +321,15 @@ function numeros(c, source, ev) {
 // Resposta conferida (#81): na fonte, numa frase que também tem uma palavra-chave da pergunta.
 const QUIZ_STOP = new Set(['quando', 'quantos', 'quantas', 'qual', 'quais', 'onde', 'quem', 'sobre', 'segundo', 'noticia', 'materia', 'ganhou', 'tera']);
 // Radical de 3 letras no começo de palavra ("dirige" casa com "Direção"): sinal de que a frase fala do assunto da pergunta.
-const keywords = (q) => norm(q).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 5 && !QUIZ_STOP.has(w))
-  .map((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w.slice(0, 3)}`, 'u'));
+// Comparação de texto puro (sem montar regex com texto da IA).
+const words = (t) => norm(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const keywords = (q) => words(q).filter((w) => w.length >= 5 && !QUIZ_STOP.has(w)).map((w) => w.slice(0, 3));
 const answerBacked = (ev, pergunta, resposta) => {
   const r = norm(resposta);
   const keys = keywords(pergunta);
   const hit = ev.src.sentences.find((s) => {
     const t = ev.src.text.slice(s.start, s.end);
-    return t.includes(r) && keys.some((k) => k.test(t));
+    return t.includes(r) && words(t).some((w) => keys.some((k) => w.startsWith(k)));
   });
   return hit ? ev.keep(ev.src.raw.slice(hit.start, hit.end).trim().slice(0, 200)) : false;
 };

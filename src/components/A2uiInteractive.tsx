@@ -147,6 +147,47 @@ export function QuizInterativo({ titulo, perguntas }: { titulo: string; pergunta
 
 // Enquete: sem JS é um formulário comum (POST /api/enquete devolve o resultado numa página simples).
 // Com JS vota sem sair da matéria e mostra os percentuais. Sem slug (prévia no /admin) não vota.
+// Resultado da enquete: percentuais e total de votos.
+function EnqueteResultado({ opcoes, counts }: { opcoes: string[]; counts: number[] }) {
+  const pct = percentages(counts);
+  const total = counts.reduce((a, b) => a + b, 0);
+  return (
+    <>
+      <ul aria-live="polite">
+        {opcoes.map((o, i) => (
+          <li key={i}>
+            <span>{o}</span> <strong>{pct[i]}%</strong>
+            <span className="a2ui-enquete-bar" style={{ width: `${pct[i]}%` }} aria-hidden="true" />
+          </li>
+        ))}
+      </ul>
+      <p className="a2ui-nota-fonte">{total === 1 ? '1 voto' : `${total.toLocaleString('pt-BR')} votos`}</p>
+    </>
+  );
+}
+
+// Opções: sem JS, rádios do formulário; com JS, botões que votam sem sair da matéria.
+function EnqueteOpcoes({ opcoes, on, disabled, send }: { opcoes: string[]; on: boolean; disabled: boolean; send: (i: number) => void }) {
+  return (
+    <ol>
+      {opcoes.map((o, i) => (
+        <li key={i}>
+          {on
+            ? <button type="button" disabled={disabled} onClick={() => send(i)}>{o}</button>
+            : <label><input type="radio" name="opcao" value={i} required /> {o}</label>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// Chamada à API da enquete: devolve as contagens ou null.
+async function pollCounts(req: Promise<Response | null>): Promise<number[] | null> {
+  const res = await req;
+  const data = res?.ok ? await res.json().catch(() => null) : null;
+  return Array.isArray(data?.counts) ? data.counts : null;
+}
+
 export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: string; poll: string; pergunta: string; opcoes: string[] }) {
   const on = useHydrated();
   const [counts, setCounts] = useState<number[] | null>(null);
@@ -155,18 +196,17 @@ export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: str
   const load = async (req: Promise<Response | null>) => {
     if (busy) return;
     setBusy(true);
-    setErro(false);
-    const res = await req;
-    const data = res?.ok ? await res.json().catch(() => null) : null;
-    if (Array.isArray(data?.counts)) setCounts(data.counts);
-    else setErro(true);
+    const c = await pollCounts(req);
+    setErro(!c);
+    if (c) setCounts(c);
     setBusy(false);
   };
-  const send = (opcao: number) => load(fetch('/api/enquete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, poll, opcao }), signal: AbortSignal.timeout(10_000) }).catch(() => null));
+  const opts = { signal: AbortSignal.timeout(10_000) };
+  const send = (opcao: number) => load(fetch('/api/enquete', { ...opts, method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, poll, opcao }) }).catch(() => null));
   // Ver o resultado sem votar (#81).
-  const peek = () => load(fetch(`/api/enquete?${new URLSearchParams({ slug: slug ?? '', poll })}`, { signal: AbortSignal.timeout(10_000) }).catch(() => null));
-  const pct = counts ? percentages(counts) : [];
+  const peek = () => load(fetch(`/api/enquete?${new URLSearchParams({ slug: slug ?? '', poll })}`, opts).catch(() => null));
   const total = counts ? counts.reduce((a, b) => a + b, 0) : 0;
+  const voted = total > 0;
   return (
     <section className="a2ui-block a2ui-enquete" id="enquete">
       <p className="a2ui-kicker">Enquete</p>
@@ -175,35 +215,11 @@ export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: str
           <legend className="a2ui-title">{pergunta}</legend>
           <input type="hidden" name="slug" value={slug ?? ''} />
           <input type="hidden" name="poll" value={poll} />
-          {counts && total === 0 && <p aria-live="polite">Ainda sem votos. Seja o primeiro!</p>}
-          {counts && total > 0 ? (
-            <ul aria-live="polite">
-              {opcoes.map((o, i) => (
-                <li key={i}>
-                  <span>{o}</span> <strong>{pct[i]}%</strong>
-                  <span className="a2ui-enquete-bar" style={{ width: `${pct[i]}%` }} aria-hidden="true" />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <ol>
-              {opcoes.map((o, i) => (
-                <li key={i}>
-                  {on ? (
-                    <button type="button" disabled={!slug || busy} onClick={() => send(i)}>{o}</button>
-                  ) : (
-                    <label><input type="radio" name="opcao" value={i} required /> {o}</label>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
-          {counts && total > 0 && <p className="a2ui-nota-fonte">{total === 1 ? '1 voto' : `${total.toLocaleString('pt-BR')} votos`}</p>}
-          {on && slug && (!counts || total === 0) && (
-            <button type="button" className="a2ui-enquete-ver" onClick={peek} disabled={busy}>{counts ? 'Atualizar' : 'Ver resultado'}</button>
-          )}
+          {counts && !voted && <p aria-live="polite">Ainda sem votos. Seja o primeiro!</p>}
+          {voted ? <EnqueteResultado opcoes={opcoes} counts={counts!} /> : <EnqueteOpcoes opcoes={opcoes} on={on} disabled={!slug || busy} send={send} />}
+          {on && slug && !voted && <button type="button" className="a2ui-enquete-ver" onClick={peek} disabled={busy}>{counts ? 'Atualizar' : 'Ver resultado'}</button>}
           {!on && slug && <button type="submit" className="a2ui-enquete-votar">Votar</button>}
-          {erro && <p role="alert">Não deu para registrar o voto agora.</p>}
+          {erro && <p role="alert">Não deu para carregar a enquete agora.</p>}
         </fieldset>
       </form>
     </section>

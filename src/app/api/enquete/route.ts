@@ -61,6 +61,8 @@ export async function POST(req: NextRequest) {
 // GET (#81): resultado atual sem votar (botão "Ver resultado"). Mesmo limite por IP; nunca cacheado.
 export async function GET(req: NextRequest) {
   if (!pollEnabled()) return NextResponse.json({ error: 'desligada' }, { status: 503 });
+  // Mesmo controle de origem do POST: só o próprio site lê o resultado por aqui.
+  if (!sameOrigin(req)) return NextResponse.json({ error: 'origem' }, { status: 403 });
   const slug = req.nextUrl.searchParams.get('slug') ?? '';
   const poll = req.nextUrl.searchParams.get('poll') ?? '';
   if (!SLUG.test(slug) || !KEY.test(poll)) return NextResponse.json({ error: 'dados' }, { status: 400 });
