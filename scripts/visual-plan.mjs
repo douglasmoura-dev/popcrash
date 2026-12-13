@@ -61,19 +61,53 @@ function place(b, paras, i, count) {
 
 // Plano: blocos aceitos pelo nicho, por valor, sem redundância nem excesso, com posição definida.
 // Matéria de um assunto só (sem dado estruturado) não ganha só Destaques/Quiz/Enquete: visual desnecessário.
+// Composição editorial (#144): orçamento visual pelo tamanho do texto, bloco que só repete o texto sai, e ritmo
+// (dois blocos nunca no mesmo parágrafo; o de mais valor fica no lugar dele, os outros descem).
 /** @param {any[]} blocks @param {{ niche?: string, content?: string }} [opts] */
 export function planBlocks(blocks, { niche = '', content = '' } = {}) {
   const allowed = new Set(NICHE_COMPONENTS[niche] || []);
+  const paras = paragraphs(content);
   const candidates = (Array.isArray(blocks) ? blocks : [])
     .map((b) => (b?.component === 'Secao' ? secaoFor(b, allowed) : b))
     .filter((b) => b && allowed.has(b.component) || b?.component === 'Secao')
+    .filter((b) => !repeteTexto(b, paras))
     .sort((a, b) => rank(a) - rank(b));
+  const max = orcamento(paras);
   const kept = [];
-  for (const b of candidates) if (fitsPlan(b, kept)) kept.push(b);
+  for (const b of candidates) if (fitsPlan(b, kept, max)) kept.push(b);
   // Destaques com impacto por público (#138) já é informação própria, não só complemento.
   if (leavesOf(kept).every((b) => EXTRA.has(b.component) && !b.impactos?.length)) return [];
-  const paras = paragraphs(content);
-  return kept.map((b, i) => ({ ...b, apos: place(b, paras, i, kept.length) }));
+  return ritmo(kept.map((b, i) => ({ ...b, apos: place(b, paras, i, kept.length) })), paras.length);
+}
+
+// Orçamento visual (#144): matéria curta pede poucos blocos. 1 bloco a cada 2 parágrafos, entre 2 e MAX_PLANNED.
+// Sem texto (reconstrução, testes), vale o máximo.
+export const orcamento = (paras) => (paras.length ? Math.min(MAX_PLANNED, Math.max(2, Math.ceil(paras.length / 2))) : MAX_PLANNED);
+
+// Bloco que só repete o texto (#144): metade ou mais dos itens de texto (com 25+ caracteres) estão escritos iguais
+// na matéria. Citacao é cópia de propósito (fala entre aspas) e números/tabelas são dado estruturado: ficam.
+const TEXTUAIS = new Set(['Destaques', 'Comparacao', 'Personagens', 'Recomendacoes', 'Objetos']);
+function repeteTexto(b, paras) {
+  if (!paras.length || !TEXTUAIS.has(b.component)) return false;
+  const texto = paras.join(' ');
+  const itens = [...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.descricao || i.motivo || '')), ...(b.esquerda?.itens || []), ...(b.direita?.itens || [])]
+    .map((t) => norm(t).replace(/[^\p{L}\p{N} ]/gu, '').trim()).filter((t) => t.length >= 25);
+  const limpo = texto.replace(/[^\p{L}\p{N} ]/gu, '');
+  return itens.length > 0 && itens.filter((t) => limpo.includes(t)).length * 2 >= itens.length;
+}
+
+// Ritmo (#144): um bloco por parágrafo. Na ordem de valor, quem chega depois num parágrafo ocupado desce para o
+// próximo livre (até o fim do texto); sem lugar livre, fica onde estava (texto curto demais para espaçar).
+function ritmo(planned, total) {
+  if (!total) return planned;
+  const usados = new Set();
+  return planned.map((b) => {
+    let at = b.apos;
+    while (usados.has(at) && at < total) at++;
+    if (usados.has(at)) at = b.apos;
+    usados.add(at);
+    return at === b.apos ? b : { ...b, apos: at };
+  });
 }
 
 const leavesOf = (blocks) => blocks.flatMap((b) => (b.component === 'Secao' ? b.filhos : [b]));
@@ -85,10 +119,10 @@ function secaoFor(b, allowed) {
   return filhos[0] ? { ...filhos[0], ...(Number.isInteger(b.apos) ? { apos: b.apos } : {}) } : null;
 }
 // Cabe no plano: limite de blocos, um de cada componente, até 2 por intenção e sem redundância.
-function fitsPlan(b, kept) {
+function fitsPlan(b, kept, max = MAX_PLANNED) {
   const mine = leavesOf([b]);
   const have = leavesOf(kept);
-  if (have.length + mine.length > MAX_PLANNED) return false;
+  if (have.length + mine.length > max) return false;
   if (mine.some((m) => have.some((k) => k.component === m.component))) return false;
   const intents = (list) => list.flatMap((x) => intentsOf(x.component));
   const used = intents(have);
