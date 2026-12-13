@@ -23,6 +23,7 @@ const MIN_KEEP = 0.5; // recorte para a proporção pedida não pode jogar fora 
 // VISUAL_EXTRA_HOSTS="fonte:host,fonte:host" amplia sem deploy de código.
 const HOSTS = {
   steam: ['steamstatic.com', 'steampowered.com', 'akamaihd.net', 'steamcommunity.com'],
+  epic: ['epicgames.com', 'unrealengine.com'],
   xbox: ['s-microsoft.com', 'xboxlive.com', 'microsoft.com', 'xbox.com'],
   nintendo: ['nintendo.com', 'nintendo.net', 'nintendo-europe.com', 'nintendo.de', 'nintendo.co.uk'],
   playstation: ['playstation.com', 'playstation.net', 'sonyentertainmentnetwork.com'],

@@ -203,6 +203,34 @@ async function playstation(query) {
   return null;
 }
 
+// Epic Games Store: busca do catálogo (GraphQL público da loja), arte larga oficial (OfferImageWide).
+export const EPIC_QUERY = 'query searchStoreQuery($keywords:String,$country:String!,$locale:String,$count:Int){Catalog{searchStore(keywords:$keywords,country:$country,locale:$locale,count:$count,category:"games/edition/base"){elements{title productSlug urlSlug keyImages{type url} catalogNs{mappings(pageType:"productHome"){pageSlug}} offerMappings{pageSlug}}}}}';
+const EPIC_WIDE = ['OfferImageWide', 'DieselStoreFrontWide', 'featuredMedia', 'DieselGameBoxWide'];
+const EPIC_HOST = /^https:\/\/([a-z0-9-]+\.)*(epicgames\.com|unrealengine\.com)\//i;
+/** Do JSON da busca da Epic: a 1ª oferta com o mesmo título e arte larga num host da Epic. */
+export function epicPick(data, query) {
+  const els = data?.data?.Catalog?.searchStore?.elements || [];
+  for (const e of els) {
+    if (typeof e?.title !== 'string' || !sameTitle(query, e.title)) continue;
+    const imgs = Array.isArray(e.keyImages) ? e.keyImages : [];
+    const img = EPIC_WIDE.map((t) => imgs.find((i) => i?.type === t && EPIC_HOST.test(i?.url || ''))).find(Boolean);
+    if (!img) continue;
+    const slug = e.catalogNs?.mappings?.[0]?.pageSlug || e.offerMappings?.[0]?.pageSlug || e.productSlug || e.urlSlug;
+    const page = slug && /^[a-z0-9-]+$/i.test(slug) ? `https://store.epicgames.com/pt-BR/p/${slug}` : 'https://store.epicgames.com/pt-BR/';
+    return { url: img.url, title: e.title, page };
+  }
+  return null;
+}
+async function epic(query) {
+  const data = await getJson('https://graphql.epicgames.com/graphql', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query: EPIC_QUERY, variables: { keywords: query, country: 'BR', locale: 'pt-BR', count: 5 } }),
+  });
+  const hit = epicPick(data, query);
+  return hit ? art(hit.url, hit.title, 'Epic Games Store', hit.page) : null;
+}
+
 const ANILIST_QUERY = 'query($s:String){Page(perPage:5){media(search:$s){title{romaji english} bannerImage coverImage{extraLarge} siteUrl}}}';
 async function anilist(query) {
   const data = await getJson('https://graphql.anilist.co', {
@@ -216,8 +244,8 @@ async function anilist(query) {
 }
 
 // Todas as fontes valem para qualquer matéria (série, jogo, filme, anime...): a categoria só define a ordem.
-const ALL = [steam, xbox, nintendo, playstation, tmdb, anilist];
-const FIRST = { games: [steam, xbox, nintendo, playstation], animes: [anilist, tmdb], cultura_pop: [tmdb, anilist], filmes: [tmdb] };
+const ALL = [steam, epic, xbox, nintendo, playstation, tmdb, anilist];
+const FIRST = { games: [steam, epic, xbox, nintendo, playstation], animes: [anilist, tmdb], cultura_pop: [tmdb, anilist], filmes: [tmdb] };
 const SOURCES = Object.fromEntries(['games', 'animes', 'cultura_pop', 'filmes', 'tech_ai'].map((n) => {
   const first = FIRST[n] || [];
   return [n, [...first, ...ALL.filter((f) => !first.includes(f))]];

@@ -12,7 +12,7 @@ const stripHtml = (s = '') => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').tr
 
 // Fonte pela página de origem (official-art devolve o formato antigo de capa).
 const SOURCE_BY_HOST = [
-  [/steampowered\.com|steamstatic\.com/, 'steam'], [/xbox\.com|microsoft\.com/, 'xbox'], [/nintendo\./, 'nintendo'],
+  [/steampowered\.com|steamstatic\.com/, 'steam'], [/epicgames\.com|unrealengine\.com/, 'epic'], [/xbox\.com|microsoft\.com/, 'xbox'], [/nintendo\./, 'nintendo'],
   [/playstation\.com/, 'playstation'], [/themoviedb\.org/, 'tmdb'], [/anilist\.co/, 'anilist'],
   [/openverse|flickr|wikimedia/, 'openverse'], [/pexels\.com/, 'pexels'], [/unsplash\.com/, 'unsplash'],
 ];

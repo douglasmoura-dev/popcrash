@@ -16,7 +16,7 @@ export const RATIOS = { '16:9': 16 / 9, '1.91:1': 1.91, '4:3': 4 / 3, '1:1': 1, 
 /** Fontes conhecidas. official = loja/catálogo do dono dos direitos. */
 export const SOURCES = {
   library: 'library',
-  steam: 'official', xbox: 'official', nintendo: 'official', playstation: 'official', tmdb: 'official', anilist: 'official', youtube: 'official',
+  steam: 'official', epic: 'official', xbox: 'official', nintendo: 'official', playstation: 'official', tmdb: 'official', anilist: 'official', youtube: 'official',
   commons: 'licensed', openverse: 'licensed', pexels: 'stock', unsplash: 'stock',
   r2_fallback: 'own', composed: 'own', ai: 'ai',
 };
