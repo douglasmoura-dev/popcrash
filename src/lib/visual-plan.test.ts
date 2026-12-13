@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planBlocks, visualNiches, paragraphs } from '../../scripts/visual-plan.mjs';
 
-test('flag de nichos: padrão games e filmes, env amplia e ignora nicho desconhecido', () => {
-  assert.deepEqual(visualNiches(undefined), ['games', 'filmes']);
+test('flag de nichos: padrão games, filmes e animes, env amplia e ignora nicho desconhecido', () => {
+  assert.deepEqual(visualNiches(undefined), ['games', 'filmes', 'animes']);
   assert.deepEqual(visualNiches('games,tech_ai,xyz'), ['games', 'tech_ai']);
 });
 
