@@ -7,6 +7,7 @@
 import { visualRequest, ledger as newLedger, ENTITY_KINDS } from './contracts.mjs';
 import { research, llmPlanner } from './research.mjs';
 import { validate as validateImage } from './validate.mjs';
+import { upscaleOn, upscaleBytes } from '../upscale.mjs';
 import { recordUse } from './library.mjs';
 import { fetchImage } from './fetch-image.mjs';
 import { composeCover, directionFor } from './cover-engine.mjs';
@@ -37,12 +38,14 @@ export async function buildDeps({ db, ask, askVision, parseYes, store, clip = nu
   const useDb = db && (await libraryReady(db)) ? db : null;
   if (!useDb) log('biblioteca indisponível (tabelas não criadas): rodando sem cache');
   const vision = askVision ? async (url, q) => parseYes(await askVision(url, q)) : null;
+  // Ampliação só com R2 (a versão grande precisa ser guardada) e com o binário do Real-ESRGAN no worker.
+  const upscale = store && process.env.VISUAL_UPSCALE !== '0' && (await upscaleOn()) ? upscaleBytes : null;
   return {
     db: useDb,
     store,
     fetchImage: (url) => fetchImage(url),
     planner: ask ? llmPlanner(ask) : undefined,
-    validate: (cand, req, ctx) => validateImage(cand, req, { ...ctx, clip, vision }),
+    validate: (cand, req, ctx) => validateImage(cand, req, { ...ctx, clip, vision, upscale }),
     log,
     // VISUAL_DEBUG=1 loga cada candidata recusada; VISUAL_IGNORE_CACHE=1 refaz buscas que se abstiveram há pouco.
     debug: process.env.VISUAL_DEBUG === '1',

@@ -125,3 +125,10 @@ test('failedChecks: lista as checagens reprovadas com motivo', async () => {
   assert.equal(failedChecks({ checks: { rights: { pass: false, reason: 'sem licença' }, resolution: { pass: true }, identity: { pass: false } } }),
     'rights (sem licença), identity');
 });
+
+test('imagem ampliada sem R2 para guardar não entra (URL original continua pequena)', async () => {
+  const adapters = [{ name: 'a', search: async () => [steamCand(1)] }];
+  const upValidate = async (c, r, ctx) => verdict({ identity: { pass: true, method: 'rule', score: 1 } }, { phash: 'abc0000000000000', width: 1600, height: 900, upscaled: true });
+  const r = await research(req(), { adapters, validate: upValidate, fetchImage });
+  assert.equal(r.assets.length, 0);
+});

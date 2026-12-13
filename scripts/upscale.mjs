@@ -32,6 +32,12 @@ export async function upscale(url, width, fetcher) {
   const res = await fetcher(url);
   if (!res.ok) throw new Error(`imagem ${res.status}`);
   const buf = Buffer.from(await res.arrayBuffer());
+  return { body: await upscaleBytes(buf, width), type: 'image/jpeg' };
+}
+
+// Mesma ampliação a partir dos bytes já baixados (agente visual). Devolve JPEG com TARGET px de largura.
+export async function upscaleBytes(buf, width) {
+  if (width < MIN_SOURCE || width >= MIN_COVER_WIDTH) throw new Error(`largura ${width} fora da faixa`);
   if (buf.length > MAX_BYTES) throw new Error('imagem grande demais');
   const dir = await mkdtemp(join(tmpdir(), 'upscale-'));
   try {
@@ -42,8 +48,7 @@ export async function upscale(url, width, fetcher) {
     // Escala mínima que passa de MIN_COVER_WIDTH; depois reduz para TARGET.
     const scale = String(Math.min(4, Math.max(2, Math.ceil(MIN_COVER_WIDTH / width))));
     await run(['-i', input, '-o', output, '-n', MODEL, '-s', scale]);
-    const body = await sharp(await readFile(output)).resize({ width: TARGET, withoutEnlargement: true }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
-    return { body, type: 'image/jpeg' };
+    return await sharp(await readFile(output)).resize({ width: TARGET, withoutEnlargement: true }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

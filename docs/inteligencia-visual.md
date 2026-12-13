@@ -137,6 +137,8 @@ Variáveis: `VISUAL_DUP_DISTANCE` (10), `VISUAL_MIN_SHARPNESS` (3), `VISUAL_MIN_
 - Pessoas (atores) dependem do TMDB configurado; sem chave, o adaptador não acha retratos.
 
 - Busca por entidades: o fill-news pede `entidades_visuais` (elenco, personagens, produtos, com tipo). Se um assunto não tem imagem validada, o agente tenta os outros e depois essas entidades (máx. 4), até juntar quantas fotos os assuntos pediam. O tipo da entidade vai no pedido (ex.: `person` liga o adaptador de pessoas).
+- Pessoas: modelo de visão não reconhece rosto (recusava toda foto). Para `person`/`character` com o nome no arquivo, a identidade vem do nome e a visão só confere se é foto nítida de uma pessoa em destaque.
+- Ampliação: imagem de 600px até o mínimo passa pelo Real-ESRGAN (`upscaleBytes`) só depois de aprovada no resto, e só entra se a versão grande for guardada no R2. `VISUAL_UPSCALE=0` desliga; `VISUAL_UPSCALE_FLOOR` muda o piso.
 
 ## 9. Evals e observabilidade (#150)
 

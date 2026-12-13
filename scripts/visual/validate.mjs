@@ -188,7 +188,15 @@ function framingCheck(req, { width, height }) {
 
 // ---------- pergunta para CLIP/visão ----------
 const subjectOf = (req) => [req.entity.name, req.entity.version].filter(Boolean).join(' ');
-export function visionQuestion(req) {
+// Pessoa/personagem com o nome no arquivo: modelos de visão não reconhecem rostos (recusam sempre). A identidade vem
+// do nome no arquivo; a visão só confere se é uma foto clara de alguém, e não logo, documento, prédio ou plateia.
+const PEOPLE_KINDS = new Set(['person', 'character']);
+export function visionQuestion(req, textId = 'unknown') {
+  if (textId === 'match' && PEOPLE_KINDS.has(req.entity.kind)) {
+    return `Notícia: "${req.context.title}". O arquivo desta imagem tem o nome "${subjectOf(req)}". ` +
+      'Não tente reconhecer o rosto. Responda só: é uma foto nítida de uma pessoa em destaque (retrato, palco, evento), ' +
+      'e não um logo, ícone, documento, cartaz, prédio, paisagem ou multidão sem ninguém em destaque? Termine a resposta com SIM ou NAO.';
+  }
   return `Notícia: "${req.context.title}". Tema: "${subjectOf(req)}" (${req.entity.kind}). ` +
     'Esta imagem mostra exatamente esse tema (o próprio jogo, filme, série, pessoa, produto ou empresa, na versão certa; ' +
     'não outro parecido, não outra edição/sequência, não um ícone, logo sozinho, gráfico, mapa ou objeto avulso da marca) ' +
@@ -235,6 +243,9 @@ async function loadBytes(cand, { bytes, fetchImage, ledger }) {
     return { error: `não abriu: ${e.message}` };
   }
 }
+// Ampliação (Real-ESRGAN): só para imagem a partir de UPSCALE_FLOOR px e só depois de passar em todo o resto.
+export const UPSCALE_FLOOR = Number(process.env.VISUAL_UPSCALE_FLOOR || 600);
+const upscalable = (info, req, opts) => Boolean(opts.upscale) && req.constraints.allowUpscale && info.width >= UPSCALE_FLOOR && info.width < req.minWidth;
 function resolutionCheck(info, req) {
   if (info.width >= req.minWidth) return { pass: true, score: 1, method: 'rule' };
   const up = req.constraints.allowUpscale ? ' (ampliável)' : '';
@@ -282,12 +293,14 @@ function visionAllowed(req, ledger, used) {
   const count = ledger ? ledger.snapshot().visionCalls : used;
   return count < req.budget.maxVisionCalls;
 }
-async function visionDecision(vision, cand, req, { ledger, visionUsd = 0 }) {
+async function visionDecision(vision, cand, req, { ledger, visionUsd = 0 }, textId) {
   if (!vision || !visionAllowed(req, ledger, 0)) return null;
+  const byName = textId === 'match' && PEOPLE_KINDS.has(req.entity.kind);
   try {
     ledger?.add('visionCalls', 1, visionUsd);
-    const yes = Boolean(await vision(cand.url, visionQuestion(req)));
-    return yes ? { pass: true, score: 0.9, method: 'vision' } : { pass: false, score: 0, method: 'vision', reason: 'visão recusou' };
+    const yes = Boolean(await vision(cand.url, visionQuestion(req, textId)));
+    if (yes) return byName ? { pass: true, score: 0.75, method: 'vision', reason: 'nome no arquivo + foto de pessoa' } : { pass: true, score: 0.9, method: 'vision' };
+    return { pass: false, score: 0, method: 'vision', reason: byName ? 'visão: não é foto de pessoa' : 'visão recusou' };
   } catch {
     ledger?.add('failures');
     return null;
@@ -306,7 +319,7 @@ async function identityChecks(cand, req, textId, bytes, opts) {
     return { identity: { pass: true, score: 1, method: 'rule' }, relevance: { pass: true, score: Math.max(rel, 0.5), method: 'rule' } };
   }
   const { clip = null, vision = null, ledger = null } = opts;
-  let identity = (await clipDecision(clip, bytes, req, ledger)) || (await visionDecision(vision, cand, req, opts));
+  let identity = (await clipDecision(clip, bytes, req, ledger)) || (await visionDecision(vision, cand, req, opts, textId));
   // Sem CLIP e sem visão configurados (comportamento de hoje sem modelo de visão): nome no título basta.
   if (!identity && textId === 'match' && !clip && !vision) identity = { pass: true, score: 0.6, method: 'rule', reason: 'só texto (sem CLIP/visão)' };
   identity ||= { pass: false, score: 0, method: 'rule', reason: 'identidade não confirmada' };
@@ -340,15 +353,37 @@ export async function validate(cand, req, opts = {}) {
     return verdict({ ...checks, resolution: { pass: false, method: 'rule', reason: `imagem inválida: ${e.message}` } });
   }
   const { info, extra } = measured;
-  const out = (v) => Object.defineProperty(v, 'bytes', { value: bytes, enumerable: false });
+  let used = bytes;
+  const out = (v) => Object.defineProperty(v, 'bytes', { value: used, enumerable: false });
 
   const known = Array.isArray(opts.known) ? opts.known : opts.known?.phashes || [];
   checks.resolution = resolutionCheck(info, req);
   checks.quality ||= qualityCheck(info);
   checks.framing = framingCheck(req, info);
   checks.duplicate = duplicateCheck(extra.phash, [...known, ...req.constraints.excludeHashes].filter(Boolean));
-  if (!checks.resolution.pass || !checks.duplicate.pass) return out(verdict(checks, extra));
+  const deferUpscale = !checks.resolution.pass && upscalable(info, req, opts);
+  if ((!checks.resolution.pass && !deferUpscale) || !checks.duplicate.pass) return out(verdict(checks, extra));
 
   Object.assign(checks, await identityChecks(cand, req, textId, bytes, opts));
-  return out(verdict(checks, extra));
+  const first = verdict(checks, extra);
+  if (!deferUpscale || Object.entries(checks).some(([k, c]) => k !== 'resolution' && !c.pass)) return out(first);
+  return out(await afterUpscale(bytes, info, checks, extra, req, opts, (b) => { used = b; }));
+}
+
+// Amplia a imagem já aprovada no resto e refaz só a resolução. Falha = mantém a reprovação original.
+async function afterUpscale(bytes, info, checks, extra, req, opts, setBytes) {
+  try {
+    opts.ledger?.add('externalCalls');
+    const big = await opts.upscale(bytes, info.width);
+    const meta = await sharp(big).metadata();
+    const res = resolutionCheck({ width: meta.width }, req);
+    if (!res.pass) return verdict(checks, extra);
+    setBytes(big);
+    const sha256 = createHash('sha256').update(big).digest('hex');
+    return verdict({ ...checks, resolution: { ...res, method: 'upscale', reason: `ampliada de ${info.width}px` } },
+      { ...extra, sha256, width: meta.width, height: meta.height, mime: 'image/jpeg', upscaled: true });
+  } catch (e) {
+    opts.ledger?.add('failures');
+    return verdict({ ...checks, resolution: { ...checks.resolution, reason: `${checks.resolution.reason}; ampliação falhou: ${e.message.slice(0, 60)}` } }, extra);
+  }
 }

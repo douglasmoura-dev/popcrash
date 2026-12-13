@@ -212,3 +212,47 @@ test('integração com o agente: bytes prontos, known como lista, ledger.canVisi
   assert.equal(v.ok, false);
   assert.equal(v.framing, 'wide');
 });
+
+test('pessoa com o nome no arquivo: visão só confere que é foto de pessoa (não reconhece rosto)', async () => {
+  const pessoa = req({ entity: { name: 'Liniker', kind: 'person' }, context: { title: 'Liniker ganha prêmio' } });
+  const cand = commons({ url: 'https://upload.wikimedia.org/wikipedia/commons/e/e6/Liniker_(25965250371).jpg', title: 'Liniker (25965250371)', sourcePage: 'https://commons.wikimedia.org/wiki/File:Liniker_(25965250371).jpg' });
+  let pergunta = '';
+  const v = await validate(cand, pessoa, { fetchImage: fetchOk(), vision: async (_u, q) => { pergunta = q; return true; } });
+  assert.match(pergunta, /Não tente reconhecer o rosto/);
+  assert.equal(v.checks.identity.pass, true);
+  assert.equal(v.checks.identity.reason, 'nome no arquivo + foto de pessoa');
+  // Sem o nome no arquivo, continua a pergunta de identidade completa.
+  const outra = commons({ url: 'https://upload.wikimedia.org/wikipedia/commons/a/aa/Reuniao.jpg', title: 'Reunião com parlamentares', sourcePage: 'https://commons.wikimedia.org/wiki/File:Reuniao.jpg' });
+  await validate(outra, pessoa, { fetchImage: fetchOk(), vision: async (_u, q) => { pergunta = q; return false; } });
+  assert.doesNotMatch(pergunta, /Não tente reconhecer/);
+  // Jogo continua com a pergunta de identidade.
+  await validate(commons(), req(), { fetchImage: fetchOk(), vision: async (_u, q) => { pergunta = q; return true; } });
+  assert.doesNotMatch(pergunta, /Não tente reconhecer/);
+});
+
+test('imagem entre 600px e o mínimo: amplia só depois de passar no resto', async () => {
+  const small = await photo(800, 450, 7);
+  const big = await photo(1600, 900, 7);
+  let calls = 0;
+  const upscale = async (_b, w) => { calls++; assert.equal(w, 800); return big; };
+  const yes = async () => true;
+  const v = await validate(commons(), req(), { fetchImage: async () => small, vision: yes, upscale });
+  assert.equal(v.ok, true);
+  assert.equal(v.upscaled, true);
+  assert.equal(v.width, 1600);
+  assert.equal(v.checks.resolution.method, 'upscale');
+  assert.equal(v.bytes, big);
+  // Identidade reprovada: não gasta ampliação.
+  const no = await validate(commons(), req(), { fetchImage: async () => small, vision: async () => false, upscale });
+  assert.equal(no.ok, false);
+  assert.equal(calls, 1);
+  // Sem ampliador, ou abaixo do piso: reprova pela resolução.
+  assert.equal((await validate(commons(), req(), { fetchImage: async () => small, vision: yes })).checks.resolution.pass, false);
+  const tiny = await photo(500, 280, 7);
+  assert.equal((await validate(commons(), req(), { fetchImage: async () => tiny, vision: yes, upscale })).checks.resolution.pass, false);
+  assert.equal(calls, 1);
+  // Ampliação que falha mantém a reprovação.
+  const fail = await validate(commons(), req(), { fetchImage: async () => small, vision: yes, upscale: async () => { throw new Error('sem binário'); } });
+  assert.equal(fail.ok, false);
+  assert.match(fail.checks.resolution.reason, /ampliação falhou/);
+});
