@@ -216,9 +216,55 @@ function enquete(c) {
   return pergunta && opcoes.length >= 2 ? { component: 'Enquete', pergunta, opcoes } : null;
 }
 
+// Citação: fala curta entre aspas, copiada exatamente da fonte, com quem disse (nome também na fonte).
+// Única exceção à regra anti-cópia (citação curta com crédito); fica fora do surfaceText.
+function citacao(c, source) {
+  const texto = str(c.texto, 220).replace(/^["“'”]+|["“'”]+$/g, '').trim();
+  const autor = str(c.autor, 60);
+  const cargo = str(c.cargo, 60);
+  if (texto.split(' ').length < 4 || !autor || !inSource(texto, source) || !inSource(autor, source)) return null;
+  return { component: 'Citacao', texto, autor, ...(cargo && inSource(cargo, source) ? { cargo } : {}) };
+}
+
+// Ranking: lista ordenada (mais vendidos, bilheteria, notas). Nome na fonte; valor, se houver, ligado ao item na fonte.
+function ranking(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ nome: str(i?.nome, 60), valor: str(typeof i?.valor === 'number' ? String(i.valor) : i?.valor, 30) }))
+    .filter((i) => i.nome && inSource(i.nome, source) && (!i.valor || digitsInSource(i.valor, source)));
+  const names = raw.map((i) => i.nome);
+  const itens = raw
+    .filter((i) => !i.valor || !ev || ev.keep(supports(ev.src, i.nome, i.valor, names)))
+    .map((i) => (i.valor ? i : { nome: i.nome }))
+    .filter(firstOf)
+    .slice(0, 10);
+  return itens.length >= 3 ? { component: 'Ranking', titulo: str(c.titulo, 80), itens } : null;
+}
+
+// Notas (#78): notas atribuídas a veículos/agregadores citados na fonte (nunca nota própria inventada).
+function notas(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ veiculo: str(i?.veiculo, 40), nota: str(typeof i?.nota === 'number' ? String(i.nota) : i?.nota, 12) }))
+    .filter((i) => i.veiculo && /\d/.test(i.nota) && inSource(i.veiculo, source) && digitsInSource(i.nota, source));
+  const names = raw.map((i) => i.veiculo);
+  const itens = raw.filter((i) => !ev || ev.keep(supports(ev.src, i.veiculo, i.nota, names))).filter(firstOf).slice(0, 8);
+  return itens.length ? { component: 'Notas', titulo: str(c.titulo, 80), itens } : null;
+}
+
+// Preços (#78): valor com moeda como está na fonte, ligado à edição/plataforma/loja do item.
+const MOEDA = /^(R\$|US\$|\$|€|£|¥)\s?\d/;
+function precos(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ rotulo: str(i?.rotulo, 50), valor: str(i?.valor, 20) }))
+    .filter((i) => i.rotulo && MOEDA.test(i.valor) && inSource(i.rotulo, source) && digitsInSource(i.valor, source));
+  const names = raw.map((i) => i.rotulo);
+  const itens = raw.filter((i) => !ev || ev.keep(supports(ev.src, i.rotulo, i.valor, names))).filter(firstOf).slice(0, 8);
+  return itens.length >= 1 ? { component: 'Precos', titulo: str(c.titulo, 80) || 'Preços', itens } : null;
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -368,7 +414,7 @@ export function youtubeIds(html = '') {
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return leaves(surfaceBlocks(surface))
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : [])])
+    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : [])])
     .filter(Boolean)
     .join(' ');
 }

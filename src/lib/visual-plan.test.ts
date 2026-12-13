@@ -2,16 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planBlocks, visualNiches, paragraphs } from '../../scripts/visual-plan.mjs';
 
-test('flag de nichos: padrão games, filmes e animes, env amplia e ignora nicho desconhecido', () => {
-  assert.deepEqual(visualNiches(undefined), ['games', 'filmes', 'animes']);
+test('flag de nichos: padrão todos, env restringe e ignora nicho desconhecido', () => {
+  assert.deepEqual(visualNiches(undefined), ['games', 'filmes', 'animes', 'cultura_pop', 'tech_ai']);
   assert.deepEqual(visualNiches('games,tech_ai,xyz'), ['games', 'tech_ai']);
 });
 
-test('plano limita a 4 blocos, um de cada, por valor informativo', () => {
+test('plano limita a 5 blocos, um de cada, por valor informativo', () => {
   const d = { component: 'Destaques', itens: ['a', 'b'] };
-  const blocks = [d, d, { component: 'Cronologia', eventos: [] }, { component: 'Calendario', itens: [] }, { component: 'Elenco', pessoas: [] }, { component: 'Tabela', linhas: [] }];
+  const blocks = [d, d, { component: 'Cronologia', eventos: [] }, { component: 'Calendario', itens: [] }, { component: 'Elenco', pessoas: [] }, { component: 'Tabela', linhas: [] }, { component: 'Numeros', itens: [] }];
   const out = planBlocks(blocks, { niche: 'games' });
-  assert.deepEqual(out.map((b) => b.component), ['Tabela', 'Calendario', 'Cronologia', 'Elenco']);
+  assert.deepEqual(out.map((b) => b.component), ['Tabela', 'Calendario', 'Cronologia', 'Elenco', 'Numeros']);
 });
 
 test('apos da IA é respeitado; subtítulo não conta como parágrafo', () => {

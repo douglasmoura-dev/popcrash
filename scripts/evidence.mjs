@@ -44,9 +44,18 @@ export function evidenceSource(source = '') {
 const sentenceOf = (src, pos) => src.sentences.find((s) => pos >= s.start && pos < s.end);
 const snippet = (src, s) => src.raw.slice(s.start, s.end).trim().slice(0, 200);
 
+// Número seguido de "no/na/nos/em/para <entidade>" (ex.: "US$ 69,99 nos EUA", "R$ 349,90 no PS5"): a entidade logo depois é a dona.
+const LINK_AFTER = /^[\d.,]+\s*(?:[\p{L}%$]+\s+)?(?:no|na|nos|nas|em|para|pelo|pela)\s+(?:(?:o|a|os|as)\s+)?/u;
+function ownerRightAfter(src, at, hits) {
+  const m = src.text.slice(at, at + 40).match(LINK_AFTER);
+  return m ? hits.find((h) => h.p === at + m[0].length)?.e : undefined;
+}
+
 // Entidade citada mais perto antes de "at" na frase; sem nenhuma antes, a primeira depois ("1.400 demissões na Embracer").
 function ownerAt(src, s, at, names) {
   const hits = names.flatMap((e) => nameAt(src.text, e).filter((p) => p >= s.start && p < s.end).map((p) => ({ e, p })));
+  const after = ownerRightAfter(src, at, hits);
+  if (after) return after;
   const before = hits.filter((h) => h.p < at).sort((a, b) => b.p - a.p)[0];
   return (before ?? hits.filter((h) => h.p > at).sort((a, b) => a.p - b.p)[0])?.e;
 }
