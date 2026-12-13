@@ -9,6 +9,11 @@ import { research, llmPlanner } from './research.mjs';
 import { validate as validateImage } from './validate.mjs';
 import { recordUse } from './library.mjs';
 import { fetchImage } from './fetch-image.mjs';
+import { composeCover, directionFor } from './cover-engine.mjs';
+import { createHash } from 'node:crypto';
+
+// Motor de capas (#149) no fill-news: VISUAL_COVER_ENGINE=1 compõe a capa editorial com as fotos do agente.
+export const engineOn = (env = process.env.VISUAL_COVER_ENGINE) => env === '1';
 
 export const visualMode = (env = process.env.VISUAL_AGENT) => (['shadow', 'on'].includes(env) ? env : 'off');
 
@@ -78,7 +83,11 @@ export async function agentCover(queries, out, niche, deps, { compose, credit } 
     if (a.phash) usedHashes.push(a.phash);
   }
   let cover = null;
-  if (picked.length > 1 && compose) {
+  if (picked.length && deps.engine) cover = await editorialCover(picked, out, niche, deps).catch((e) => {
+    deps.log?.(`motor de capas falhou (${e.message}); usando foto/montagem`);
+    return null;
+  });
+  if (!cover && picked.length > 1 && compose) {
     try {
       const url = await compose(picked.map((a) => a.url));
       if (url) cover = { cover_url: url, ...credit(picked.map(toOldCover)), assetIds: picked.map((a) => a.id).filter(Boolean) };
@@ -86,6 +95,38 @@ export async function agentCover(queries, out, niche, deps, { compose, credit } 
   }
   if (!cover && picked[0]) cover = { ...toOldCover(picked[0]), assetIds: [picked[0].id].filter(Boolean) };
   return { cover, results, cost: cost.snapshot() };
+}
+
+const recentDirections = []; // por rodada: evita a mesma direção em matérias seguidas
+
+/**
+ * Capa editorial (#149) com as fotos aprovadas: direção por regra, composição Sharp/SVG, upload no R2.
+ * deps.engine = { prefix: 'capas' | 'sombra' }. Crédito = créditos das fotos de origem. Sem R2, devolve null.
+ */
+export async function editorialCover(picked, out, niche, deps, { credit = joinCredits } = {}) {
+  if (!deps.store) return null;
+  const assets = [];
+  for (const a of picked.slice(0, 3)) {
+    assets.push({ buf: await deps.fetchImage(a.url), rights: a.rights, credit: a.credit, sourcePage: a.sourcePage, license: a.license, ...(a.focal ? { focal: a.focal } : {}) });
+  }
+  const entities = picked.map((a) => ({ kind: a.entities?.[0]?.kind || kindFor(niche) }));
+  const direction = directionFor({ title: out.title, niche }, entities, { recent: recentDirections, assets });
+  const { main, spec } = await composeCover({ direction, assets, title: out.title, niche, sizes: ['main'] });
+  const tag = createHash('sha1').update(`${out.title}|${picked.map((a) => a.url).join('|')}`).digest('hex').slice(0, 12);
+  const url = await deps.store(`${deps.engine.prefix || 'capas'}/${tag}-${direction}-${spec.id}.jpg`, main, 'image/jpeg');
+  if (!url) return null;
+  recentDirections.unshift(direction);
+  recentDirections.length = Math.min(recentDirections.length, 4);
+  return { cover_url: url, ...credit(picked.map(toOldCover)), assetIds: picked.map((a) => a.id).filter(Boolean), direction };
+}
+
+function joinCredits(covers) {
+  const uniq = (xs) => [...new Set(xs.filter(Boolean))];
+  return {
+    cover_credit: uniq(covers.map((c) => c.cover_credit)).join(' | '),
+    cover_license: uniq(covers.map((c) => c.cover_license)).join(' | '),
+    cover_source_url: covers[0]?.cover_source_url || null,
+  };
 }
 
 /** Depois de gravar a matéria: histórico de uso na biblioteca. */
@@ -101,6 +142,7 @@ export function shadowLine(title, current, agent) {
     atual: current?.cover_url || null,
     agente: agent.cover?.cover_url || null,
     igual: Boolean(current?.cover_url && current.cover_url === agent.cover?.cover_url),
+    direcao: agent.cover?.direction || null,
     consultas: agent.results,
     custo: agent.cost,
   })}`;
