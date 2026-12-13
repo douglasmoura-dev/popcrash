@@ -1,6 +1,6 @@
 import { isValidElement, type ReactNode } from 'react';
 import { splitContent } from '../../scripts/a2ui.mjs';
-import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa } from './A2uiInteractive';
+import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
@@ -284,6 +284,10 @@ function Calendario({ b }: { b: Block }) {
   );
 }
 
+function Maratona({ b }: { b: Block }) {
+  return <MaratonaInterativa titulo={b.titulo} ordem={b.ordem} itens={b.itens} />;
+}
+
 function Contagem({ b }: { b: Block }) {
   return <ContagemInterativa titulo={b.titulo} nome={b.nome} data={b.data} iso={b.iso} horario={b.horario} fuso={b.fuso} />;
 }
@@ -332,7 +336,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 

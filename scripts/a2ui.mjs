@@ -83,6 +83,22 @@ const numInSource = (n, source) => {
   return forms.some((f) => numberIn(f, source));
 };
 
+// Maratona (#80, Watchlist): guia de franquia na ordem que a notícia dá (lançamento ou cronológica).
+// Nome citado na fonte; ano só se ligado ao item. Link para matéria do PopCrash ("slug") só posto pelo código.
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+){0,30}$/;
+function maratona(c, source, ev) {
+  const ordem = c.ordem === 'cronologica' ? 'cronologica' : 'lancamento';
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ nome: str(i?.nome, 80), ano: str(String(i?.ano ?? ''), 4), onde: str(i?.onde, 40), slug: typeof i?.slug === 'string' && SLUG.test(i.slug) ? i.slug : '' }))
+    .filter((i) => i.nome && inSource(i.nome, source))
+    .filter(firstOf)
+    .slice(0, 15);
+  const names = raw.map((i) => i.nome);
+  const anoOk = (i) => /^\d{4}$/.test(i.ano) && digitsInSource(i.ano, source) && (!ev || ev.keep(supports(ev.src, i.nome, i.ano, names)));
+  const itens = raw.map((i) => ({ nome: i.nome, ...(anoOk(i) ? { ano: i.ano } : {}), ...(i.onde && inSource(i.onde, source) ? { onde: i.onde } : {}), ...(i.slug ? { slug: i.slug } : {}) }));
+  return itens.length >= 3 ? { component: 'Maratona', titulo: str(c.titulo, 80) || 'Ordem para assistir', ordem, itens } : null;
+}
+
 // Fonte dos dados (#79): instituto/empresa citado na notícia ("segundo a Comscore"); período, se citado.
 const fonteOf = (c, source) => {
   const fonte = str(c.fonte, 40);
@@ -368,7 +384,7 @@ function precos(c, source, ev) {
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -519,7 +535,7 @@ export function youtubeIds(html = '') {
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return leaves(surfaceBlocks(surface))
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.pontos || []).map((p) => p.rotulo), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : [])])
+    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.pontos || []).map((p) => p.rotulo), ...(b.component === 'Maratona' ? b.itens.map((i) => i.nome) : []), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : [])])
     .filter(Boolean)
     .join(' ');
 }

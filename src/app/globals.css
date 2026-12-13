@@ -444,3 +444,10 @@ h1, h2, h3 { margin: 0; }
 .a2ui-serie-col { width: 70%; background: linear-gradient(180deg, #FFB000, #FF6A00); border-radius: 4px 4px 0 0; }
 .a2ui-serie-cols strong { font-size: 12px; white-space: nowrap; }
 .a2ui-serie-label { font-size: 12px; text-align: center; opacity: .8; }
+
+/* A2UI #80: maratona */
+.a2ui-maratona ol { margin: .5rem 0 0; padding-left: 1.4rem; display: grid; gap: .35rem; }
+.a2ui-maratona input { margin-right: .5rem; accent-color: #FF6A00; }
+.a2ui-visto strong, .a2ui-visto a { text-decoration: line-through; opacity: .7; }
+.a2ui-onde { opacity: .75; font-size: .9rem; }
+.a2ui-progresso { font-weight: 700; color: #FFB000; margin: .5rem 0 0; }
