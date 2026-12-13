@@ -1,0 +1,101 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chat, chainFromEnv, newRun, resetHealth, costOf, parseJsonObject } from './llm.mjs';
+
+const free = { provider: 'nvidia', model: 'free-a', tier: 'free', in: 0, out: 0 };
+const free2 = { provider: 'openrouter', model: 'free-b', tier: 'free', in: 0, out: 0 };
+const cheap = { provider: 'deepseek', model: 'cheap-a', tier: 'cheap', in: 0.3, out: 0.5 };
+const env = { NVIDIA_API_KEY: 'x', OPENROUTER_API_KEY: 'x', DEEPSEEK_API_KEY: 'x', LLM_CACHE: '0' };
+
+const reply = (content, status = 200, usage = { prompt_tokens: 100, completion_tokens: 50 }) => ({
+  ok: status < 400, status, headers: new Map(), body: null,
+  json: async () => ({ choices: [{ message: { content }, finish_reason: 'stop' }], usage }),
+});
+const scripted = (byModel) => async (url, init) => {
+  const { model } = JSON.parse(init.body);
+  const next = byModel[model].shift();
+  return typeof next === 'number' ? reply('', next) : reply(next);
+};
+const msgs = [{ role: 'user', content: 'oi' }];
+
+test('cai para o próximo modelo em 429 e marca espera', async () => {
+  resetHealth();
+  const run = newRun();
+  const r = await chat({ task: 't', messages: msgs, run }, { env, chain: [free, free2], fetch: scripted({ 'free-a': [429], 'free-b': ['ok'] }), sleep: async () => {} });
+  assert.equal(r.model, 'free-b');
+  const s = run.summary();
+  assert.equal(s.failures, 1);
+  assert.equal(s.model, 'free-b');
+  // Segunda chamada pula o modelo em espera.
+  const r2 = await chat({ task: 't', messages: msgs, run }, { env, chain: [free, free2], fetch: scripted({ 'free-a': ['nunca'], 'free-b': ['ok2'] }) });
+  assert.equal(r2.text, 'ok2');
+});
+
+test('resposta inválida (validador) tenta o próximo modelo', async () => {
+  resetHealth();
+  const r = await chat({ task: 't', messages: msgs, validate: (t) => parseJsonObject(t) },
+    { env, chain: [free, cheap], fetch: scripted({ 'free-a': ['sem json'], 'cheap-a': ['{"a":1}'] }) });
+  assert.deepEqual(r.value, { a: 1 });
+  assert.equal(r.tier, 'cheap');
+});
+
+test('preferTier põe o nível pedido primeiro e cai para os outros', async () => {
+  resetHealth();
+  const r = await chat({ task: 't', messages: msgs, preferTier: 'cheap' },
+    { env, chain: [free, cheap], fetch: scripted({ 'free-a': ['grátis'], 'cheap-a': ['barato'] }) });
+  assert.equal(r.text, 'barato');
+  const r2 = await chat({ task: 't', messages: msgs, preferTier: 'premium' },
+    { env, chain: [free], fetch: scripted({ 'free-a': ['grátis'] }) });
+  assert.equal(r2.text, 'grátis');
+});
+
+test('teto de custo pula modelo pago caro', async () => {
+  resetHealth();
+  const run = newRun();
+  await assert.rejects(chat({ task: 't', messages: msgs, maxTokens: 100000, run },
+    { env: { ...env, LLM_MAX_USD: '0.001' }, chain: [cheap], fetch: scripted({ 'cheap-a': ['x'] }) }));
+  assert.equal(run.events[0].kind, 'orcamento');
+});
+
+test('modelo fora de linha (410) não é chamado de novo', async () => {
+  resetHealth();
+  let calls = 0;
+  const f = async (url, init) => { if (JSON.parse(init.body).model === 'free-a') calls++; return JSON.parse(init.body).model === 'free-a' ? reply('', 410) : reply('ok'); };
+  await chat({ task: 't', messages: msgs }, { env, chain: [free, free2], fetch: f });
+  await chat({ task: 't', messages: msgs }, { env, chain: [free, free2], fetch: f });
+  assert.equal(calls, 1);
+});
+
+test('cache por conteúdo evita segunda chamada e registra custo zero', async () => {
+  resetHealth();
+  const dir = await mkdtemp(join(tmpdir(), 'llm-cache-'));
+  const e = { ...env, LLM_CACHE: '1', LLM_CACHE_DIR: dir };
+  let calls = 0;
+  const f = async () => { calls++; return reply('{"x":1}'); };
+  await chat({ task: 't', version: 'v1', messages: msgs }, { env: e, chain: [free], fetch: f });
+  const run = newRun();
+  const r = await chat({ task: 't', version: 'v1', messages: msgs, run }, { env: e, chain: [free], fetch: f });
+  assert.equal(calls, 1);
+  assert.equal(r.cached, true);
+  assert.equal(run.summary().cached, 1);
+  // Versão nova do prompt invalida o cache.
+  await chat({ task: 't', version: 'v2', messages: msgs }, { env: e, chain: [free], fetch: f });
+  assert.equal(calls, 2);
+});
+
+test('chainFromEnv: sem chave o provedor sai; premium só com LLM_PREMIUM=1', () => {
+  const c = chainFromEnv({ NVIDIA_API_KEY: 'x' });
+  assert.ok(c.length > 0 && c.every((m) => m.provider === 'nvidia'));
+  const all = chainFromEnv({ NVIDIA_API_KEY: 'x', OPENROUTER_API_KEY: 'x', DEEPSEEK_API_KEY: 'x', GEMINI_API_KEY: 'x' });
+  assert.ok(!all.some((m) => m.tier === 'premium'));
+  const tiers = all.map((m) => m.tier);
+  assert.deepEqual(tiers, [...tiers].sort((a, b) => ['free', 'cheap', 'premium'].indexOf(a) - ['free', 'cheap', 'premium'].indexOf(b)));
+  assert.ok(chainFromEnv({ OPENROUTER_API_KEY: 'x', LLM_PREMIUM: '1' }).some((m) => m.tier === 'premium'));
+});
+
+test('custo estimado por 1M tokens', () => {
+  assert.equal(costOf(cheap, 1_000_000, 1_000_000), 0.8);
+});
