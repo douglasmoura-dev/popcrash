@@ -69,3 +69,30 @@ export async function isSavedMontage(url: string): Promise<boolean> {
   const [row] = await db.unsafe('SELECT 1 FROM posts WHERE cover_url = $1 LIMIT 1', [url]);
   return Boolean(row);
 }
+
+// Capa recortada à mão no /admin: 1 a 3 imagens lado a lado, cada uma com foco (fx, fy em %) e zoom (1 a 3).
+// Mesmo cálculo da prévia do navegador (object-fit: cover + object-position), para sair igual ao que se viu.
+export type Crop = { buf: Buffer; fx: number; fy: number; z: number };
+const clamp = (v: number, lo: number, hi: number) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo);
+export async function composeCropped(parts: Crop[]): Promise<Buffer> {
+  if (parts.length < 1 || parts.length > 3) throw new Error('use de 1 a 3 imagens');
+  const areas = slices(parts.length);
+  const pics = await Promise.all(parts.map(async (p, i) => {
+    const sw = areas[i].width;
+    const img = sharp(p.buf).rotate();
+    const { width: iw = 0, height: ih = 0 } = await img.metadata();
+    if (!iw || !ih) throw new Error('imagem ilegível');
+    const s = Math.max(sw / iw, H / ih) * clamp(p.z, 1, 3);
+    const rw = Math.max(sw, Math.round(iw * s)), rh = Math.max(H, Math.round(ih * s));
+    const left = Math.round((rw - sw) * clamp(p.fx, 0, 100) / 100), top = Math.round((rh - H) * clamp(p.fy, 0, 100) / 100);
+    return img.resize(rw, rh, { fit: 'fill' }).extract({ left, top, width: sw, height: H }).jpeg().toBuffer();
+  }));
+  return sharp({ create: { width: W, height: H, channels: 3, background: ORANGE } })
+    .composite(pics.map((input, i) => ({ input, left: areas[i].left, top: 0 })))
+    .jpeg({ quality: 86, mozjpeg: true })
+    .toBuffer();
+}
+
+export async function downloadImage(url: string): Promise<Buffer> {
+  return download(url);
+}

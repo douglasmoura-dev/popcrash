@@ -9,19 +9,23 @@ import { NicheTag } from '@/components/PostCard';
 import { ArticleCover } from '@/components/ArticleCover';
 import { formatDate, isoDate } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
-import { searchCovers, type CoverOption } from '@/lib/cover-search';
-import { editBlock, editTextAction, setCover, setMontage, setStatus } from '../../actions';
+import { searchCovers } from '@/lib/cover-search';
+import { CoverStudio } from './CoverStudio';
+import { aiCoverReady } from '@/lib/ai-cover';
+import { r2Ready } from '@/lib/r2';
+import { editBlock, editTextAction, setStatus } from '../../actions';
 import { bodyForEdit, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
 import { paragraphs } from '../../../../../scripts/visual-plan.mjs';
 import '../../admin.css';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 30;
+export const maxDuration = 60;
 export const metadata = { title: 'Pré-visualizar', robots: { index: false, follow: false } };
 
 const LABEL: Record<string, string> = { published: 'Publicada', draft: 'Pendente', pending: 'Pendente', archived: 'Reprovada', rejected: 'Reprovada' };
 
 type Post = Row;
+type CoverGroup = Parameters<typeof CoverStudio>[0]['groups'][number];
 
 async function StatusBar({ id, post }: { id: number; post: Post }) {
   const schema = await postsSchema();
@@ -170,66 +174,15 @@ function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string
   );
 }
 
-function CoverOptionCard({ id, c }: { id: number; c: CoverOption }) {
-  return (
-    <form action={setCover} className="adm-option">
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="cover_url" value={c.cover_url} />
-      <input type="hidden" name="cover_credit" value={c.cover_credit} />
-      <input type="hidden" name="cover_license" value={c.cover_license} />
-      <input type="hidden" name="cover_source_url" value={c.cover_source_url ?? ''} />
-      <img src={c.cover_url} alt={c.label} loading="lazy" />
-      <p title={c.cover_credit}>{c.label || c.cover_credit}</p>
-      <button className="adm-btn adm-approve">Usar esta</button>
-      <label className="adm-pick">
-        <input type="checkbox" name="pick" form="montar"
-          value={JSON.stringify({ u: c.cover_url, c: c.cover_credit, l: c.cover_license, s: c.cover_source_url ?? '' })} />
-        Montar
-      </label>
-    </form>
-  );
-}
-
-async function CoverPicker({ id, title, q, erro }: { id: number; title: string; q: string; erro?: string }) {
-  // Vários assuntos separados por + ou ; (ex.: "Embracer + EA + Ubisoft"): busca cada um, para montar a capa.
+async function CoverPicker({ id, post, q, erro }: { id: number; post: Post; q: string; erro?: string }) {
+  // Vários assuntos separados por + ou ; (ex.: "Embracer + EA"): busca cada um, para montar a capa dividida.
   const terms = [...new Set(q.split(/\s*[+;]\s*/).map((t) => t.trim()).filter(Boolean))].slice(0, 3);
-  const results = (await Promise.all(terms.map(async (t) => (await searchCovers(t))
+  const groups = (await Promise.all(terms.map(async (t) => (await searchCovers(t))
     .map((r) => ({ ...r, source: terms.length > 1 ? `${t} · ${r.source}` : r.source }))))).flat();
+  const url = safeUrl(post.cover_url);
   return (
-    <section className="adm-covers" id="capa">
-      <h2>Trocar capa</h2>
-      {erro && <p className="adm-error" role="alert">Não troquei a capa: {erro}</p>}
-      <form method="get" action={`/admin/posts/${id}#capa`} className="adm-search">
-        <input name="q" defaultValue={q || title} placeholder="Nome do jogo, filme, série… (vários: A + B + C)" />
-        <button className="adm-btn">Buscar nos bancos de imagem</button>
-      </form>
-      {results.length > 0 && (
-        <form id="montar" action={setMontage} className="adm-montage">
-          <input type="hidden" name="id" value={id} />
-          <span>Marque 2 ou 3 imagens em &quot;Montar&quot; (ex.: uma de cada empresa) para juntar lado a lado.</span>
-          <button className="adm-btn adm-approve">Montar capa com as marcadas</button>
-        </form>
-      )}
-      {results.map((r) => (
-        <div key={r.source} className="adm-source">
-          <h3>{r.source} <small>{r.error ? `erro: ${r.error}` : `${r.items.length} resultado(s)`}</small></h3>
-          <div className="adm-grid">
-            {r.items.map((c) => <CoverOptionCard key={c.cover_url} id={id} c={c} />)}
-          </div>
-        </div>
-      ))}
-      <details className="adm-manual">
-        <summary>Colar link de imagem manualmente</summary>
-        <form action={setCover} className="adm-fields">
-          <input type="hidden" name="id" value={id} />
-          <input name="cover_url" type="url" placeholder="https://… (link da imagem)" required />
-          <input name="cover_credit" placeholder="Crédito (ex.: Fulano / Wikimedia Commons)" required />
-          <input name="cover_license" placeholder="Licença (ex.: CC BY-SA 4.0, material de divulgação)" />
-          <input name="cover_source_url" type="url" placeholder="Página de origem (opcional)" />
-          <button className="adm-btn adm-approve">Salvar capa</button>
-        </form>
-      </details>
-    </section>
+    <CoverStudio id={id} q={q} title={String(post.title)} erro={erro} groups={groups as CoverGroup[]}
+      current={url ? { url, credit: String(post.cover_credit ?? '') } : null} aiReady={aiCoverReady()} r2={r2Ready()} />
   );
 }
 
@@ -247,12 +200,21 @@ export default async function PreviewPage({ params, searchParams }: { params: { 
       </header>
       <StatusBar id={id} post={post} />
       {searchParams.erro_status && <p className="adm-error" role="alert">{searchParams.erro_status.slice(0, 200)}</p>}
-      <Checks post={post} />
-      <Structure post={post} />
-      <TextEditor id={id} post={post} erro={searchParams.erro_texto?.slice(0, 200)} />
-      <BlockEditor id={id} post={post} erro={searchParams.erro_bloco?.slice(0, 200)} />
-      <Preview post={post} />
-      <CoverPicker id={id} title={String(post.title)} q={(searchParams.q ?? '').trim()} erro={searchParams.erro?.slice(0, 200)} />
+      <div className="adm-layout">
+        <div className="adm-main">
+          <CoverPicker id={id} post={post} q={(searchParams.q ?? '').trim()} erro={searchParams.erro?.slice(0, 200)} />
+          <TextEditor id={id} post={post} erro={searchParams.erro_texto?.slice(0, 200)} />
+          <BlockEditor id={id} post={post} erro={searchParams.erro_bloco?.slice(0, 200)} />
+          <details className="adm-card" open>
+            <summary><strong>Como fica no site</strong></summary>
+            <Preview post={post} />
+          </details>
+        </div>
+        <aside className="adm-side">
+          <Checks post={post} />
+          <Structure post={post} />
+        </aside>
+      </div>
     </main>
   );
 }
