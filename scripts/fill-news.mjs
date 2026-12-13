@@ -32,6 +32,8 @@ import { buildSurface, validBlocks, withSurface, surfaceText, youtubeIds, splitC
 import { planBlocks, visualNiches } from './visual-plan.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
 import slugify from 'slugify';
+import { applyFormat, INTENCOES } from './article-doc.mjs';
+import { formatFor } from './gj-rollout.mjs';
 import sanitizeHtml from 'sanitize-html';
 import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -186,7 +188,7 @@ async function rewriteOnce(item, niche, maxTokens, strict = false) {
             'Use categoria "descartar" quando não for notícia para o PopCrash: loteria, oferta ou preço, guia de compra ou lista de produtos recomendados, tutorial ("como fazer"), resumo de programa ou vídeo, assunto fora dessas categorias, ou quando o texto da fonte não tiver informação suficiente para escrever a notícia (nunca escreva sobre a falta de texto). ' +
             'Marque "brasil": true só quando a notícia tem ligação direta com o Brasil: acontece no Brasil, envolve pessoa, empresa, estúdio, evento ou produção brasileira, ou traz lançamento, preço, estreia, serviço ou mudança que vale no Brasil (anime: simulcast, dublagem, estreia em streaming ou mangá publicado no Brasil contam); notícia só de fora é false. ' +
             'meta_description entre 120 e 155 caracteres, com o nome principal e o fato novo; primeiro parágrafo do content responde o quê, quem e quando; use <h2> com subtítulos descritivos quando o texto tiver mais de 3 parágrafos; tags são os termos que as pessoas buscam: primeiro os nomes próprios citados (pessoas, empresas, estúdios, obras), um por tag e na grafia oficial, igual a como aparecem no texto, porque viram links para páginas que juntam todas as matérias do mesmo nome. ' +
-            'Responda só com JSON válido: {"categoria":"games|filmes|animes|cultura_pop|tech_ai|descartar","brasil":true,"title":"até 65 caracteres","excerpt":"até 200 caracteres","content":"HTML usando apenas <p>, <h2>, <ul>, <li>, <strong>, <em>","tags":["até 5"],"meta_description":"120 a 155 caracteres","image_query":"nome exato do tema principal como aparece em lojas e catálogos (ex.: nome oficial do jogo, filme ou produto), sem palavras extras","image_query_2":"só quando a notícia é sobre duas ou três pessoas ou coisas em destaque (ex.: ator e personagem, dois jogos, três empresas): nome exato da segunda; senão vazio","image_query_3":"só quando são três em destaque (ex.: Embracer, EA e Ubisoft): nome exato da terceira; senão vazio","image_prompt":"descrição em inglês de uma ilustração editorial sobre o tema, sem texto, sem logotipos e sem rosto de pessoas reais","blocos":[]} ' +
+            'Responda só com JSON válido: {"categoria":"games|filmes|animes|cultura_pop|tech_ai|descartar","brasil":true,"title":"até 65 caracteres","excerpt":"até 200 caracteres","content":"HTML usando apenas <p>, <h2>, <ul>, <li>, <strong>, <em>","intencao":"noticia|lancamento|trailer|analise|comparacao|lista|bastidores (o tipo de história)","tags":["até 5"],"meta_description":"120 a 155 caracteres","image_query":"nome exato do tema principal como aparece em lojas e catálogos (ex.: nome oficial do jogo, filme ou produto), sem palavras extras","image_query_2":"só quando a notícia é sobre duas ou três pessoas ou coisas em destaque (ex.: ator e personagem, dois jogos, três empresas): nome exato da segunda; senão vazio","image_query_3":"só quando são três em destaque (ex.: Embracer, EA e Ubisoft): nome exato da terceira; senão vazio","image_prompt":"descrição em inglês de uma ilustração editorial sobre o tema, sem texto, sem logotipos e sem rosto de pessoas reais","blocos":[]} ' +
             BLOCOS_GUIDE,
         },
         {
@@ -271,6 +273,7 @@ function validateOutput(o, item) {
     image_query_3: plain(o?.image_query_3, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
     image_prompt: plain(o?.image_prompt, 500),
     brasil: o?.brasil === true,
+    intencao: INTENCOES.includes(o?.intencao) ? o.intencao : undefined,
     surface: surfaceFor(o, item),
   };
   if (!out.title || !out.content) throw new Error('resposta sem title/content válidos');
@@ -486,6 +489,15 @@ function withCredit(content, cover) {
   if (!cover.cover_credit || COLUMNS.has('cover_credit')) return content;
   const license = cover.cover_license ? `, ${esc(cover.cover_license)}` : '';
   return `${content}<p><em>Imagem: ${esc(cover.cover_credit)}${license}</em></p>`;
+}
+
+// Matéria generativa (#93): no grupo 'generativo' do rollout (GJ_MODE, scripts/gj-rollout.mjs) grava o documento
+// editorial no fim do content; o HTML legado continua lá como fallback. 'sombra' só monta e loga.
+function generativeContent(content, out, { key, niche }) {
+  const formato = formatFor({ key, niche });
+  const r = applyFormat(content, formato, { title: out.title, intencao: out.intencao });
+  if (formato !== 'legado') console.log(`  [gj] ${formato}: documento ${r.doc ? `ok (${r.doc.intencao}, ${r.doc.secoes.length} seções)` : 'inválido, fica o legado'}`);
+  return r.content;
 }
 
 // Slug curto e legível: corta em até 75 caracteres sem quebrar palavra.
@@ -881,7 +893,7 @@ for (const feed of feedOrder) {
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');
         await insertPost({
-          title: out.title, content: withSurface(withCredit(out.content, cover), out.surface), excerpt: out.excerpt,
+          title: out.title, content: generativeContent(withSurface(withCredit(out.content, cover), out.surface), out, { key: item.link, niche }), excerpt: out.excerpt,
           cover_url: cover.cover_url ?? null, cover_credit: cover.cover_credit ?? null,
           cover_license: cover.cover_license ?? null, cover_source_url: cover.cover_source_url ?? null,
           niche: dbNiche(niche), tags: out.tags, meta_description: out.meta_description,

@@ -49,6 +49,11 @@ comparacao, Ficha/Numeros → evidencia, Cronologia → contexto, Destaques → 
 `fromLegacy(content, { title })` converte HTML + superfície A2UI em documento sem perder texto (testado:
 `docText(doc)` = texto do HTML original). A intenção é inferida do título/blocos (`guessIntencao`).
 
+## Gravação pelo fill-news
+
+O rewrite pede `intencao` à IA (validada contra a lista). Na gravação, `formatFor({ key: source_url, niche })`
+(`GJ_MODE`, padrão `off`) decide: `generativo` grava o documento (`applyFormat`), `sombra` só monta e loga, `legado` não mexe.
+
 Próximos passos: renderer SSR do documento (#96), layouts por papel/intenção (#94), gravação pelo fill-news.
 
 Testes: `node --test src/lib/article-doc.test.ts` (fixtures rotuladas, não são matérias reais).

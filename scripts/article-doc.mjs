@@ -233,3 +233,12 @@ export function readDoc(content, opts = {}) {
   }
   return { doc: fromLegacy(content, opts), origem: 'legado' };
 }
+
+// Formato do rollout (scripts/gj-rollout.mjs): 'generativo' grava o documento; 'sombra' só monta (para avaliar);
+// 'legado' não mexe. Documento inválido nunca é gravado: o content fica como veio.
+/** @param {string} content @param {string} formato @param {{ title?: string, intencao?: string }} [opts] */
+export function applyFormat(content, formato, opts = {}) {
+  if (formato !== 'generativo' && formato !== 'sombra') return { content, doc: null };
+  const doc = fromLegacy(content, opts);
+  return { content: formato === 'generativo' && doc ? withDoc(content, doc) : content, doc };
+}
