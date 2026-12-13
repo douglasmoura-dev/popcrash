@@ -30,7 +30,7 @@ import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
 import { stampProvenance } from './editorial.mjs';
-import { buildSurface, validBlocks, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
+import { buildSurface, validBlocks, numerosDaMateria, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
 import { planBlocks, visualNiches } from './visual-plan.mjs';
 import { stripPhotos, withCastPhotos } from './cast-photos.mjs';
 import { withGallery } from './gallery.mjs';
@@ -160,7 +160,7 @@ const BLOCOS_GUIDE =
   '{"component":"FichaJogo","nome":"nome do jogo","plataformas":["..."],"lancamento":"data","desenvolvedora":"...","publicadora":"...","genero":"..."} (só campos citados na notícia; omita o resto); ' +
   '{"component":"Destaques","titulo":"Em resumo","itens":["2 a 5 frases curtas com os pontos principais, com suas palavras"]}; ' +
   '{"component":"Comparacao","titulo":"...","esquerda":{"rotulo":"...","itens":["..."]},"direita":{"rotulo":"...","itens":["..."]}} (só quando a notícia compara duas coisas, como versões, edições ou consoles); ' +
-  '{"component":"Numeros","itens":[{"valor":"número como está na notícia","rotulo":"o que ele mede"}]} (2 a 4 números da notícia); ' +
+  '{"component":"Numeros","itens":[{"valor":"número como está na notícia","rotulo":"o que ele mede, em até 80 caracteres"}]} (2 a 4 números centrais do assunto, que estejam no texto da matéria; nunca números de outro assunto da página); ' +
   '{"component":"FichaTitulo","nome":"nome do filme/série/anime","tipo":"filme|serie|anime|documentario","estreia":"...","onde":"cinema ou streaming","plataformas":["serviços de streaming citados"],"classificacao":"classificação indicativa, se citada","direcao":"...","criacao":"...","temporadas":"2","episodios":"8","genero":"..."} (só campos citados); ' +
   '{"component":"Elenco","titulo":"Elenco","pessoas":[{"nome":"pessoa citada","papel":"personagem ou função"}]} (2 a 12 pessoas citadas; sem foto, o site põe); ' +
   '{"component":"Personagens","titulo":"Quem é quem","itens":[{"nome":"personagem citado","descricao":"quem é, com suas palavras","relacao":{"com":"outro personagem da lista","tipo":"ex.: filho de, irmã de"}}]} (2 a 10; relação só se a notícia diz); ' +
@@ -278,7 +278,7 @@ const A2UI_NICHES = visualNiches();
 // Plano visual na geração: valida contra a fonte, escolhe por valor/nicho, tira redundância e posiciona.
 function plannedSurface(blocos, source, niche, content) {
   // Trailer e Galeria não vêm da IA: são postos pelo código (vídeo e imagens conferidos).
-  const blocks = validBlocks(stripSlugs(stripPhotos(blocos.filter((b) => !CODE_ONLY.has(b?.component)))), source);
+  const blocks = numerosDaMateria(validBlocks(stripSlugs(stripPhotos(blocos.filter((b) => !CODE_ONLY.has(b?.component)))), source), content);
   return buildSurface(planBlocks(blocks, { niche, content }), source);
 }
 // Partes que só o código põe nos blocos: fotos do elenco (TMDB), galeria (Steam/TMDB) e links da maratona.
