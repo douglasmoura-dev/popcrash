@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { setAiCover, setComposite, setCover, setMontage } from '../../actions';
+import { pollAi, setComposite, setCover, setMontage, startAi } from '../../actions';
 
 type Slot = { u: string; c: string; l: string; s: string; x: number; y: number; z: number; file?: File; preview?: string };
 type Group = { source: string; error?: string; items: { cover_url: string; cover_credit: string; cover_license: string; cover_source_url?: string | null; label?: string }[] };
@@ -37,6 +37,25 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
 }) {
   const [slots, setSlots] = useState<Slot[]>([{ ...EMPTY }, { ...EMPTY }]);
   const [busy, setBusy] = useState(false);
+  const [aiMsg, setAiMsg] = useState('');
+
+  // Capa por IA: dispara e vai perguntando à NVIDIA (via servidor) até a imagem sair, por até 3 minutos.
+  async function genAi(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    const t0 = Date.now();
+    const tick = () => setAiMsg(`Gerando… ${Math.round((Date.now() - t0) / 1000)} s`);
+    tick();
+    let r = await startAi(id, String(new FormData(e.currentTarget).get('hint') ?? ''));
+    while ('pending' in r && Date.now() - t0 < 180_000) {
+      tick();
+      await new Promise((ok) => setTimeout(ok, 2000));
+      r = await pollAi(id, r.pending);
+    }
+    if ('done' in r) { setAiMsg('Pronto! Atualizando…'); location.reload(); return; }
+    setAiMsg(`Erro: ${'error' in r ? r.error : 'a IA não respondeu em 3 minutos; tente de novo'}`);
+    setBusy(false);
+  }
 
   // As escolhas sobrevivem a uma nova busca (que recarrega a página): ficam no sessionStorage desta matéria.
   // Arquivo enviado fica como data URL (já reduzido), e vira arquivo de novo na hora de salvar.
@@ -114,10 +133,10 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
       <details className="adm-acc">
         <summary>Gerar ilustração com IA (a partir do texto)</summary>
         {aiReady ? (
-          <form action={setAiCover} onSubmit={() => setBusy(true)} className="adm-fields">
-            <input type="hidden" name="id" value={id} />
+          <form onSubmit={genAi} className="adm-fields">
             <input name="hint" maxLength={300} placeholder="Direção opcional (ex.: estádio lotado à noite, clima tenso)" />
-            <small className="adm-hint">A IA lê a matéria e desenha uma ilustração (sem pessoas reais, rostos, texto ou logos). Leva até ~40 s e substitui a capa atual. Crédito: &quot;Ilustração gerada por IA&quot;.</small>
+            <small className="adm-hint">A IA lê a matéria e desenha uma ilustração (sem pessoas reais, rostos, texto ou logos). Pode levar 1 a 2 minutos; deixe a página aberta. Substitui a capa atual, com crédito &quot;Ilustração gerada por IA&quot;.</small>
+            {aiMsg && <p className={aiMsg.startsWith('Erro') ? 'adm-error' : 'adm-hint'} role="status">{aiMsg}</p>}
             <button className="adm-btn adm-approve" disabled={busy}>{busy ? 'Gerando…' : 'Gerar capa com IA'}</button>
           </form>
         ) : <p className="adm-hint">Falta configurar as chaves da NVIDIA e do R2 na Vercel.</p>}
