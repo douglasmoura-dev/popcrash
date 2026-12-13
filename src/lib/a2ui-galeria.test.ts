@@ -25,10 +25,16 @@ test('#77 sem ficha, com poucas imagens ou com erro, sem galeria', async () => {
   assert.equal(await withGallery(s, { steam: async () => { throw new Error('x'); }, tmdb: none }), s);
 });
 
-test('#77 imagem fora dos hosts ou página estranha', () => {
-  const [g] = validBlocks([{ component: 'Galeria', imagens: [shot(1), { ...shot(2), pagina: 'https://evil.example/' }, { ...shot(3), url: 'https://evil.example/a.jpg' }] }]);
-  assert.equal(g.imagens.length, 2);
-  assert.ok(!g.imagens[1].pagina);
+test('#77 imagem de host fora da lista sai da galeria', () => {
+  const [g] = validBlocks([{ component: 'Galeria', imagens: [shot(1), shot(2), { ...shot(3), url: 'https://evil.example/a.jpg' }] }]);
+  assert.deepEqual(g.imagens.map((i: any) => i.url), [shot(1).url, shot(2).url]);
+});
+
+test('#77 página estranha é removida, mas a imagem fica', () => {
+  const [g] = validBlocks([{ component: 'Galeria', imagens: [shot(1), { ...shot(2), pagina: 'https://evil.example/' }] }]);
+  assert.deepEqual(g.imagens.map((i: any) => i.url), [shot(1).url, shot(2).url]);
+  assert.equal(g.imagens[0].pagina, shot(1).pagina);
+  assert.equal(g.imagens[1].pagina, undefined);
 });
 
 test('#77 página de crédito: só https Steam/TMDB, sem usuário, query ou fragmento', () => {
