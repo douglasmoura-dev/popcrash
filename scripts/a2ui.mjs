@@ -8,7 +8,7 @@
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
 import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
 import { parseFormula, idsOf, evalFormula } from './formula.mjs';
-import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE } from './quant.mjs';
+import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE, niveis } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
 import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount } from './a2ui-catalog.mjs';
 
@@ -890,11 +890,43 @@ function simulador(c, source, ev) {
   };
 }
 
+// Diagrama (#142, InteractiveDiagram): nós (etapas, partes de um sistema) e conexões entre eles. Cada nó citado na
+// fonte; o detalhe é da IA (anti-cópia) e precisa de uma frase da fonte que cite o nó. Cada conexão precisa de uma frase
+// com os dois nós. Os níveis (layout) são calculados pelo código; nó solto (sem conexão) cai. Sem JS: lista por etapa
+// com <details> (teclado nativo). Linha do tempo com datas continua em Cronologia; passos de jogo, em Guia.
+const DIAG_TIPOS = new Set(['fluxo', 'arquitetura']);
+function diagNo(n, source, ev) {
+  const x = { id: str(n?.id, 24), rotulo: str(n?.rotulo, 50), detalhe: str(n?.detalhe, 180) };
+  if (!SIM_ID.test(x.id) || !x.rotulo || !inSource(x.rotulo, source)) return null;
+  const best = x.detalhe && ev ? rumorSentence(ev, x.detalhe) : null;
+  const detalheOk = x.detalhe && (!ev || (best && publicoNaFrase(x.rotulo, best.t) && ev.keep(trecho(ev, best.s))));
+  return { id: x.id, rotulo: x.rotulo, ...(detalheOk ? { detalhe: x.detalhe } : {}) };
+}
+function diagrama(c, source, ev) {
+  const nos = (Array.isArray(c.nos) ? c.nos : []).slice(0, 10).map((n) => diagNo(n, source, ev)).filter(Boolean)
+    .filter((n, i, a) => a.findIndex((m) => m.id === n.id || norm(m.rotulo) === norm(n.rotulo)) === i);
+  const byId = new Map(nos.map((n) => [n.id, n]));
+  const conexoes = (Array.isArray(c.conexoes) ? c.conexoes : []).slice(0, 15)
+    .map((k) => ({ de: str(k?.de, 24), para: str(k?.para, 24), rotulo: str(k?.rotulo, 40) }))
+    .filter((k) => byId.has(k.de) && byId.has(k.para) && k.de !== k.para)
+    .filter((k) => !ev || ev.keep(together(ev.src, byId.get(k.de).rotulo, byId.get(k.para).rotulo)))
+    .filter((k, i, a) => a.findIndex((m) => m.de === k.de && m.para === k.para) === i)
+    .map((k) => (k.rotulo ? k : { de: k.de, para: k.para }));
+  const ligados = new Set(conexoes.flatMap((k) => [k.de, k.para]));
+  const usados = nos.filter((n) => ligados.has(n.id));
+  if (usados.length < 3 || conexoes.length < 2) return null;
+  const { nivel, ciclo } = niveis(usados.map((n) => n.id), conexoes);
+  return {
+    component: 'Diagrama', titulo: str(c.titulo, 80) || 'Como funciona', tipo: DIAG_TIPOS.has(c.tipo) ? c.tipo : 'fluxo',
+    nos: usados.map((n) => ({ ...n, nivel: nivel[n.id] })), conexoes, ...(ciclo ? { ciclo: true } : {}),
+  };
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
-  Variacao: variacao, Proporcao: proporcao, Simulador: simulador,
+  Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -1078,6 +1110,7 @@ const TEXTO_DO_BLOCO = {
   Objetos: (b) => b.itens.map((i) => i.descricao),
   Variacao: (b) => [b.antes, b.depois, ...b.itens.map((i) => i.metrica)],
   Destaques: (b) => (b.impactos || []).flatMap((i) => [i.muda, i.limitacao]),
+  Diagrama: (b) => [...b.nos.flatMap((n) => [n.rotulo, n.detalhe]), ...b.conexoes.map((k) => k.rotulo)],
   Simulador: (b) => [...b.premissas, ...b.entradas.map((e) => e.rotulo), ...b.constantes.map((k) => k.rotulo), b.resultado.rotulo],
 };
 const itemTexto = (i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo);

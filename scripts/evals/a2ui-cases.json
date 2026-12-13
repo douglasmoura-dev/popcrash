@@ -2273,5 +2273,99 @@
     "blocos": [],
     "esperado": [],
     "proibidos": []
+  },
+  {
+    "id": "diagrama-rag",
+    "nicho": "tech_ai",
+    "source": "No novo sistema da empresa, o usuário envia a pergunta ao agente. O agente consulta o banco vetorial e recebe os trechos mais parecidos. Depois o agente manda os trechos ao modelo de linguagem, que escreve a resposta.",
+    "blocos": [
+      {
+        "component": "Diagrama",
+        "nos": [
+          {
+            "id": "u",
+            "rotulo": "usuário"
+          },
+          {
+            "id": "ag",
+            "rotulo": "agente"
+          },
+          {
+            "id": "bv",
+            "rotulo": "banco vetorial"
+          },
+          {
+            "id": "llm",
+            "rotulo": "modelo de linguagem"
+          },
+          {
+            "id": "gpu",
+            "rotulo": "cluster de GPUs"
+          }
+        ],
+        "conexoes": [
+          {
+            "de": "u",
+            "para": "ag"
+          },
+          {
+            "de": "ag",
+            "para": "bv"
+          },
+          {
+            "de": "ag",
+            "para": "llm"
+          },
+          {
+            "de": "llm",
+            "para": "gpu"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Diagrama"
+    ],
+    "proibidos": [
+      "GPUs"
+    ]
+  },
+  {
+    "id": "diagrama-sem-processo",
+    "nicho": "games",
+    "source": "A Capcom anunciou Resident Evil 9 para 2026.",
+    "blocos": [
+      {
+        "component": "Diagrama",
+        "nos": [
+          {
+            "id": "a",
+            "rotulo": "Capcom"
+          },
+          {
+            "id": "b",
+            "rotulo": "Resident Evil 9"
+          },
+          {
+            "id": "c",
+            "rotulo": "PS5"
+          }
+        ],
+        "conexoes": [
+          {
+            "de": "a",
+            "para": "b"
+          },
+          {
+            "de": "b",
+            "para": "c"
+          }
+        ]
+      }
+    ],
+    "esperado": [],
+    "proibidos": [
+      "PS5"
+    ]
   }
 ]

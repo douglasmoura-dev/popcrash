@@ -473,6 +473,45 @@ function Simulador({ b }: { b: Block }) {
   return <SimuladorInterativo titulo={b.titulo} constantes={b.constantes} entradas={b.entradas} formula={b.formula} resultado={b.resultado} premissas={b.premissas || []} fonte={b.fonte} />;
 }
 
+// Diagrama (#142): colunas por nível (calculado na geração), cada nó com suas saídas em texto ("→ B, envia")
+// e detalhe em <details> (abre com teclado, sem JS). Em tela estreita as colunas viram pilha: a ordem é a mesma.
+function Diagrama({ b }: { b: Block }) {
+  const nos: Block[] = Array.isArray(b.nos) ? b.nos : [];
+  const conexoes: Block[] = Array.isArray(b.conexoes) ? b.conexoes : [];
+  const nome = new Map(nos.map((n) => [n.id, n.rotulo]));
+  const total = Math.max(0, ...nos.map((n) => n.nivel ?? 0)) + 1;
+  const etapa = b.tipo === 'arquitetura' ? 'Camada' : 'Etapa';
+  return (
+    <figure className="a2ui-block a2ui-diagrama">
+      <figcaption className="a2ui-title">{b.titulo}</figcaption>
+      <ol className="a2ui-diag-niveis">
+        {Array.from({ length: total }, (_, nv) => (
+          <li key={nv}>
+            <h3 className="a2ui-diag-etapa">{etapa} {nv + 1}</h3>
+            <ul>
+              {nos.filter((n) => (n.nivel ?? 0) === nv).map((n) => {
+                const saidas = conexoes.filter((k) => k.de === n.id);
+                const corpo = saidas.length > 0 && (
+                  <ul className="a2ui-diag-saidas">{saidas.map((k, i) => <li key={i}><span aria-hidden="true">→ </span><span className="sr-only">liga a </span>{nome.get(k.para)}{k.rotulo ? `: ${k.rotulo}` : ''}</li>)}</ul>
+                );
+                return (
+                  <li key={n.id} className="a2ui-diag-no">
+                    {n.detalhe ? (
+                      <details><summary>{n.rotulo}</summary><p>{n.detalhe}</p></details>
+                    ) : <strong>{n.rotulo}</strong>}
+                    {corpo}
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        ))}
+      </ol>
+      {b.ciclo && <p className="a2ui-nota-fonte">O processo volta ao começo: as etapas finais se repetem.</p>}
+    </figure>
+  );
+}
+
 // Fonte e período dos números (#79), como a notícia cita.
 function Fonte({ b }: { b: Block }) {
   if (!b.fonte && !b.periodo) return null;
@@ -664,7 +703,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
