@@ -216,3 +216,38 @@ export function ContagemInterativa({ titulo, nome, data, iso, horario, fuso }: {
     </section>
   );
 }
+
+// Maratona (#80): lista na ordem da notícia (HTML completo sem JS). Com JS, cada item ganha um "já vi"
+// guardado só neste navegador (localStorage); nada vai para o servidor.
+type ItemMaratona = { nome: string; ano?: string; onde?: string; slug?: string };
+export function MaratonaInterativa({ titulo, ordem, itens }: { titulo: string; ordem: string; itens: ItemMaratona[] }) {
+  const on = useHydrated();
+  const key = `popcrash:maratona:${itens.map((i) => i.nome).join('|').slice(0, 300)}`;
+  const [vistos, setVistos] = useState<boolean[]>([]);
+  useEffect(() => {
+    try { setVistos(JSON.parse(localStorage.getItem(key) || '[]')); } catch { setVistos([]); }
+  }, [key]);
+  const toggle = (i: number) => {
+    const next = itens.map((_, k) => (k === i ? !vistos[k] : !!vistos[k]));
+    setVistos(next);
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* modo privado: só na tela */ }
+  };
+  const feitos = itens.filter((_, k) => vistos[k]).length;
+  return (
+    <section className="a2ui-block a2ui-maratona" aria-label={titulo}>
+      <h2 className="a2ui-title">{titulo}</h2>
+      <p className="a2ui-nota-fonte">{ordem === 'cronologica' ? 'Ordem cronológica da história' : 'Ordem de lançamento'}</p>
+      <ol>
+        {itens.map((it, k) => (
+          <li key={k} className={on && vistos[k] ? 'a2ui-visto' : undefined}>
+            {on && <input type="checkbox" checked={!!vistos[k]} onChange={() => toggle(k)} aria-label={`Marcar ${it.nome} como visto`} />}
+            {it.slug ? <a href={`/posts/${it.slug}`}>{it.nome}</a> : <strong>{it.nome}</strong>}
+            {it.ano && <span> ({it.ano})</span>}
+            {it.onde && <span className="a2ui-onde"> · {it.onde}</span>}
+          </li>
+        ))}
+      </ol>
+      {on && <p aria-live="polite" className="a2ui-progresso">{feitos} de {itens.length} vistos</p>}
+    </section>
+  );
+}

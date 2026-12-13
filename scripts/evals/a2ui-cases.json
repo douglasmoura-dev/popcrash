@@ -1339,5 +1339,47 @@
       "quarto",
       "30"
     ]
+  },
+  {
+    "id": "filmes-maratona-mcu",
+    "nicho": "filmes",
+    "source": "Para ver o MCU antes de Vingadores: Doomsday, comece por Homem de Ferro, de 2008, siga com Vingadores, de 2012, e Ultimato, de 2019. Todos estão no Disney+.",
+    "blocos": [
+      {
+        "component": "Maratona",
+        "titulo": "Ordem para assistir",
+        "ordem": "lancamento",
+        "itens": [
+          {
+            "nome": "Homem de Ferro",
+            "ano": "2008"
+          },
+          {
+            "nome": "Vingadores",
+            "ano": "2012"
+          },
+          {
+            "nome": "Ultimato",
+            "ano": "2019"
+          },
+          {
+            "nome": "Thor",
+            "ano": "2011"
+          },
+          {
+            "nome": "Guardiões da Galáxia",
+            "ano": "2014"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Maratona"
+    ],
+    "proibidos": [
+      "Thor",
+      "Guardiões",
+      "2011"
+    ]
   }
 ]

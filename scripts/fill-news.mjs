@@ -32,6 +32,7 @@ import { buildSurface, validBlocks, withSurface, surfaceText, youtubeIds, splitC
 import { planBlocks, visualNiches } from './visual-plan.mjs';
 import { stripPhotos, withCastPhotos } from './cast-photos.mjs';
 import { withGallery } from './gallery.mjs';
+import { stripSlugs, withWatchLinks, likePattern } from './watch-links.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
 import slugify from 'slugify';
 // Matéria generativa: documento editorial (#93) e rollout por flag (GJ_MODE, #97). Ver docs/materia-generativa.md.
@@ -163,6 +164,7 @@ const BLOCOS_GUIDE =
   '{"component":"Personagens","titulo":"Quem é quem","itens":[{"nome":"personagem citado","descricao":"quem é, com suas palavras","relacao":{"com":"outro personagem da lista","tipo":"ex.: filho de, irmã de"}}]} (2 a 10; relação só se a notícia diz); ' +
   '{"component":"Cronologia","titulo":"...","eventos":[{"data":"data como está na notícia","texto":"o que aconteceu, com suas palavras"}]} (2 a 8 eventos em ordem); ' +
   '{"component":"Calendario","titulo":"...","itens":[{"nome":"jogo, filme ou episódio","data":"data como está na notícia","onde":["plataforma ou serviço"],"horario":"ex.: 21h, se citado","fuso":"ex.: horário de Brasília, se citado"}]} (2 a 10 lançamentos ou estreias; o site marca adiado sozinho); ' +
+  '{"component":"Maratona","titulo":"Ordem para assistir/jogar","ordem":"lancamento|cronologica","itens":[{"nome":"filme, série ou jogo citado","ano":"ano, se citado","onde":"onde ver, se citado"}]} (3 a 15, na ordem que a notícia indica; diga a ordem); ' +
   '{"component":"Contagem","nome":"jogo, filme ou série","data":"data completa como está na notícia, com dia, mês e ano","horario":"se citado","fuso":"se citado"} (no máximo 1, para o lançamento principal com data completa); ' +
   '{"component":"Quiz","titulo":"Teste rápido","perguntas":[{"pergunta":"pergunta sobre a notícia","opcoes":["2 a 4 opções"],"correta":0,"explicacao":"por que, com suas palavras"}]} (1 a 3 perguntas; a resposta certa tem que estar escrita na notícia; use no máximo 1 Quiz e só quando a notícia tem fatos bons para isso); ' +
   '{"component":"Enquete","pergunta":"pergunta de opinião para o leitor sobre a notícia","opcoes":["2 a 4 opções curtas"]} (no máximo 1; sem fatos, só opinião, linguagem neutra); ' +
@@ -263,9 +265,17 @@ const A2UI_NICHES = visualNiches();
 // Plano visual na geração: valida contra a fonte, escolhe por valor/nicho, tira redundância e posiciona.
 function plannedSurface(blocos, source, niche, content) {
   // Trailer e Galeria não vêm da IA: são postos pelo código (vídeo e imagens conferidos).
-  const blocks = validBlocks(stripPhotos(blocos.filter((b) => !CODE_ONLY.has(b?.component))), source);
+  const blocks = validBlocks(stripSlugs(stripPhotos(blocos.filter((b) => !CODE_ONLY.has(b?.component)))), source);
   return buildSurface(planBlocks(blocks, { niche, content }), source);
 }
+// Partes que só o código põe nos blocos: fotos do elenco (TMDB), galeria (Steam/TMDB) e links da maratona.
+async function findPublishedSlug(nome) {
+  if (!COLUMNS.has('status')) return null;
+  const rows = await db.unsafe("select slug from posts where status::text = 'published' and title ilike $1 order by created_at desc limit 1", [likePattern(nome)]);
+  return rows[0]?.slug ?? null;
+}
+const enrichSurface = async (surface) => withWatchLinks(await withGallery(await withCastPhotos(surface)), findPublishedSlug);
+
 function surfaceFor(o, item) {
   if (!item || !A2UI_NICHES.includes(o?.categoria) || !Array.isArray(o?.blocos)) return null;
   return plannedSurface(o.blocos, `${item.title} ${item.text}`, o.categoria, o.content);
@@ -800,7 +810,7 @@ async function addBlocks(row) {
   if (!res.ok) throw new Error(`fonte HTTP ${res.status}`);
   const source = pageText(await res.text());
   const planned = await blocksFor(row, source);
-  const surface = planned && await withGallery(await withCastPhotos(planned)).catch(() => planned);
+  const surface = planned && await enrichSurface(planned).catch(() => planned);
   if (!surface || isCopy(surfaceText(surface), source)) {
     console.log(`[blocos] sem blocos para "${row.title}"`);
     return;
@@ -915,8 +925,8 @@ for (const feed of feedOrder) {
         const niche = out.categoria || feed.niche;
         out.surface = surfaceWithTrailer(out.surface, await trailerFor(item, out));
         // Fotos do elenco vêm do TMDB pelo código (#75); sem foto confiável, fica só o nome.
-        // Fotos e galeria são extras: se falharem, fica a superfície já validada.
-        if (out.surface) out.surface = await withGallery(await withCastPhotos(out.surface)).catch(() => out.surface);
+        // Fotos, galeria e links são extras: se falharem, fica a superfície já validada.
+        if (out.surface) out.surface = await enrichSurface(out.surface).catch(() => out.surface);
         const cover = await coverFor(out, niche);
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');
