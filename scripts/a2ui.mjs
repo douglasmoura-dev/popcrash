@@ -781,10 +781,31 @@ export function youtubeIds(html = '') {
   return [...ids];
 }
 
+// Texto que cada componente escreve com as palavras da IA (além dos campos comuns), para a checagem anti-cópia.
+// Um extrator por componente mantém surfaceText simples quando o catálogo cresce.
+const TEXTO_DO_BLOCO = {
+  Maratona: (b) => b.itens.map((i) => i.nome),
+  Personagens: (b) => b.itens.map((i) => i.descricao),
+  Enquete: (b) => b.opcoes,
+  Rumores: (b) => b.itens.map((i) => i.afirmacao),
+  Recomendacoes: (b) => b.itens.map((i) => i.motivo),
+  Episodios: (b) => b.itens.map((i) => i.resumo),
+  Guia: (b) => b.passos.map((p) => p.dica),
+  Patches: (b) => b.itens.flatMap((i) => i.mudancas || []),
+};
+const itemTexto = (i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo);
+const textoComum = (b) => [
+  b.titulo, b.nome, b.pergunta,
+  ...(b.itens || []).map(itemTexto),
+  ...(b.pontos || []).map((p) => p.rotulo),
+  ...(b.esquerda?.itens || []), ...(b.direita?.itens || []),
+  ...(b.linhas || []).flat(),
+  ...(b.eventos || []).map((e) => e.texto),
+  ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]),
+];
+const textoDoBloco = (b) => [...textoComum(b), ...(Object.hasOwn(TEXTO_DO_BLOCO, b.component) ? TEXTO_DO_BLOCO[b.component](b) : [])];
+
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
-  return leaves(surfaceBlocks(surface))
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.pontos || []).map((p) => p.rotulo), ...(b.component === 'Maratona' ? b.itens.map((i) => i.nome) : []), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : []), ...(b.component === 'Rumores' ? b.itens.map((i) => i.afirmacao) : []), ...(b.component === 'Recomendacoes' ? b.itens.map((i) => i.motivo) : []), ...(b.component === 'Episodios' ? b.itens.map((i) => i.resumo) : []), ...(b.component === 'Guia' ? b.passos.map((p) => p.dica) : []), ...(b.component === 'Patches' ? b.itens.flatMap((i) => i.mudancas || []) : [])])
-    .filter(Boolean)
-    .join(' ');
+  return leaves(surfaceBlocks(surface)).flatMap(textoDoBloco).filter(Boolean).join(' ');
 }
