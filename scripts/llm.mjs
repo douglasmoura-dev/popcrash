@@ -166,6 +166,8 @@ async function callModel(m, o, env, doFetch) {
   const p = PROVIDERS[m.provider];
   const body = { model: m.model, messages: o.messages, max_tokens: o.maxTokens || 2000, temperature: o.temperature ?? 0 };
   if (o.json && p.json) body.response_format = { type: 'json_object' };
+  // Nemotron raciocina por padrão e gasta o max_tokens pensando (finish length, sem JSON). Redação não precisa disso.
+  if (m.provider === 'nvidia' && /nemotron/i.test(m.model) && !o.think) body.chat_template_kwargs = { enable_thinking: false };
   const res = await doFetch(`${p.base}/chat/completions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${env[p.key]}`, 'Content-Type': 'application/json' },
