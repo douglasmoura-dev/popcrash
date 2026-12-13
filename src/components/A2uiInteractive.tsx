@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { sortRows, filterRows, recFilters, TIERS, encodeTiers, decodeTiers, filterRecs, type Rec, step, quizScore, FILTER_MIN_ROWS, type SortDir } from '../lib/interactive';
 import { percentages } from '../lib/poll-key';
 import { daysUntil } from '../../scripts/datas.mjs';
+import { parseFormula, evalFormula } from '../../scripts/formula.mjs';
 
 // Ilhas interativas dos blocos A2UI (#53). O primeiro render (servidor e cliente) é igual ao bloco estático:
 // todo o conteúdo no HTML, indexável e legível sem JS. Os controles só aparecem depois da hidratação.
@@ -431,6 +432,52 @@ export function TierListInterativa({ titulo, itens }: { titulo: string; itens: s
         </>
       )}
       <p className="a2ui-nota-fonte">Sua lista fica só no seu navegador e no link que você compartilhar. Itens citados na notícia.</p>
+    </section>
+  );
+}
+
+// Simulador (#141): campos numéricos com rótulo, limites e passo; a conta é a fórmula declarativa gravada
+// (formula.mjs, sem eval). Sem JS, o bloco mostra o resultado com os valores padrão.
+type SimEntrada = { id: string; rotulo: string; unidade?: string; padrao: number; min: number; max: number; passo: number };
+type SimConstante = { id: string; rotulo: string; valor: number; unidade?: string };
+const fmtSim = (v: number | null, unidade?: string) => {
+  if (v === null) return 'não dá para calcular';
+  const n = v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  return unidade ? (/^(R\$|US\$|\$|€|£)$/.test(unidade) ? `${unidade} ${n}` : `${n} ${unidade}`) : n;
+};
+export function SimuladorInterativo({ titulo, constantes, entradas, formula, resultado, premissas, fonte }: {
+  titulo: string; constantes: SimConstante[]; entradas: SimEntrada[]; formula: string; resultado: { rotulo: string; unidade?: string }; premissas: string[]; fonte?: string;
+}) {
+  const on = useHydrated();
+  const [vals, setVals] = useState<Record<string, number>>(() => Object.fromEntries(entradas.map((e) => [e.id, e.padrao])));
+  const ast = useMemo(() => parseFormula(formula, [...constantes, ...entradas].map((x) => x.id)), [formula, constantes, entradas]);
+  const env = { ...Object.fromEntries(constantes.map((k) => [k.id, k.valor])), ...vals };
+  const valor = ast ? evalFormula(ast, env) : null;
+  const set = (e: SimEntrada, raw: string) => {
+    const n = Number(raw.replace(',', '.'));
+    if (Number.isFinite(n)) setVals((v) => ({ ...v, [e.id]: Math.min(e.max, Math.max(e.min, n)) }));
+  };
+  return (
+    <section className="a2ui-block a2ui-simulador" aria-label={titulo}>
+      <h2 className="a2ui-title">{titulo}</h2>
+      <dl className="a2ui-sim-const">
+        {constantes.map((k) => <div key={k.id}><dt>{k.rotulo}</dt><dd>{fmtSim(k.valor, k.unidade)}</dd></div>)}
+      </dl>
+      <div className="a2ui-sim-entradas">
+        {entradas.map((e) => (
+          <label key={e.id}>
+            <span>{e.rotulo}{e.unidade ? ` (${e.unidade})` : ''}</span>
+            {on
+              ? <input type="number" inputMode="decimal" min={e.min} max={e.max} step={e.passo} value={vals[e.id]} onChange={(ev) => set(e, ev.target.value)} />
+              : <strong>{fmtSim(e.padrao)}</strong>}
+          </label>
+        ))}
+      </div>
+      <p className="a2ui-sim-resultado" aria-live="polite">{resultado.rotulo}: <strong>{fmtSim(valor, resultado.unidade)}</strong></p>
+      <p className="a2ui-nota-fonte">
+        Valores da notícia{fonte ? ` (fonte: ${fonte})` : ''}; os campos são premissas suas. Conta feita no seu navegador, nada é enviado.
+      </p>
+      {premissas.length > 0 && <ul className="a2ui-sim-premissas">{premissas.map((p, i) => <li key={i}>{p}</li>)}</ul>}
     </section>
   );
 }
