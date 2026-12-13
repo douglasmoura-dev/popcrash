@@ -1,4 +1,5 @@
 // Cliente mínimo da NVIDIA para os evals (mesma API do fill-news). Precisa de NVIDIA_API_KEY.
+import { fetchWithRetry } from '../retry.mjs';
 import { initVision } from '../cover-check.mjs';
 import { safeFetchUrl } from './safe-fetch.mjs';
 
@@ -20,10 +21,10 @@ export async function setup() {
 }
 
 export async function ask(prompt) {
-  const res = await fetch(URL_CHAT, {
+  const res = await fetchWithRetry(() => fetch(URL_CHAT, {
     method: 'POST', headers: headers(), signal: AbortSignal.timeout(60_000),
     body: JSON.stringify({ model, temperature: 0, max_tokens: 2000, messages: [{ role: 'system', content: '/no_think' }, { role: 'user', content: prompt }] }),
-  });
+  }));
   if (!res.ok) throw new Error(`NVIDIA ${res.status}`);
   return ((await res.json()).choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
 }

@@ -14,6 +14,7 @@
 //
 // Capas: primeiro Wikimedia Commons (só CC0, domínio público, CC BY e CC BY-SA, com crédito),
 // depois uma arte de reserva da categoria (banco próprio no R2, marcada como ilustração). Nunca usa a imagem da matéria original.
+import { fetchWithRetry } from './retry.mjs';
 import postgres from 'postgres';
 import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX, uploadPublic } from './fallback-covers.mjs';
 import { composeMulti, multiCredit } from './multi-cover.mjs';
@@ -729,7 +730,7 @@ async function skipLater(link) {
 
 // Pergunta curta ao modelo de texto (usada para detectar notícia repetida de outra fonte).
 async function askText(prompt) {
-  const res = await fetch(NVIDIA_URL, {
+  const res = await fetchWithRetry(() => fetch(NVIDIA_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(60_000),
@@ -737,7 +738,7 @@ async function askText(prompt) {
       model: MODEL, temperature: 0, max_tokens: 2000,
       messages: [{ role: 'system', content: '/no_think' }, { role: 'user', content: prompt }],
     }),
-  });
+  }));
   if (!res.ok) throw new Error(`NVIDIA ${res.status}`);
   return ((await res.json()).choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
 }
