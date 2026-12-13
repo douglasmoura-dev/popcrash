@@ -73,9 +73,52 @@ function comparacao(c) {
   return { component: 'Comparacao', titulo: str(c.titulo, 80), esquerda, direita };
 }
 
-function destaques(c) {
+// Destaques: resumo (itens) e, opcional, impacto prático por público (#138, ImpactSummary): o que muda, para quem,
+// limitações. Cada impacto precisa de uma frase da fonte que cite o público e sustente a mudança; a dimensão
+// (preço, acesso, data, desempenho, conteúdo) é decidida pelo código. Impacto que repete um item do resumo cai.
+const LIMITE = /\b(apenas|somente|so|exceto|menos|nao (inclui|incluira|tera|chega|funciona|vale|esta)|ainda nao|a partir d[eo]|limitad\w*|restrit\w*|sem suporte|exclusiv\w*)\b/;
+const DIMENSOES = [
+  ['preco', /\b(preco|r\$|us\$|gratis|gratuit\w*|assinatura|desconto|reembolso|pago|paga|cobr\w*|aumento|reajust\w*|mais car\w*|mais barat\w*)/],
+  ['data', /\b(data|adiad\w*|lanca\w*|estreia|chega (em|no|na)|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|\d{4})\b/],
+  ['desempenho', /\b(fps|desempenho|performance|velocidade|rapid\w*|lent\w*|resolucao|4k|bateria)/],
+  ['acesso', /\b(plataforma|console|pc|ps5|xbox|switch|streaming|catalogo|disponivel|regiao|brasil|conta|download|acesso)/],
+];
+const GENERICO = /^(jogad|assin|usuar|espec|leito|publi|donos|dono|desen|crian|famil|clien|compr|todos|pesso)/;
+const DIM_KEYS = new Set(['preco', 'data', 'desempenho', 'acesso', 'conteudo']);
+const dimensaoOf = (t) => DIMENSOES.find(([, re]) => re.test(t))?.[0] ?? 'conteudo';
+const stems = (t) => rumorKeys(t);
+const overlap = (a, b) => { const kb = new Set(stems(b)); const ka = stems(a); return ka.length ? ka.filter((k) => kb.has(k)).length / ka.length : 0; };
+function impactos(c, source, ev, itens) {
+  return (Array.isArray(c.impactos) ? c.impactos : [])
+    .map((i) => ({ publico: str(i?.publico, 50), muda: str(i?.muda, 140), limitacao: str(i?.limitacao, 140), gravada: i?.dimensao }))
+    .filter((i) => i.publico && i.muda && !itens.some((t) => overlap(i.muda, t) >= 0.8))
+    .map((i) => {
+      const base = { publico: i.publico, muda: i.muda };
+      // Na leitura (sem fonte) a dimensão gravada é mantida se for conhecida.
+      if (!ev) return { ...base, ...(i.limitacao ? { limitacao: i.limitacao } : {}), dimensao: DIM_KEYS.has(i.gravada) ? i.gravada : dimensaoOf(norm(i.muda)) };
+      const best = rumorSentence(ev, i.muda);
+      // A frase que sustenta a mudança cita o público: todas as palavras que o distinguem (PlayStation, Series S),
+      // ou, se ele é só genérico ("jogadores"), essa palavra.
+      const all = stems(i.publico);
+      const pub = all.filter((k) => !GENERICO.test(k));
+      const need = pub.length ? pub : all;
+      if (!best || !need.length || !need.every((k) => words(best.t).some((w) => w.startsWith(k)))) return null;
+      ev.keep(ev.src.raw.slice(best.s.start, best.s.end).trim().slice(0, 200));
+      const lim = i.limitacao && rumorSentence(ev, i.limitacao);
+      const limOk = lim && LIMITE.test(lim.t) && LIMITE.test(norm(i.limitacao));
+      if (limOk) ev.keep(ev.src.raw.slice(lim.s.start, lim.s.end).trim().slice(0, 200));
+      return { ...base, ...(limOk ? { limitacao: i.limitacao } : {}), dimensao: dimensaoOf(best.t) };
+    })
+    .filter(Boolean)
+    .filter((i, k, a) => a.findIndex((x) => norm(x.publico) === norm(i.publico) && x.dimensao === i.dimensao) === k)
+    .slice(0, 4);
+}
+function destaques(c, source, ev) {
   const itens = list(c.itens, 5, 160);
-  return itens.length >= 2 ? { component: 'Destaques', titulo: str(c.titulo, 60) || 'Em resumo', itens } : null;
+  const imp = impactos(c, source, ev, itens);
+  if (itens.length < 2 && imp.length < 2) return null;
+  const titulo = str(c.titulo, 60) || (itens.length >= 2 ? 'Em resumo' : 'O que muda');
+  return { component: 'Destaques', titulo, itens: itens.length >= 2 ? itens : [], ...(imp.length ? { impactos: imp } : {}) };
 }
 
 // Contexto de evidência por bloco (só na gravação, com a fonte): guarda os trechos que sustentam o bloco.
@@ -943,6 +986,7 @@ const TEXTO_DO_BLOCO = {
   Cenas: (b) => b.itens.map((i) => i.descricao),
   Objetos: (b) => b.itens.map((i) => i.descricao),
   Variacao: (b) => [b.antes, b.depois, ...b.itens.map((i) => i.metrica)],
+  Destaques: (b) => (b.impactos || []).flatMap((i) => [i.muda, i.limitacao]),
 };
 const itemTexto = (i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo);
 const textoComum = (b) => [

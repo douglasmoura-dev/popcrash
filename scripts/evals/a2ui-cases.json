@@ -2007,5 +2007,60 @@
     "proibidos": [
       "150"
     ]
+  },
+  {
+    "id": "impacto-gamepass",
+    "nicho": "games",
+    "source": "A Microsoft anunciou que o Game Pass Ultimate vai custar R$ 119,90 a partir de outubro. Assinantes do PC Game Pass não terão aumento. Jogadores de Xbox Series S vão receber os lançamentos da Activision no dia do lançamento, exceto Call of Duty, que chega só em 2026.",
+    "blocos": [
+      {
+        "component": "Destaques",
+        "impactos": [
+          {
+            "publico": "Assinantes do Game Pass Ultimate",
+            "muda": "O Game Pass Ultimate passa a custar R$ 119,90 em outubro"
+          },
+          {
+            "publico": "Jogadores de Xbox Series S",
+            "muda": "Recebem os lançamentos da Activision no dia do lançamento",
+            "limitacao": "Call of Duty fica de fora e só chega em 2026"
+          },
+          {
+            "publico": "Jogadores de PlayStation",
+            "muda": "Recebem os lançamentos da Activision no dia do lançamento"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Destaques"
+    ],
+    "proibidos": [
+      "PlayStation"
+    ]
+  },
+  {
+    "id": "impacto-inventado",
+    "nicho": "tech_ai",
+    "source": "A OpenAI lançou um novo modelo de linguagem nesta terça.",
+    "blocos": [
+      {
+        "component": "Destaques",
+        "impactos": [
+          {
+            "publico": "Desenvolvedores",
+            "muda": "Vão pagar metade do preço pela API"
+          },
+          {
+            "publico": "Usuários do ChatGPT Plus",
+            "muda": "Ganham acesso ilimitado ao modelo"
+          }
+        ]
+      }
+    ],
+    "esperado": [],
+    "proibidos": [
+      "metade"
+    ]
   }
 ]

@@ -70,7 +70,8 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
     .sort((a, b) => rank(a) - rank(b));
   const kept = [];
   for (const b of candidates) if (fitsPlan(b, kept)) kept.push(b);
-  if (leavesOf(kept).every((b) => EXTRA.has(b.component))) return [];
+  // Destaques com impacto por público (#138) já é informação própria, não só complemento.
+  if (leavesOf(kept).every((b) => EXTRA.has(b.component) && !b.impactos?.length)) return [];
   const paras = paragraphs(content);
   return kept.map((b, i) => ({ ...b, apos: place(b, paras, i, kept.length) }));
 }
