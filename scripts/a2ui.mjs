@@ -5,6 +5,8 @@
 
 // Catálogo versionado: v2 = v1 + Elenco, Cronologia, Calendario, FichaTitulo e Galeria; posição e evidências
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
+import { evidenceSource, supports, numberWithUnit, together, roleOf } from './evidence.mjs';
+
 export const CATALOG_V1 = 'https://popcrash.com.br/a2ui/catalog/v1';
 export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v2';
 const V1_COMPONENTS = new Set(['FichaJogo', 'Trailer', 'Comparacao', 'Destaques', 'Numeros', 'Barras', 'Tabela']);
@@ -66,6 +68,15 @@ function destaques(c) {
   return itens.length >= 2 ? { component: 'Destaques', titulo: str(c.titulo, 60) || 'Em resumo', itens } : null;
 }
 
+// Contexto de evidência por bloco (só na gravação, com a fonte): guarda os trechos que sustentam o bloco.
+function proofCtx(source) {
+  if (!source) return null;
+  const src = evidenceSource(source);
+  const got = [];
+  const keep = (snip) => (snip ? (got.includes(snip) || got.push(snip), true) : false);
+  return { src, got, keep };
+}
+
 // Número da fonte em qualquer grafia comum (12.5, 12,5, 1.234, 1234).
 const numInSource = (n, source) => {
   if (!source) return true;
@@ -74,25 +85,31 @@ const numInSource = (n, source) => {
 };
 
 // Barras: compara um número entre vários itens (ex.: demissões por publisher). Valores precisam estar na fonte.
-function barras(c, source) {
-  const itens = (Array.isArray(c.itens) ? c.itens : [])
+function barras(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
     .map((i) => ({ rotulo: str(i?.rotulo, 40), valor: typeof i?.valor === 'number' ? i.valor : Number(String(i?.valor ?? '').replace(',', '.')) }))
-    .filter((i) => i.rotulo && Number.isFinite(i.valor) && i.valor >= 0 && numInSource(i.valor, source))
-    .filter(firstOf)
-    .slice(0, 8);
+    .filter((i) => i.rotulo && Number.isFinite(i.valor) && i.valor >= 0 && numInSource(i.valor, source));
+  // Cada valor tem que ser da entidade certa na fonte (não basta o número existir).
+  const names = raw.map((i) => i.rotulo);
+  const itens = raw.filter((i) => !ev || ev.keep(supports(ev.src, i.rotulo, String(i.valor), names))).filter(firstOf).slice(0, 8);
   if (itens.length < 2 || !itens.some((i) => i.valor > 0)) return null;
-  return { component: 'Barras', titulo: str(c.titulo, 80), unidade: str(c.unidade, 16), itens };
+  // Unidade só se a fonte usa essa unidade junto do número.
+  let unidade = str(c.unidade, 16);
+  if (ev && unidade && !itens.some((i) => numberWithUnit(ev.src, `${i.valor} ${unidade}`))) unidade = '';
+  return { component: 'Barras', titulo: str(c.titulo, 80), unidade, itens };
 }
 
 // Tabela: itens em linhas e atributos em colunas (2 a 4 colunas, 2 a 8 linhas). Números das células na fonte.
-function tabela(c, source) {
+function tabela(c, source, ev) {
   const colunas = list(c.colunas, 4, 30);
   if (colunas.length < 2) return null;
-  const linhas = (Array.isArray(c.linhas) ? c.linhas : [])
+  const raw = (Array.isArray(c.linhas) ? c.linhas : [])
     .map((l) => (Array.isArray(l) ? l.slice(0, colunas.length).map((x) => str(typeof x === 'number' ? String(x) : x, 60)) : []))
-    .filter((l) => l.length === colunas.length && l[0] && l.every((x) => !/\d/.test(x) || digitsInSource(x, source)))
-    .filter(firstOf)
-    .slice(0, 8);
+    .filter((l) => l.length === colunas.length && l[0] && l.every((x) => !/\d/.test(x) || digitsInSource(x, source)));
+  // Célula com número: o número é do item da linha. Célula de texto: está na fonte.
+  const names = raw.map((l) => l[0]);
+  const cellOk = (l) => (x, j) => j === 0 || (/\d/.test(x) ? ev.keep(supports(ev.src, l[0], x, names)) : inSource(x, source));
+  const linhas = raw.filter((l) => !ev || l.every(cellOk(l))).filter(firstOf).slice(0, 8);
   return linhas.length >= 2 ? { component: 'Tabela', titulo: str(c.titulo, 80), colunas, linhas } : null;
 }
 
@@ -115,11 +132,11 @@ function fichaTitulo(c, source) {
 }
 
 // Elenco: pessoas citadas na fonte (2 a 12), papel opcional.
-function elenco(c, source) {
+function elenco(c, source, ev) {
   const pessoas = (Array.isArray(c.pessoas) ? c.pessoas : [])
     .map((p) => ({ nome: str(p?.nome, 60), papel: str(p?.papel, 60) }))
     .filter((p) => p.nome && inSource(p.nome, source))
-    .map((p) => (p.papel && inSource(p.papel, source) ? p : { nome: p.nome }))
+    .map((p) => (p.papel && (ev ? ev.keep(roleOf(ev.src, p.nome, p.papel)) : inSource(p.papel, source)) ? p : { nome: p.nome }))
     .filter(firstOf)
     .slice(0, 12);
   return pessoas.length >= 2 ? { component: 'Elenco', titulo: str(c.titulo, 60) || 'Elenco', pessoas } : null;
@@ -139,10 +156,11 @@ function cronologia(c, source) {
 }
 
 // Calendário de lançamentos/estreias: nome e data da fonte (2 a 10), plataformas opcionais.
-function calendario(c, source) {
+function calendario(c, source, ev) {
   const itens = (Array.isArray(c.itens) ? c.itens : [])
     .map((i) => ({ nome: str(i?.nome, 80), data: str(i?.data, 30), onde: list(i?.onde, 6, 30).filter((o) => inSource(o, source)) }))
     .filter((i) => i.nome && inSource(i.nome, source) && dateOk(i.data, source))
+    .filter((i, _, all) => !ev || ev.keep(/\d/.test(i.data) ? supports(ev.src, i.nome, i.data, all.map((x) => x.nome)) : together(ev.src, i.nome, i.data)))
     .map((i) => (i.onde.length ? i : { nome: i.nome, data: i.data }))
     .filter(firstOf)
     .slice(0, 10);
@@ -168,10 +186,12 @@ function galeria(c) {
   return imagens.length >= 2 ? { component: 'Galeria', titulo: str(c.titulo, 60), imagens } : null;
 }
 
-function numeros(c, source) {
+function numeros(c, source, ev) {
   const itens = (Array.isArray(c.itens) ? c.itens : [])
     .map((i) => ({ valor: str(i?.valor, 24), rotulo: str(i?.rotulo, 60) }))
     .filter((i) => i.valor && i.rotulo && digitsInSource(i.valor, source))
+    // Número com a mesma unidade da fonte ("R$ 1 trilhão" não passa se a fonte fala em milhões).
+    .filter((i) => !ev || ev.keep(numberWithUnit(ev.src, i.valor)))
     .filter(firstOf)
     .slice(0, 4);
   return itens.length >= 2 ? { component: 'Numeros', itens } : null;
@@ -185,7 +205,11 @@ const VALIDATORS = {
 // Valida um bloco contra o catálogo. Com source, fatos da ficha e números também precisam estar na fonte.
 function block(c, source) {
   const validate = Object.hasOwn(VALIDATORS, c?.component) ? VALIDATORS[c.component] : null;
-  const out = validate ? validate(c, source) : null;
+  const ev = proofCtx(source);
+  const out = validate ? validate(c, source, ev) : null;
+  // Evidências: trechos da fonte que sustentam o bloco (gravados em @metadata; na leitura, mantidos como vieram).
+  const kept = ev?.got.length ? ev.got : c?.['@metadata']?.evidencias;
+  if (out && Array.isArray(kept)) out.evidencias = list(kept, 12, 200);
   // "apos": parágrafo depois do qual o bloco aparece no meio do texto (como numa resposta de chat).
   // Na v2 fica em "@metadata"; "apos" solto é da IA ou de superfície antiga.
   const apos = c?.['@metadata']?.apos ?? c?.apos;
@@ -195,8 +219,9 @@ function block(c, source) {
 
 // Bloco validado -> componente da spec (posição em @metadata).
 function toComponent(b, id) {
-  const { apos, ...props } = b;
-  return apos === undefined ? { id, ...props } : { id, ...props, '@metadata': { apos } };
+  const { apos, evidencias, ...props } = b;
+  const meta = { ...(apos === undefined ? {} : { apos }), ...(evidencias?.length ? { evidencias } : {}) };
+  return Object.keys(meta).length ? { id, ...props, '@metadata': meta } : { id, ...props };
 }
 
 // Recebe a lista de blocos (da IA ou do banco) e monta a superfície A2UI validada, ou null.

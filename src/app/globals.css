@@ -271,6 +271,9 @@ h1, h2, h3 { margin: 0; }
 /* ---------- Blocos A2UI (catálogo popcrash/v1): só tokens do DS ---------- */
 .a2ui { display: grid; gap: 22px; margin: 8px 0 34px; }
 .a2ui + .prose { margin-top: 0; }
+.a2ui-evid { font-size: 13px; color: var(--muted); margin-top: -12px; }
+.a2ui-evid summary { cursor: pointer; }
+.a2ui-evid li { margin: .3em 0; }
 .a2ui-barras ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .a2ui-barras li { display: grid; grid-template-columns: minmax(90px, 30%) 1fr auto; align-items: center; gap: 12px; }
 .a2ui-bar-label { color: var(--text); font-weight: 600; font-size: 15px; }

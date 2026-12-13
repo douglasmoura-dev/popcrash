@@ -115,9 +115,37 @@ test('Cronologia e Calendario exigem datas da fonte', () => {
     { component: 'Cronologia', eventos: [{ data: '2021', texto: 'Primeiro filme' }, { data: '2024', texto: 'Parte Dois' }, { data: '2019', texto: 'inventado' }] },
     { component: 'Calendario', itens: [{ nome: 'Duna: Parte Três', data: '17 de dezembro de 2026', onde: ['cinemas'] }, { nome: 'The Last of Us', data: '2026' }, { nome: 'Falso', data: '2030' }] },
   ], filme);
-  const [, cron, cal] = s.createSurface.components;
-  assert.equal(cron.eventos.length, 2);
-  assert.deepEqual(cal.itens.map((i: any) => i.nome), ['Duna: Parte Três', 'The Last of Us']);
+  // The Last of Us não tem 2026 na frase dele: com um item só, o calendário cai.
+  const comps = s.createSurface.components;
+  assert.equal(comps[1].eventos.length, 2);
+  assert.equal(comps.length, 2);
+  const cal: any = buildSurface([{ component: 'Calendario', itens: [{ nome: 'Pragmata', data: '24 de abril' }, { nome: 'Resident Evil Requiem', data: '27 de fevereiro' }, { nome: 'Pragmata', data: '27 de fevereiro' }] }],
+    'Resident Evil Requiem sai em 27 de fevereiro e Pragmata chega em 24 de abril.');
+  assert.deepEqual(cal.createSurface.components[1].itens.map((i: any) => `${i.nome} ${i.data}`), ['Pragmata 24 de abril', 'Resident Evil Requiem 27 de fevereiro']);
+});
+
+const pubs = 'Em 2026 a Embracer demitiu 1.400 pessoas e fechou 9 estúdios, a EA cortou 670 vagas e fechou 2 estúdios.';
+
+test('#52: valor trocado entre entidades é rejeitado e a evidência fica gravada', () => {
+  const s: any = buildSurface([{ component: 'Barras', unidade: 'pessoas', itens: [{ rotulo: 'Embracer', valor: 670 }, { rotulo: 'EA', valor: 1400 }] }], pubs);
+  assert.equal(s, null);
+  const ok: any = buildSurface([{ component: 'Tabela', colunas: ['Publisher', 'Cortes', 'Estúdios'], linhas: [['Embracer', '1.400', '9'], ['EA', '670', '2'], ['EA', '670', '9']] }], pubs);
+  const t = ok.createSurface.components[1];
+  assert.deepEqual(t.linhas, [['Embracer', '1.400', '9'], ['EA', '670', '2']]);
+  assert.ok(t['@metadata'].evidencias.length >= 1);
+  assert.equal(splitContent(withSurface('', ok)).blocks[0].evidencias.length, t['@metadata'].evidencias.length);
+});
+
+test('#52: unidade e qualificador do número têm que bater com a fonte', () => {
+  const s: any = buildSurface([{ component: 'Numeros', itens: [{ valor: '1.400 pessoas', rotulo: 'demitidas' }, { valor: '670 milhões', rotulo: 'x' }, { valor: '9 estúdios', rotulo: 'fechados' }] }], pubs);
+  assert.deepEqual(s.createSurface.components[1].itens.map((i: any) => i.valor), ['1.400 pessoas', '9 estúdios']);
+  const b: any = buildSurface([{ component: 'Barras', unidade: 'milhões', itens: [{ rotulo: 'Embracer', valor: 1400 }, { rotulo: 'EA', valor: 670 }] }], pubs);
+  assert.equal(b.createSurface.components[1].unidade, '');
+});
+
+test('#52: papel do elenco só se estiver junto do nome na fonte', () => {
+  const s: any = buildSurface([{ component: 'Elenco', pessoas: [{ nome: 'Zendaya', papel: 'Paul' }, { nome: 'Timothée Chalamet', papel: 'Paul' }] }], filme);
+  assert.deepEqual(s.createSurface.components[1].pessoas, [{ nome: 'Zendaya' }, { nome: 'Timothée Chalamet', papel: 'Paul' }]);
 });
 
 test('Galeria só com https de host conhecido, crédito e licença', () => {

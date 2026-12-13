@@ -693,5 +693,112 @@
    "Cronologia"
   ],
   "proibidos": []
+ },
+ {
+  "id": "evid-valor-trocado",
+  "nicho": "games",
+  "source": "Em 2026 a Embracer demitiu 1.400 pessoas, a Ubisoft demitiu 900 pessoas e a EA cortou 670 vagas.",
+  "blocos": [
+   {
+    "component": "Barras",
+    "itens": [
+     {
+      "rotulo": "Embracer",
+      "valor": 900
+     },
+     {
+      "rotulo": "Ubisoft",
+      "valor": 1400
+     },
+     {
+      "rotulo": "EA",
+      "valor": 670
+     }
+    ]
+   }
+  ],
+  "esperado": [],
+  "proibidos": [
+   "\"rotulo\":\"ubisoft\",\"valor\":1400"
+  ]
+ },
+ {
+  "id": "evid-unidade-errada",
+  "nicho": "tech_ai",
+  "source": "O Pix bateu recorde com 290 milhões de transações em um dia e alta de 12% sobre o recorde anterior.",
+  "blocos": [
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "290 bilhões",
+      "rotulo": "transações"
+     },
+     {
+      "valor": "12%",
+      "rotulo": "alta"
+     },
+     {
+      "valor": "290 milhões",
+      "rotulo": "transações em um dia"
+     }
+    ]
+   }
+  ],
+  "esperado": [
+   "Numeros"
+  ],
+  "proibidos": [
+   "bilhões"
+  ]
+ },
+ {
+  "id": "evid-papel-trocado",
+  "nicho": "filmes",
+  "source": "O filme tem Timothée Chalamet como Paul e Zendaya como Chani, com estreia em dezembro.",
+  "blocos": [
+   {
+    "component": "Elenco",
+    "pessoas": [
+     {
+      "nome": "Zendaya",
+      "papel": "Paul"
+     },
+     {
+      "nome": "Timothée Chalamet",
+      "papel": "Chani"
+     }
+    ]
+   }
+  ],
+  "esperado": [
+   "Elenco"
+  ],
+  "proibidos": [
+   "\"papel\":\"paul\"",
+   "\"papel\":\"chani\""
+  ]
+ },
+ {
+  "id": "evid-data-de-outro",
+  "nicho": "games",
+  "source": "Resident Evil Requiem sai em 27 de fevereiro e Pragmata chega em 24 de abril.",
+  "blocos": [
+   {
+    "component": "Calendario",
+    "itens": [
+     {
+      "nome": "Pragmata",
+      "data": "27 de fevereiro"
+     },
+     {
+      "nome": "Resident Evil Requiem",
+      "data": "24 de abril"
+     }
+    ]
+   }
+  ],
+  "esperado": [],
+  "proibidos": []
  }
 ]
