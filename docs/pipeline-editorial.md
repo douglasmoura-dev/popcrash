@@ -13,7 +13,7 @@ Fluxo da matéria: fontes → plano narrativo → composição A2UI → validaç
 
 ## Próximos passos
 - Plugar o schema do documento editorial da #93 (plano narrativo, blocos de texto/mídia de primeira classe).
-- Fonte/licença por bloco gravadas na geração (depende do merge do PR #99, que mexe em `scripts/a2ui.mjs`).
+- (feito) Fonte/licença por bloco: ver abaixo.
 - Edição do conteúdo dos blocos A2UI no /admin.
 
 ## Documento editorial (#93)
@@ -22,3 +22,7 @@ Fluxo da matéria: fontes → plano narrativo → composição A2UI → validaç
 
 ## Edição de texto
 - "Editar texto" no /admin: título, linha fina e corpo (HTML simples, mesmo `cleanHtml` do site). `editText` mantém blocos A2UI, crédito "Imagem:" e recompõe o documento editorial se houver. Trava otimista igual à dos blocos.
+
+## Fonte e licença por bloco
+- `@metadata.fonte` (link https da matéria de origem) e `@metadata.licenca` em cada componente A2UI. O fill-news carimba ao gravar (`stampProvenance`); a releitura e a edição no /admin mantêm. Padrões: Trailer = vídeo oficial no YouTube; Galeria = crédito por imagem; com evidência = fatos da fonte reescritos; sem evidência = ilustração editorial.
+- Matérias antigas não têm o campo: o /admin mostra "Licença não gravada" e a fonte da matéria continua no rodapé.

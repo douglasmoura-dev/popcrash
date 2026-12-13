@@ -144,6 +144,10 @@ function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string
                 {(b.titulo || b.nome || b.pergunta) && <span>{b.titulo || b.nome || b.pergunta}</span>}
                 <span className={`adm-prov adm-prov-${p.kind}`}>{p.label}</span>
               </div>
+              <p className="adm-block-src">
+                {b.licenca ?? 'Licença não gravada'}
+                {safeUrl(b.fonte) && <> · <a href={safeUrl(b.fonte)!} target="_blank" rel="noopener noreferrer">fonte do bloco</a></>}
+              </p>
               <div className="adm-actions">
                 <Op i={i} op="up" label="↑ Subir" disabled={i === 0} />
                 <Op i={i} op="down" label="↓ Descer" disabled={i === blocks.length - 1} />

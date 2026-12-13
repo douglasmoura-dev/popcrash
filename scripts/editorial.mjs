@@ -18,6 +18,28 @@ export function provenance(b) {
 // Componentes que afirmam fatos (números, datas, fichas): sem evidência, o editor precisa conferir.
 const FACTUAL = new Set(['FichaJogo', 'FichaTitulo', 'Numeros', 'Barras', 'Tabela', 'Cronologia', 'Calendario', 'Elenco', 'Comparacao']);
 
+// Licença padrão por origem do bloco (gravada na geração; o editor vê no /admin).
+export function licencaPadrao(b) {
+  if (b?.component === 'Trailer') return 'Vídeo oficial no YouTube (incorporação)';
+  if (b?.component === 'Galeria') return 'Crédito e licença por imagem';
+  if (Array.isArray(b?.evidencias) && b.evidencias.length) return 'Fatos da fonte citada, reescritos pelo PopCrash';
+  return 'Ilustração editorial do PopCrash';
+}
+
+// Carimba fonte e licença em cada componente da superfície (fill-news, ao gravar). Não sobrescreve o que já tem.
+export function stampProvenance(surface, { url } = {}) {
+  const comps = surface?.createSurface?.components;
+  if (!Array.isArray(comps)) return surface;
+  const fonte = typeof url === 'string' && url.startsWith('https://') ? url : undefined;
+  const components = comps.map((c) => {
+    if (!c || c.id === 'root') return c;
+    const meta = c['@metadata'] || {};
+    const flat = { ...c, evidencias: meta.evidencias };
+    return { ...c, '@metadata': { ...meta, ...(meta.fonte || !fonte ? {} : { fonte }), ...(meta.licenca ? {} : { licenca: licencaPadrao(flat) }) } };
+  });
+  return { ...surface, createSurface: { ...surface.createSurface, components } };
+}
+
 const MAX_APOS = 30;
 const clampApos = (n, total) => Math.max(0, Math.min(Number(n), Math.min(total, MAX_APOS)));
 
@@ -47,7 +69,7 @@ export function editBlocks(blocks, op, { total = MAX_APOS } = {}) {
 
 // Content novo com os blocos editados. Sem bloco válido, a superfície sai e fica só o texto.
 // Os blocos lidos vêm achatados (apos/evidencias soltos): voltam para @metadata para buildSurface manter as evidências.
-const asComponent = ({ apos, evidencias, ...props }) => ({ ...props, '@metadata': { apos, evidencias } });
+const asComponent = ({ apos, evidencias, fonte, licenca, ...props }) => ({ ...props, '@metadata': { apos, evidencias, fonte, licenca } });
 export function contentWithBlocks(content, blocks) {
   return withSurface(content, blocks.length ? buildSurface(blocks.map(asComponent)) : null);
 }
