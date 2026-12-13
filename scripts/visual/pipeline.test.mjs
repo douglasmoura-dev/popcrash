@@ -58,3 +58,27 @@ test('sem tabelas da biblioteca, roda sem banco', async () => {
   assert.equal(d.db, null);
   assert.equal(d.planner, undefined);
 });
+
+test('motor de capas: compõe com as fotos aprovadas, sobe no prefixo e soma créditos', async () => {
+  const sharp = (await import('sharp')).default;
+  const { editorialCover } = await import('./pipeline.mjs');
+  const img = (c) => sharp({ create: { width: 1600, height: 900, channels: 3, background: c } }).jpeg().toBuffer();
+  const bufs = { 'https://cdn.x/1.jpg': await img('#c33'), 'https://cdn.x/2.jpg': await img('#33c') };
+  const saved = [];
+  const deps = { fetchImage: async (u) => bufs[u], store: async (key, body) => { saved.push([key, body.length]); return `https://img.popcrash.com.br/${key}`; }, engine: { prefix: 'sombra' } };
+  const picked = [
+    { url: 'https://cdn.x/1.jpg', rights: 'press_kit', credit: 'Mario (divulgação / Nintendo)', license: 'material de divulgação', sourcePage: 'https://nintendo.com/a', id: 1 },
+    { url: 'https://cdn.x/2.jpg', rights: 'press_kit', credit: 'Sonic (divulgação / Steam)', license: 'material de divulgação', sourcePage: 'https://store.steampowered.com/b', id: 2 },
+  ];
+  const c = await editorialCover(picked, { title: 'Mario vs Sonic' }, 'games', deps);
+  assert.match(c.cover_url, /^https:\/\/img\.popcrash\.com\.br\/sombra\/[0-9a-f]{12}-\w+-/);
+  assert.match(c.cover_credit, /Mario.*\|.*Sonic/);
+  assert.deepEqual(c.assetIds, [1, 2]);
+  assert.ok(c.direction);
+  const meta = await sharp(await deps.fetchImage('https://cdn.x/1.jpg')).metadata();
+  assert.equal(meta.width, 1600);
+  assert.equal(saved.length, 1);
+  // sem direito: o motor recusa e o pipeline cai na foto/montagem
+  await assert.rejects(editorialCover([{ ...picked[0], rights: 'unknown' }], { title: 'x' }, 'games', deps), /direito/);
+  assert.equal(await editorialCover(picked, { title: 'x' }, 'games', { ...deps, store: null }), null);
+});
