@@ -123,3 +123,15 @@ O veredito traz `phash` (pHash DCT), `dhash`, `sha256`, `width`, `height`, `mime
 - **Modelo de visão**: só o último degrau, contado no `ledger`.
 
 Variáveis: `VISUAL_DUP_DISTANCE` (10), `VISUAL_MIN_SHARPNESS` (3), `VISUAL_MIN_ENTROPY` (3), `VISUAL_EXTRA_HOSTS` (`fonte:host,...`), `VISUAL_CLIP`, `VISUAL_CLIP_MODEL`. Limiares de nitidez/entropia foram calibrados com imagens sintéticas; calibrar com o corpus real no #150.
+
+## 8. Integração no fill-news (feito)
+
+`scripts/visual/pipeline.mjs` + `coverFor` no `fill-news.mjs`:
+- `VISUAL_AGENT=shadow`: o caminho atual escolhe a capa; o agente roda ao lado (aquece a biblioteca) e loga `[visual] sombra {titulo, atual, agente, igual, consultas, custo}`.
+- `VISUAL_AGENT=on`: o agente escolhe primeiro (1 consulta = capa única; 2-3 = montagem no R2 com todos os créditos); sem resultado, cai no caminho atual. Uso registrado em `visual_asset_uses` depois do insert.
+- Sem as tabelas, roda sem biblioteca. Visão NVIDIA (cover-check) e CLIP (`VISUAL_CLIP=1`) entram no validador quando disponíveis; planner usa o `askText` (roteador free-first).
+
+### Limitações conhecidas
+- `official` agrega várias lojas numa chamada do adaptador: `externalCalls` subconta essas buscas.
+- Abstenção só vai para o cache quando nenhuma fonte falhou (fonte fora do ar não bloqueia a entidade por dias).
+- Pessoas (atores) dependem do TMDB configurado; sem chave, o adaptador não acha retratos.

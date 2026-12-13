@@ -104,6 +104,7 @@ export async function research(request, deps) {
 
   // 4. Fontes em ordem, até completar a quantidade ou estourar o orçamento.
   const seen = new Set(request.constraints.excludeUrls);
+  let sourceErrors = 0; // fonte fora do ar: abstenção não vai para o cache (senão a falha dura dias)
   try {
     await withTimeout((async () => {
       for (const adapter of adapters) {
@@ -113,7 +114,7 @@ export async function research(request, deps) {
           try {
             cost.add('externalCalls');
             found = await adapter.search(q, request, deps);
-          } catch (e) { cost.add('failures'); log(`${adapter.name} "${q}": ${e.message}`); continue; }
+          } catch (e) { cost.add('failures'); sourceErrors++; log(`${adapter.name} "${q}": ${e.message}`); continue; }
           for (const cand of found.slice(0, MAX_PER_ADAPTER)) {
             if (assets.length >= request.count || cost.over(request.budget)) return;
             if (!cand || seen.has(cand.url) || !canPublish(cand)) continue;
@@ -144,7 +145,7 @@ export async function research(request, deps) {
   }
 
   const abstained = assets.length === 0;
-  if (db) {
+  if (db && !(abstained && sourceErrors > 0)) {
     await putSearch(db, request, { assetIds: assets.map((a) => a.id).filter(Boolean), abstained, cost: cost.snapshot() });
     await use(db, assets, postId, role);
   }
