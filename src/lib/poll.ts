@@ -30,7 +30,9 @@ function ensureTable() {
   return ready;
 }
 
-// Sal secreto e estável: POLL_SALT (env do servidor, 32+ caracteres). Sem ele a votação fica desligada.
+// Sal secreto e estável: POLL_SALT (env do servidor, 32+ caracteres, gerar com `openssl rand -hex 32`).
+// Sem ele a votação fica desligada. Trocar o POLL_SALT zera a deduplicação (quem já votou pode votar de novo):
+// é aceito de propósito, enquete é de opinião e não tem valor de registro. Não trocar sem motivo.
 export const pollEnabled = () => (process.env.POLL_SALT ?? '').length >= 32;
 export function voterHash(ip: string, ua: string) {
   const salt = process.env.POLL_SALT;
