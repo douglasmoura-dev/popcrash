@@ -159,8 +159,20 @@ function personagens(c, source, ev) {
     .filter(firstOf)
     .slice(0, 10);
   const names = new Set(raw.map((i) => norm(i.nome)));
-  const relOk = (i) => i.com && i.tipo && names.has(norm(i.com)) && norm(i.com) !== norm(i.nome)
-    && (!ev || (ev.keep(together(ev.src, i.nome, i.com)) && inSource(i.tipo, source)));
+  // Relação ("filho de") escrita entre os dois nomes, na mesma frase e perto: "Leto II é filho de Paul".
+  const between = (t, i) => {
+    const a = t.indexOf(norm(i.nome));
+    const b = t.indexOf(norm(i.com));
+    const r = t.indexOf(norm(i.tipo), Math.min(a, b));
+    return a >= 0 && b >= 0 && r > Math.min(a, b) && r < Math.max(a, b) && Math.abs(b - a) <= 80;
+  };
+  const relSentence = (i) => ev.src.sentences.find((st) => between(ev.src.text.slice(st.start, st.end), i));
+  const relOk = (i) => {
+    if (!i.com || !i.tipo || !names.has(norm(i.com)) || norm(i.com) === norm(i.nome)) return false;
+    if (!ev) return inSource(i.tipo, source);
+    const st = relSentence(i);
+    return st ? ev.keep(ev.src.raw.slice(st.start, st.end).trim().slice(0, 200)) : false;
+  };
   const itens = raw.map((i) => ({ nome: i.nome, ...(i.descricao ? { descricao: i.descricao } : {}), ...(relOk(i) ? { relacao: { com: i.com, tipo: i.tipo } } : {}) }));
   return itens.length >= 2 ? { component: 'Personagens', titulo: str(c.titulo, 60) || 'Personagens', itens } : null;
 }

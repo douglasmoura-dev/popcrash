@@ -36,10 +36,12 @@ test('#75 Personagens: relação só quando a fonte liga os dois', () => {
   const [b] = validBlocks([{ component: 'Personagens', itens: [
     { nome: 'Leto II', descricao: 'Herdeiro', relacao: { com: 'Paul', tipo: 'filho de' } },
     { nome: 'Paul', relacao: { com: 'Chani', tipo: 'marido de' } },
+    { nome: 'Zendaya', relacao: { com: 'Paul', tipo: 'como' } },
     { nome: 'Chani' },
     { nome: 'Alia', descricao: 'Irmã de Paul' },
   ] }], src);
-  assert.deepEqual(b.itens.map((i: any) => i.nome), ['Leto II', 'Paul', 'Chani']);
+  assert.deepEqual(b.itens.map((i: any) => i.nome), ['Leto II', 'Paul', 'Zendaya', 'Chani']);
+  assert.ok(!b.itens[2].relacao, 'Zendaya e Paul não estão na mesma frase com a relação');
   assert.deepEqual(b.itens[0].relacao, { com: 'Paul', tipo: 'filho de' });
   assert.ok(!b.itens[1].relacao);
 });
