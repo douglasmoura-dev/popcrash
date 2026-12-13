@@ -22,7 +22,8 @@ import { composeMulti, multiCredit } from './multi-cover.mjs';
 import { runApprovalAgent, fixGenericCover } from './approve-agent.mjs';
 import { isPublicHttps, assertPublicHost } from './safe-url.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
-import { initVision, coverMatches, resetChecks, smallCandidates } from './cover-check.mjs';
+import { weakCoverName } from './cover-filter.mjs';
+import { initVision, coverMatches, resetChecks, smallCandidates, visionFailed } from './cover-check.mjs';
 import { upscale, upscaleOn } from './upscale.mjs';
 import { createHash } from 'node:crypto';
 import { findSameStory } from './same-story.mjs';
@@ -324,6 +325,7 @@ function commonsPick(p, query) {
   const license = meta.License?.value || '';
   const short = meta.LicenseShortName?.value || '';
   if (!info?.thumburl || !(OK_LICENSE.test(license) || /public domain/i.test(short))) return null;
+  if (weakCoverName(p.title)) return null; // ícone, logo, diagrama, linha do tempo: não é capa
   const about = `${p.title || ''} ${stripHtml(decode(meta.ImageDescription?.value || '')).slice(0, 300)}`;
   if (!aboutQuery(query, about)) return null;
   const author = stripHtml(decode(meta.Artist?.value || '')).slice(0, 120) || 'Autor desconhecido';
@@ -670,6 +672,40 @@ async function backfillCovers() {
 }
 // REFAZER pula os backfills da rodada normal: só capa genérica e blocos, para caber no tempo da tarefa.
 if (!REFAZER) await backfillCovers().catch((e) => console.error(`[capas] backfill: ${errMsg(e)}`));
+
+// REVISAR_CAPAS=1: confere de novo, com a checagem atual, capas de Commons e bancos de imagem já gravadas
+// (últimos REVISAR_CAPAS_DIAS, padrão 3) e troca as recusadas. Só troca se achar uma capa nova aprovada:
+// a matéria nunca fica sem capa. Até REVISAR_CAPAS_MAX (padrão 8) por rodada; desligar depois de passar por todas.
+async function reviewCovers() {
+  const days = Math.min(Math.max(Number(process.env.REVISAR_CAPAS_DIAS) || 3, 1), 30);
+  const max = Math.min(Math.max(Number(process.env.REVISAR_CAPAS_MAX) || 8, 1), 40);
+  const rows = await db.unsafe(
+    `select id, title, niche, content, cover_url from posts
+     where created_at > now() - make_interval(days => $1) and coalesce(cover_url, '') <> ''
+       and (cover_url like '%wikimedia.org/%' or cover_url like '%staticflickr.com/%' or cover_url like '%images.unsplash.com/%'
+         or cover_url like '%images.pexels.com/%' or cover_url like $2)
+     order by created_at desc`,
+    [days, `${FALLBACK_PREFIX}%`],
+  );
+  let checked = 0;
+  for (const row of rows) {
+    if (checked >= max) break;
+    checked++;
+    resetChecks();
+    const generic = row.cover_url.startsWith(FALLBACK_PREFIX);
+    if (!generic && await coverMatches({ cover_url: row.cover_url }, { title: row.title, subject: row.title, niche: row.niche })) continue;
+    if (visionFailed()) continue; // erro da visão não é recusa: não troca às cegas
+    const cover = await coverForTitle(row.title, row.niche);
+    if (!cover?.cover_url || cover.cover_url === row.cover_url || (generic && cover.cover_url.startsWith(FALLBACK_PREFIX))) {
+      console.log(`[capas] revisão: capa fraca mantida (sem substituta) em "${row.title}"`);
+      continue;
+    }
+    const content = row.content.replace(/<p><em>Imagem: [^<]*<\/em><\/p>$/, '');
+    await db.unsafe('update posts set cover_url = $1, content = $2 where id = $3', [cover.cover_url, withCredit(content, cover), row.id]);
+    console.log(`[capas] revisão: capa trocada em "${row.title}": ${row.cover_url} -> ${cover.cover_url}`);
+  }
+}
+if (!REFAZER && process.env.REVISAR_CAPAS === '1') await reviewCovers().catch((e) => console.error(`[capas] revisão: ${errMsg(e)}`));
 
 // Capas montadas no /admin (a Vercel não tem o R2): gera a imagem definitiva aqui, sobe no R2 e troca o cover_url.
 // Crédito já foi salvo pelo /admin; só a URL muda. Até 10 por rodada.
