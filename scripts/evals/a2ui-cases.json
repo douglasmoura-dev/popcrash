@@ -1619,5 +1619,41 @@
       "Premiacao"
     ],
     "proibidos": []
+  },
+  {
+    "id": "tech-historico-precos",
+    "nicho": "tech_ai",
+    "source": "O PS5 Pro foi lançado por R$ 6.999,90 em novembro de 2024. Na Black Friday de 2025, a Amazon vendeu o console por R$ 5.499,00. Em março de 2026 o preço oficial caiu para R$ 5.999,90.",
+    "blocos": [
+      {
+        "component": "HistoricoPrecos",
+        "produto": "PS5 Pro",
+        "pontos": [
+          {
+            "data": "novembro de 2024",
+            "valor": "R$ 6.999,90"
+          },
+          {
+            "data": "Black Friday de 2025",
+            "valor": "R$ 5.499,00",
+            "loja": "Amazon"
+          },
+          {
+            "data": "março de 2026",
+            "valor": "R$ 5.999,90"
+          },
+          {
+            "data": "dezembro de 2026",
+            "valor": "R$ 4.999,00"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "HistoricoPrecos"
+    ],
+    "proibidos": [
+      "4.999"
+    ]
   }
 ]

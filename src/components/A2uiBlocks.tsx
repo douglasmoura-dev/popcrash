@@ -223,6 +223,26 @@ function Premiacao({ b }: { b: Block }) {
   );
 }
 
+// HistoricoPrecos (#92): tabela com data, loja e preço; menor preço destacado com texto. Sem JS.
+function HistoricoPrecos({ b }: { b: Block }) {
+  const pontos = Array.isArray(b.pontos) ? b.pontos : [];
+  return (
+    <section className="a2ui-block a2ui-historico" aria-label={b.titulo}>
+      <h2 className="a2ui-title">{b.titulo}{b.produto ? ` · ${b.produto}` : ''}</h2>
+      {b.menor && <p className="a2ui-historico-menor">Menor preço citado: <strong>{b.menor}</strong></p>}
+      <table>
+        <thead><tr><th scope="col">Data</th><th scope="col">Loja</th><th scope="col">Preço</th></tr></thead>
+        <tbody>
+          {pontos.map((p: Block, i: number) => (
+            <tr key={i} className={p.valor === b.menor ? 'a2ui-historico-min' : undefined}><th scope="row">{p.data}</th><td>{p.loja || '—'}</td><td>{p.valor}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="a2ui-nota-fonte">Preços publicados na notícia, cada um na sua data. Não são ofertas ativas; confira na loja antes de comprar.</p>
+    </section>
+  );
+}
+
 // Preços (#78): valor e moeda como a fonte publicou.
 function Precos({ b }: { b: Block }) {
   return (
@@ -439,7 +459,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
