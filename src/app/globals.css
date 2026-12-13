@@ -199,6 +199,18 @@ h1, h2, h3 { margin: 0; }
   margin: 1.8em 0; padding: 6px 0 6px 24px; border-left: 6px solid var(--orange);
   font-family: var(--display); font-weight: 800; font-style: italic; font-size: 30px; line-height: 1.15; color: var(--white);
 }
+/* Matéria generativa (#96): seções do documento editorial; layouts por papel ficam na #94. */
+.materia-secao + .materia-secao { margin-top: 8px; }
+.materia-secao-titulo {
+  font-family: var(--display); font-weight: 800; font-style: italic;
+  font-size: 34px; line-height: 1.05; margin: 1.4em 0 0; color: var(--white);
+}
+.materia-secao > .prose:first-child, .materia-secao-titulo + .prose { margin-top: 18px; }
+.materia-citacao { margin: 1.8em 0; padding: 6px 0 6px 24px; border-left: 6px solid var(--orange); }
+.materia-citacao blockquote { margin: 0; font-family: var(--display); font-weight: 800; font-style: italic; font-size: 30px; line-height: 1.15; color: var(--white); }
+.materia-citacao blockquote p { margin: 0; }
+.materia-citacao figcaption { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.materia-nota { font-size: 14px; color: var(--muted); }
 .source {
   margin-top: 40px; padding: 16px 20px; background: var(--surface); border-left: 4px solid var(--orange);
   font-size: 14px; color: var(--muted);
