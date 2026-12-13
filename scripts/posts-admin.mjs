@@ -5,7 +5,11 @@
 //   node scripts/posts-admin.mjs reset-cover <id> ... -> tira a capa só desses posts
 //   node scripts/posts-admin.mjs lock-public       -> liga RLS e tira anon/authenticated das tabelas e sequências do schema public
 //   node scripts/posts-admin.mjs audit             -> só leitura: host, RLS por tabela, policies, roles e grants (sem senha)
+//   node scripts/posts-admin.mjs gj-doc <id> ...|auto [n] -> grava o documento da matéria generativa (#93) nesses posts
+//                                                  (auto: n publicados recentes com blocos A2UI, padrão 4, máx 10)
+//   node scripts/posts-admin.mjs gj-undo <id> ...  -> tira o documento (volta ao visual legado; o HTML nunca muda)
 import postgres from 'postgres';
+import { fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
 const db = postgres(process.env.DATABASE_URL);
@@ -66,8 +70,28 @@ try {
     if (ids.length === 0) throw new Error('informe os ids');
     const rows = await db.unsafe("update posts set cover_url = '' where id::text = any($1::text[]) returning id", [ids]);
     console.log(`capas zeradas em ${rows.length} post(s):`, rows.map((r) => r.id).join(', '));
+  } else if (cmd === 'gj-doc') {
+    const auto = args[0] === 'auto';
+    const ids = args.filter((a) => /^\d{1,12}$/.test(a));
+    const n = Math.min(Math.max(Number(args[1]) || 4, 1), 10);
+    const rows = auto
+      ? await db.unsafe("select id, slug, title, content from posts where status = 'published' and content like '<!--a2ui:%' and content not like '%<!--pcdoc:%' order by created_at desc limit $1", [n])
+      : await db.unsafe('select id, slug, title, content from posts where id::text = any($1::text[])', [ids]);
+    if (!rows.length) throw new Error('nenhum post (informe ids ou auto)');
+    for (const r of rows) {
+      const doc = fromLegacy(r.content, { title: r.title });
+      if (!doc) { console.log(`- ${r.id} documento inválido, ficou o legado`); continue; }
+      await db.unsafe('update posts set content = $1 where id = $2', [withDoc(r.content, doc), r.id]);
+      console.log(`+ ${r.id} ${doc.intencao} ${doc.secoes.length} seções: https://popcrash.com.br/posts/${r.slug}`);
+    }
+  } else if (cmd === 'gj-undo') {
+    const ids = args.filter((a) => /^\d{1,12}$/.test(a));
+    if (ids.length === 0) throw new Error('informe os ids');
+    const rows = await db.unsafe("select id, content from posts where id::text = any($1::text[]) and content like '%<!--pcdoc:%'", [ids]);
+    for (const r of rows) await db.unsafe('update posts set content = $1 where id = $2', [stripDoc(r.content), r.id]);
+    console.log(`documento removido de ${rows.length} post(s):`, rows.map((r) => r.id).join(', '));
   } else {
-    console.error('uso: list [horas] | delete <id> ... | reset-covers [horas] | reset-cover <id> ...');
+    console.error('uso: list [horas] | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
     process.exitCode = 1;
   }
 } finally {
