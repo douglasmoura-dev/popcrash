@@ -29,14 +29,24 @@ export function subjectCount(title = '') {
 // Capa no padrão 1200x630 (1,9:1). Fora de 1,5 a 2,4 o recorte no site corta demais ou estica.
 export const goodRatio = (w, h) => Boolean(w && h) && w / h >= 1.5 && w / h <= 2.4;
 
-const digits = (s) => String(s).replace(/[^\d,.]/g, '');
-// Número "1.400", "1400", "12,5" ou "12.5": confere se aparece no texto de algum jeito.
+// Valor numérico de "1.400", "1400", "12,5", "12.5", "R$ 9.499" ou "US$ 1,2 milhão" (só o número).
+export function parseNum(raw) {
+  let t = String(raw).replace(/[^\d.,]/g, '');
+  if (!/\d/.test(t)) return null;
+  if (/^\d{1,3}([.,]\d{3})+$/.test(t) && !/^\d{1,3}[.,]\d{3}$/.test(t)) t = t.replace(/[.,]/g, ''); // 1.400.000
+  else if (/^\d{1,3}\.\d{3}$/.test(t)) t = t.replace('.', ''); // 1.400 (milhar no padrão brasileiro)
+  else t = t.replace(/\.(?=.*[.,])/g, '').replace(',', '.');
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+// Número do bloco aparece no texto, em qualquer escrita (1.400 = 1400; 12,5 = 12.5).
 export function numberInText(value, text) {
-  const raw = digits(value);
-  if (!/\d/.test(raw)) return true;
+  const v = parseNum(value);
+  if (v == null) return true;
   const plain = String(text).replace(/<[^>]+>/g, ' ');
-  const forms = new Set([raw, raw.replace(/\./g, ''), raw.replace(/,/g, '.'), raw.replace(/\./g, ',')]);
-  return [...forms].some((f) => f && plain.includes(f));
+  const nums = (plain.match(/\d[\d.,]*/g) || []).map((x) => parseNum(x.replace(/[.,]$/, ''))).filter((x) => x != null);
+  return nums.some((n) => Math.abs(n - v) < 1e-9);
 }
 
 // Todos os valores numéricos dos blocos (Numeros, Barras, Tabela...), procurando "valor" e células em qualquer nível.
