@@ -976,7 +976,29 @@ function secao(c, source, depth) {
 export const leaves = (blocks) => blocks.flatMap((b) => (b.component === 'Secao' ? b.filhos : [b]));
 
 // Valida um bloco contra o catálogo. Com source, fatos da ficha e números também precisam estar na fonte.
+// Fonte nunca vira conteúdo: item que cita o veículo de origem ou a publicação da própria matéria cai
+// (vale na gravação e na leitura, em qualquer componente). Sem itens suficientes, o validador derruba o bloco.
+const VEICULOS = /\b(tec ?mundo|estad[aã]o|g1|globo\.com|omelete|canaltech|tecnoblog|olhar digital|jovem ?nerd|adoro ?cinema|cinepop|pipoca moderna|the enemy|jbox|intoxi ?anime|anime ?united|animenew|folha de s\.? ?paulo|uol|cnn brasil|techtudo|the verge|techcrunch|engadget|cinema com rapadura|poder360|metr[oó]poles|infomoney|valor econ[oô]mico)\b/i;
+const VEICULOS_CS = /\b(IGN|Reuters|Bloomberg)\b/;
+const META = /\b(publica[çc][ãa]o|divulga[çc][ãa]o|lan[çc]amento)\s+d[aoe]s?\s+(mat[ée]ria|reportagem|not[íi]cia|artigo|texto|post)\b|\b(mat[ée]ria|reportagem|artigo)\s+(publicad|do site|do portal|do jornal)/i;
+// Notas (#78/#143) é crítica agregada: ali o veículo avaliador é o dado, então só a publicação da matéria cai.
+export const citaFonte = (t, veiculoOk = false) => typeof t === 'string' && (META.test(t) || (!veiculoOk && (VEICULOS.test(t) || VEICULOS_CS.test(t))));
+const INTOCAVEIS = new Set(['imagem', 'evidencias', '@metadata', 'id', 'url', 'src', 'slug', 'videoId', 'children', 'component', 'filhos']);
+const textoDe = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ? Object.entries(v).filter(([k]) => !INTOCAVEIS.has(k)).map(([, x]) => textoDe(x)).join(' ') : '');
+function semFonte(c, veiculoOk = c?.component === 'Notas') {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return c;
+  const out = {};
+  for (const [k, v] of Object.entries(c)) {
+    if (INTOCAVEIS.has(k)) { out[k] = v; continue; }
+    if (Array.isArray(v)) out[k] = v.filter((x) => !citaFonte(textoDe(x), veiculoOk)).map((x) => (x && typeof x === 'object' ? semFonte(x, veiculoOk) : x));
+    else if (typeof v === 'string') { if (!citaFonte(v, veiculoOk)) out[k] = v; }
+    else out[k] = v && typeof v === 'object' ? semFonte(v, veiculoOk) : v;
+  }
+  return out;
+}
+
 function block(c, source, depth = 0) {
+  c = semFonte(c);
   if (c?.component === 'Secao') return withPlacement(secao(c, source, depth), c);
   const validate = Object.hasOwn(VALIDATORS, c?.component) ? VALIDATORS[c.component] : null;
   const ev = proofCtx(source);
