@@ -5,19 +5,27 @@ import { createLimiter } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
-// Até 10 votos por minuto por IP (barra rajada; o voto repetido já é ignorado pela chave da tabela).
+// Até 10 votos por minuto por IP, por instância (mesmo limitador da busca). É só contra rajada:
+// o que garante um voto por pessoa é a chave da tabela (voter), não este contador.
 const limiter = createLimiter(10, 60_000);
 
 const SLUG = /^[a-z0-9-]{1,200}$/; // vazio (prévia do /admin) não passa
 const KEY = /^[a-z0-9]{1,8}$/;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// Hosts do site: o domínio público (raiz e www) e o host que chegou na requisição (Vercel ou proxy).
+function allowedHosts(req: NextRequest) {
+  const hosts = new Set(['popcrash.com.br', 'www.popcrash.com.br']);
+  for (const h of [req.headers.get('host'), req.headers.get('x-forwarded-host')]) if (h) hosts.add(h.split(',')[0].trim());
+  return hosts;
+}
+
 // Só aceita voto vindo do próprio site: Origin (ou, sem ele, Referer) tem que ser do mesmo host. Sem nenhum dos dois, recusa.
 function sameOrigin(req: NextRequest) {
   const from = req.headers.get('origin') || req.headers.get('referer');
   if (!from) return false;
   try {
-    return new URL(from).host === req.headers.get('host');
+    return allowedHosts(req).has(new URL(from).host);
   } catch {
     return false;
   }

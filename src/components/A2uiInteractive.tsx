@@ -150,7 +150,7 @@ export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: str
     if (busy) return;
     setBusy(true);
     setErro(false);
-    const res = await fetch('/api/enquete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, poll, opcao }) }).catch(() => null);
+    const res = await fetch('/api/enquete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, poll, opcao }), signal: AbortSignal.timeout(10_000) }).catch(() => null);
     const data = res?.ok ? await res.json().catch(() => null) : null;
     if (Array.isArray(data?.counts)) setCounts(data.counts);
     else setErro(true);

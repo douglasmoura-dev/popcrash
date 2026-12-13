@@ -32,8 +32,11 @@ function ensureTable() {
 
 // Sal secreto e estável: POLL_SALT (env do servidor, 32+ caracteres). Sem ele a votação fica desligada.
 export const pollEnabled = () => (process.env.POLL_SALT ?? '').length >= 32;
-export const voterHash = (ip: string, ua: string) =>
-  createHmac('sha256', process.env.POLL_SALT as string).update([ip, ua].join('|')).digest('base64url');
+export function voterHash(ip: string, ua: string) {
+  const salt = process.env.POLL_SALT;
+  if (!salt || salt.length < 32) throw new Error('POLL_SALT ausente');
+  return createHmac('sha256', salt).update([ip, ua].join('|')).digest('base64url');
+}
 
 type Bloco = { component?: string; pergunta?: string; opcoes?: string[] };
 
