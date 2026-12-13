@@ -29,8 +29,11 @@ motor editorial (código) seleciona, compõe, calcula, valida e faz fallback. Ne
 
 ## Próximos passos
 
-1. Catálogo dinâmico: gerar o guia de blocos a partir do registro (`a2ui-catalog.mjs`), só com os componentes das
-   intenções prováveis da matéria (detecção por código), em formato compacto.
+1. Catálogo dinâmico (feito: `scripts/prompts.mjs`). O guia sai do registro + `FORMATS`; `A2UI_PROMPT=dinamico`
+   manda só os componentes que o texto justifica (nichos vizinhos + gatilhos por código). Nas fixtures (33 casos):
+   guia 55% menor (10,9 mil -> 4,9 mil caracteres, ~1,5 mil tokens a menos por chamada) e 32 de 33 blocos de
+   referência continuam no guia (o que sai é o caso ruim de número inventado). Padrão continua `completo` (prompt
+   idêntico ao antigo) até os evals entre modelos confirmarem.
 2. Fallback visual determinístico ligado ao caminho "IA falhou ou A2UI inválido" (builders da #137-#143).
 3. Corpus de 100 matérias reais (todos os nichos) + `eval:modelos` rodando o mesmo corpus em grátis, barato e premium.
 4. Indicadores agregados no /admin a partir de `llm_runs`.

@@ -5,11 +5,12 @@
         "dev": "next dev -p 3002",
         "build": "next build",
         "start": "next start -p 3002",
-        "test": "node --test src/lib/*.test.ts scripts/*.test.mjs scripts/visual/*.test.mjs",
+        "test": "node --test src/lib/*.test.ts scripts/*.test.mjs scripts/evals/*.test.mjs scripts/visual/*.test.mjs",
         "eval:corpus": "node scripts/evals/corpus-eval.mjs",
         "eval:artigos": "node scripts/evals/article-eval.mjs",
         "eval:visual": "node scripts/evals/visual-pipeline-eval.mjs",
-        "eval:capas-humano": "node scripts/evals/cover-review.mjs"
+        "eval:capas-humano": "node scripts/evals/cover-review.mjs",
+        "eval:modelos": "node scripts/evals/model-eval.mjs"
     },
     "dependencies": {
         "@fontsource/barlow-condensed": "^5.3.1",
