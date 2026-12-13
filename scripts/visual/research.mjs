@@ -48,9 +48,20 @@ const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('tempo esgotado')), ms).unref?.())]);
 
 /**
- * @param {import('./contracts.mjs').VisualRequest} request
- * @param {{ db?: any, adapters?: any[], validate: Function, fetchImage: (url: string) => Promise<Buffer>,
- *   planner?: Function, store?: Function, ledger?: any, postId?: number, role?: string, log?: Function }} deps
+ * @typedef {import('./contracts.mjs').VisualRequest} VisualRequest
+ * @typedef {import('./contracts.mjs').Candidate} Candidate
+ * @typedef {{ unsafe: (sql: string, params?: unknown[]) => Promise<Record<string, unknown>[]> }} Db
+ * @typedef {{ name: string, kind?: string, search: (query: string, request: VisualRequest, deps: object) => Promise<(Candidate|null)[]> }} Adapter
+ * @typedef {ReturnType<typeof newLedger>} Ledger
+ */
+
+/**
+ * @param {VisualRequest} request
+ * @param {{ db?: Db, adapters?: Adapter[],
+ *   validate: (c: Candidate, r: VisualRequest, ctx: { bytes: Buffer, known: string[], ledger: Ledger }) => Promise<import('./contracts.mjs').Verdict & { sha256?: string, framing?: string }>,
+ *   fetchImage: (url: string) => Promise<Buffer>, planner?: (r: VisualRequest) => Promise<string[]>,
+ *   store?: (key: string, body: Buffer, type: string) => Promise<string>, ledger?: Ledger, postId?: number, role?: string,
+ *   log?: (msg: string) => void }} deps
  * @returns {Promise<import('./contracts.mjs').VisualResult>}
  */
 export async function research(request, deps) {
