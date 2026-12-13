@@ -999,5 +999,164 @@
       "90%",
       "PS5"
     ]
+  },
+  {
+    "id": "games-ranking-vendas",
+    "nicho": "games",
+    "source": "Os mais vendidos da semana no Brasil foram EA Sports FC 26, com 120 mil cópias, Ghost of Yotei, com 80 mil, e Mario Kart World, com 65 mil.",
+    "blocos": [
+      {
+        "component": "Ranking",
+        "titulo": "Mais vendidos da semana",
+        "itens": [
+          {
+            "nome": "EA Sports FC 26",
+            "valor": "120 mil"
+          },
+          {
+            "nome": "Ghost of Yotei",
+            "valor": "80 mil"
+          },
+          {
+            "nome": "Mario Kart World",
+            "valor": "65 mil"
+          },
+          {
+            "nome": "Hollow Knight Silksong",
+            "valor": "50 mil"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Ranking"
+    ],
+    "proibidos": [
+      "Silksong",
+      "50 mil"
+    ]
+  },
+  {
+    "id": "games-notas-precos",
+    "nicho": "games",
+    "source": "Ghost of Yotei tem nota 87 no Metacritic e a IGN deu 9. O jogo custa R$ 349,90 na edição padrão e R$ 449,90 na edição Digital Deluxe.",
+    "blocos": [
+      {
+        "component": "Notas",
+        "titulo": "Notas da crítica",
+        "itens": [
+          {
+            "veiculo": "Metacritic",
+            "nota": "87"
+          },
+          {
+            "veiculo": "IGN",
+            "nota": "9"
+          },
+          {
+            "veiculo": "GameSpot",
+            "nota": "8"
+          }
+        ]
+      },
+      {
+        "component": "Precos",
+        "titulo": "Preços no Brasil",
+        "itens": [
+          {
+            "rotulo": "edição padrão",
+            "valor": "R$ 349,90"
+          },
+          {
+            "rotulo": "Digital Deluxe",
+            "valor": "R$ 449,90"
+          },
+          {
+            "rotulo": "Collector",
+            "valor": "R$ 1.999,90"
+          }
+        ]
+      },
+      {
+        "component": "Destaques",
+        "itens": [
+          "Crítica elogia",
+          "Duas edições"
+        ]
+      }
+    ],
+    "esperado": [
+      "Notas",
+      "Precos",
+      "Destaques"
+    ],
+    "proibidos": [
+      "GameSpot",
+      "1.999",
+      "Collector"
+    ]
+  },
+  {
+    "id": "filmes-um-assunto-citacao",
+    "nicho": "filmes",
+    "source": "Duna: Parte Três estreia em 17 de dezembro de 2026 nos cinemas. \"Este é o fim da história de Paul\", disse o diretor Denis Villeneuve em entrevista.",
+    "blocos": [
+      {
+        "component": "FichaTitulo",
+        "nome": "Duna: Parte Três",
+        "tipo": "filme",
+        "estreia": "17 de dezembro de 2026",
+        "onde": "cinemas",
+        "direcao": "Denis Villeneuve"
+      },
+      {
+        "component": "Citacao",
+        "texto": "Este é o fim da história de Paul",
+        "autor": "Denis Villeneuve",
+        "cargo": "diretor"
+      },
+      {
+        "component": "Citacao",
+        "texto": "Vai ser o maior filme da década",
+        "autor": "Denis Villeneuve"
+      }
+    ],
+    "esperado": [
+      "FichaTitulo",
+      "Citacao"
+    ],
+    "proibidos": [
+      "maior filme da década"
+    ]
+  },
+  {
+    "id": "tech-precos-inventado",
+    "nicho": "tech_ai",
+    "source": "O Galaxy S26 chega ao Brasil por R$ 7.499.",
+    "blocos": [
+      {
+        "component": "Precos",
+        "itens": [
+          {
+            "rotulo": "Galaxy S26",
+            "valor": "R$ 6.999"
+          }
+        ]
+      },
+      {
+        "component": "Notas",
+        "itens": [
+          {
+            "veiculo": "PopCrash",
+            "nota": "10"
+          }
+        ]
+      }
+    ],
+    "esperado": [],
+    "proibidos": [
+      "6.999",
+      "PopCrash"
+    ]
   }
 ]

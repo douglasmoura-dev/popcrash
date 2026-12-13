@@ -91,6 +91,62 @@ function Numeros({ b }: { b: Block }) {
   );
 }
 
+// Ranking (#78): lista ordenada na ordem da fonte (posição = ordem do <ol>).
+function Ranking({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-ranking">
+      {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
+      <ol>
+        {b.itens.map((r: Block, i: number) => (
+          <li key={i}><span className="a2ui-ranking-pos">{i + 1}</span><span>{r.nome}</span>{r.valor && <strong>{r.valor}</strong>}</li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+// Notas (#78): sempre atribuídas ao veículo citado na fonte; o PopCrash não dá nota própria.
+function Notas({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-notas" aria-label={b.titulo || 'Notas da crítica'}>
+      {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
+      <dl>
+        {b.itens.map((n: Block, i: number) => (
+          <div key={i}><dt>{n.veiculo}</dt><dd>{n.nota}</dd></div>
+        ))}
+      </dl>
+      <p className="a2ui-nota-fonte">Notas atribuídas aos veículos citados na notícia.</p>
+    </section>
+  );
+}
+
+// Preços (#78): valor e moeda como a fonte publicou.
+function Precos({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-precos">
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      <table>
+        <tbody>
+          {b.itens.map((p: Block, i: number) => (
+            <tr key={i}><th scope="row">{p.rotulo}</th><td>{p.valor}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="a2ui-nota-fonte">Preços informados pela fonte na data da notícia; podem mudar.</p>
+    </section>
+  );
+}
+
+// Citação: fala real, copiada da fonte, com crédito.
+function Citacao({ b }: { b: Block }) {
+  return (
+    <figure className="a2ui-block a2ui-citacao">
+      <blockquote><p>{b.texto}</p></blockquote>
+      <figcaption>{b.autor}{b.cargo ? `, ${b.cargo}` : ''}</figcaption>
+    </figure>
+  );
+}
+
 // Barras horizontais: largura proporcional ao maior valor (só CSS, sem JS).
 function Barras({ b }: { b: Block }) {
   const max = Math.max(...b.itens.map((i: Block) => i.valor));
@@ -213,7 +269,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao,
+  Secao, Ranking, Notas, Precos, Citacao,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
