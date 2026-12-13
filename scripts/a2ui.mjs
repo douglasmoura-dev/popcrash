@@ -689,6 +689,32 @@ function cenas(c, source, ev) {
 // Os dois valores vêm da fonte (na mesma frase da métrica, ou cada um ligado ao seu rótulo); a diferença e o
 // percentual são calculados pelo código (quant.mjs). Percentual vira pontos percentuais; base zero não tem percentual.
 const toNum = (v) => (typeof v === 'number' ? v : Number(String(v ?? '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')));
+// Os dois valores da mesma métrica: na mesma frase dela, ou cada um ligado ao seu rótulo.
+function variacaoProva(ev, i, rotulos) {
+  return sameSentenceNumbers(ev.src, [String(i.antes), String(i.depois)], i.metrica)
+    || (supports(ev.src, rotulos[0], String(i.antes), rotulos) && supports(ev.src, rotulos[1], String(i.depois), rotulos));
+}
+// Unidade conferida na fonte: % na fonte vira pontos percentuais (mesmo sem a IA dizer); % declarado sem % na fonte
+// derruba a métrica (undefined); outra unidade que a fonte não usa junto dos números é removida ('').
+function variacaoUnidade(ev, i, unidade) {
+  const pct = [i.antes, i.depois].every((n) => numberWithUnit(ev.src, `${n}%`));
+  if (pct) return '%';
+  if (tipoUnidade(unidade) === 'percentual') return undefined;
+  return unidade && [i.antes, i.depois].every((n) => numberWithUnit(ev.src, `${n} ${unidade}`)) ? unidade : '';
+}
+function variacaoItem(raw, source, ev, rotulos, unidadeGeral) {
+  const i = { metrica: str(raw?.metrica, 60), antes: toNum(raw?.antes), depois: toNum(raw?.depois) };
+  if (!i.metrica || ![i.antes, i.depois].every((n) => Number.isFinite(n) && n >= 0)) return null;
+  if (source && !(numInSource(i.antes, source) && numInSource(i.depois, source))) return null;
+  let unidade = str(raw?.unidade, 20) || unidadeGeral;
+  if (ev) {
+    if (!ev.keep(variacaoProva(ev, i, rotulos))) return null;
+    unidade = variacaoUnidade(ev, i, unidade);
+    if (unidade === undefined) return null;
+  }
+  const calculo = calcVariacao(i.antes, i.depois, unidade);
+  return calculo ? { ...i, ...(unidade ? { unidade } : {}), calculo } : null;
+}
 function variacao(c, source, ev) {
   const rotuloAntes = str(c.antes, 40);
   const rotuloDepois = str(c.depois, 40);
@@ -696,28 +722,12 @@ function variacao(c, source, ev) {
   // "Antes"/"Depois" são rótulos genéricos do motor (fallback); outros rótulos têm que estar na fonte.
   const generico = norm(rotuloAntes) === 'antes' && norm(rotuloDepois) === 'depois';
   if (source && !generico && !(inSource(rotuloAntes, source) && inSource(rotuloDepois, source))) return null;
-  const unidadeGeral = str(c.unidade, 20);
-  const itens = (Array.isArray(c.itens) ? c.itens : []).map((i) => {
-    const metrica = str(i?.metrica, 60);
-    const antes = toNum(i?.antes);
-    const depois = toNum(i?.depois);
-    let unidade = str(i?.unidade, 20) || unidadeGeral;
-    if (!metrica || ![antes, depois].every((n) => Number.isFinite(n) && n >= 0)) return null;
-    if (source && !(numInSource(antes, source) && numInSource(depois, source))) return null;
-    if (ev) {
-      // Os dois valores da mesma métrica: na mesma frase dela, ou cada um ligado ao seu rótulo.
-      const proof = sameSentenceNumbers(ev.src, [String(antes), String(depois)], metrica)
-        || (supports(ev.src, rotuloAntes, String(antes), [rotuloAntes, rotuloDepois]) && supports(ev.src, rotuloDepois, String(depois), [rotuloAntes, rotuloDepois]));
-      if (!ev.keep(proof)) return null;
-      // Percentual na fonte vira pontos percentuais, mesmo que a IA não diga a unidade.
-      const pct = [antes, depois].every((n) => numberWithUnit(ev.src, `${n}%`));
-      if (tipoUnidade(unidade) === 'percentual' && !pct) return null;
-      if (pct) unidade = '%';
-      else if (unidade && ![antes, depois].every((n) => numberWithUnit(ev.src, `${n} ${unidade}`))) unidade = '';
-    }
-    const calculo = calcVariacao(antes, depois, unidade);
-    return calculo ? { metrica, antes, depois, ...(unidade ? { unidade } : {}), calculo } : null;
-  }).filter(Boolean).filter((i, k, a) => a.findIndex((x) => norm(x.metrica) === norm(i.metrica)) === k).slice(0, 4);
+  const rotulos = [rotuloAntes, rotuloDepois];
+  const itens = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => variacaoItem(i, source, ev, rotulos, str(c.unidade, 20)))
+    .filter(Boolean)
+    .filter((i, k, a) => a.findIndex((x) => norm(x.metrica) === norm(i.metrica)) === k)
+    .slice(0, 4);
   if (!itens.length || itens.every((i) => i.calculo.sentido === 'estavel')) return null;
   return { component: 'Variacao', titulo: str(c.titulo, 80), antes: rotuloAntes, depois: rotuloDepois, itens, ...fonteOf(c, source) };
 }
