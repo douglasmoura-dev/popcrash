@@ -1,0 +1,21 @@
+import { composeMontage, isSavedMontage, montageParts, montageUrl } from '@/lib/cover-montage';
+
+export const maxDuration = 30;
+
+// Capa montada no /admin, servida só até o fill-news (que tem o R2) gerar a imagem definitiva e trocar o cover_url,
+// na rodada seguinte. Só gera a montagem salva em alguma matéria; variação da URL vai para a forma canônica.
+export async function GET(req: Request) {
+  const asked = new URL(req.url);
+  const urls = montageParts(asked.searchParams);
+  if (!urls) return new Response('Not found', { status: 404 });
+  const canonical = montageUrl(urls);
+  if (!(await isSavedMontage(canonical))) return new Response('Not found', { status: 404 });
+  const canonicalSearch = new URL(canonical).search;
+  if (asked.search !== canonicalSearch) return Response.redirect(new URL(`${asked.pathname}${canonicalSearch}`, asked), 308);
+  try {
+    const body = await composeMontage(urls);
+    return new Response(new Uint8Array(body), { headers: { 'Content-Type': 'image/jpeg' } });
+  } catch {
+    return new Response('Bad gateway', { status: 502 });
+  }
+}
