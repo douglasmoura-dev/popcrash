@@ -95,7 +95,7 @@ export default async function PostPage({ params }: { params: { slug: string } })
 
           {coverUrl && <ArticleCover post={post} url={coverUrl} />}
 
-          <MateriaBody nodes={renderContent(body.html)} blocks={body.blocks} />
+          <MateriaBody nodes={renderContent(body.html)} blocks={body.blocks} slug={post.slug} />
 
           {sourceUrl && (
             <p className="source">

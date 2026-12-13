@@ -357,3 +357,10 @@ h1, h2, h3 { margin: 0; }
 .a2ui-quiz-q li[data-estado="errada"] button { border-color: var(--orange); opacity: .8; }
 .a2ui-quiz-q details, .a2ui-quiz-fb { margin-top: 8px; font-size: 14px; color: var(--muted); }
 .a2ui-quiz-total { margin: 0; font-weight: 700; color: var(--amber); }
+.a2ui-enquete fieldset { border: 0; margin: 0; padding: 0; }
+.a2ui-enquete ol, .a2ui-enquete ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.a2ui-enquete button, .a2ui-enquete label { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.a2ui-enquete button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.a2ui-enquete ul li { position: relative; display: flex; justify-content: space-between; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; color: var(--text); }
+.a2ui-enquete-bar { position: absolute; inset: 0 auto 0 0; background: var(--orange); opacity: .15; }
+.a2ui-enquete .a2ui-enquete-votar { margin-top: 10px; width: auto; justify-content: center; }

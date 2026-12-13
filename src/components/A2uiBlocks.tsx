@@ -1,6 +1,7 @@
 import { isValidElement, type ReactNode } from 'react';
 import { splitContent } from '../../scripts/a2ui.mjs';
-import { TabelaInterativa, CronologiaInterativa, QuizInterativo } from './A2uiInteractive';
+import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa } from './A2uiInteractive';
+import { pollKey } from '@/lib/poll-key';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
 // Renderiza no servidor, com HTML semântico e só com o DS (classes .a2ui-*): bom para SEO.
@@ -190,17 +191,22 @@ function Quiz({ b }: { b: Block }) {
   return <QuizInterativo titulo={b.titulo} perguntas={b.perguntas} />;
 }
 
-const CATALOG: Record<string, (p: { b: Block }) => JSX.Element> = {
-  FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz,
+// Enquete precisa da matéria (slug) para votar; no /admin (sem slug) só mostra as opções.
+function Enquete({ b, slug }: { b: Block; slug?: string }) {
+  return <EnqueteInterativa slug={slug} poll={pollKey(b.pergunta)} pergunta={b.pergunta} opcoes={b.opcoes} />;
+}
+
+const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
+  FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
 // No /admin, cada bloco mostra os trechos da fonte que o sustentam (evidências gravadas na geração).
-const renderBlock = (b: Block, key: number | string, evidence = false) => {
+const renderBlock = (b: Block, key: number | string, evidence = false, slug?: string) => {
   const C = CATALOG[b.component];
   if (!C) return null;
   return (
     <div className="a2ui" key={key}>
-      <C b={b} />
+      <C b={b} slug={slug} />
       {evidence && (
         <details className="a2ui-evid">
           <summary>{b.evidencias?.length ? `Evidências (${b.evidencias.length})` : 'Sem evidência gravada'}</summary>
@@ -216,7 +222,7 @@ const renderBlock = (b: Block, key: number | string, evidence = false) => {
 // Conta parágrafos e listas; subtítulo não conta (bloco nunca fica entre o <h2> e o texto dele).
 const isParagraph = (n: ReactNode) => isValidElement(n) && !['h2', 'h3'].includes(n.type as string);
 
-export function MateriaBody({ nodes, blocks, evidence = false }: { nodes: ReactNode[]; blocks: Block[]; evidence?: boolean }) {
+export function MateriaBody({ nodes, blocks, evidence = false, slug }: { nodes: ReactNode[]; blocks: Block[]; evidence?: boolean; slug?: string }) {
   const total = nodes.filter(isParagraph).length;
   const at = blocks.map((b, i) => (Number.isInteger(b.apos) ? Math.min(b.apos, total) : Math.round(((i + 1) * total) / (blocks.length + 1))));
   const out: ReactNode[] = [];
@@ -228,7 +234,7 @@ export function MateriaBody({ nodes, blocks, evidence = false }: { nodes: ReactN
   const blocksAt = (n: number) => blocks.forEach((b, i) => {
     if (at[i] !== n) return;
     flush();
-    out.push(renderBlock(b, `b${i}`, evidence));
+    out.push(renderBlock(b, `b${i}`, evidence, slug));
   });
   blocksAt(0);
   let seen = 0;

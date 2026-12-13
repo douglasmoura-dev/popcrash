@@ -165,3 +165,11 @@ test('#53: Quiz só com resposta certa que está na fonte', () => {
   assert.equal(q.titulo, 'Teste rápido');
   assert.equal(splitContent(withSurface('', s)).blocks[0].perguntas[0].correta, 0);
 });
+
+test('#53: Enquete com 2 a 4 opções, texto puro', () => {
+  const s: any = buildSurface([{ component: 'Enquete', pergunta: '<b>Vai ver</b> no cinema?', opcoes: ['Sim', 'Não', 'Sim'] }], filme);
+  const e = s.createSurface.components[1];
+  assert.equal(e.pergunta, 'Vai ver no cinema?');
+  assert.deepEqual(e.opcoes, ['Sim', 'Não']);
+  assert.equal(buildSurface([{ component: 'Enquete', pergunta: 'x', opcoes: ['só uma'] }], filme), null);
+});

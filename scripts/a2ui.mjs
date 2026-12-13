@@ -3,7 +3,7 @@
 // A superfície vai no começo do content como comentário HTML <!--a2ui:BASE64URL-->:
 // sem mudança de schema, invisível para cleanHtml/stripTags e para o crédito no fim do texto.
 
-// Catálogo versionado: v2 = v1 + Elenco, Cronologia, Calendario, FichaTitulo, Galeria e Quiz; posição e evidências
+// Catálogo versionado: v2 = v1 + Elenco, Cronologia, Calendario, FichaTitulo, Galeria, Quiz e Enquete; posição e evidências
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 import { evidenceSource, supports, numberWithUnit, together, roleOf } from './evidence.mjs';
 
@@ -211,9 +211,16 @@ function quiz(c, source) {
   return perguntas.length ? { component: 'Quiz', titulo: str(c.titulo, 60) || 'Teste rápido', perguntas } : null;
 }
 
+// Enquete (#53): pergunta de opinião com 2 a 4 opções; votos ficam em poll_votes (sem fato a conferir).
+function enquete(c) {
+  const pergunta = str(c.pergunta, 140);
+  const opcoes = list(c.opcoes, 4, 60);
+  return pergunta && opcoes.length >= 2 ? { component: 'Enquete', pergunta, opcoes } : null;
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
-  FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz,
+  FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
 };
 
 // Valida um bloco contra o catálogo. Com source, fatos da ficha e números também precisam estar na fonte.
@@ -309,7 +316,7 @@ export function youtubeIds(html = '') {
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return surfaceBlocks(surface)
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao])])
+    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : [])])
     .filter(Boolean)
     .join(' ');
 }

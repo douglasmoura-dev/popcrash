@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { sortRows, filterRows, step, quizScore, FILTER_MIN_ROWS, type SortDir } from '../lib/interactive';
+import { percentages } from '../lib/poll-key';
 
 // Ilhas interativas dos blocos A2UI (#53). O primeiro render (servidor e cliente) é igual ao bloco estático:
 // todo o conteúdo no HTML, indexável e legível sem JS. Os controles só aparecem depois da hidratação.
@@ -134,6 +135,58 @@ export function QuizInterativo({ titulo, perguntas }: { titulo: string; pergunta
       {on && respondidas === perguntas.length && perguntas.length > 1 && (
         <p className="a2ui-quiz-total" aria-live="polite">Você acertou {acertos} de {perguntas.length}.</p>
       )}
+    </section>
+  );
+}
+
+// Enquete: sem JS é um formulário comum (POST /api/enquete devolve o resultado numa página simples).
+// Com JS vota sem sair da matéria e mostra os percentuais. Sem slug (prévia no /admin) não vota.
+export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: string; poll: string; pergunta: string; opcoes: string[] }) {
+  const on = useHydrated();
+  const [counts, setCounts] = useState<number[] | null>(null);
+  const [erro, setErro] = useState(false);
+  const send = async (opcao: number) => {
+    setErro(false);
+    const res = await fetch('/api/enquete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, poll, opcao }) }).catch(() => null);
+    const data = res?.ok ? await res.json().catch(() => null) : null;
+    if (Array.isArray(data?.counts)) setCounts(data.counts);
+    else setErro(true);
+  };
+  const pct = counts ? percentages(counts) : [];
+  return (
+    <section className="a2ui-block a2ui-enquete" id="enquete">
+      <p className="a2ui-kicker">Enquete</p>
+      <form method="post" action="/api/enquete">
+        <fieldset>
+          <legend className="a2ui-title">{pergunta}</legend>
+          <input type="hidden" name="slug" value={slug ?? ''} />
+          <input type="hidden" name="poll" value={poll} />
+          {counts ? (
+            <ul aria-live="polite">
+              {opcoes.map((o, i) => (
+                <li key={i}>
+                  <span>{o}</span> <strong>{pct[i]}%</strong>
+                  <span className="a2ui-enquete-bar" style={{ width: `${pct[i]}%` }} aria-hidden="true" />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ol>
+              {opcoes.map((o, i) => (
+                <li key={i}>
+                  {on ? (
+                    <button type="button" disabled={!slug} onClick={() => send(i)}>{o}</button>
+                  ) : (
+                    <label><input type="radio" name="opcao" value={i} required /> {o}</label>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+          {!on && slug && <button type="submit" className="a2ui-enquete-votar">Votar</button>}
+          {erro && <p role="alert">Não deu para registrar o voto agora.</p>}
+        </fieldset>
+      </form>
     </section>
   );
 }

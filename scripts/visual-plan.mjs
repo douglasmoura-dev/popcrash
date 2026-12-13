@@ -5,17 +5,17 @@
 
 // Componentes por nicho (rollout por nicho: A2UI_NICHES escolhe quais nichos recebem blocos).
 export const NICHE_COMPONENTS = {
-  games: ['FichaJogo', 'Barras', 'Tabela', 'Numeros', 'Calendario', 'Cronologia', 'Comparacao', 'Destaques', 'Elenco', 'Quiz'],
-  filmes: ['FichaTitulo', 'Elenco', 'Barras', 'Tabela', 'Numeros', 'Calendario', 'Cronologia', 'Comparacao', 'Destaques', 'Quiz'],
-  animes: ['FichaTitulo', 'Elenco', 'Barras', 'Tabela', 'Numeros', 'Calendario', 'Cronologia', 'Comparacao', 'Destaques', 'Quiz'],
-  cultura_pop: ['FichaTitulo', 'Elenco', 'Barras', 'Tabela', 'Numeros', 'Calendario', 'Cronologia', 'Destaques', 'Quiz'],
-  tech_ai: ['Tabela', 'Barras', 'Numeros', 'Comparacao', 'Cronologia', 'Destaques', 'Quiz'],
+  games: ['FichaJogo', 'Barras', 'Tabela', 'Numeros', 'Calendario', 'Cronologia', 'Comparacao', 'Destaques', 'Elenco', 'Quiz', 'Enquete'],
+  filmes: ['FichaTitulo', 'Elenco', 'Barras', 'Tabela', 'Numeros', 'Calendario', 'Cronologia', 'Comparacao', 'Destaques', 'Quiz', 'Enquete'],
+  animes: ['FichaTitulo', 'Elenco', 'Barras', 'Tabela', 'Numeros', 'Calendario', 'Cronologia', 'Comparacao', 'Destaques', 'Quiz', 'Enquete'],
+  cultura_pop: ['FichaTitulo', 'Elenco', 'Barras', 'Tabela', 'Numeros', 'Calendario', 'Cronologia', 'Destaques', 'Quiz', 'Enquete'],
+  tech_ai: ['Tabela', 'Barras', 'Numeros', 'Comparacao', 'Cronologia', 'Destaques', 'Quiz', 'Enquete'],
 };
 const MAX_PLANNED = 4;
 // Blocos que só complementam (resumo, quiz): não justificam visual sozinhos.
-const EXTRA = new Set(['Destaques', 'Quiz']);
+const EXTRA = new Set(['Destaques', 'Quiz', 'Enquete']);
 // Ordem de valor informativo: dado estruturado primeiro, resumo por último.
-const VALUE = ['Barras', 'Tabela', 'FichaJogo', 'FichaTitulo', 'Calendario', 'Cronologia', 'Elenco', 'Comparacao', 'Numeros', 'Destaques', 'Quiz'];
+const VALUE = ['Barras', 'Tabela', 'FichaJogo', 'FichaTitulo', 'Calendario', 'Cronologia', 'Elenco', 'Comparacao', 'Numeros', 'Destaques', 'Quiz', 'Enquete'];
 
 const norm = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const nums = (v) => (String(v).match(/\d+(?:[.,]\d+)*/g) || []).map((n) => n.replace(/[.,]/g, ''));
@@ -54,14 +54,14 @@ export function paragraphs(html = '') {
 // Posição: o parágrafo onde o primeiro nome do bloco aparece; Destaques vai no fim; sem pista, espalha.
 function place(b, paras, i, count) {
   if (Number.isInteger(b.apos)) return b.apos;
-  if (b.component === 'Destaques' || b.component === 'Quiz') return paras.length;
+  if (EXTRA.has(b.component)) return paras.length;
   const names = blockEntities(b).map(norm);
   const at = paras.findIndex((p) => names.some((n) => n.length > 2 && p.includes(n)));
   return at >= 0 ? at + 1 : Math.round(((i + 1) * paras.length) / (count + 1));
 }
 
 // Plano: blocos aceitos pelo nicho, por valor, sem redundância nem excesso, com posição definida.
-// Matéria de um assunto só (sem dado estruturado) não ganha só Destaques/Quiz: visual desnecessário.
+// Matéria de um assunto só (sem dado estruturado) não ganha só Destaques/Quiz/Enquete: visual desnecessário.
 /** @param {any[]} blocks @param {{ niche?: string, content?: string }} [opts] */
 export function planBlocks(blocks, { niche = '', content = '' } = {}) {
   const allowed = new Set(NICHE_COMPONENTS[niche] || []);
