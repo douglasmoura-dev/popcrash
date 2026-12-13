@@ -104,3 +104,20 @@ test('editar o texto mantém blocos, crédito e documento; texto vazio é recusa
   assert.throws(() => editText(content, '  ', clean), /vazio/);
   assert.equal(editText(texto, '<p>a</p>', clean), '<p>a</p>');
 });
+
+test('fonte e licença por bloco: carimbadas na geração e mantidas na edição', async () => {
+  const { stampProvenance } = await import('../../scripts/editorial.mjs');
+  const surface = stampProvenance(buildSurface([barras, destaques], FONTE), { url: 'https://fonte.example/materia' });
+  const content = withSurface(texto, surface);
+  const [b1, b2] = splitContent(content).blocks;
+  assert.equal(b1.fonte, 'https://fonte.example/materia');
+  assert.equal(b1.licenca, 'Fatos da fonte citada, reescritos pelo PopCrash');
+  assert.equal(b2.licenca, 'Ilustração editorial do PopCrash');
+  const depois = splitContent(editContent(content, { type: 'down', index: 0 })).blocks;
+  assert.equal(depois[1].fonte, 'https://fonte.example/materia');
+  assert.equal(depois[1].licenca, b1.licenca);
+  // Link que não é https não é gravado.
+  const http = splitContent(withSurface(texto, stampProvenance(buildSurface([barras], FONTE), { url: 'http://x.example/a' }))).blocks[0];
+  assert.equal(http.fonte, undefined);
+  assert.equal(stampProvenance(null, { url: 'https://x' }), null);
+});

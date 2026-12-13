@@ -28,6 +28,7 @@ import { createHash } from 'node:crypto';
 import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
+import { stampProvenance } from './editorial.mjs';
 import { buildSurface, validBlocks, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
 import { planBlocks, visualNiches } from './visual-plan.mjs';
 import { stripPhotos, withCastPhotos } from './cast-photos.mjs';
@@ -931,7 +932,7 @@ for (const feed of feedOrder) {
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');
         await insertPost({
-          title: out.title, content: generativeContent(withSurface(withCredit(out.content, cover), out.surface), out, { key: item.link, niche }), excerpt: out.excerpt,
+          title: out.title, content: generativeContent(withSurface(withCredit(out.content, cover), stampProvenance(out.surface, { url: item.link })), out, { key: item.link, niche }), excerpt: out.excerpt,
           cover_url: cover.cover_url ?? null, cover_credit: cover.cover_credit ?? null,
           cover_license: cover.cover_license ?? null, cover_source_url: cover.cover_source_url ?? null,
           niche: dbNiche(niche), tags: out.tags, meta_description: out.meta_description,

@@ -447,17 +447,22 @@ function block(c, source, depth = 0) {
 
 // "apos": parágrafo depois do qual o bloco aparece no meio do texto (como numa resposta de chat).
 // Na v2 fica em "@metadata"; "apos" solto é da IA ou de superfície antiga.
+// Proveniência (#95): "fonte" = link https da matéria de origem; "licenca" = como o conteúdo pode ser usado.
 function withPlacement(out, c) {
   const apos = c?.['@metadata']?.apos ?? c?.apos;
   if (out && Number.isInteger(apos) && apos >= 0 && apos <= 30) out.apos = apos;
+  const fonte = c?.['@metadata']?.fonte ?? c?.fonte;
+  if (out && typeof fonte === 'string' && /^https:\/\/[^\s<>"']{4,500}$/.test(fonte)) out.fonte = fonte;
+  const licenca = str(c?.['@metadata']?.licenca ?? c?.licenca, 120);
+  if (out && licenca) out.licenca = licenca;
   return out;
 }
 
 // Bloco validado -> componente da spec (posição em @metadata).
 function toComponent(b, id, children) {
-  const { apos, evidencias, filhos, ...rest } = b;
+  const { apos, evidencias, filhos, fonte, licenca, ...rest } = b;
   const props = children ? { ...rest, children } : rest;
-  const meta = { ...(apos === undefined ? {} : { apos }), ...(evidencias?.length ? { evidencias } : {}) };
+  const meta = { ...(apos === undefined ? {} : { apos }), ...(evidencias?.length ? { evidencias } : {}), ...(fonte ? { fonte } : {}), ...(licenca ? { licenca } : {}) };
   return Object.keys(meta).length ? { id, ...props, '@metadata': meta } : { id, ...props };
 }
 
