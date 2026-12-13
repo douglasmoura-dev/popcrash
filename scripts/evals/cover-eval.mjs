@@ -27,6 +27,14 @@ for (const r of rows) {
   if (other) cases.push({ cover: r, title: other.title, niche: other.niche, esperado: false });
 }
 
+// Capas ruins reais (13/12): passavam porque "mostram o tema" (marca/ícone/objeto avulso). Devem ser recusadas.
+const CW = 'https://upload.wikimedia.org/wikipedia/commons';
+for (const [url, title, niche] of [
+  [`${CW}/a/a6/Netflix_Wii_Disc.jpg`, 'Netflix fecha acordo de US$ 4 bilhões por direitos da Copa do Mundo 2030 e 2034 nos EUA', 'filmes'],
+  [`${CW}/e/e3/WhatsApp_Red.png`, 'WhatsApp testa criptografia pós-quântica no Android', 'tech_ai'],
+  [`${CW}/thumb/0/0f/Samsung_galaxy_young.jpg/1280px-Samsung_galaxy_young.jpg`, 'Samsung patenteia estrutura híbrida de titânio e alumínio para Galaxy', 'tech_ai'],
+]) cases.push({ cover: { cover_url: url }, title, niche, esperado: false });
+
 let ok = 0, falseAccept = 0, falseReject = 0;
 for (const c of cases) {
   resetChecks();

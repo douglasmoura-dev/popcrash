@@ -107,7 +107,9 @@ export async function coverMatches(cover, { title, subject, niche, generic = fal
   checks++;
   const question = generic
     ? `Esta imagem vai ser capa genérica de uma notícia da categoria "${strip(niche, 30)}" de um site de games, filmes e tecnologia. ` +
-      'Ela é uma foto neutra e adequada ao tema da categoria, sem pessoas em destaque, sem política e sem texto? Termine a resposta com SIM ou NAO.'
+      `A notícia é: "${strip(title)}". ` +
+      'Ela é uma foto neutra e adequada ao tema da categoria, sem pessoas em destaque, sem política e sem texto, ' +
+      'e NÃO destoa do assunto da notícia (ex.: foto de gibis numa notícia de show de música destoa)? Termine a resposta com SIM ou NAO.'
     : official
       // Arte de loja/catálogo já casou pelo nome: só confirma que é da mesma franquia (remake, edição ou versão antiga valem).
       // A arte não costuma ter o nome escrito, então o modelo recebe o nome que a loja deu ao produto.
@@ -118,7 +120,11 @@ export async function coverMatches(cover, { title, subject, niche, generic = fal
         'Termine a resposta com SIM ou NAO.'
       : `Notícia: "${strip(title)}". Tema principal: "${strip(subject, 80)}". ` +
         'Esta imagem mostra claramente esse tema (o próprio jogo, filme, série, produto, empresa ou pessoa, não outro parecido, ' +
-        'nem um brinquedo, chaveiro, cosplay ou objeto relacionado) e serve como capa da notícia? Termine a resposta com SIM ou NAO.';
+        'nem um brinquedo, chaveiro, cosplay ou objeto relacionado) e serve como capa da notícia? ' +
+        'Responda NAO se a imagem for: ícone ou logo de app/empresa sozinho; gráfico, diagrama, mapa ou linha do tempo; ' +
+        'captura de tela de outro assunto; um produto antigo ou de outro modelo (ex.: celular velho numa notícia de celular novo); ' +
+        'ou um objeto avulso da marca que não tem relação com o fato (ex.: disco da Netflix para Wii numa notícia da Netflix ' +
+        'comprando direitos da Copa). Termine a resposta com SIM ou NAO.';
   const asked = upscaled
     ? question.replace(/Termine a resposta com SIM ou NAO\.$/, 'Além disso, a imagem NÃO pode ter rosto de pessoa nem texto em destaque. Termine a resposta com SIM ou NAO.')
     : question;

@@ -22,6 +22,7 @@ import { composeMulti, multiCredit } from './multi-cover.mjs';
 import { runApprovalAgent, fixGenericCover } from './approve-agent.mjs';
 import { isPublicHttps, assertPublicHost } from './safe-url.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
+import { weakCoverName } from './cover-filter.mjs';
 import { initVision, coverMatches, resetChecks, smallCandidates } from './cover-check.mjs';
 import { upscale, upscaleOn } from './upscale.mjs';
 import { createHash } from 'node:crypto';
@@ -324,6 +325,7 @@ function commonsPick(p, query) {
   const license = meta.License?.value || '';
   const short = meta.LicenseShortName?.value || '';
   if (!info?.thumburl || !(OK_LICENSE.test(license) || /public domain/i.test(short))) return null;
+  if (weakCoverName(p.title)) return null; // ícone, logo, diagrama, linha do tempo: não é capa
   const about = `${p.title || ''} ${stripHtml(decode(meta.ImageDescription?.value || '')).slice(0, 300)}`;
   if (!aboutQuery(query, about)) return null;
   const author = stripHtml(decode(meta.Artist?.value || '')).slice(0, 120) || 'Autor desconhecido';
