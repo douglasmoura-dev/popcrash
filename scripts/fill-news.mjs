@@ -24,7 +24,8 @@ import { createHash } from 'node:crypto';
 import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
-import { buildSurface, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
+import { buildSurface, validBlocks, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
+import { planBlocks, visualNiches } from './visual-plan.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
 import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
@@ -233,12 +234,16 @@ const fixCase = (t) => (t && t === t.toLowerCase() ? t.charAt(0).toUpperCase() +
 // A saída do modelo é tratada como não confiável: tipos, tamanhos e caracteres conferidos antes de usar.
 const plain = (v, max) => (typeof v === 'string' ? stripHtml(v).slice(0, max) : '');
 // Blocos A2UI só nos nichos de A2UI_NICHES (padrão: games), validados contra o catálogo e a fonte.
-const A2UI_NICHES = (process.env.A2UI_NICHES ?? 'games').split(',').map((s) => s.trim()).filter(Boolean);
+const A2UI_NICHES = visualNiches();
+// Plano visual na geração: valida contra a fonte, escolhe por valor/nicho, tira redundância e posiciona.
+function plannedSurface(blocos, source, niche, content) {
+  // Trailer e Galeria não vêm da IA: são postos pelo código (vídeo e imagens conferidos).
+  const blocks = validBlocks(blocos.filter((b) => !CODE_ONLY.has(b?.component)), source);
+  return buildSurface(planBlocks(blocks, { niche, content }), source);
+}
 function surfaceFor(o, item) {
   if (!item || !A2UI_NICHES.includes(o?.categoria) || !Array.isArray(o?.blocos)) return null;
-  // Trailer não vem da IA: é posto pelo código com vídeo da fonte confirmado no YouTube (trailer.mjs).
-  const blocks = o.blocos.filter((b) => !CODE_ONLY.has(b?.component));
-  return buildSurface(blocks, `${item.title} ${item.text}`);
+  return plannedSurface(o.blocos, `${item.title} ${item.text}`, o.categoria, o.content);
 }
 
 function validateOutput(o, item) {
@@ -622,6 +627,7 @@ function pageText(html = '') {
   const article = clean.match(/<article\b[\s\S]*<\/article>/i)?.[0];
   return stripHtml(article || clean).slice(0, 12000);
 }
+const splitContentBlocks = (surface) => (surface ? splitContent(withSurface('', surface)).blocks : []);
 async function blocksFor(row, source) {
   const safe = (t, n) => stripHtml(t).replace(/[<>]/g, ' ').slice(0, n);
   const out = await askText(
@@ -631,8 +637,11 @@ async function blocksFor(row, source) {
   );
   const json = out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1);
   const blocos = JSON.parse(json || '{}').blocos;
-  const existing = splitContent(row.content).blocks;
-  return Array.isArray(blocos) ? buildSurface([...existing, ...blocos.filter((b) => !CODE_ONLY.has(b?.component))], `${row.title} ${source}`) : null;
+  if (!Array.isArray(blocos)) return null;
+  const planned = plannedSurface(blocos, `${row.title} ${source}`, row.niche, row.content);
+  const existing = splitContent(row.content).blocks.filter((b) => CODE_ONLY.has(b.component));
+  // Trailer/Galeria já gravados ficam; sem eles, só os blocos planejados.
+  return existing.length ? buildSurface([...existing, ...splitContentBlocks(planned)]) : planned;
 }
 async function backfillBlocks() {
   if (!COLUMNS.has('status') || !PENDING) return;
