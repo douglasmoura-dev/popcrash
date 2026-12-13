@@ -486,6 +486,14 @@ h1, h2, h3 { margin: 0; }
 .a2ui-ep-onde { margin: 0 0 .75rem; }
 .a2ui-spoiler summary { cursor: pointer; color: #FF6A00; font-size: .9rem; min-height: 32px; display: flex; align-items: center; }
 
+/* A2UI #91: Premiação */
+.a2ui-premiacao-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .75rem; }
+.a2ui-premiacao-cat { border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: .7rem .9rem; }
+.a2ui-premiacao-cat h3 { margin: 0 0 .4rem; font-size: .95rem; text-transform: uppercase; letter-spacing: .03em; color: #FFB000; }
+.a2ui-premiacao-cat ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+.a2ui-vencedor { margin: 0; font-weight: 800; }
+.a2ui-vencedor span { font-size: .7rem; text-transform: uppercase; background: #FF6A00; color: #0E0E0E; border-radius: 4px; padding: .1rem .4rem; margin-right: .3rem; }
+
 /* A2UI #75: fotos do elenco e personagens */
 .a2ui-elenco-foto { margin: 0 0 .35rem; }
 .a2ui-elenco-foto img { display: block; width: 92px; height: 138px; object-fit: cover; border-radius: 6px; background: #1a1a1a; }

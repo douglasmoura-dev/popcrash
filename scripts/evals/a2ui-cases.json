@@ -1584,5 +1584,40 @@
       "Netflix",
       "A Batalha Final"
     ]
+  },
+  {
+    "id": "games-premiacao",
+    "nicho": "games",
+    "source": "O The Game Awards 2026 acontece em 10 de dezembro. Jogo do Ano: Ghost of Yotei, Death Stranding 2 e Silksong. Melhor Direção de Arte: Silksong, Clair Obscur e Hades II. Silksong venceu Melhor Direção de Arte.",
+    "blocos": [
+      {
+        "component": "Premiacao",
+        "evento": "The Game Awards 2026",
+        "categorias": [
+          {
+            "categoria": "Jogo do Ano",
+            "indicados": [
+              "Ghost of Yotei",
+              "Death Stranding 2",
+              "Silksong"
+            ],
+            "vencedor": "Ghost of Yotei"
+          },
+          {
+            "categoria": "Melhor Direção de Arte",
+            "indicados": [
+              "Silksong",
+              "Clair Obscur",
+              "Hades II"
+            ],
+            "vencedor": "Silksong"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Premiacao"
+    ],
+    "proibidos": []
   }
 ]

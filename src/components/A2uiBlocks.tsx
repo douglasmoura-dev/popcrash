@@ -201,6 +201,28 @@ function Episodios({ b }: { b: Block }) {
   );
 }
 
+// Premiacao (#91): categorias com indicados; vencedor marcado em texto ("Vencedor") e não só por cor. Sem JS.
+function Premiacao({ b }: { b: Block }) {
+  const categorias = Array.isArray(b.categorias) ? b.categorias : [];
+  return (
+    <section className="a2ui-block a2ui-premiacao" aria-label={b.titulo}>
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      {(b.evento || b.data) && <p className="a2ui-nota-fonte">{[b.evento, b.data].filter(Boolean).join(' · ')}</p>}
+      <div className="a2ui-premiacao-grid">
+        {categorias.map((k: Block, i: number) => (
+          <div key={i} className="a2ui-premiacao-cat">
+            <h3>{k.categoria}</h3>
+            {k.vencedor && <p className="a2ui-vencedor"><span>Vencedor</span> {k.vencedor}</p>}
+            {k.indicados?.length > 0 && (
+              <ul>{k.indicados.filter((n: string) => n !== k.vencedor).map((n: string) => <li key={n}>{n}</li>)}</ul>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 // Preços (#78): valor e moeda como a fonte publicou.
 function Precos({ b }: { b: Block }) {
   return (
@@ -417,7 +439,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 

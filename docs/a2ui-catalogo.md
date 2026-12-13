@@ -58,6 +58,7 @@ id de filho repetido ou em ciclo na superfície gravada (ignorado na leitura).
 | ficha/comparar | requisitos oficiais de PC | Requisitos |
 | recomendar | lista do que jogar/assistir ou títulos parecidos | Recomendacoes (notas da crítica: Notas) |
 | cronologia/ficha | episódios ou onde assistir série/anime | Episodios |
+| ordenar/resumir | indicados ou vencedores de prêmio | Premiacao |
 | apurar | rumor, vazamento, teoria de fãs ou desmentido | Rumores |
 
 ### Rumores (#85)
@@ -93,6 +94,13 @@ Guia de episódios (2 a 12, títulos citados) e onde assistir (serviço citado, 
 do episódio certo na fonte. O resumo é da IA (anti-cópia) e, com `spoiler: true`, fica num `<details>` fechado: spoiler opt-in
 que funciona sem JS. Recap de temporada, arcos/fillers, mangá vs anime e ordem de leitura ficam para os próximos PRs
 (ordem de leitura/maratona já existe no bloco Maratona).
+
+### Premiacao (#91)
+
+Categorias citadas (1 a 8) com indicados que aparecem no trecho da categoria (do nome dela até a próxima categoria).
+Vencedor só se uma frase da fonte tem o vencedor, a categoria e "venceu/ganhou/levou/eleito". Sem palpite de vencedor.
+Evento e data só se citados. LiveBlog, chaveamento de eSports, agenda e mapa de estandes ficam para os próximos PRs,
+porque precisam de atualização verificável depois da publicação (fora do fluxo de geração única).
 
 ## Evals
 
