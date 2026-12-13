@@ -633,7 +633,20 @@ async function refazerCapas() {
   }
   console.log(`[refazer] capas genéricas: ${fixed} de ${rows.length} trocadas por foto real`);
 }
-if (REFAZER) await refazerCapas();
+// Uma execução de REFAZER por vez no banco todo: lock de sessão numa conexão reservada (chave fixa, só deste modo).
+// O lock cai sozinho quando a conexão fecha no fim (db.end) ou se o processo morrer.
+const REFAZER_LOCK = '7310353637383902';
+if (REFAZER) {
+  const conn = await db.reserve();
+  const [{ got }] = await conn.unsafe('select pg_try_advisory_lock($1::bigint) as got', [REFAZER_LOCK]);
+  if (!got) {
+    console.log('[refazer] outra execução em andamento: saindo');
+    conn.release();
+    await db.end();
+    process.exit(0);
+  }
+  await refazerCapas();
+}
 
 // Notícia de trailer/teaser (qualquer nicho) leva o trailer oficial: vídeo do RSS ou da página da fonte.
 async function trailerFor(item, out) {
@@ -736,6 +749,7 @@ function blockRows() {
   const statuses = [PENDING, REFAZER && 'published'].filter(Boolean);
   return db.unsafe(
     'select id, title, niche, content, source_url from posts where status::text = any($1) and niche = any($2) order by created_at desc limit $3',
+    // Busca o dobro porque parte das linhas cai no filtro needsBlocks (já tem bloco ou fonte inválida).
     [statuses, A2UI_NICHES, REFAZER ? REFAZER_MAX * 2 : 50],
   );
 }
