@@ -227,6 +227,30 @@ nota na frase da dimensão. Pesos só se a fonte dá todos em % (com a dimensão
 Peso faltando em uma dimensão = sem pesos e sem média. Com 3+ dimensões, radar SVG decorativo; as notas continuam em texto.
 Ranking continua como estava (ordem da fonte); notas por critério de vários veículos ficam para quando houver caso real.
 
+### Composição editorial (#144)
+
+O plano visual (`scripts/visual-plan.mjs`) passa a compor a matéria inteira, de forma determinística:
+- **orçamento visual** pelo tamanho do texto: 1 bloco a cada 2 parágrafos, entre 2 e 5 (sem texto, 5);
+- **seleção por intenção e valor**, não por quantidade (já existia: até 2 por intenção, um de cada componente, sem redundância);
+- **sem repetir o texto**: Destaques, Comparacao, Personagens, Recomendacoes e Objetos com metade ou mais dos itens (25+
+  caracteres) escritos iguais na matéria saem. Citacao (fala entre aspas) e blocos de dados ficam;
+- **ritmo e hierarquia**: um bloco por parágrafo; o de mais valor fica onde a IA ou o texto o pôs e os outros descem para o
+  próximo parágrafo livre; Destaques continua no fim.
+Limites da Secao revisados e mantidos (profundidade 2, até 3 filhos, 6 folhas, 60 itens): continuam sendo a proteção de render
+e tamanho; a #148 acrescenta a imagem como slot, sem abrir mais profundidade.
+
+### Imagem nos blocos (#148, Composable A2UI)
+
+Contrato em `docs/inteligencia-visual.md`. Sem componente novo: Secao, FichaJogo, FichaTitulo, Numeros, Citacao, Destaques,
+Variacao e Diagrama têm o slot `imagem` (`MEDIA_SLOT`). Na geração, a IA só pede
+(`{"pedido":{"entidade","tipo","enquadramento","alt"}}`), com a entidade citada na fonte; URL escrita pela IA é ignorada.
+`withImages(surface, resolver)` resolve os pedidos antes de gravar (no fill-news: biblioteca #147 com `VISUAL_AGENT=on|shadow`;
+o agente #145 entra no mesmo resolver) usando `visualRequest` e `resolvedImage` (só asset publicável). Pedido sem asset some.
+Na leitura só vale imagem resolvida: host permitido, alt, crédito e licença; página de origem só https. Até 2 imagens por matéria
+(`LIMITS.maxImages`); as demais saem. Renderização: `<img>` com largura/altura (sem salto de layout), `loading="lazy"`,
+`decoding="async"`, crédito com link e "Ilustração gerada por IA" quando for o caso; no desktop a imagem fica ao lado do bloco.
+Limitação: sem a flag ligada, nenhum bloco ganha imagem (comportamento atual).
+
 ## Evals
 
 `node scripts/evals/a2ui-eval.mjs` (metas da #54: acerto ≥95%, validade 100%, zero inventados e duplicações).

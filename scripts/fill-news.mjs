@@ -36,7 +36,7 @@ import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
 import { stampProvenance } from './editorial.mjs';
-import { buildSurface, validBlocks, numerosDaMateria, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
+import { withImages, buildSurface, validBlocks, numerosDaMateria, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
 import { planBlocks, visualNiches } from './visual-plan.mjs';
 import { comFallback } from './quant-extract.mjs';
 import { stripPhotos, withCastPhotos } from './cast-photos.mjs';
@@ -246,7 +246,14 @@ async function findPublishedSlug(nome) {
   const rows = await db.unsafe("select slug from posts where status::text = 'published' and title ilike $1 order by created_at desc limit 1", [likePattern(nome)]);
   return rows[0]?.slug ?? null;
 }
-const enrichSurface = async (surface) => withWatchLinks(await withGallery(await withCastPhotos(surface)), findPublishedSlug);
+// #148: pedidos de imagem dos blocos resolvidos pela biblioteca visual (#147) com VISUAL_AGENT=on|shadow; o agente
+// (#145) entra no mesmo resolver quando chegar (#160). Desligado ou sem asset publicável, o bloco fica sem imagem.
+async function imagemDoBloco(req) {
+  if ((process.env.VISUAL_AGENT || 'off') === 'off') return null;
+  const { findAssets } = await import('./visual/library.mjs');
+  return (await findAssets(db, req, { limit: 1 }))[0] ?? null;
+}
+const enrichSurface = async (surface) => withWatchLinks(await withGallery(await withCastPhotos(await withImages(surface, imagemDoBloco))), findPublishedSlug);
 
 function surfaceFor(o, item) {
   if (!item || !A2UI_NICHES.includes(o?.categoria) || !Array.isArray(o?.blocos)) return null;

@@ -10,7 +10,8 @@ import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenc
 import { parseFormula, idsOf, evalFormula } from './formula.mjs';
 import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE, niveis, escalaNota, mediaPonderada } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
-import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount } from './a2ui-catalog.mjs';
+import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount, MEDIA_SLOT } from './a2ui-catalog.mjs';
+import { visualRequest, resolvedImage } from './visual/contracts.mjs';
 
 export { CATALOG_V1, CATALOG_ID, CODE_ONLY };
 
@@ -984,7 +985,36 @@ function block(c, source, depth = 0) {
   // Sem fonte (releitura/reconstrução da superfície), mantém as já gravadas, em @metadata ou já extraídas.
   const kept = ev ? (ev.got.length ? ev.got : null) : (c?.['@metadata']?.evidencias ?? c?.evidencias);
   if (out && Array.isArray(kept)) out.evidencias = list(kept, 12, 200);
-  return withPlacement(out, c);
+  return withPlacement(withImagem(out, c, source), c);
+}
+
+// #148: imagem num slot. Na geração (com fonte), a IA só pede (entidade citada na fonte, enquadramento); o pedido
+// é resolvido antes de gravar (withImages) e nunca chega ao leitor. Na leitura só vale imagem resolvida, com host
+// permitido, alt, crédito e licença. Sem imagem válida, o bloco fica como era (fallback sem imagem).
+const FRAMINGS_SLOT = new Set(['any', 'wide', 'portrait', 'closeup', 'product', 'group', 'scene', 'keyart']);
+const httpsPage = (u) => { try { const x = new URL(String(u)); return x.protocol === 'https:' && !x.username && !x.password ? `${x.origin}${x.pathname}` : ''; } catch { return ''; } };
+export function imagemResolvida(i) {
+  const url = imageUrl(i?.url);
+  const img = { url, alt: str(i?.alt, 200), credito: str(i?.credito, 120), licenca: str(i?.licenca, 60) };
+  if (!url || !img.alt || !img.credito || !img.licenca) return null;
+  const dim = (v) => (Number.isInteger(v) && v > 0 && v <= 8000 ? v : 0);
+  const pagina = httpsPage(i?.pagina);
+  return { ...img, width: dim(i?.width), height: dim(i?.height), ...(pagina ? { pagina } : {}), ...(i?.ilustracao === true ? { ilustracao: true } : {}) };
+}
+function pedidoImagem(p, source) {
+  const nome = str(p?.entidade ?? p?.entity?.name, 80);
+  if (!nome || !source || !inSource(nome, source)) return null;
+  return { entidade: nome, tipo: str(p?.tipo ?? p?.entity?.kind, 20) || 'concept', enquadramento: FRAMINGS_SLOT.has(p?.enquadramento) ? p.enquadramento : 'any', alt: str(p?.alt, 200) };
+}
+function withImagem(out, c, source) {
+  if (!out || !MEDIA_SLOT.has(out.component) || !c?.imagem) return out;
+  // Com fonte (bloco da IA), só pedido: URL nunca vem do modelo. Sem fonte (releitura do que o código gravou), só resolvida.
+  if (source) {
+    const pedido = pedidoImagem(c.imagem.pedido, source);
+    return pedido ? { ...out, imagem: { pedido } } : out;
+  }
+  const resolvida = imagemResolvida(c.imagem);
+  return resolvida ? { ...out, imagem: resolvida } : out;
 }
 
 // "apos": parágrafo depois do qual o bloco aparece no meio do texto (como numa resposta de chat).
@@ -1041,8 +1071,15 @@ function withinBudget(valid) {
     items += itemCount(b);
     return true;
   };
+  let imagens = 0;
+  const semImagemDemais = (b) => {
+    if (!b?.imagem) return b;
+    if (imagens < LIMITS.maxImages) { imagens++; return b; }
+    const { imagem, ...rest } = b;
+    return rest;
+  };
   return valid
-    .map((b) => (b.component === 'Secao' ? { ...b, filhos: b.filhos.filter(fits) } : fits(b) && b))
+    .map((b) => (b.component === 'Secao' ? { ...semImagemDemais(b), filhos: b.filhos.filter(fits).map(semImagemDemais) } : fits(b) && semImagemDemais(b)))
     .map((b) => (b && b.component === 'Secao' && b.filhos.length < 2 ? b.filhos[0] && { ...b.filhos[0], apos: b.apos } : b))
     .filter(Boolean);
 }
@@ -1154,4 +1191,29 @@ const textoDoBloco = (b) => [...textoComum(b), ...(Object.hasOwn(TEXTO_DO_BLOCO,
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return leaves(surfaceBlocks(surface)).flatMap(textoDoBloco).filter(Boolean).join(' ');
+}
+
+/**
+ * #148: resolve os pedidos de imagem da superfície antes de gravar. resolver(VisualRequest) -> Asset | null (biblioteca
+ * #147 ou agente #145). Pedido sem asset publicável some (o bloco fica sem imagem). Nada disso roda na visita.
+ */
+export async function withImages(surface, resolver, context = {}) {
+  const comps = surface?.createSurface?.components;
+  if (!Array.isArray(comps)) return surface;
+  const out = [];
+  for (const c of comps) {
+    const pedido = c?.imagem?.pedido;
+    if (!pedido) { out.push(c); continue; }
+    const { imagem, ...rest } = c;
+    let asset = null;
+    try {
+      const req = visualRequest({ entity: { name: pedido.entidade, kind: pedido.tipo }, purpose: 'inline', framing: pedido.enquadramento, context });
+      asset = resolver ? await resolver(req) : null;
+    } catch {
+      asset = null;
+    }
+    const img = imagemResolvida(resolvedImage(asset, pedido.alt || pedido.entidade));
+    out.push(img ? { ...rest, imagem: img } : rest);
+  }
+  return { ...surface, createSurface: { ...surface.createSurface, components: out } };
 }

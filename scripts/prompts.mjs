@@ -4,7 +4,7 @@
 //   A2UI_PROMPT=dinamico: só os componentes do nicho que o texto da notícia justifica (detecção por código, sem IA),
 //   para gastar menos tokens. Só vira padrão quando os evals entre modelos mostrarem que não piora.
 // Componente novo: ponha a linha de formato em `prompt` no registro; ele entra no guia sozinho.
-import { COMPONENTS } from './a2ui-catalog.mjs';
+import { COMPONENTS, IMAGEM_PROMPT } from './a2ui-catalog.mjs';
 
 // Versão dos prompts: muda a chave do cache de IA (scripts/llm.mjs) quando o prompt muda.
 export const PROMPT_VERSION = 'v2-2026-12-13';
@@ -18,7 +18,7 @@ export const GUIDE_INTRO = [
 ].join('');
 
 // Ordem do guia (a mesma do guia antigo). Quem tem `prompt` no registro usa o registro.
-export const GUIDE_ORDER = ["Barras","Serie","Tabela","FichaJogo","Destaques","Comparacao","Numeros","FichaTitulo","Elenco","Personagens","Cronologia","Calendario","Maratona","Contagem","Quiz","Enquete","Citacao","Ranking","Notas","Precos","Rumores","Requisitos","Recomendacoes","Episodios","Premiacao","HistoricoPrecos","Guia","Patches","TierList","Objetos","Cenas","Variacao","Proporcao","Simulador","Diagrama","Secao"];
+export const GUIDE_ORDER = ["Barras","Serie","Tabela","FichaJogo","Destaques","Comparacao","Numeros","FichaTitulo","Elenco","Personagens","Cronologia","Calendario","Maratona","Contagem","Quiz","Enquete","Citacao","Ranking","Notas","Precos","Rumores","Requisitos","Recomendacoes","Episodios","Premiacao","HistoricoPrecos","Guia","Patches","TierList","Objetos","Cenas","Variacao","Proporcao","Simulador","Diagrama","__IMAGEM__","Secao"];
 
 // Formatos dos componentes que ainda não têm `prompt` no registro.
 export const FORMATS = {
@@ -54,12 +54,13 @@ export const FORMATS = {
   Secao: '{"component":"Secao","titulo":"...","layout":"grid|lista","filhos":[2 ou 3 blocos dos formatos acima]} (opcional: agrupa blocos curtos que se completam, como ficha + números, lado a lado; nunca Secao dentro de Secao)',
 };
 
-const formatOf = (name) => COMPONENTS[name]?.prompt || FORMATS[name] || '';
+// __IMAGEM__: instrução do campo "imagem" (#148), dita uma vez antes da Secao.
+const formatOf = (name) => (name === '__IMAGEM__' ? IMAGEM_PROMPT : COMPONENTS[name]?.prompt || FORMATS[name] || '');
 // Componentes com \`prompt\` no registro que ainda não estão na ordem entram antes da Secao.
 function guideNames() {
   const extra = Object.entries(COMPONENTS)
     .filter(([n, c]) => c.origem === 'ia' && c.prompt && !GUIDE_ORDER.includes(n)).map(([n]) => n);
-  const i = GUIDE_ORDER.indexOf('Secao');
+  const i = GUIDE_ORDER.includes('__IMAGEM__') ? GUIDE_ORDER.indexOf('__IMAGEM__') : GUIDE_ORDER.indexOf('Secao');
   return [...GUIDE_ORDER.slice(0, i), ...extra, ...GUIDE_ORDER.slice(i)].filter((n) => formatOf(n));
 }
 
@@ -123,7 +124,7 @@ export function selectComponents({ niche = '', text = '', mode = process.env.A2U
   if (mode !== 'dinamico') return names;
   const niches = VIZINHOS[niche] || null;
   const t = norm(text);
-  return names.filter((n) => n === 'Secao'
+  return names.filter((n) => n === 'Secao' || n === '__IMAGEM__'
     || ((!niches || (COMPONENTS[n]?.niches || []).some((x) => niches.includes(x))) && (!TRIGGERS[n] || TRIGGERS[n](t))));
 }
 

@@ -10,7 +10,8 @@ test('modo completo: todos os componentes da IA, na ordem, com Secao no fim', ()
   const g = blocosGuide({ mode: 'completo' });
   assert.ok(g.startsWith(GUIDE_INTRO));
   assert.ok(g.endsWith('.'));
-  for (const n of names) assert.ok(g.includes(`{"component":"${n}"`), n);
+  for (const n of names.filter((x) => x !== '__IMAGEM__')) assert.ok(g.includes(`{"component":"${n}"`), n);
+  assert.ok(g.includes('"imagem"'), 'instrução de imagem (#148)');
   // Trailer e Galeria são só do código: nunca no prompt.
   assert.ok(!g.includes('"component":"Trailer"') && !g.includes('"component":"Galeria"'));
 });
@@ -25,7 +26,7 @@ test('todo componente que a IA pode propor tem formato (registro ou FORMATS)', (
 test('modo dinâmico: só o que o texto justifica, sempre com Secao e menor que o completo', () => {
   const text = 'Nintendo anuncia data do novo Zelda: chega em 12 de março de 2027 por R$ 349,90.';
   const names = selectComponents({ niche: 'games', text, mode: 'dinamico' });
-  assert.ok(names.includes('Secao'));
+  assert.ok(names.includes('Secao') && names.includes('__IMAGEM__'));
   assert.ok(names.includes('Precos') && names.includes('Calendario'));
   assert.ok(!names.includes('Requisitos') && !names.includes('Episodios') && !names.includes('Elenco'));
   assert.ok(blocosGuide({ niche: 'games', text, mode: 'dinamico' }).length < blocosGuide({ mode: 'completo' }).length * 0.75);

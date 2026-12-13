@@ -725,14 +725,30 @@ function Enquete({ b, slug }: { b: Block; slug?: string }) {
 }
 
 // Secao (composição, #82): 2 ou 3 blocos do catálogo lado a lado (grid) ou em pilha; um nível só.
+// Imagem de um slot (#148): já resolvida na geração (host permitido, alt, crédito, licença). Dimensões no HTML
+// (sem salto de layout), lazy loading e decodificação assíncrona; crédito com link para a página de origem.
+function Imagem({ i }: { i: Block }) {
+  return (
+    <figure className="a2ui-imagem">
+      <img src={i.url} alt={i.alt} {...(i.width && i.height ? { width: i.width, height: i.height } : {})} loading="lazy" decoding="async" />
+      <figcaption>
+        {i.ilustracao ? 'Ilustração gerada por IA · ' : ''}
+        {i.pagina ? <a href={i.pagina} rel="noopener nofollow" target="_blank">{i.credito}</a> : i.credito} · {i.licenca}
+      </figcaption>
+    </figure>
+  );
+}
+const comImagem = (b: Block, node: JSX.Element) => (b.imagem?.url ? <div className="a2ui-com-imagem"><Imagem i={b.imagem} />{node}</div> : node);
+
 function Secao({ b, slug }: { b: Block; slug?: string }) {
   return (
     <section className={`a2ui-secao a2ui-secao-${b.layout === 'lista' ? 'lista' : 'grid'}`} aria-label={b.titulo || undefined}>
       {b.titulo && <h3>{b.titulo}</h3>}
+      {b.imagem?.url && <Imagem i={b.imagem} />}
       <div className="a2ui-secao-filhos">
         {(b.filhos || []).map((f: Block, i: number) => {
           const C = f.component === 'Secao' ? undefined : catalogo(f.component);
-          return C ? <div className="a2ui-secao-item" key={i}><C b={f} slug={slug} /></div> : null;
+          return C ? <div className="a2ui-secao-item" key={i}>{comImagem(f, <C b={f} slug={slug} />)}</div> : null;
         })}
       </div>
     </section>
@@ -753,7 +769,7 @@ export const renderBlock = (b: Block, key: number | string, evidence = false, sl
   if (!C) return null;
   return (
     <div className="a2ui" key={key}>
-      <C b={b} slug={slug} />
+      {b.component === 'Secao' ? <C b={b} slug={slug} /> : comImagem(b, <C b={b} slug={slug} />)}
       {evidence && (
         <details className="a2ui-evid">
           <summary>{b.evidencias?.length ? `Evidências (${b.evidencias.length})` : 'Sem evidência gravada'}</summary>

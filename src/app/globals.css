@@ -641,3 +641,10 @@ h1, h2, h3 { margin: 0; }
 .a2ui-radar { display: block; width: 180px; height: 180px; margin: 0 auto 8px; }
 .a2ui-radar-grade { fill: none; stroke: var(--line); stroke-width: .6; }
 .a2ui-radar-area { fill: rgba(255, 106, 0, .35); stroke: var(--orange); stroke-width: 1; }
+
+/* ---------- #148 Imagem em slot ---------- */
+.a2ui-imagem { margin: 0 0 12px; }
+.a2ui-imagem img { display: block; width: 100%; height: auto; max-height: 420px; object-fit: cover; background: var(--surface-2); }
+.a2ui-imagem figcaption { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.a2ui-imagem figcaption a { color: var(--text-2); text-decoration: underline; }
+@media (min-width: 900px) { .a2ui-com-imagem { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: start; } }

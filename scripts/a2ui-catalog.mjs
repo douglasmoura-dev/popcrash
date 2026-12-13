@@ -8,7 +8,7 @@
 
 export const CATALOG_V1 = 'https://popcrash.com.br/a2ui/catalog/v1';
 export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v2';
-export const CATALOG_VERSION = '2.6.0';
+export const CATALOG_VERSION = '2.7.0';
 
 // Primitivos do design system (classes .a2ui-* em globals.css).
 export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media', 'diagram'];
@@ -26,7 +26,12 @@ export const LIMITS = {
   maxDepth: 2, // root > Secao > bloco (Secao dentro de Secao é rejeitada)
   maxChildren: 3, // filhos por Secao
   maxItems: 60, // soma de itens/linhas/eventos/pessoas/perguntas/imagens da matéria
+  maxImages: 2, // #148: imagens em slots (fora Galeria/Trailer/Elenco), por matéria
 };
+
+// #148: componentes com slot de imagem (prop `imagem`), pedida pela IA e resolvida na geração; sem imagem, o bloco fica igual.
+export const IMAGEM_PROMPT = 'Os blocos Secao, FichaJogo, FichaTitulo, Numeros, Citacao, Destaques, Variacao e Diagrama aceitam "imagem":{"pedido":{"entidade":"jogo, filme, pessoa ou produto citado","tipo":"game|film|series|anime|person|character|company|product|event|concept","enquadramento":"wide|portrait|closeup|product|group|scene|keyart","alt":"o que a imagem mostra"}} (no máximo 2 por matéria; nunca escreva URL, o site busca a imagem com crédito)';
+export const MEDIA_SLOT = new Set(['Secao', 'FichaJogo', 'FichaTitulo', 'Numeros', 'Citacao', 'Destaques', 'Variacao', 'Diagrama']);
 
 /**
  * origem: 'ia' (a IA pode propor; validado contra a fonte) ou 'codigo' (só o pipeline grava, ex.: Trailer).
@@ -161,6 +166,7 @@ export function catalogDocument() {
     version: CATALOG_VERSION,
     spec: 'A2UI v1.0 (createSurface)',
     limits: LIMITS,
+    mediaSlot: [...MEDIA_SLOT],
     primitives: PRIMITIVES,
     intents: INTENTS,
     components: Object.fromEntries(Object.entries(COMPONENTS).map(([k, c]) => [k, {
