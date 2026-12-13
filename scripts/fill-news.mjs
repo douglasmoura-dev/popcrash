@@ -28,7 +28,7 @@ import { isPublicHttps, assertPublicHost } from './safe-url.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { weakCoverName } from './cover-filter.mjs';
 import { initVision, coverMatches, resetChecks, smallCandidates, visionFailed, visionOn, askVision, verdict as visionYes } from './cover-check.mjs';
-import { visualMode, buildDeps, agentCover, recordCoverUse, shadowLine } from './visual/pipeline.mjs';
+import { visualMode, engineOn, buildDeps, agentCover, recordCoverUse, shadowLine } from './visual/pipeline.mjs';
 import { loadClip } from './visual/clip.mjs';
 import { upscale, upscaleOn } from './upscale.mjs';
 import { createHash } from 'node:crypto';
@@ -384,7 +384,9 @@ const composeR2 = async (urls) => {
   const { key, ...file } = await composeMulti(urls);
   return uploadPublic(key, file);
 };
-const runAgent = async (out, niche) => agentCover(coverQueries(out), out, niche, await visualDeps(), { compose: composeR2, credit: multiCredit });
+// Motor de capas: em "on" a capa editorial vai para capas/; em "shadow" só uma prévia em sombra/ (não publicada).
+const engineFor = () => (engineOn() && fallbackLive() ? { prefix: VISUAL === 'on' ? 'capas' : 'sombra' } : null);
+const runAgent = async (out, niche) => agentCover(coverQueries(out), out, niche, { ...(await visualDeps()), engine: engineFor() }, { compose: composeR2, credit: multiCredit });
 
 async function coverFor(out, niche, generic = true) {
   if (VISUAL === 'on' && out.image_query) {

@@ -74,6 +74,25 @@ export function serieCandidates(source = '') {
   return frases.map(serieDaFrase).filter(Boolean).slice(0, 1);
 }
 
+// #141: "US$ 3 por milhão de tokens" vira Simulador de custo (preço citado x quantidade que o leitor escolhe).
+const POR = /(R\$|US\$|€|£)\s?(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)\s+(?:por|a cada|\/)\s+(milhão de tokens|mil tokens|milhão de tokens de entrada|milhão de tokens de saída|mês|hora|GB|TB|ano|usuário|kWh)(?![\p{L}])/giu;
+export function simuladorCandidates(source = '') {
+  const m = [...String(source).replace(/\s+/g, ' ').matchAll(POR)][0];
+  if (!m) return [];
+  const [, cur, num, por] = m;
+  const unidade = por.toLowerCase();
+  const plural = { 'mês': 'meses', 'hora': 'horas', 'ano': 'anos', 'usuário': 'usuários', 'milhão de tokens': 'milhões de tokens', 'mil tokens': 'milhares de tokens' };
+  return [{
+    component: 'Simulador',
+    titulo: 'Simule o custo',
+    constantes: [{ id: 'preco', rotulo: `preço por ${unidade}`, valor: toNum(num), unidade: cur }],
+    entradas: [{ id: 'quantidade', rotulo: `Quantidade (${plural[unidade] || unidade})`, padrao: 1, min: 0, max: 100000, passo: 1 }],
+    formula: 'quantidade * preco',
+    resultado: { rotulo: 'Custo estimado', unidade: cur },
+    premissas: ['Conta direta com o preço citado, sem impostos, descontos ou franquias.'],
+  }];
+}
+
 /**
  * Fallbacks determinísticos do motor (assinatura comum): blocos candidatos a partir do texto, sem IA.
  * Quem chama valida (validBlocks com a fonte) e planeja (planBlocks); aqui só se propõe.
@@ -81,11 +100,11 @@ export function serieCandidates(source = '') {
  */
 export function fromText({ source = '', html = '' } = {}) {
   const text = source || String(html).replace(/<[^>]+>/g, ' ');
-  return [...variacaoCandidates(text), ...serieCandidates(text)];
+  return [...variacaoCandidates(text), ...serieCandidates(text), ...simuladorCandidates(text)];
 }
 
-// Blocos da IA + fallbacks do motor para o que a IA não montou (um de cada componente; a validação decide).
+// Blocos da IA + fallbacks do motor. A IA vem primeiro: se o bloco dela passar na validação, o plano fica com ele
+// (um de cada componente); se ela não mandou ou mandou inválido, o do motor ocupa o lugar.
 export function comFallback(blocos, ctx = {}) {
-  const tem = new Set(blocos.map((b) => b?.component));
-  return [...blocos, ...fromText(ctx).filter((b) => !tem.has(b.component))];
+  return [...blocos, ...fromText(ctx)];
 }

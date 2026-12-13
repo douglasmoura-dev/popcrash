@@ -146,3 +146,47 @@ export function analiseTabela(linhas, baseline = -1) {
   }
   return { iguais, extremos, deltas };
 }
+
+/**
+ * Níveis de um diagrama (#142): cada nó no nível = maior distância desde uma raiz (sem entrada). Com ciclo, os nós
+ * que sobram ficam no último nível e "ciclo" vira true (a lista continua legível; nada é inventado).
+ * @param {string[]} ids @param {{de:string,para:string}[]} conexoes
+ */
+export function niveis(ids, conexoes) {
+  const entrada = new Map(ids.map((id) => [id, 0]));
+  for (const c of conexoes) entrada.set(c.para, entrada.get(c.para) + 1);
+  const nivel = new Map();
+  let fila = ids.filter((id) => entrada.get(id) === 0);
+  fila.forEach((id) => nivel.set(id, 0));
+  while (fila.length) {
+    const prox = [];
+    for (const id of fila) for (const c of conexoes.filter((x) => x.de === id)) {
+      nivel.set(c.para, Math.max(nivel.get(c.para) ?? 0, nivel.get(id) + 1));
+      entrada.set(c.para, entrada.get(c.para) - 1);
+      if (entrada.get(c.para) === 0) prox.push(c.para);
+    }
+    fila = prox;
+  }
+  const ciclo = ids.some((id) => entrada.get(id) > 0);
+  const ultimo = Math.max(0, ...nivel.values()) + (ciclo ? 1 : 0);
+  return { nivel: Object.fromEntries(ids.map((id) => [id, entrada.get(id) > 0 ? ultimo : nivel.get(id)])), ciclo };
+}
+
+// #143 (ScoreBreakdown): nota na escala da fonte. "9/10" -> 9 de 10; "4/5" -> 4 de 5; "93%" ou "93" -> de 100;
+// "8,5" -> de 10. pct = posição na escala (0 a 100), só para desenhar a barra; o texto mostra a nota como a fonte.
+export function escalaNota(nota = '') {
+  const t = String(nota).trim().replace(',', '.');
+  const m = t.match(/^(\d+(?:\.\d+)?)\s*(?:\/\s*(\d+(?:\.\d+)?)|(%))?$/);
+  if (!m) return null;
+  const valor = Number(m[1]);
+  const escala = m[2] ? Number(m[2]) : m[3] || valor > 10 ? 100 : 10;
+  if (!(escala > 0) || valor > escala) return null;
+  return { valor, escala, pct: Math.round((valor / escala) * 1000) / 10 };
+}
+
+/** Média ponderada só com pesos explícitos (todos > 0); sem peso para alguma dimensão, null (não se inventa peso). */
+export function mediaPonderada(itens) {
+  if (!itens.length || itens.some((i) => !(i.peso > 0) || !Number.isFinite(i.pct))) return null;
+  const soma = itens.reduce((n, i) => n + i.peso, 0);
+  return Math.round((itens.reduce((n, i) => n + i.pct * i.peso, 0) / soma) * 10) / 10;
+}

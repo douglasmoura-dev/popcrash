@@ -1,0 +1,571 @@
+{
+ "version": 1,
+ "seed": "popcrash-150",
+ "criterio": {
+  "target": 110,
+  "perNiche": 18,
+  "semVisual": 4
+ },
+ "total": 110,
+ "por_nicho": {
+  "games": 19,
+  "filmes": 27,
+  "animes": 6,
+  "cultura_pop": 16,
+  "tech_ai": 42
+ },
+ "items": [
+  {
+   "id": "51",
+   "niche": "games",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "63",
+   "niche": "games",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "62",
+   "niche": "games",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "245",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "102",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "133",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "216",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "254",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "67",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "135",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "61",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "52",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "248",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "252",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "53",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "77",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "75",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "76",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "110",
+   "niche": "filmes",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "180",
+   "niche": "filmes",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "126",
+   "niche": "filmes",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "166",
+   "niche": "filmes",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "169",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "144",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "129",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "207",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "202",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "113",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "264",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "97",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "170",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "190",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "153",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "257",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "167",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "155",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "240",
+   "niche": "animes",
+   "estrato": "visual"
+  },
+  {
+   "id": "262",
+   "niche": "animes",
+   "estrato": "visual"
+  },
+  {
+   "id": "255",
+   "niche": "animes",
+   "estrato": "visual"
+  },
+  {
+   "id": "266",
+   "niche": "animes",
+   "estrato": "visual"
+  },
+  {
+   "id": "244",
+   "niche": "animes",
+   "estrato": "visual"
+  },
+  {
+   "id": "243",
+   "niche": "animes",
+   "estrato": "visual"
+  },
+  {
+   "id": "249",
+   "niche": "cultura_pop",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "94",
+   "niche": "cultura_pop",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "143",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "128",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "157",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "156",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "253",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "127",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "112",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "246",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "215",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "228",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "239",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "263",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "256",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "114",
+   "niche": "cultura_pop",
+   "estrato": "visual"
+  },
+  {
+   "id": "197",
+   "niche": "tech_ai",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "83",
+   "niche": "tech_ai",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "88",
+   "niche": "tech_ai",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "235",
+   "niche": "tech_ai",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "192",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "145",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "59",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "159",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "71",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "55",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "221",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "259",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "236",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "251",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "70",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "185",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "206",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "82",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "115",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "238",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "54",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "58",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "84",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "261",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "117",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "139",
+   "niche": "filmes",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "134",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "131",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "241",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "223",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "227",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "65",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "173",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "90",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "100",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "184",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "78",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "181",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "211",
+   "niche": "tech_ai",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "219",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "80",
+   "niche": "tech_ai",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "85",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "60",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  },
+  {
+   "id": "171",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "198",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "109",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "96",
+   "niche": "filmes",
+   "estrato": "sem_visual"
+  },
+  {
+   "id": "72",
+   "niche": "games",
+   "estrato": "visual"
+  },
+  {
+   "id": "158",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "111",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "175",
+   "niche": "filmes",
+   "estrato": "visual"
+  },
+  {
+   "id": "57",
+   "niche": "tech_ai",
+   "estrato": "visual"
+  }
+ ],
+ "criado_em": "2026-12-13T20:09:16.760Z",
+ "janela_horas": 1440
+}

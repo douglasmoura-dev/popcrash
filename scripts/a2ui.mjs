@@ -7,7 +7,8 @@
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
 import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
-import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE } from './quant.mjs';
+import { parseFormula, idsOf, evalFormula } from './formula.mjs';
+import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE, niveis, escalaNota, mediaPonderada } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
 import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount } from './a2ui-catalog.mjs';
 
@@ -482,13 +483,39 @@ function ranking(c, source, ev) {
 }
 
 // Notas (#78): notas atribuídas a veículos/agregadores citados na fonte (nunca nota própria inventada).
+// Notas (#78/#143): nota de cada veículo como a fonte escreve, com a escala e a posição nela (código). Agregadores
+// (Metacritic, OpenCritic...) são marcados como agregação externa, separados da crítica de um veículo; o PopCrash
+// não dá nota. Dimensões (gráficos, jogabilidade) só de um avaliador citado, cada nota na frase da dimensão; pesos só se
+// a fonte dá todos (em %), e então a média ponderada é calculada pelo código.
+const AGREGADORES = /^(metacritic|opencritic|rotten tomatoes|imdb|letterboxd|steam|myanimelist|anilist|google|cinemascore|tomatometro|metascore)/;
+const comEscala = (nota) => { const e = escalaNota(nota); return e ? { escala: e.escala, pct: e.pct } : {}; };
+function notaDimensao(d, source, ev, names) {
+  const x = { nome: str(d?.nome, 40), nota: str(typeof d?.nota === 'number' ? String(d.nota) : d?.nota, 12), peso: toNum(d?.peso) };
+  if (!x.nome || !/\d/.test(x.nota) || !inSource(x.nome, source) || !digitsInSource(x.nota, source) || !escalaNota(x.nota)) return null;
+  if (ev && !ev.keep(supports(ev.src, x.nome, x.nota, names))) return null;
+  const pesoOk = x.peso > 0 && x.peso <= 100 && (!ev || (numberWithUnit(ev.src, `${x.peso}%`) && supports(ev.src, x.nome, String(x.peso), names)));
+  return { nome: x.nome, nota: x.nota, ...comEscala(x.nota), ...(pesoOk ? { peso: x.peso } : {}) };
+}
 function notas(c, source, ev) {
   const raw = (Array.isArray(c.itens) ? c.itens : [])
     .map((i) => ({ veiculo: str(i?.veiculo, 40), nota: str(typeof i?.nota === 'number' ? String(i.nota) : i?.nota, 12) }))
     .filter((i) => i.veiculo && /\d/.test(i.nota) && inSource(i.veiculo, source) && digitsInSource(i.nota, source));
   const names = raw.map((i) => i.veiculo);
-  const itens = raw.filter((i) => !ev || ev.keep(supports(ev.src, i.veiculo, i.nota, names))).filter(firstOf).slice(0, 8);
-  return itens.length ? { component: 'Notas', titulo: str(c.titulo, 80), itens } : null;
+  const itens = raw.filter((i) => !ev || ev.keep(supports(ev.src, i.veiculo, i.nota, names))).filter(firstOf).slice(0, 8)
+    .map((i) => ({ ...i, ...comEscala(i.nota), tipo: AGREGADORES.test(norm(i.veiculo)) ? 'agregador' : 'veiculo' }));
+  const avaliador = str(c.avaliador, 40);
+  const rawDims = Array.isArray(c.dimensoes) ? c.dimensoes.slice(0, 8) : [];
+  const dimNames = rawDims.map((d) => str(d?.nome, 40)).filter(Boolean);
+  let dimensoes = avaliador && inSource(avaliador, source) ? rawDims.map((d) => notaDimensao(d, source, ev, dimNames)).filter(Boolean).filter((d, i, a) => a.findIndex((x) => norm(x.nome) === norm(d.nome)) === i) : [];
+  if (dimensoes.length < 2) dimensoes = [];
+  // Peso de uma dimensão sem peso das outras não vale: sem média inventada.
+  if (dimensoes.some((d) => !d.peso)) dimensoes = dimensoes.map(({ peso, ...d }) => d);
+  const media = dimensoes.length ? mediaPonderada(dimensoes) : null;
+  if (!itens.length && !dimensoes.length) return null;
+  return {
+    component: 'Notas', titulo: str(c.titulo, 80), itens,
+    ...(dimensoes.length ? { avaliador, dimensoes } : {}), ...(media !== null ? { media } : {}),
+  };
 }
 
 // Preços (#78): valor com moeda como está na fonte, ligado à edição/plataforma/loja do item.
@@ -842,11 +869,90 @@ function proporcao(c, source, ev) {
   return { component: 'Proporcao', titulo: str(c.titulo, 80), ...(base && baseOk(base, source) ? { base } : {}), itens: out.itens, ...fonteOf(c, source) };
 }
 
+// Simulador (#141, InteractiveCalculator): fórmula declarativa (formula.mjs: só + - * / e parênteses) sobre
+// constantes citadas na fonte (preço por milhão de tokens, consumo em W) e entradas que o leitor ajusta (premissas,
+// nunca fatos). Cada constante com o número na frase do rótulo e unidade conferida; a fórmula usa todas as constantes e
+// pelo menos uma entrada. O resultado com os valores padrão é calculado na geração (SSR); no navegador a mesma conta.
+const SIM_ID = /^[a-z][a-z0-9_]{0,23}$/;
+function simConstante(k, source, ev) {
+  const x = { id: str(k?.id, 24), rotulo: str(k?.rotulo, 60), valor: toNum(k?.valor), unidade: str(k?.unidade, 24) };
+  if (!SIM_ID.test(x.id) || !x.rotulo || !Number.isFinite(x.valor) || (source && !numInSource(x.valor, source))) return null;
+  if (ev) {
+    // Palavras genéricas de preço não provam nada; o assunto do rótulo (tokens, kWh, mês) é que tem que estar na frase.
+    const assunto = norm(x.rotulo).replace(/\b(preco|valor|custo|taxa|por|de|do|da)\b/g, ' ');
+    if (!ev.keep(sameSentenceNumbers(ev.src, [String(x.valor)], assunto))) return null;
+    if (x.unidade && !numberWithUnit(ev.src, `${x.unidade} ${x.valor}`) && !numberWithUnit(ev.src, `${x.valor} ${x.unidade}`)) x.unidade = '';
+  }
+  return x.unidade ? x : { id: x.id, rotulo: x.rotulo, valor: x.valor };
+}
+function simEntrada(e) {
+  const x = { id: str(e?.id, 24), rotulo: str(e?.rotulo, 60), unidade: str(e?.unidade, 24), padrao: toNum(e?.padrao) };
+  if (!SIM_ID.test(x.id) || !x.rotulo || !Number.isFinite(x.padrao) || x.padrao < 0) return null;
+  // Campo ausente usa o padrão (toNum('') daria 0).
+  const numOr = (v, def) => (v === undefined || v === null || v === '' || !Number.isFinite(toNum(v)) ? def : toNum(v));
+  const min = numOr(e?.min, 0);
+  const max = numOr(e?.max, Math.max(10, x.padrao * 10));
+  const passo = numOr(e?.passo, 1) > 0 ? numOr(e?.passo, 1) : 1;
+  if (!(min <= x.padrao && x.padrao <= max) || max - min > 1e9) return null;
+  return { id: x.id, rotulo: x.rotulo, ...(x.unidade ? { unidade: x.unidade } : {}), padrao: x.padrao, min, max, passo };
+}
+function simulador(c, source, ev) {
+  const constantes = (Array.isArray(c.constantes) ? c.constantes : []).slice(0, 4).map((k) => simConstante(k, source, ev));
+  const entradas = (Array.isArray(c.entradas) ? c.entradas : []).slice(0, 3).map(simEntrada);
+  if (!constantes.length || !entradas.length || [...constantes, ...entradas].some((x) => !x)) return null;
+  const ids = [...constantes, ...entradas].map((x) => x.id);
+  if (new Set(ids).size !== ids.length) return null;
+  const formula = str(c.formula, 160);
+  const ast = parseFormula(formula, ids);
+  const usados = idsOf(ast);
+  if (!ast || !constantes.every((k) => usados.has(k.id)) || !entradas.some((e) => usados.has(e.id))) return null;
+  const env = Object.fromEntries([...constantes.map((k) => [k.id, k.valor]), ...entradas.map((e) => [e.id, e.padrao])]);
+  const padrao = evalFormula(ast, env);
+  if (padrao === null) return null;
+  const resultado = { rotulo: str(c.resultado?.rotulo, 60) || 'Resultado', ...(str(c.resultado?.unidade, 24) ? { unidade: str(c.resultado.unidade, 24) } : {}) };
+  return {
+    component: 'Simulador', titulo: str(c.titulo, 80) || 'Simule', constantes, entradas, formula, resultado,
+    premissas: list(c.premissas, 3, 140), ...fonteOf(c, source),
+  };
+}
+
+// Diagrama (#142, InteractiveDiagram): nós (etapas, partes de um sistema) e conexões entre eles. Cada nó citado na
+// fonte; o detalhe é da IA (anti-cópia) e precisa de uma frase da fonte que cite o nó. Cada conexão precisa de uma frase
+// com os dois nós. Os níveis (layout) são calculados pelo código; nó solto (sem conexão) cai. Sem JS: lista por etapa
+// com <details> (teclado nativo). Linha do tempo com datas continua em Cronologia; passos de jogo, em Guia.
+const DIAG_TIPOS = new Set(['fluxo', 'arquitetura']);
+function diagNo(n, source, ev) {
+  const x = { id: str(n?.id, 24), rotulo: str(n?.rotulo, 50), detalhe: str(n?.detalhe, 180) };
+  if (!SIM_ID.test(x.id) || !x.rotulo || !inSource(x.rotulo, source)) return null;
+  const best = x.detalhe && ev ? rumorSentence(ev, x.detalhe) : null;
+  const detalheOk = x.detalhe && (!ev || (best && publicoNaFrase(x.rotulo, best.t) && ev.keep(trecho(ev, best.s))));
+  return { id: x.id, rotulo: x.rotulo, ...(detalheOk ? { detalhe: x.detalhe } : {}) };
+}
+function diagrama(c, source, ev) {
+  const nos = (Array.isArray(c.nos) ? c.nos : []).slice(0, 10).map((n) => diagNo(n, source, ev)).filter(Boolean)
+    .filter((n, i, a) => a.findIndex((m) => m.id === n.id || norm(m.rotulo) === norm(n.rotulo)) === i);
+  const byId = new Map(nos.map((n) => [n.id, n]));
+  const conexoes = (Array.isArray(c.conexoes) ? c.conexoes : []).slice(0, 15)
+    .map((k) => ({ de: str(k?.de, 24), para: str(k?.para, 24), rotulo: str(k?.rotulo, 40) }))
+    .filter((k) => byId.has(k.de) && byId.has(k.para) && k.de !== k.para)
+    .filter((k) => !ev || ev.keep(together(ev.src, byId.get(k.de).rotulo, byId.get(k.para).rotulo)))
+    .filter((k, i, a) => a.findIndex((m) => m.de === k.de && m.para === k.para) === i)
+    .map((k) => (k.rotulo ? k : { de: k.de, para: k.para }));
+  const ligados = new Set(conexoes.flatMap((k) => [k.de, k.para]));
+  const usados = nos.filter((n) => ligados.has(n.id));
+  if (usados.length < 3 || conexoes.length < 2) return null;
+  const { nivel, ciclo } = niveis(usados.map((n) => n.id), conexoes);
+  return {
+    component: 'Diagrama', titulo: str(c.titulo, 80) || 'Como funciona', tipo: DIAG_TIPOS.has(c.tipo) ? c.tipo : 'fluxo',
+    nos: usados.map((n) => ({ ...n, nivel: nivel[n.id] })), conexoes, ...(ciclo ? { ciclo: true } : {}),
+  };
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
-  Variacao: variacao, Proporcao: proporcao,
+  Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -1030,6 +1136,8 @@ const TEXTO_DO_BLOCO = {
   Objetos: (b) => b.itens.map((i) => i.descricao),
   Variacao: (b) => [b.antes, b.depois, ...b.itens.map((i) => i.metrica)],
   Destaques: (b) => (b.impactos || []).flatMap((i) => [i.muda, i.limitacao]),
+  Diagrama: (b) => [...b.nos.flatMap((n) => [n.rotulo, n.detalhe]), ...b.conexoes.map((k) => k.rotulo)],
+  Simulador: (b) => [...b.premissas, ...b.entradas.map((e) => e.rotulo), ...b.constantes.map((k) => k.rotulo), b.resultado.rotulo],
 };
 const itemTexto = (i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo);
 const textoComum = (b) => [

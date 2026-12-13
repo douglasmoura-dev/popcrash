@@ -610,3 +610,34 @@ h1, h2, h3 { margin: 0; }
 .a2ui-ausente { color: var(--muted); font-style: italic; }
 .a2ui-comum { margin-top: 12px; color: var(--text-2); }
 .a2ui-comum summary { cursor: pointer; font-weight: 600; color: var(--text); }
+
+/* ---------- #141 Simulador ---------- */
+.a2ui-sim-const { margin: 0 0 12px; display: grid; gap: 6px; }
+.a2ui-sim-const div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.a2ui-sim-const dt { color: var(--text-2); } .a2ui-sim-const dd { margin: 0; font-weight: 700; color: var(--white); }
+.a2ui-sim-entradas { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.a2ui-sim-entradas label { display: grid; gap: 4px; color: var(--text); font-size: 14px; }
+.a2ui-sim-entradas input { background: var(--surface-2); color: var(--white); border: 1px solid var(--line); padding: 8px 10px; font-size: 16px; min-height: 44px; }
+.a2ui-sim-entradas input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.a2ui-sim-resultado { margin: 14px 0 6px; font-size: 16px; color: var(--text); }
+.a2ui-sim-resultado strong { font-family: var(--display); font-style: italic; font-size: 26px; color: var(--white); }
+.a2ui-sim-premissas { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); font-size: 14px; }
+
+/* ---------- #142 Diagrama ---------- */
+.a2ui-diag-niveis { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(160px, 1fr); gap: 16px; overflow-x: auto; }
+.a2ui-diag-niveis > li > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.a2ui-diag-etapa { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.a2ui-diag-no { border: 1px solid var(--line); border-left: 3px solid var(--orange); background: var(--surface-2); padding: 10px 12px; color: var(--white); }
+.a2ui-diag-no summary { cursor: pointer; font-weight: 700; }
+.a2ui-diag-no summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.a2ui-diag-no details p { margin: 6px 0 0; color: var(--text-2); font-size: 14px; }
+.a2ui-diag-saidas { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; color: var(--text-2); }
+.a2ui-diag-saidas span[aria-hidden] { color: var(--amber); }
+@media (max-width: 640px) { .a2ui-diag-niveis { grid-auto-flow: row; } }
+
+/* ---------- #143 Notas por critério ---------- */
+.a2ui-notas dd { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+.a2ui-notas-dims h3 { margin: 16px 0 8px; font-size: 15px; color: var(--text); }
+.a2ui-radar { display: block; width: 180px; height: 180px; margin: 0 auto 8px; }
+.a2ui-radar-grade { fill: none; stroke: var(--line); stroke-width: .6; }
+.a2ui-radar-area { fill: rgba(255, 106, 0, .35); stroke: var(--orange); stroke-width: 1; }

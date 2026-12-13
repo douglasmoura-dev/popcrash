@@ -1,6 +1,6 @@
 import { isValidElement, type ReactNode } from 'react';
 import { splitContent } from '../../scripts/a2ui.mjs';
-import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa } from './A2uiInteractive';
+import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
 import { textoVariacao, fmt as fmtNum } from '../../scripts/quant.mjs';
 
@@ -127,16 +127,53 @@ function Ranking({ b }: { b: Block }) {
 }
 
 // Notas (#78): sempre atribuídas ao veículo citado na fonte; o PopCrash não dá nota própria.
+// Notas (#143): nota como a fonte escreve, com barra na escala dela; agregador e veículo rotulados em texto.
+// Dimensões de um avaliador citado em barras e, com 3+, radar SVG decorativo. Média só com pesos da fonte.
+function Radar({ dims }: { dims: Block[] }) {
+  const n = dims.length;
+  const pt = (i: number, r: number) => {
+    const a = (Math.PI * 2 * i) / n - Math.PI / 2;
+    return `${(50 + Math.cos(a) * r * 40).toFixed(1)},${(50 + Math.sin(a) * r * 40).toFixed(1)}`;
+  };
+  return (
+    <svg className="a2ui-radar" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+      {[0.5, 1].map((r) => <polygon key={r} className="a2ui-radar-grade" points={dims.map((_, i) => pt(i, r)).join(' ')} />)}
+      <polygon className="a2ui-radar-area" points={dims.map((d, i) => pt(i, (d.pct ?? 0) / 100)).join(' ')} />
+    </svg>
+  );
+}
 function Notas({ b }: { b: Block }) {
+  const itens: Block[] = Array.isArray(b.itens) ? b.itens : [];
+  const dims: Block[] = Array.isArray(b.dimensoes) ? b.dimensoes : [];
+  const barra = (pct?: number) => typeof pct === 'number' && (
+    <span className="a2ui-bar-track" aria-hidden="true"><span className="a2ui-bar" style={{ width: `${Math.max(2, pct)}%` }} /></span>
+  );
   return (
     <section className="a2ui-block a2ui-notas" aria-label={b.titulo || 'Notas da crítica'}>
       {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
-      <dl>
-        {b.itens.map((n: Block, i: number) => (
-          <div key={i}><dt>{n.veiculo}</dt><dd>{n.nota}</dd></div>
-        ))}
-      </dl>
-      <p className="a2ui-nota-fonte">Notas atribuídas aos veículos citados na notícia.</p>
+      {itens.length > 0 && (
+        <dl>
+          {itens.map((n, i) => (
+            <div key={i}>
+              <dt>{n.veiculo}{n.tipo && <span className="a2ui-extremo">{n.tipo === 'agregador' ? 'agregador' : 'veículo'}</span>}</dt>
+              <dd>{barra(n.pct)}<strong>{n.nota}{n.escala && !String(n.nota).includes('/') && !String(n.nota).includes('%') ? `/${n.escala}` : ''}</strong></dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {dims.length > 0 && (
+        <div className="a2ui-notas-dims">
+          <h3>Por critério, segundo {b.avaliador}</h3>
+          {dims.length >= 3 && <Radar dims={dims} />}
+          <dl>
+            {dims.map((d, i) => (
+              <div key={i}><dt>{d.nome}{d.peso ? <span className="a2ui-extremo">peso {d.peso}%</span> : null}</dt><dd>{barra(d.pct)}<strong>{d.nota}</strong></dd></div>
+            ))}
+          </dl>
+          {typeof b.media === 'number' && <p className="a2ui-historico-menor">Média ponderada com os pesos citados: <strong>{String(b.media).replace('.', ',')} de 100</strong> (calculada pelo PopCrash)</p>}
+        </div>
+      )}
+      <p className="a2ui-nota-fonte">Notas atribuídas a quem deu, como a notícia cita. Agregador reúne várias críticas; o PopCrash não dá nota.</p>
     </section>
   );
 }
@@ -468,6 +505,50 @@ function Proporcao({ b }: { b: Block }) {
   );
 }
 
+// Simulador (#141): ilha interativa; sem JS mostra constantes, valores padrão e o resultado com eles.
+function Simulador({ b }: { b: Block }) {
+  return <SimuladorInterativo titulo={b.titulo} constantes={b.constantes} entradas={b.entradas} formula={b.formula} resultado={b.resultado} premissas={b.premissas || []} fonte={b.fonte} />;
+}
+
+// Diagrama (#142): colunas por nível (calculado na geração), cada nó com suas saídas em texto ("→ B, envia")
+// e detalhe em <details> (abre com teclado, sem JS). Em tela estreita as colunas viram pilha: a ordem é a mesma.
+function Diagrama({ b }: { b: Block }) {
+  const nos: Block[] = Array.isArray(b.nos) ? b.nos : [];
+  const conexoes: Block[] = Array.isArray(b.conexoes) ? b.conexoes : [];
+  const nome = new Map(nos.map((n) => [n.id, n.rotulo]));
+  const total = Math.max(0, ...nos.map((n) => n.nivel ?? 0)) + 1;
+  const etapa = b.tipo === 'arquitetura' ? 'Camada' : 'Etapa';
+  return (
+    <figure className="a2ui-block a2ui-diagrama">
+      <figcaption className="a2ui-title">{b.titulo}</figcaption>
+      <ol className="a2ui-diag-niveis">
+        {Array.from({ length: total }, (_, nv) => (
+          <li key={nv}>
+            <h3 className="a2ui-diag-etapa">{etapa} {nv + 1}</h3>
+            <ul>
+              {nos.filter((n) => (n.nivel ?? 0) === nv).map((n) => {
+                const saidas = conexoes.filter((k) => k.de === n.id);
+                const corpo = saidas.length > 0 && (
+                  <ul className="a2ui-diag-saidas">{saidas.map((k, i) => <li key={i}><span aria-hidden="true">→ </span><span className="sr-only">liga a </span>{nome.get(k.para)}{k.rotulo ? `: ${k.rotulo}` : ''}</li>)}</ul>
+                );
+                return (
+                  <li key={n.id} className="a2ui-diag-no">
+                    {n.detalhe ? (
+                      <details><summary>{n.rotulo}</summary><p>{n.detalhe}</p></details>
+                    ) : <strong>{n.rotulo}</strong>}
+                    {corpo}
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        ))}
+      </ol>
+      {b.ciclo && <p className="a2ui-nota-fonte">O processo volta ao começo: as etapas finais se repetem.</p>}
+    </figure>
+  );
+}
+
 // Fonte e período dos números (#79), como a notícia cita.
 function Fonte({ b }: { b: Block }) {
   if (!b.fonte && !b.periodo) return null;
@@ -659,7 +740,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 

@@ -13,12 +13,12 @@ export const GUIDE_INTRO = [
   'Em "blocos" ponha de 2 a 5 blocos visuais que entram no meio do texto, como numa resposta do ChatGPT, só com fatos e números que estão na notícia. Toda matéria deve ter blocos quando a notícia tiver dados para isso. ',
   'Notícia de um assunto só: ficha (FichaJogo ou FichaTitulo) com os dados citados, Numeros se houver 2 ou mais números, Cronologia se houver datas, Citacao se houver fala entre aspas, Elenco se houver pessoas, Notas se houver notas da crítica, Precos se houver preços, Rumores se a notícia trata de rumor, vazamento, teoria ou desmentido, Requisitos se a notícia lista requisitos de PC, Recomendacoes se a notícia indica títulos parecidos ou uma lista do que jogar/assistir, Episodios se a notícia lista episódios ou onde assistir uma série/anime, Premiacao se a notícia traz indicados ou vencedores de prêmio, HistoricoPrecos se a notícia traz o preço do mesmo produto em datas diferentes, Guia se a notícia é um guia com missões, chefes ou conquistas, Patches se a notícia fala de atualizações ou DLCs, Cenas se a notícia analisa um trailer ou episódio com minutagens, Objetos se a notícia apresenta armaduras, naves, armas ou equipamentos de um universo, TierList se a notícia lista 3 ou mais jogos, filmes ou personagens que o leitor gostaria de ranquear, e Destaques no fim (com impactos quando a notícia diz o que muda para jogadores, assinantes, espectadores ou desenvolvedores). ',
   'Notícia de mais de um assunto (várias empresas, jogos, filmes, produtos ou números): Barras para comparar um mesmo número entre os itens, Tabela para comparar os itens em colunas, Ranking para listas ordenadas, além de Numeros e Destaques. ',
-  'Em qualquer nicho: Variacao quando um mesmo número muda entre dois momentos ou versões (antes e depois, ano a ano, geração a geração, benchmark), e Proporcao quando a notícia dá percentuais de um mesmo total. ',
+  'Em qualquer nicho: Variacao quando um mesmo número muda entre dois momentos ou versões (antes e depois, ano a ano, geração a geração, benchmark), e Proporcao quando a notícia dá percentuais de um mesmo total, e Simulador quando dá um preço, consumo ou taxa por unidade (API de IA, energia, assinatura), e Diagrama quando a notícia explica um processo, pipeline ou arquitetura com partes ligadas. ',
   'Cada bloco pode ter "apos": número do parágrafo do content depois do qual ele aparece (0 = antes do texto); espalhe os blocos pelo texto, perto do parágrafo que fala daquilo. Formatos: ',
 ].join('');
 
 // Ordem do guia (a mesma do guia antigo). Quem tem `prompt` no registro usa o registro.
-export const GUIDE_ORDER = ["Barras","Serie","Tabela","FichaJogo","Destaques","Comparacao","Numeros","FichaTitulo","Elenco","Personagens","Cronologia","Calendario","Maratona","Contagem","Quiz","Enquete","Citacao","Ranking","Notas","Precos","Rumores","Requisitos","Recomendacoes","Episodios","Premiacao","HistoricoPrecos","Guia","Patches","TierList","Objetos","Cenas","Variacao","Proporcao","Secao"];
+export const GUIDE_ORDER = ["Barras","Serie","Tabela","FichaJogo","Destaques","Comparacao","Numeros","FichaTitulo","Elenco","Personagens","Cronologia","Calendario","Maratona","Contagem","Quiz","Enquete","Citacao","Ranking","Notas","Precos","Rumores","Requisitos","Recomendacoes","Episodios","Premiacao","HistoricoPrecos","Guia","Patches","TierList","Objetos","Cenas","Variacao","Proporcao","Simulador","Diagrama","Secao"];
 
 // Formatos dos componentes que ainda não têm `prompt` no registro.
 export const FORMATS = {
@@ -39,7 +39,6 @@ export const FORMATS = {
   Enquete: '{"component":"Enquete","pergunta":"pergunta de opinião para o leitor sobre a notícia","opcoes":["2 a 4 opções curtas"]} (no máximo 1; sem fatos, só opinião, linguagem neutra)',
   Citacao: '{"component":"Citacao","texto":"fala copiada exatamente como está entre aspas na notícia, até 220 caracteres","autor":"quem disse","cargo":"função, se citada"} (no máximo 1; só fala real entre aspas na notícia)',
   Ranking: '{"component":"Ranking","titulo":"...","itens":[{"nome":"item","valor":"número como está na notícia, opcional"}]} (3 a 10 itens na ordem da notícia, como mais vendidos, bilheteria ou notas)',
-  Notas: '{"component":"Notas","titulo":"Notas da crítica","itens":[{"veiculo":"site ou agregador citado","nota":"nota como está na notícia, ex.: 92 ou 9/10"}]} (só notas atribuídas a quem deu; nunca nota própria)',
   Precos: '{"component":"Precos","titulo":"...","itens":[{"rotulo":"edição, plataforma ou loja","valor":"preço com moeda como está na notícia, ex.: R$ 349,90"}]} (só preços citados)',
   Rumores: '{"component":"Rumores","titulo":"O que é fato e o que é rumor","itens":[{"afirmacao":"o que se diz, com suas palavras","status":"confirmado|rumor|especulacao|desmentido","fonte":"quem disse ou vazou, se citado","data":"se citada"}]} (1 a 6; só o que a notícia diz; o site confere o status na notícia; nunca percentual de chance)',
   Requisitos: '{"component":"Requisitos","titulo":"Requisitos para PC","jogo":"nome do jogo","niveis":[{"nome":"Mínimo|Recomendado|Ultra, como na notícia","so":"...","cpu":"...","gpu":"...","ram":"...","vram":"...","armazenamento":"...","resolucao":"se citada","fps":"se citado"}]} (1 a 4 níveis; cada valor copiado do nível certo da notícia; omita o que não está; nunca estime FPS)',
@@ -82,6 +81,8 @@ export const TRIGGERS = {
   Numeros: (t) => nums(t) >= 2,
   Variacao: (t) => nums(t) >= 2,
   Proporcao: (t) => /%|por cento/.test(t),
+  Simulador: (t) => /r\$|us\$|€|preco|custo|por (milhao|mil|mes|ano|hora)|token|tarifa|plano|assinatura|calcul/.test(t),
+  Diagrama: (t) => /etapa|processo|fluxo|como funciona|arquitetura|passo a passo|funcionamento|pipeline|estrutura/.test(t),
   Cronologia: (t) => datas(t) >= 2,
   Calendario: (t) => datas(t) >= 1 && /estreia|lanca|chega|data|calendario|horario/.test(t),
   Contagem: (t) => datas(t) >= 1 && /estreia|lanca|chega|disponivel/.test(t),

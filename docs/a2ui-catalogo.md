@@ -198,6 +198,35 @@ a referência (percentual vira pontos percentuais). A tabela diz "maior"/"menor"
 Comparacao: o que está igual nos dois lados vai para "Em comum" (`<details>`), separado das diferenças.
 Correção de evidência: na mesma posição, o nome mais longo é o dono do número ("Switch 2 tem 12 GB" é do Switch 2).
 
+### Simulador (#141, InteractiveCalculator)
+
+Fórmula declarativa (`scripts/formula.mjs`): só números, ids do bloco, `+ - * /` e parênteses; parser próprio, sem `eval`/`Function`,
+até 160 caracteres. `constantes` (1 a 4) são valores citados (o número na frase do assunto do rótulo, unidade conferida);
+`entradas` (1 a 3) são premissas do leitor, com padrão, mínimo, máximo e passo. A fórmula usa todas as constantes e pelo menos
+uma entrada; divisão por zero com os padrões derruba o bloco. Sem JS: constantes, padrões e o resultado com eles (SSR). Com JS:
+campos numéricos com rótulo, limites e `aria-live` no resultado; a conta roda no navegador e nada é enviado.
+Fallback sem IA: "US$ 3 por milhão de tokens", "R$ 0,95 por kWh", "por mês/hora/GB/usuário" vira "Simule o custo"
+(preço citado × quantidade). Exemplos nos testes e no eval: API de IA (entrada/saída), energia, preço único (sem simulador).
+Limitação: sem funções (mín., máx., arredondamento) e sem condicionais; ficam para quando houver caso real.
+
+### Diagrama (#142, InteractiveDiagram)
+
+Primitivo novo `diagram` e intenção `explicar`. Nós (3 a 10) citados na fonte, com detalhe opcional da IA que precisa de uma frase
+da fonte citando o nó; conexões (2 a 15) só com os dois nós na mesma frase. Nó sem conexão sai. Os níveis (etapas/camadas) são
+calculados pelo código pela maior distância desde a raiz; ciclo não trava (os nós do ciclo vão para o fim e a nota avisa).
+Renderização sem JS: colunas por nível, cada nó com as saídas em texto ("→ banco vetorial") e o detalhe em `<details>`
+(teclado nativo); em tela estreita as colunas viram pilha na mesma ordem. Linha do tempo com datas continua na Cronologia e
+passos de jogo no Guia. Limitação: sem fallback sem IA (relações entre partes pedem leitura do texto).
+
+### Notas por critério (#143, ScoreBreakdown)
+
+Reuso de Notas. Cada nota fica como a fonte escreve, com a escala e a posição nela calculadas (`escalaNota`: "9/10", "4/5", "92",
+"8,5", "93%") para a barra. Agregadores (Metacritic, OpenCritic, Rotten Tomatoes, IMDb, Letterboxd, Steam...) aparecem como
+"agregador", separados da crítica de um "veículo"; o PopCrash não dá nota. Dimensões (2 a 8) só de um `avaliador` citado, cada
+nota na frase da dimensão. Pesos só se a fonte dá todos em % (com a dimensão na frase); aí a média ponderada é do código.
+Peso faltando em uma dimensão = sem pesos e sem média. Com 3+ dimensões, radar SVG decorativo; as notas continuam em texto.
+Ranking continua como estava (ordem da fonte); notas por critério de vários veículos ficam para quando houver caso real.
+
 ## Evals
 
 `node scripts/evals/a2ui-eval.mjs` (metas da #54: acerto ≥95%, validade 100%, zero inventados e duplicações).
