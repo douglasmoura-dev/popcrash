@@ -93,6 +93,11 @@ export const COMPONENTS = {
   // #92: preço em datas diferentes (valor e data na mesma frase da fonte); menor preço calculado pelo código.
   HistoricoPrecos: { primitive: 'chart', intents: ['quantificar', 'cronologia'], niches: ['games', 'tech_ai', 'cultura_pop'], origem: 'ia', interactive: false, value: 4.6,
     props: { titulo: 'string', produto: 'string', pontos: 'object[]{data,valor,loja?}', menor: 'string' } },
+  // #87: guia com passos citados, dica da IA, spoiler opt-in e progresso local; patches/DLCs com data e mudanças conferidas.
+  Guia: { primitive: 'form', intents: ['ordenar', 'interagir'], niches: ['games'], origem: 'ia', interactive: true, value: 6.2,
+    props: { titulo: 'string', jogo: 'string', versao: 'string', plataforma: 'string', passos: 'object[]{nome,dica?,spoiler:boolean}' } },
+  Patches: { primitive: 'timeline', intents: ['cronologia'], niches: ['games', 'tech_ai'], origem: 'ia', interactive: false, value: 5.8,
+    props: { titulo: 'string', itens: 'object[]{versao,data?,mudancas?:string[]}' } },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,
@@ -117,7 +122,7 @@ export const intentsOf = (name) => COMPONENTS[name]?.intents ?? [];
 
 // Quantos itens um bloco consome do orçamento.
 export const itemCount = (b) =>
-  ['itens', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos']
+  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos']
     .reduce((n, k) => n + (Array.isArray(b?.[k]) ? b[k].length : 0), 0);
 
 // Descrição pública do catálogo (servida em /a2ui/catalog/v2): versão, limites, primitivos e props.

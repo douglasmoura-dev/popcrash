@@ -1,6 +1,6 @@
 import { isValidElement, type ReactNode } from 'react';
 import { splitContent } from '../../scripts/a2ui.mjs';
-import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa } from './A2uiInteractive';
+import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
@@ -243,6 +243,29 @@ function HistoricoPrecos({ b }: { b: Block }) {
   );
 }
 
+// Guia (#87): ilha interativa (progresso local); sem JS a lista inteira e spoilers fechados em <details>.
+function Guia({ b }: { b: Block }) {
+  return <GuiaInterativo titulo={b.titulo} jogo={b.jogo} versao={b.versao} plataforma={b.plataforma} passos={Array.isArray(b.passos) ? b.passos : []} />;
+}
+
+// Patches (#87): versões com data e mudanças. Sem JS.
+function Patches({ b }: { b: Block }) {
+  const itens = Array.isArray(b.itens) ? b.itens : [];
+  return (
+    <section className="a2ui-block a2ui-patches" aria-label={b.titulo}>
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      <ol>
+        {itens.map((p: Block, i: number) => (
+          <li key={i}>
+            <div className="a2ui-ep-head"><strong>{p.versao}</strong>{p.data && <time>{p.data}</time>}</div>
+            {p.mudancas?.length > 0 && <ul>{p.mudancas.map((m: string, k: number) => <li key={k}>{m}</li>)}</ul>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 // Preços (#78): valor e moeda como a fonte publicou.
 function Precos({ b }: { b: Block }) {
   return (
@@ -459,7 +482,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
