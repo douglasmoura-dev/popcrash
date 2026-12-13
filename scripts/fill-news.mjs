@@ -36,12 +36,12 @@ import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
 import { stampProvenance } from './editorial.mjs';
-import { withImages, buildSurface, validBlocks, numerosDaMateria, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
-import { planBlocks, visualNiches } from './visual-plan.mjs';
-import { comFallback } from './quant-extract.mjs';
-import { stripPhotos, withCastPhotos } from './cast-photos.mjs';
+import { withImages, buildSurface, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
+import { visualNiches } from './visual-plan.mjs';
+import { planSurface, plannedSurface } from './engine.mjs';
+import { withCastPhotos } from './cast-photos.mjs';
 import { withGallery } from './gallery.mjs';
-import { stripSlugs, withWatchLinks, likePattern } from './watch-links.mjs';
+import { withWatchLinks, likePattern } from './watch-links.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
 import slugify from 'slugify';
 // Matéria generativa: documento editorial (#93) e rollout por flag (GJ_MODE, #97). Ver docs/materia-generativa.md.
@@ -233,13 +233,6 @@ const plain = (v, max) => (typeof v === 'string' ? stripHtml(v).slice(0, max) : 
 // Blocos A2UI só nos nichos de A2UI_NICHES (padrão: games, filmes e animes), validados contra o catálogo e a fonte.
 const A2UI_NICHES = visualNiches();
 // Plano visual na geração: valida contra a fonte, escolhe por valor/nicho, tira redundância e posiciona.
-function plannedSurface(blocos, source, niche, content) {
-  // Trailer e Galeria não vêm da IA: são postos pelo código (vídeo e imagens conferidos).
-  const fromAi = blocos.filter((b) => !CODE_ONLY.has(b?.component));
-  // Fallback determinístico (#137): comparações "de A para B" que a IA não montou viram Variacao pelo motor.
-  const blocks = numerosDaMateria(validBlocks(stripSlugs(stripPhotos(comFallback(fromAi, { source, html: content }))), source), content);
-  return buildSurface(planBlocks(blocks, { niche, content }), source);
-}
 // Partes que só o código põe nos blocos: fotos do elenco (TMDB), galeria (Steam/TMDB) e links da maratona.
 async function findPublishedSlug(nome) {
   if (!COLUMNS.has('status')) return null;
@@ -255,9 +248,10 @@ async function imagemDoBloco(req) {
 }
 const enrichSurface = async (surface) => withWatchLinks(await withGallery(await withCastPhotos(await withImages(surface, imagemDoBloco))), findPublishedSlug);
 
+// IA sem blocos (ou com blocos inválidos) não deixa a matéria sem visual: o motor tenta o fallback determinístico.
 function surfaceFor(o, item) {
-  if (!item || !A2UI_NICHES.includes(o?.categoria) || !Array.isArray(o?.blocos)) return null;
-  return plannedSurface(o.blocos, `${item.title} ${item.text}`, o.categoria, o.content);
+  if (!item || !A2UI_NICHES.includes(o?.categoria)) return null;
+  return planSurface(Array.isArray(o?.blocos) ? o.blocos : [], `${item.title} ${item.text}`, o.categoria, o.content);
 }
 
 function validateOutput(o, item) {
@@ -275,11 +269,12 @@ function validateOutput(o, item) {
     brasil: o?.brasil === true,
     // Lista fechada (INTENCOES): só decide a gramática de seções; qualquer outro valor da IA é descartado.
     intencao: typeof o?.intencao === 'string' && INTENCOES.includes(o.intencao) ? o.intencao : undefined,
-    surface: surfaceFor(o, item),
+    plan: surfaceFor(o, item),
     // Só para telemetria: o que a IA propôs antes da validação e do plano visual.
     proposed: Array.isArray(o?.blocos) ? o.blocos.map((b) => b?.component).filter((c) => typeof c === 'string').slice(0, 20) : [],
   };
   if (!out.title || !out.content) throw new Error('resposta sem title/content válidos');
+  out.surface = out.plan?.surface ?? null;
   return out;
 }
 
@@ -948,7 +943,7 @@ async function askText(prompt, maxTokens = 2000, task = 'curta') {
 // Sempre no log; no banco só com LLM_TELEMETRY_DB=1 (tabela própria llm_runs, posts sem mudança de schema).
 function articleTelemetry(run, out, ms) {
   const kept = splitContentBlocks(out.surface).map((b) => b.component);
-  const rejected = (out.proposed || []).filter((c) => !kept.includes(c));
+  const rejected = out.plan?.rejeitados ?? (out.proposed || []).filter((c) => !kept.includes(c));
   return {
     ...run.summary(),
     ms_total: ms,
@@ -957,7 +952,7 @@ function articleTelemetry(run, out, ms) {
     componentes: kept,
     propostos: out.proposed || [],
     rejeitados: rejected,
-    fallbacks: run.events.filter((e) => e.kind === 'fallback').map((e) => e.componente),
+    fallbacks: out.plan?.fallbacks ?? [],
   };
 }
 const TELEMETRY_DB = process.env.LLM_TELEMETRY_DB === '1';
