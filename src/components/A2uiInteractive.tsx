@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { sortRows, filterRows, recFilters, filterRecs, type Rec, step, quizScore, FILTER_MIN_ROWS, type SortDir } from '../lib/interactive';
+import { sortRows, filterRows, recFilters, TIERS, encodeTiers, decodeTiers, filterRecs, type Rec, step, quizScore, FILTER_MIN_ROWS, type SortDir } from '../lib/interactive';
 import { percentages } from '../lib/poll-key';
 import { daysUntil } from '../../scripts/datas.mjs';
 
@@ -343,6 +343,56 @@ export function GuiaInterativo({ titulo, jogo, versao, plataforma, passos }: { t
         ))}
       </ol>
       {on && <p aria-live="polite" className="a2ui-progresso">{total} de {passos.length} feitos</p>}
+    </section>
+  );
+}
+
+// TierList (#90): sem JS, a lista de itens; com JS, o leitor escolhe S-D para cada item e compartilha por link.
+// Nada vai para o servidor: a escolha fica no #hash da URL.
+export function TierListInterativa({ titulo, itens }: { titulo: string; itens: string[] }) {
+  const on = useHydrated();
+  const [escolha, setEscolha] = useState<string[]>(() => itens.map(() => ''));
+  const [copiado, setCopiado] = useState(false);
+  useEffect(() => { setEscolha(decodeTiers(window.location.hash, itens.length)); }, [itens.length]);
+  const set = (i: number, t: string) => {
+    const next = escolha.map((x, k) => (k === i ? t : x));
+    setEscolha(next);
+    setCopiado(false);
+    try { history.replaceState(null, '', `#tl=${encodeTiers(next)}`); } catch { /* sem history: só na tela */ }
+  };
+  const share = async () => {
+    try { await navigator.clipboard.writeText(window.location.href); setCopiado(true); } catch { setCopiado(false); }
+  };
+  const vazia = escolha.every((t) => !t);
+  return (
+    <section className="a2ui-block a2ui-tierlist" aria-label={titulo}>
+      <h2 className="a2ui-title">{titulo}</h2>
+      {!on && <ul>{itens.map((n) => <li key={n}>{n}</li>)}</ul>}
+      {on && (
+        <>
+          <ul className="a2ui-tier-itens">
+            {itens.map((n, i) => (
+              <li key={n}>
+                <span>{n}</span>
+                <span role="group" aria-label={`Tier de ${n}`}>
+                  {TIERS.map((t) => <button key={t} type="button" aria-pressed={escolha[i] === t} onClick={() => set(i, escolha[i] === t ? '' : t)}>{t}</button>)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {vazia
+            ? <p className="a2ui-nota-fonte">Escolha um tier para cada item.</p>
+            : (
+              <div className="a2ui-tier-grid">
+                {TIERS.map((t) => (
+                  <div key={t} className={`a2ui-tier a2ui-tier-${t}`}><strong>{t}</strong><span>{itens.filter((_, i) => escolha[i] === t).join(', ') || '—'}</span></div>
+                ))}
+              </div>
+            )}
+          {!vazia && <button type="button" className="a2ui-tier-share" onClick={share}>{copiado ? 'Link copiado' : 'Copiar link da minha lista'}</button>}
+        </>
+      )}
+      <p className="a2ui-nota-fonte">Sua lista fica só no seu navegador e no link que você compartilhar. Itens citados na notícia.</p>
     </section>
   );
 }

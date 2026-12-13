@@ -73,3 +73,14 @@ export function filterRecs(itens: Rec[], filtro: string): Rec[] {
   const f = fold(filtro);
   return itens.filter((i) => fold(i.genero || '') === f || (i.plataformas || []).some((p) => fold(p) === f));
 }
+
+// Tier list (#90): escolha do leitor <-> trecho do #hash (ex.: "tl=SAB-C"). Só letras do conjunto; tamanho fixo.
+export const TIERS = ['S', 'A', 'B', 'C', 'D'] as const;
+export function encodeTiers(escolha: string[]): string {
+  return escolha.map((t) => (TIERS.includes(t as any) ? t : '-')).join('');
+}
+export function decodeTiers(hash: string, n: number): string[] {
+  const m = /(?:^#?|&)tl=([SABCD-]{1,12})(?:&|$)/.exec(hash || '');
+  const raw = m ? m[1].slice(0, n).split('') : [];
+  return Array.from({ length: n }, (_, i) => (raw[i] && raw[i] !== '-' ? raw[i] : ''));
+}

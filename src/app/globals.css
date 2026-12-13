@@ -507,6 +507,17 @@ h1, h2, h3 { margin: 0; }
 .a2ui-guia li p, .a2ui-patches ul { margin: .25rem 0 0; }
 .a2ui-patches ul { padding-left: 1.1rem; opacity: .9; }
 
+/* A2UI #90: Tier list */
+.a2ui-tier-itens { list-style: none; margin: 0 0 .75rem; padding: 0; display: grid; gap: .4rem; }
+.a2ui-tier-itens li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; align-items: center; }
+.a2ui-tier-itens button { min-width: 36px; min-height: 36px; margin-left: .2rem; border: 1px solid rgba(255,255,255,.2); background: transparent; color: inherit; border-radius: 6px; font-weight: 800; cursor: pointer; }
+.a2ui-tier-itens button[aria-pressed="true"] { background: #FF6A00; color: #0E0E0E; border-color: #FF6A00; }
+.a2ui-tier-grid { display: grid; gap: .3rem; }
+.a2ui-tier { display: grid; grid-template-columns: 2.5rem 1fr; align-items: center; gap: .6rem; padding: .35rem .5rem; border-radius: 6px; background: rgba(255,255,255,.05); }
+.a2ui-tier strong { text-align: center; font-size: 1.2rem; }
+.a2ui-tier-S strong { color: #FF4D4D; } .a2ui-tier-A strong { color: #FF6A00; } .a2ui-tier-B strong { color: #FFB000; } .a2ui-tier-C strong { color: #3CCB7F; }
+.a2ui-tier-share { margin-top: .6rem; border: 0; background: #FF6A00; color: #0E0E0E; font-weight: 800; border-radius: 6px; padding: .45rem .9rem; cursor: pointer; min-height: 36px; }
+
 /* A2UI #75: fotos do elenco e personagens */
 .a2ui-elenco-foto { margin: 0 0 .35rem; }
 .a2ui-elenco-foto img { display: block; width: 92px; height: 138px; object-fit: cover; border-radius: 6px; background: #1a1a1a; }

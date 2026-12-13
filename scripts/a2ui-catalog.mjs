@@ -98,6 +98,9 @@ export const COMPONENTS = {
     props: { titulo: 'string', jogo: 'string', versao: 'string', plataforma: 'string', passos: 'object[]{nome,dica?,spoiler:boolean}' } },
   Patches: { primitive: 'timeline', intents: ['cronologia'], niches: ['games', 'tech_ai'], origem: 'ia', interactive: false, value: 5.8,
     props: { titulo: 'string', itens: 'object[]{versao,data?,mudancas?:string[]}' } },
+  // #90: tier list do leitor com itens citados; só no navegador, compartilhada por link (#hash). Sem voto no servidor.
+  TierList: { primitive: 'selector', intents: ['interagir'], niches: ALL, origem: 'ia', interactive: true, value: 12.5,
+    props: { titulo: 'string', itens: 'string[]' } },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,
