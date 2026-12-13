@@ -205,6 +205,16 @@ h1, h2, h3 { margin: 0; }
 }
 .source a { color: var(--orange); font-weight: 600; }
 .source a:hover { text-decoration: underline; }
+
+/* ---------- Temas (pessoas, empresas, obras) ---------- */
+.tema-link { color: inherit; text-decoration: underline; text-decoration-color: var(--orange); text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.tema-link:hover { color: var(--orange); }
+.temas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 28px 0 8px; }
+.temas-label { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; color: var(--muted); margin-right: 4px; }
+.tema-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; font-weight: 600; color: var(--text-2); }
+.tema-chip:hover { border-color: var(--orange); color: var(--white); }
+.tema-n { font-size: 11px; font-weight: 800; color: var(--orange); }
+.tema-count { color: var(--muted); margin: -8px 0 24px; }
 .related { margin-top: 80px; }
 
 /* ---------- Footer ---------- */
@@ -353,3 +363,11 @@ h1, h2, h3 { margin: 0; }
 .search-form input { flex: 1; min-width: 0; padding: 12px 14px; border: 2px solid currentColor; border-radius: 0; font: inherit; background: transparent; color: inherit; }
 .search-form button { padding: 12px 20px; border: 0; background: var(--orange); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .search-count { margin-bottom: 16px; opacity: .75; }
+/* Página de autor */
+.byline { font-size: 13px; font-weight: 700; color: inherit; text-decoration: none; }
+.byline:hover { color: var(--orange); }
+.author-box { max-width: 760px; margin-bottom: 40px; }
+.author-box h1 { margin-bottom: 12px; }
+.author-box p { margin-bottom: 12px; line-height: 1.6; }
+.author-box ul { padding-left: 20px; line-height: 1.6; list-style: disc; }
+.author-more { margin-top: 24px; }
