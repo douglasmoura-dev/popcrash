@@ -190,12 +190,22 @@ function framingCheck(req, { width, height }) {
 const subjectOf = (req) => [req.entity.name, req.entity.version].filter(Boolean).join(' ');
 // Pessoa/personagem com o nome no arquivo: modelos de visão não reconhecem rostos (recusam sempre). A identidade vem
 // do nome no arquivo; a visão só confere se é uma foto clara de alguém, e não logo, documento, prédio ou plateia.
+// Zero imagem errada: exige o NOME COMPLETO (não apelido) no título do arquivo E na descrição/categorias da fonte.
 const PEOPLE_KINDS = new Set(['person', 'character']);
-export function visionQuestion(req, textId = 'unknown') {
-  if (textId === 'match' && PEOPLE_KINDS.has(req.entity.kind)) {
+export function namedPerson(entity, cand) {
+  if (!PEOPLE_KINDS.has(entity.kind)) return false;
+  const full = norm(entity.name);
+  if (!full.length) return false;
+  const has = (text) => { const set = new Set(norm(text)); return full.every((w) => set.has(w)); };
+  return has(`${cand.title} ${fileName(cand.url)}`) && has(cand.evidence || '');
+}
+const byNameOk = namedPerson;
+export function visionQuestion(req, textId = 'unknown', cand = null) {
+  if (textId === 'match' && cand && byNameOk(req.entity, cand)) {
     return `Notícia: "${req.context.title}". O arquivo desta imagem tem o nome "${subjectOf(req)}". ` +
-      'Não tente reconhecer o rosto. Responda só: é uma foto nítida de uma pessoa em destaque (retrato, palco, evento), ' +
-      'e não um logo, ícone, documento, cartaz, prédio, paisagem ou multidão sem ninguém em destaque? Termine a resposta com SIM ou NAO.';
+      'Não tente reconhecer o rosto. Responda SIM só se for foto nítida de UMA pessoa como tema principal (retrato, ' +
+      'pessoa sozinha no palco ou falando), sem dividir o destaque. Responda NAO se for foto de grupo, reunião, mesa, ' +
+      'plateia, evento em que ninguém se destaca, logo, ícone, documento, cartaz, prédio ou paisagem. Termine com SIM ou NAO.';
   }
   return `Notícia: "${req.context.title}". Tema: "${subjectOf(req)}" (${req.entity.kind}). ` +
     'Esta imagem mostra exatamente esse tema (o próprio jogo, filme, série, pessoa, produto ou empresa, na versão certa; ' +
@@ -295,10 +305,10 @@ function visionAllowed(req, ledger, used) {
 }
 async function visionDecision(vision, cand, req, { ledger, visionUsd = 0 }, textId) {
   if (!vision || !visionAllowed(req, ledger, 0)) return null;
-  const byName = textId === 'match' && PEOPLE_KINDS.has(req.entity.kind);
+  const byName = textId === 'match' && byNameOk(req.entity, cand);
   try {
     ledger?.add('visionCalls', 1, visionUsd);
-    const yes = Boolean(await vision(cand.url, visionQuestion(req, textId)));
+    const yes = Boolean(await vision(cand.url, visionQuestion(req, textId, cand)));
     if (yes) return byName ? { pass: true, score: 0.75, method: 'vision', reason: 'nome no arquivo + foto de pessoa' } : { pass: true, score: 0.9, method: 'vision' };
     return { pass: false, score: 0, method: 'vision', reason: byName ? 'visão: não é foto de pessoa' : 'visão recusou' };
   } catch {
