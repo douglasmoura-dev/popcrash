@@ -3,6 +3,7 @@
 //   node scripts/posts-admin.mjs delete <id> ...   -> apaga os posts com esses ids
 //   node scripts/posts-admin.mjs reset-covers [horas] -> tira a capa dos posts recentes; o fill-news põe outra na próxima rodada
 //   node scripts/posts-admin.mjs reset-cover <id> ... -> tira a capa só desses posts
+//   node scripts/posts-admin.mjs lock-public       -> liga RLS e tira anon/authenticated das tabelas e sequências do schema public
 //   node scripts/posts-admin.mjs audit             -> só leitura: host, RLS por tabela, policies, roles e grants (sem senha)
 import postgres from 'postgres';
 
@@ -10,7 +11,23 @@ const [cmd, ...args] = process.argv.slice(2);
 const db = postgres(process.env.DATABASE_URL);
 
 try {
-  if (cmd === 'audit') {
+  if (cmd === 'lock-public') {
+    // A API pública do Supabase (PostgREST) usa os papéis anon/authenticated. O site e o fill-news conectam
+    // como postgres (bypassrls), então RLS sem policies + revoke não muda nada para eles.
+    const done = await db.begin(async (tx) => {
+      const tables = await tx.unsafe("select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p') order by 1");
+      for (const { relname } of tables) {
+        const ident = `"${relname.replace(/"/g, '""')}"`; // nome vem do catálogo; aspas escapadas por segurança
+        await tx.unsafe(`alter table public.${ident} enable row level security`);
+      }
+      await tx.unsafe('revoke all on all tables in schema public from anon, authenticated');
+      await tx.unsafe('revoke all on all sequences in schema public from anon, authenticated');
+      await tx.unsafe('alter default privileges in schema public revoke all on tables from anon, authenticated');
+      await tx.unsafe('alter default privileges in schema public revoke all on sequences from anon, authenticated');
+      return tables.map((t) => t.relname);
+    });
+    console.log('RLS ligado e acesso anon/authenticated removido em:', done.join(', '));
+  } else if (cmd === 'audit') {
     const url = new URL(process.env.DATABASE_URL);
     const q = (sql) => db.unsafe(sql);
     const out = {
