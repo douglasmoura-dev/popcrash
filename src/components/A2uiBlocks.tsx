@@ -127,16 +127,53 @@ function Ranking({ b }: { b: Block }) {
 }
 
 // Notas (#78): sempre atribuídas ao veículo citado na fonte; o PopCrash não dá nota própria.
+// Notas (#143): nota como a fonte escreve, com barra na escala dela; agregador e veículo rotulados em texto.
+// Dimensões de um avaliador citado em barras e, com 3+, radar SVG decorativo. Média só com pesos da fonte.
+function Radar({ dims }: { dims: Block[] }) {
+  const n = dims.length;
+  const pt = (i: number, r: number) => {
+    const a = (Math.PI * 2 * i) / n - Math.PI / 2;
+    return `${(50 + Math.cos(a) * r * 40).toFixed(1)},${(50 + Math.sin(a) * r * 40).toFixed(1)}`;
+  };
+  return (
+    <svg className="a2ui-radar" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+      {[0.5, 1].map((r) => <polygon key={r} className="a2ui-radar-grade" points={dims.map((_, i) => pt(i, r)).join(' ')} />)}
+      <polygon className="a2ui-radar-area" points={dims.map((d, i) => pt(i, (d.pct ?? 0) / 100)).join(' ')} />
+    </svg>
+  );
+}
 function Notas({ b }: { b: Block }) {
+  const itens: Block[] = Array.isArray(b.itens) ? b.itens : [];
+  const dims: Block[] = Array.isArray(b.dimensoes) ? b.dimensoes : [];
+  const barra = (pct?: number) => typeof pct === 'number' && (
+    <span className="a2ui-bar-track" aria-hidden="true"><span className="a2ui-bar" style={{ width: `${Math.max(2, pct)}%` }} /></span>
+  );
   return (
     <section className="a2ui-block a2ui-notas" aria-label={b.titulo || 'Notas da crítica'}>
       {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
-      <dl>
-        {b.itens.map((n: Block, i: number) => (
-          <div key={i}><dt>{n.veiculo}</dt><dd>{n.nota}</dd></div>
-        ))}
-      </dl>
-      <p className="a2ui-nota-fonte">Notas atribuídas aos veículos citados na notícia.</p>
+      {itens.length > 0 && (
+        <dl>
+          {itens.map((n, i) => (
+            <div key={i}>
+              <dt>{n.veiculo}{n.tipo && <span className="a2ui-extremo">{n.tipo === 'agregador' ? 'agregador' : 'veículo'}</span>}</dt>
+              <dd>{barra(n.pct)}<strong>{n.nota}{n.escala && !String(n.nota).includes('/') && !String(n.nota).includes('%') ? `/${n.escala}` : ''}</strong></dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {dims.length > 0 && (
+        <div className="a2ui-notas-dims">
+          <h3>Por critério, segundo {b.avaliador}</h3>
+          {dims.length >= 3 && <Radar dims={dims} />}
+          <dl>
+            {dims.map((d, i) => (
+              <div key={i}><dt>{d.nome}{d.peso ? <span className="a2ui-extremo">peso {d.peso}%</span> : null}</dt><dd>{barra(d.pct)}<strong>{d.nota}</strong></dd></div>
+            ))}
+          </dl>
+          {typeof b.media === 'number' && <p className="a2ui-historico-menor">Média ponderada com os pesos citados: <strong>{String(b.media).replace('.', ',')} de 100</strong> (calculada pelo PopCrash)</p>}
+        </div>
+      )}
+      <p className="a2ui-nota-fonte">Notas atribuídas a quem deu, como a notícia cita. Agregador reúne várias críticas; o PopCrash não dá nota.</p>
     </section>
   );
 }

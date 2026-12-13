@@ -218,6 +218,15 @@ Renderização sem JS: colunas por nível, cada nó com as saídas em texto ("�
 (teclado nativo); em tela estreita as colunas viram pilha na mesma ordem. Linha do tempo com datas continua na Cronologia e
 passos de jogo no Guia. Limitação: sem fallback sem IA (relações entre partes pedem leitura do texto).
 
+### Notas por critério (#143, ScoreBreakdown)
+
+Reuso de Notas. Cada nota fica como a fonte escreve, com a escala e a posição nela calculadas (`escalaNota`: "9/10", "4/5", "92",
+"8,5", "93%") para a barra. Agregadores (Metacritic, OpenCritic, Rotten Tomatoes, IMDb, Letterboxd, Steam...) aparecem como
+"agregador", separados da crítica de um "veículo"; o PopCrash não dá nota. Dimensões (2 a 8) só de um `avaliador` citado, cada
+nota na frase da dimensão. Pesos só se a fonte dá todos em % (com a dimensão na frase); aí a média ponderada é do código.
+Peso faltando em uma dimensão = sem pesos e sem média. Com 3+ dimensões, radar SVG decorativo; as notas continuam em texto.
+Ranking continua como estava (ordem da fonte); notas por critério de vários veículos ficam para quando houver caso real.
+
 ## Evals
 
 `node scripts/evals/a2ui-eval.mjs` (metas da #54: acerto ≥95%, validade 100%, zero inventados e duplicações).

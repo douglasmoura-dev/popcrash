@@ -194,7 +194,7 @@ const BLOCOS_GUIDE =
   '{"component":"Enquete","pergunta":"pergunta de opinião para o leitor sobre a notícia","opcoes":["2 a 4 opções curtas"]} (no máximo 1; sem fatos, só opinião, linguagem neutra); ' +
   '{"component":"Citacao","texto":"fala copiada exatamente como está entre aspas na notícia, até 220 caracteres","autor":"quem disse","cargo":"função, se citada"} (no máximo 1; só fala real entre aspas na notícia); ' +
   '{"component":"Ranking","titulo":"...","itens":[{"nome":"item","valor":"número como está na notícia, opcional"}]} (3 a 10 itens na ordem da notícia, como mais vendidos, bilheteria ou notas); ' +
-  '{"component":"Notas","titulo":"Notas da crítica","itens":[{"veiculo":"site ou agregador citado","nota":"nota como está na notícia, ex.: 92 ou 9/10"}]} (só notas atribuídas a quem deu; nunca nota própria); ' +
+  COMPONENTS.Notas.prompt + '; ' +
   '{"component":"Precos","titulo":"...","itens":[{"rotulo":"edição, plataforma ou loja","valor":"preço com moeda como está na notícia, ex.: R$ 349,90"}]} (só preços citados); ' +
   '{"component":"Rumores","titulo":"O que é fato e o que é rumor","itens":[{"afirmacao":"o que se diz, com suas palavras","status":"confirmado|rumor|especulacao|desmentido","fonte":"quem disse ou vazou, se citado","data":"se citada"}]} (1 a 6; só o que a notícia diz; o site confere o status na notícia; nunca percentual de chance); ' +
   '{"component":"Requisitos","titulo":"Requisitos para PC","jogo":"nome do jogo","niveis":[{"nome":"Mínimo|Recomendado|Ultra, como na notícia","so":"...","cpu":"...","gpu":"...","ram":"...","vram":"...","armazenamento":"...","resolucao":"se citada","fps":"se citado"}]} (1 a 4 níveis; cada valor copiado do nível certo da notícia; omita o que não está; nunca estime FPS); ' +

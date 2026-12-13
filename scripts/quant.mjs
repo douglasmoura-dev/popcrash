@@ -171,3 +171,22 @@ export function niveis(ids, conexoes) {
   const ultimo = Math.max(0, ...nivel.values()) + (ciclo ? 1 : 0);
   return { nivel: Object.fromEntries(ids.map((id) => [id, entrada.get(id) > 0 ? ultimo : nivel.get(id)])), ciclo };
 }
+
+// #143 (ScoreBreakdown): nota na escala da fonte. "9/10" -> 9 de 10; "4/5" -> 4 de 5; "93%" ou "93" -> de 100;
+// "8,5" -> de 10. pct = posição na escala (0 a 100), só para desenhar a barra; o texto mostra a nota como a fonte.
+export function escalaNota(nota = '') {
+  const t = String(nota).trim().replace(',', '.');
+  const m = t.match(/^(\d+(?:\.\d+)?)\s*(?:\/\s*(\d+(?:\.\d+)?)|(%))?$/);
+  if (!m) return null;
+  const valor = Number(m[1]);
+  const escala = m[2] ? Number(m[2]) : m[3] || valor > 10 ? 100 : 10;
+  if (!(escala > 0) || valor > escala) return null;
+  return { valor, escala, pct: Math.round((valor / escala) * 1000) / 10 };
+}
+
+/** Média ponderada só com pesos explícitos (todos > 0); sem peso para alguma dimensão, null (não se inventa peso). */
+export function mediaPonderada(itens) {
+  if (!itens.length || itens.some((i) => !(i.peso > 0) || !Number.isFinite(i.pct))) return null;
+  const soma = itens.reduce((n, i) => n + i.peso, 0);
+  return Math.round((itens.reduce((n, i) => n + i.pct * i.peso, 0) / soma) * 10) / 10;
+}
