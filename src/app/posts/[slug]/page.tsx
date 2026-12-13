@@ -103,7 +103,7 @@ export default async function PostPage({ params }: { params: { slug: string } })
 
           {coverUrl && <ArticleCover post={post} url={coverUrl} />}
 
-          <MateriaBody nodes={renderContent(body.html, links)} blocks={body.blocks} />
+          <MateriaBody nodes={renderContent(body.html, links)} blocks={body.blocks} slug={post.slug} />
 
           {tags.length > 0 && (
             <nav className="temas" aria-label="Temas da matéria">

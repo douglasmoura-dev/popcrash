@@ -19,3 +19,10 @@ test('apos da IA é respeitado; subtítulo não conta como parágrafo', () => {
   const out = planBlocks([{ component: 'Tabela', apos: 1, linhas: [['A', '1']] }, { component: 'Destaques', itens: ['x', 'y'] }], { niche: 'tech_ai', content: '<p>a</p><p>b</p>' });
   assert.deepEqual(out.map((b) => b.apos), [1, 2]);
 });
+
+test('#53: Quiz sozinho não justifica visual; com dado estruturado vai no fim', () => {
+  const q = { component: 'Quiz', perguntas: [{ pergunta: 'p', opcoes: ['a', 'b'], correta: 0 }] };
+  assert.deepEqual(planBlocks([q, { component: 'Destaques', itens: ['x', 'y'] }], { niche: 'games' }), []);
+  const out = planBlocks([q, { component: 'Tabela', linhas: [['A', '1']] }], { niche: 'games', content: '<p>a</p><p>b</p>' });
+  assert.deepEqual(out.map((b: any) => [b.component, b.apos]), [['Tabela', 1], ['Quiz', 2]]);
+});

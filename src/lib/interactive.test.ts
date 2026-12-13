@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellNumber, sortRows, filterRows, step } from './interactive.ts';
+import { cellNumber, sortRows, filterRows, step, quizScore } from './interactive.ts';
 
 test('lê número no padrão brasileiro', () => {
   assert.equal(cellNumber('1.400'), 1400);
@@ -31,4 +31,9 @@ test('navegação da cronologia para nas pontas', () => {
   assert.equal(step(4, 1, 5), 4);
   assert.equal(step(2, 1, 5), 3);
   assert.equal(step(0, 1, 0), 0);
+});
+
+test('quizScore conta só as respondidas', () => {
+  assert.deepEqual(quizScore([0, 2, 1], [0, undefined, 0]), { acertos: 1, respondidas: 2 });
+  assert.deepEqual(quizScore([1], []), { acertos: 0, respondidas: 0 });
 });
