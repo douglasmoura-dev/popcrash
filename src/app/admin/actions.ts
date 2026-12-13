@@ -314,11 +314,10 @@ export async function editTextAction(form: FormData) {
     if (!post) throw new Error('matéria não encontrada');
     if (post.v !== version) throw new Error('a matéria mudou desde que a página abriu; confira e tente de novo');
     const content = editText(String(post.content ?? ''), String(form.get('body') ?? '').slice(0, 100_000), cleanHtml);
-    const sets = ['content = $1', 'title = $2'];
-    const vals: unknown[] = [content, title];
-    if (columns.has('excerpt')) { vals.push(excerpt); sets.push(`excerpt = $${vals.length}`); }
-    vals.push(id, version);
-    const res = await db.unsafe(`UPDATE posts SET ${sets.join(', ')} WHERE id = $${vals.length - 1} AND md5(content) = $${vals.length}`, vals as never[]);
+    // Duas consultas fixas e parametrizadas (com ou sem a coluna excerpt).
+    const res = columns.has('excerpt')
+      ? await db.unsafe('UPDATE posts SET content = $1, title = $2, excerpt = $3 WHERE id = $4 AND md5(content) = $5', [content, title, excerpt, id, version])
+      : await db.unsafe('UPDATE posts SET content = $1, title = $2 WHERE id = $3 AND md5(content) = $4', [content, title, id, version]);
     if (!res.count) throw new Error('a matéria mudou desde que a página abriu; confira e tente de novo');
     console.info(`[admin] post ${id}: texto editado`);
   } catch (e) {
