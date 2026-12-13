@@ -278,5 +278,89 @@
    }
   ],
   "ruim": true
+ },
+ {
+  "id": "games-vendas-barras",
+  "niche": "games",
+  "title": "Nintendo Switch 2 vende 1.400 mil unidades no Brasil em 2026",
+  "html": "<p>A Nintendo vendeu 1.400 mil unidades do Switch 2 no Brasil em 2026.</p><p>O PS5 vendeu 980 mil e o Xbox Series, 410 mil no mesmo período.</p>",
+  "needs": [
+   "numeros"
+  ],
+  "blocks": [
+   {
+    "component": "Barras",
+    "titulo": "Consoles vendidos no Brasil em 2026",
+    "unidade": "mil",
+    "itens": [
+     {
+      "rotulo": "Switch 2",
+      "valor": 1400
+     },
+     {
+      "rotulo": "PS5",
+      "valor": 980
+     },
+     {
+      "rotulo": "Xbox Series",
+      "valor": 410
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "tech-tabela",
+  "niche": "tech_ai",
+  "title": "Pixel 11, iPhone 18 e Galaxy S27: preços no Brasil",
+  "html": "<p>O Pixel 11 custa R$ 7.999, o iPhone 18 sai por R$ 9.499 e o Galaxy S27 por R$ 9.199.</p><p>Todos têm 256 GB na versão de entrada.</p>",
+  "needs": [
+   "numeros",
+   "multi"
+  ],
+  "blocks": [
+   {
+    "component": "Tabela",
+    "titulo": "Preços no Brasil",
+    "colunas": [
+     "Celular",
+     "Preço"
+    ],
+    "linhas": [
+     [
+      "Pixel 11",
+      "R$ 7.999"
+     ],
+     [
+      "iPhone 18",
+      "R$ 9.499"
+     ],
+     [
+      "Galaxy S27",
+      "R$ 9.199"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "filmes-ruim-dup",
+  "niche": "filmes",
+  "title": "Avatar 4 e Avatar 5 têm datas confirmadas",
+  "html": "<p>A Disney confirmou as datas de Avatar 4 e Avatar 5 nos cinemas.</p><p>Os dois filmes já estão em produção.</p>",
+  "needs": [
+   "multi"
+  ],
+  "blocks": [
+   {
+    "component": "Destaques",
+    "titulo": "Em resumo",
+    "itens": [
+     "Datas confirmadas",
+     "Datas confirmadas"
+    ]
+   }
+  ],
+  "ruim": true
  }
 ]

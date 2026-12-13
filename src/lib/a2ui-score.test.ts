@@ -16,7 +16,7 @@ test('corpus de referência bate as metas e cada caso ruim é pego', () => {
   assert.deepEqual(Object.keys(por_nicho).sort(), ['cultura_pop', 'filmes', 'games', 'tech_ai']);
   for (const bad of corpus.filter((i: any) => i.ruim)) {
     const s = scoreItem(bad);
-    assert.ok(!s.correct || s.unsupported > 0, bad.id);
+    assert.ok(!s.correct || s.unsupported > 0 || s.duplicated || !s.valid, bad.id);
   }
 });
 
