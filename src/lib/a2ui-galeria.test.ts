@@ -30,3 +30,12 @@ test('#77 imagem fora dos hosts ou página estranha', () => {
   assert.equal(g.imagens.length, 2);
   assert.ok(!g.imagens[1].pagina);
 });
+
+test('#77 página de crédito: só https Steam/TMDB, sem usuário, query ou fragmento', () => {
+  const pag = (pagina: string) => validBlocks([{ component: 'Galeria', imagens: [{ ...shot(1), pagina }, shot(2)] }])[0].imagens[0].pagina;
+  assert.equal(pag('https://www.themoviedb.org/movie/123'), 'https://www.themoviedb.org/movie/123');
+  assert.equal(pag('https://store.steampowered.com/app/1/?utm=x'), undefined);
+  assert.equal(pag('https://user@store.steampowered.com/app/1/'), undefined);
+  assert.equal(pag('http://store.steampowered.com/app/1/'), undefined);
+  assert.equal(pag('https://www.themoviedb.org/person/1#x'), undefined);
+});

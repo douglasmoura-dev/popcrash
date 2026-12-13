@@ -785,7 +785,7 @@ async function addBlocks(row) {
   if (!res.ok) throw new Error(`fonte HTTP ${res.status}`);
   const source = pageText(await res.text());
   const planned = await blocksFor(row, source);
-  const surface = planned && await withGallery(await withCastPhotos(planned));
+  const surface = planned && await withGallery(await withCastPhotos(planned)).catch(() => planned);
   if (!surface || isCopy(surfaceText(surface), source)) {
     console.log(`[blocos] sem blocos para "${row.title}"`);
     return;
@@ -900,7 +900,8 @@ for (const feed of feedOrder) {
         const niche = out.categoria || feed.niche;
         out.surface = surfaceWithTrailer(out.surface, await trailerFor(item, out));
         // Fotos do elenco vêm do TMDB pelo código (#75); sem foto confiável, fica só o nome.
-        if (out.surface) out.surface = await withGallery(await withCastPhotos(out.surface));
+        // Fotos e galeria são extras: se falharem, fica a superfície já validada.
+        if (out.surface) out.surface = await withGallery(await withCastPhotos(out.surface)).catch(() => out.surface);
         const cover = await coverFor(out, niche);
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');
