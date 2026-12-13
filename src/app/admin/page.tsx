@@ -41,6 +41,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { s?: 
       <header className="adm-top">
         <h1>PopCrash · Backoffice</h1>
         <div className="adm-actions">
+          <Link href="/admin/ia" className="adm-link">IA: custo e qualidade</Link>
           <PasskeyButton mode="register" label="Adicionar passkey" next="/admin" />
           <form action={logout}><button className="adm-link">Sair</button></form>
         </div>

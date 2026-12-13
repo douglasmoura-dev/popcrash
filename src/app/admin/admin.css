@@ -108,3 +108,11 @@
 /* Prévia da montagem fica grudada no topo enquanto se escolhe nas fontes abaixo. */
 .adm-split-preview { position: sticky; top: 64px; z-index: 4; } /* sticky também posiciona os filhos absolutos */
 .adm-more { margin-top: 10px; }
+.adm-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.adm-kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 4px; }
+.adm-kpi span { color: var(--muted); font-size: 13px; }
+.adm-kpi strong { font-size: 22px; }
+.adm-ia-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.adm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.adm-table td { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.adm-table td:last-child { text-align: right; font-weight: 700; }
