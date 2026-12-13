@@ -7,7 +7,7 @@ import { MateriaBody, splitContent } from '@/components/A2uiBlocks';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 import { NicheTag, PostCard, toCard } from '@/components/PostCard';
 import { formatDate, isoDate, nicheByKey, nichePath } from '@/components/niches';
-import { absUrl } from '@/lib/seo';
+import { AUTHOR, absUrl } from '@/lib/seo';
 import { articleLd, describe } from '@/lib/article-seo';
 import { JsonLd } from '@/components/JsonLd';
 import { ArticleCover } from '@/components/ArticleCover';
@@ -89,6 +89,9 @@ export default async function PostPage({ params }: { params: { slug: string } })
             <h1>{post.title}</h1>
             {post.excerpt && <p className="lead">{post.excerpt}</p>}
             <div className="article-meta">
+              <Link href={AUTHOR.path} rel="author" className="byline">
+                Por {AUTHOR.name}
+              </Link>
               <time dateTime={isoDate(post.created_at)}>{formatDate(post.created_at, true)}</time>
             </div>
           </header>

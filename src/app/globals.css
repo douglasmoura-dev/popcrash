@@ -347,3 +347,12 @@ h1, h2, h3 { margin: 0; }
 .a2ui-nav { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px; color: var(--muted); }
 .a2ui-nav button { min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font-size: 18px; cursor: pointer; }
 .a2ui-nav button:disabled { opacity: .4; cursor: default; }
+
+/* Página de autor */
+.byline { font-size: 13px; font-weight: 700; color: inherit; text-decoration: none; }
+.byline:hover { color: var(--orange); }
+.author-box { max-width: 760px; margin-bottom: 40px; }
+.author-box h1 { margin-bottom: 12px; }
+.author-box p { margin-bottom: 12px; line-height: 1.6; }
+.author-box ul { padding-left: 20px; line-height: 1.6; list-style: disc; }
+.author-more { margin-top: 24px; }
