@@ -644,11 +644,19 @@ async function backfillMontages() {
 if (!REFAZER) await backfillMontages().catch((e) => console.error(`[capas] montadas: ${errMsg(e)}`));
 
 // REFAZER: capa genérica do R2 (qualquer status) vira foto real, pelo mesmo caminho do agente de aprovação.
+// Capas já tentadas sem foto real ficam num arquivo do container: o lote seguinte pula e avança na fila.
+const REFAZER_TRIED_FILE = join(tmpdir(), 'popcrash-refazer-capas.json');
+// REFAZER_SO=capas ou blocos roda só uma das partes (cada lote cabe no tempo da tarefa).
+const REFAZER_SO = ['capas', 'blocos'].includes(process.env.REFAZER_SO) ? process.env.REFAZER_SO : '';
+
 async function refazerCapas() {
-  const rows = await db.unsafe(
+  const tried = new Set(await readFile(REFAZER_TRIED_FILE, 'utf8').then(JSON.parse).catch(() => []));
+  const all = await db.unsafe(
     'select id, title, niche, excerpt, content, cover_url from posts where cover_url like $1 order by created_at desc limit $2',
-    [`${FALLBACK_PREFIX}%`, REFAZER_MAX],
+    [`${FALLBACK_PREFIX}%`, REFAZER_MAX + tried.size],
   );
+  const rows = all.filter((r) => !tried.has(r.id)).slice(0, REFAZER_MAX);
+  console.log(`[refazer] capas genéricas na fila: ${all.length} (${tried.size} já tentadas e puladas)`);
   let fixed = 0;
   for (const [i, post] of rows.entries()) {
     if (refazerSemTempo('as capas')) break;
@@ -659,6 +667,10 @@ async function refazerCapas() {
       realCover: (out, niche) => coverFor(out, niche, false),
     }).catch((e) => { console.error(`[refazer] capa do post ${post.id}: ${errMsg(e)}`); return false; });
     if (ok) fixed++;
+    else {
+      tried.add(post.id);
+      await writeFile(REFAZER_TRIED_FILE, JSON.stringify([...tried].slice(-5000))).catch(() => {});
+    }
   }
   console.log(`[refazer] ${secs()}s capas genéricas: ${fixed} de ${rows.length} trocadas por foto real`);
 }
@@ -676,7 +688,7 @@ if (REFAZER) {
     await db.end();
     process.exit(0);
   }
-  await refazerCapas();
+  if (REFAZER_SO !== 'blocos') await refazerCapas();
 }
 
 // Notícia de trailer/teaser (qualquer nicho) leva o trailer oficial: vídeo do RSS ou da página da fonte.
@@ -803,7 +815,7 @@ async function backfillBlocks() {
   }
   await writeFile(NO_BLOCKS_FILE, JSON.stringify([...tried].slice(-5000))).catch(() => {});
 }
-await backfillBlocks().catch((e) => console.error(`[blocos] backfill: ${errMsg(e)}`));
+if (REFAZER_SO !== 'capas') await backfillBlocks().catch((e) => console.error(`[blocos] backfill: ${errMsg(e)}`));
 if (REFAZER) {
   console.log(`[refazer] ${secs()}s capas e blocos concluídos; feed e aprovação pulados`);
   // Conexão reservada sem release deixava o db.end() esperando para sempre (tarefa morria no timeout).
