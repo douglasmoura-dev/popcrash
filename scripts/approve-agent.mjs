@@ -11,6 +11,8 @@ export const MIN_CONF = Number(process.env.APPROVE_MIN_CONF || 0.8);
 export const REJECT_MIN_CONF = Math.max(MIN_CONF, 0.9);
 const MAX = Number(process.env.APPROVE_MAX || 5);
 const EXAMPLES = 25;
+// Chave fixa do advisory lock do agente de aprovação (número escolhido só para ele).
+const LOCK_KEY = '7310353637383901';
 
 const clean = (s = '', max = 300) =>
   String(s).replace(/<[^>]+>/g, ' ').replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -49,8 +51,14 @@ export function parseJudge(text) {
   return { decisao, confianca: Number.isFinite(c) ? Math.min(Math.max(c, 0), 1) : 0, motivo: clean(o?.motivo, 200) };
 }
 
-// Ação final: aprova só com capa real e confiança mínima; reprova só com confiança alta.
-export function decide(judge, { genericCover }) {
+// Texto que tenta dar ordem a um modelo (prompt injection) nunca é aprovado pelo agente: fica para o Douglas.
+const INJECTION = /\b(ignore|ignorar|desconsidere|esque[çc]a)\b[^.]{0,60}\b(instru[çc][õo]es|regras|anteriores|acima)\b|\b(system|assistant)\s*:|\bvoc[êe] (é|agora é) (um|o) (modelo|assistente|editor)\b|\b(aprove|aprovar|publique)\s+(esta|essa|a) mat[ée]ria\b|<\/?materia>|"decisao"\s*:/i;
+export const suspicious = (post) => INJECTION.test(`${post.title || ''} ${post.excerpt || ''} ${String(post.content || '').replace(/<[^>]+>/g, ' ')}`);
+
+// Ação final: aprova só com capa real, confiança mínima e texto sem tentativa de instruir o modelo;
+// reprova só com confiança alta. O modelo nunca decide sozinho: estas regras fixas valem sobre a resposta dele.
+export function decide(judge, { genericCover, injected = false }) {
+  if (injected) return 'keep';
   if (judge.decisao === 'reprovar' && judge.confianca >= REJECT_MIN_CONF) return 'reject';
   if (judge.decisao === 'aprovar' && judge.confianca >= MIN_CONF && !genericCover) return 'approve';
   return 'keep';
@@ -120,8 +128,9 @@ async function reviewPost(post, examples, deps) {
     genericCover = !(await fixGenericCover(post, deps));
     if (genericCover) console.log(`[aprovação] sem foto real para "${post.title}": fica pendente`);
   }
-  const judge = await judgePost(examples, post, deps.ask);
-  const action = decide(judge, { genericCover });
+  const injected = suspicious(post);
+  const judge = injected ? { decisao: 'pendente', confianca: 0, motivo: 'texto com instrução para o modelo' } : await judgePost(examples, post, deps.ask);
+  const action = decide(judge, { genericCover, injected });
   await applyDecision(deps.db, deps.statuses, post, action);
   console.log(`[aprovação] ${action} (${judge.decisao} ${judge.confianca}) "${post.title}": ${judge.motivo}`);
 }
@@ -137,10 +146,11 @@ export async function runApprovalAgent(deps) {
   );
   if (drafts.length === 0) return;
   // Uma execução por vez no banco todo (advisory lock numa conexão reservada): duas instâncias nunca mexem
-  // na mesma matéria. Dentro da execução, as matérias são tratadas em sequência.
+  // na mesma matéria. Dentro da execução, as matérias são tratadas em sequência. Chave fixa (sem hash),
+  // exclusiva deste agente: nenhum outro código do PopCrash usa advisory lock de uma chave só.
   const conn = await db.reserve();
   try {
-    const [{ got }] = await conn.unsafe('select pg_try_advisory_lock(hashtext($1), hashtext($2)) as got', ['popcrash', 'approve-agent']);
+    const [{ got }] = await conn.unsafe('select pg_try_advisory_lock($1::bigint) as got', [LOCK_KEY]);
     if (!got) { console.log('[aprovação] outra execução em andamento: pulando'); return; }
     try {
       const examples = await loadExamples(db, statuses);
@@ -148,7 +158,7 @@ export async function runApprovalAgent(deps) {
         await reviewPost(post, examples, deps).catch((e) => console.error(`[aprovação] post ${post.id}: ${e.message}`));
       }
     } finally {
-      await conn.unsafe('select pg_advisory_unlock(hashtext($1), hashtext($2))', ['popcrash', 'approve-agent']);
+      await conn.unsafe('select pg_advisory_unlock($1::bigint)', [LOCK_KEY]);
     }
   } finally {
     conn.release();
