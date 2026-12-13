@@ -84,7 +84,7 @@ async function focalOf(buf, w, h) {
 // Fundo liso (produto em estúdio, recorte oficial): borda com cor quase constante.
 const SMALL = 96;
 async function borderOf(buf) {
-  const { data, info } = await sharp(buf).resize(SMALL, SMALL, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp(buf).resize(SMALL, SMALL, { fit: 'fill' }).toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const px = [];
   for (let i = 0; i < SMALL; i++) for (const [x, y] of [[i, 0], [i, SMALL - 1], [0, i], [SMALL - 1, i]]) {
     const o = (y * SMALL + x) * info.channels;
@@ -101,7 +101,8 @@ async function borderOf(buf) {
  * @param {{ focal?: {x:number,y:number} }} [hint] ponto focal já conhecido (validador/biblioteca)
  */
 export async function analyze(input, hint = {}) {
-  const buf = await sharp(input, { failOn: 'none' }).rotate().toBuffer();
+  // Até 50 MP (protege a memória); cinza/CMYK viram sRGB para as contas por pixel terem sempre 3 canais.
+  const buf = await sharp(input, { failOn: 'none', limitInputPixels: 50_000_000 }).rotate().toColourspace('srgb').toBuffer();
   const { width = 0, height = 0 } = await sharp(buf).metadata();
   if (!width || !height) throw new Error('imagem ilegível');
   const stats = await sharp(buf).stats();
@@ -174,7 +175,7 @@ async function grain(w, h, r, amount) {
 async function cutout(asset, w, h) {
   const { color } = { color: asset.plainBg };
   const N = 192;
-  const { data } = await sharp(asset.buf).resize(N, N, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data } = await sharp(asset.buf).resize(N, N, { fit: 'fill' }).toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const bg = new Uint8Array(N * N);
   const near = (i) => Math.abs(data[i * 3] - color[0]) + Math.abs(data[i * 3 + 1] - color[1]) + Math.abs(data[i * 3 + 2] - color[2]) < 54;
   const stack = [];
@@ -192,7 +193,7 @@ async function cutout(asset, w, h) {
   const alpha = Buffer.from(bg.map((v) => (v ? 0 : 255)));
   const mask = await sharp(alpha, { raw: { width: N, height: N, channels: 1 } })
     .resize(w, h, { fit: 'fill', kernel: 'cubic' }).blur(1.2).linear(2, -300).toColourspace('b-w').raw().toBuffer();
-  const rgb = await sharp(asset.buf).resize(w, h, { fit: 'fill' }).removeAlpha().raw().toBuffer();
+  const rgb = await sharp(asset.buf).resize(w, h, { fit: 'fill' }).toColourspace('srgb').removeAlpha().raw().toBuffer();
   return sharp(rgb, { raw: { width: w, height: h, channels: 3 } }).joinChannel(mask, { raw: { width: w, height: h, channels: 1 } }).png().toBuffer();
 }
 

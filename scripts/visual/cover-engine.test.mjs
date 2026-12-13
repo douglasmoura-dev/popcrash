@@ -96,3 +96,12 @@ test('previewAll devolve as direções adequadas com uma recomendada', async () 
   assert.equal(again.length, 1, 'regeneração seletiva: só a direção pedida');
   assert.notEqual(md5(again[0].preview), md5(list[0].preview));
 });
+
+test('imagem em tons de cinza não quebra a análise nem o recorte', async () => {
+  const gray = await sharp(await studio()).grayscale().toColourspace('b-w').jpeg().toBuffer();
+  assert.equal((await sharp(gray).metadata()).channels, 1);
+  const a = await analyze(gray);
+  assert.ok(a.plainBg, 'fundo liso detectado em cinza');
+  const out = await composeCover({ direction: 'product', assets: [asset(gray)], seed: 2 });
+  assert.equal(out.spec.assets[0].cutout, true);
+});
