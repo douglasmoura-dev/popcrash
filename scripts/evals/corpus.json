@@ -1,0 +1,366 @@
+[
+ {
+  "id": "games-publishers",
+  "niche": "games",
+  "title": "Embracer, EA e Ubisoft lideram lista de publishers que sumiram em 2026",
+  "html": "<p>Levantamento com 120 publishers mostra que a Embracer lançou 4 jogos em 2026, contra 19 em 2024.</p><p>A EA ficou com 6 lançamentos e a Ubisoft com 5, metade do ano anterior.</p>",
+  "needs": [
+   "numeros",
+   "multi"
+  ],
+  "blocks": [
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "4",
+      "rotulo": "jogos da Embracer em 2026"
+     },
+     {
+      "valor": "6",
+      "rotulo": "lançamentos da EA"
+     },
+     {
+      "valor": "5",
+      "rotulo": "lançamentos da Ubisoft"
+     }
+    ]
+   },
+   {
+    "component": "Destaques",
+    "titulo": "Em resumo",
+    "itens": [
+     "Embracer caiu de 19 para 4 lançamentos",
+     "EA e Ubisoft também encolheram"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "games-gta6-data",
+  "niche": "games",
+  "title": "GTA 6 ganha data de lançamento no Brasil",
+  "html": "<p>A Rockstar confirmou que Grand Theft Auto VI chega em 26 de maio para PS5 e Xbox Series.</p><p>A versão de PC não tem data.</p>",
+  "needs": [],
+  "blocks": []
+ },
+ {
+  "id": "games-trailer",
+  "niche": "games",
+  "title": "Ghost of Yotei ganha novo trailer de gameplay",
+  "html": "<p>A Sony mostrou um novo trailer de Ghost of Yotei com combate e exploração.</p><p>O jogo sai para PS5.</p>",
+  "needs": [
+   "trailer"
+  ],
+  "blocks": [
+   {
+    "component": "Trailer",
+    "videoId": "abcdefghijk",
+    "titulo": "Ghost of Yotei - trailer de gameplay"
+   }
+  ]
+ },
+ {
+  "id": "filmes-bilheteria",
+  "niche": "filmes",
+  "title": "Duna: Parte Três estreia com US$ 180 milhões e supera Oppenheimer",
+  "html": "<p>O filme arrecadou US$ 180 milhões no fim de semana de estreia, em 4.100 salas.</p><p>Oppenheimer fez US$ 82 milhões na estreia em 2023.</p><p>No Brasil, foram 1,2 milhão de ingressos.</p>",
+  "needs": [
+   "numeros",
+   "multi"
+  ],
+  "blocks": [
+   {
+    "component": "Comparacao",
+    "titulo": "Estreias",
+    "esquerda": {
+     "rotulo": "Duna: Parte Três",
+     "itens": [
+      "US$ 180 milhões"
+     ]
+    },
+    "direita": {
+     "rotulo": "Oppenheimer",
+     "itens": [
+      "US$ 82 milhões"
+     ]
+    }
+   },
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "4.100",
+      "rotulo": "salas"
+     },
+     {
+      "valor": "1,2 milhão",
+      "rotulo": "ingressos no Brasil"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "filmes-elenco",
+  "niche": "filmes",
+  "title": "Pedro Pascal entra no elenco de novo filme de ficção científica",
+  "html": "<p>Pedro Pascal foi confirmado no elenco do novo filme do diretor Denis Villeneuve.</p><p>As filmagens começam no ano que vem.</p>",
+  "needs": [],
+  "blocks": []
+ },
+ {
+  "id": "filmes-trailer",
+  "niche": "filmes",
+  "title": "Superman e Lex Luthor se enfrentam no trailer final",
+  "html": "<p>A Warner divulgou o trailer final do novo Superman, com Lex Luthor em destaque.</p><p>O filme estreia em julho nos cinemas.</p>",
+  "needs": [
+   "trailer",
+   "multi"
+  ],
+  "blocks": [
+   {
+    "component": "Trailer",
+    "videoId": "bcdefghijkl",
+    "titulo": "Superman - trailer final"
+   },
+   {
+    "component": "Comparacao",
+    "titulo": "Herói e vilão",
+    "esquerda": {
+     "rotulo": "Superman",
+     "itens": [
+      "protagonista"
+     ]
+    },
+    "direita": {
+     "rotulo": "Lex Luthor",
+     "itens": [
+      "vilão"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "cultura-anime",
+  "niche": "cultura_pop",
+  "title": "One Piece chega a 1.150 capítulos e bate 520 milhões de cópias",
+  "html": "<p>O mangá One Piece chegou ao capítulo 1.150 nesta semana.</p><p>A série soma 520 milhões de cópias vendidas e 110 volumes.</p>",
+  "needs": [
+   "numeros"
+  ],
+  "blocks": [
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "1.150",
+      "rotulo": "capítulos"
+     },
+     {
+      "valor": "520 milhões",
+      "rotulo": "cópias vendidas"
+     },
+     {
+      "valor": "110",
+      "rotulo": "volumes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cultura-show",
+  "niche": "cultura_pop",
+  "title": "Show de K-pop em São Paulo tem ingressos esgotados",
+  "html": "<p>Os ingressos para o show em São Paulo esgotaram em poucas horas.</p><p>A produtora estuda uma data extra.</p>",
+  "needs": [],
+  "blocks": []
+ },
+ {
+  "id": "cultura-comparacao",
+  "niche": "cultura_pop",
+  "title": "Marvel e DC disputam o Natal com lançamentos de quadrinhos",
+  "html": "<p>Marvel e DC lançam edições especiais de quadrinhos em dezembro.</p><p>As duas editoras apostam em histórias de fim de ano.</p>",
+  "needs": [
+   "multi"
+  ],
+  "blocks": [
+   {
+    "component": "Comparacao",
+    "titulo": "Lançamentos de dezembro",
+    "esquerda": {
+     "rotulo": "Marvel",
+     "itens": [
+      "edição especial de Natal"
+     ]
+    },
+    "direita": {
+     "rotulo": "DC",
+     "itens": [
+      "história de fim de ano"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "tech-celulares",
+  "niche": "tech_ai",
+  "title": "iPhone 18 e Galaxy S27 chegam ao Brasil com preço acima de R$ 9 mil",
+  "html": "<p>O iPhone 18 custa R$ 9.499 no Brasil e o Galaxy S27 sai por R$ 9.199.</p><p>Os dois têm 256 GB na versão de entrada.</p>",
+  "needs": [
+   "numeros",
+   "multi"
+  ],
+  "blocks": [
+   {
+    "component": "Comparacao",
+    "titulo": "Preço no Brasil",
+    "esquerda": {
+     "rotulo": "iPhone 18",
+     "itens": [
+      "R$ 9.499"
+     ]
+    },
+    "direita": {
+     "rotulo": "Galaxy S27",
+     "itens": [
+      "R$ 9.199"
+     ]
+    }
+   },
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "R$ 9.499",
+      "rotulo": "iPhone 18"
+     },
+     {
+      "valor": "R$ 9.199",
+      "rotulo": "Galaxy S27"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "tech-ia",
+  "niche": "tech_ai",
+  "title": "Google lança novo modelo de IA para buscas em português",
+  "html": "<p>O Google anunciou um novo modelo de IA para a busca em português.</p><p>A novidade chega primeiro ao Android.</p>",
+  "needs": [],
+  "blocks": []
+ },
+ {
+  "id": "tech-ruim-inventado",
+  "niche": "tech_ai",
+  "title": "Nvidia e AMD anunciam placas de vídeo de 2027",
+  "html": "<p>Nvidia e AMD mostraram as novas placas de vídeo na feira.</p><p>Os preços não foram divulgados.</p>",
+  "needs": [
+   "multi"
+  ],
+  "blocks": [
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "US$ 1.999",
+      "rotulo": "preço da Nvidia"
+     },
+     {
+      "valor": "US$ 999",
+      "rotulo": "preço da AMD"
+     }
+    ]
+   }
+  ],
+  "ruim": true
+ },
+ {
+  "id": "games-vendas-barras",
+  "niche": "games",
+  "title": "Nintendo Switch 2 vende 1.400 mil unidades no Brasil em 2026",
+  "html": "<p>A Nintendo vendeu 1.400 mil unidades do Switch 2 no Brasil em 2026.</p><p>O PS5 vendeu 980 mil e o Xbox Series, 410 mil no mesmo período.</p>",
+  "needs": [
+   "numeros"
+  ],
+  "blocks": [
+   {
+    "component": "Barras",
+    "titulo": "Consoles vendidos no Brasil em 2026",
+    "unidade": "mil",
+    "itens": [
+     {
+      "rotulo": "Switch 2",
+      "valor": 1400
+     },
+     {
+      "rotulo": "PS5",
+      "valor": 980
+     },
+     {
+      "rotulo": "Xbox Series",
+      "valor": 410
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "tech-tabela",
+  "niche": "tech_ai",
+  "title": "Pixel 11, iPhone 18 e Galaxy S27: preços no Brasil",
+  "html": "<p>O Pixel 11 custa R$ 7.999, o iPhone 18 sai por R$ 9.499 e o Galaxy S27 por R$ 9.199.</p><p>Todos têm 256 GB na versão de entrada.</p>",
+  "needs": [
+   "numeros",
+   "multi"
+  ],
+  "blocks": [
+   {
+    "component": "Tabela",
+    "titulo": "Preços no Brasil",
+    "colunas": [
+     "Celular",
+     "Preço"
+    ],
+    "linhas": [
+     [
+      "Pixel 11",
+      "R$ 7.999"
+     ],
+     [
+      "iPhone 18",
+      "R$ 9.499"
+     ],
+     [
+      "Galaxy S27",
+      "R$ 9.199"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "filmes-ruim-dup",
+  "niche": "filmes",
+  "title": "Avatar 4 e Avatar 5 têm datas confirmadas",
+  "html": "<p>A Disney confirmou as datas de Avatar 4 e Avatar 5 nos cinemas.</p><p>Os dois filmes já estão em produção.</p>",
+  "needs": [
+   "multi"
+  ],
+  "blocks": [
+   {
+    "component": "Destaques",
+    "titulo": "Em resumo",
+    "itens": [
+     "Datas confirmadas",
+     "Datas confirmadas"
+    ]
+   }
+  ],
+  "ruim": true
+ }
+]
