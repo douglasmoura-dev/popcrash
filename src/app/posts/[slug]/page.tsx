@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { db } from '@/lib/db';
 import { safeUrl } from '@/lib/html';
 import { renderContent } from '@/lib/render';
-import { A2uiBlocks, splitContent } from '@/components/A2uiBlocks';
+import { MateriaBody, splitContent } from '@/components/A2uiBlocks';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 import { NicheTag, PostCard, toCard } from '@/components/PostCard';
 import { formatDate, isoDate, nicheByKey, nichePath } from '@/components/niches';
@@ -95,15 +95,15 @@ export default async function PostPage({ params }: { params: { slug: string } })
 
           {coverUrl && <ArticleCover post={post} url={coverUrl} />}
 
-          <div className="prose">{renderContent(body.html)}</div>
-          <A2uiBlocks blocks={body.blocks} />
+          <MateriaBody nodes={renderContent(body.html)} blocks={body.blocks} />
 
           {sourceUrl && (
             <p className="source">
-              Fonte:{' '}
+              Fonte original:{' '}
               <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
                 {sourceHost}
               </a>
+              . Texto reescrito pela redação do PopCrash com base nessa reportagem.
             </p>
           )}
         </article>
