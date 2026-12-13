@@ -12,7 +12,7 @@ const STYLE =
   'editorial illustration, bold shapes, cinematic lighting, orange (#FF6A00) and amber accents, wide 16:9 composition, ' +
   'no text, no letters, no logos, no brand marks, no real people, no recognizable faces, no photorealism';
 
-const IMAGE_MODELS = [process.env.NVIDIA_IMAGE_MODEL, 'black-forest-labs/flux-3-image-klein', 'black-forest-labs/flux.1-dev', 'black-forest-labs/flux.1-schnell']
+const IMAGE_MODELS = [process.env.NVIDIA_IMAGE_MODEL, 'black-forest-labs/flux-3-image-klein', 'black-forest-labs/flux.1-schnell', 'black-forest-labs/flux.1-dev']
   .filter(Boolean) as string[];
 const CHAT_MODELS = [process.env.NVIDIA_MODEL, 'nvidia/nemotron-3.5-lightning-30b-a3b', 'meta/llama-4-maverick-17b-128e-instruct']
   .filter(Boolean) as string[];
@@ -45,23 +45,42 @@ export async function promptFor(post: { title?: unknown; excerpt?: unknown; cont
   return `${hint || strip(String(post.title ?? ''))}, ${STYLE}`;
 }
 
+// Klein é destilado: 4 passos bastam e cabem no tempo da Vercel (20 passos estourava os 40 s).
 const BODY: Record<string, (p: string) => object> = {
-  'black-forest-labs/flux-3-image-klein': (prompt) => ({ prompt, width: 1344, height: 768, steps: 20 }),
-  'black-forest-labs/flux.1-dev': (prompt) => ({ prompt, width: 1344, height: 768, steps: 30, seed: 0 }),
+  'black-forest-labs/flux-3-image-klein': (prompt) => ({ prompt, width: 1344, height: 768, steps: 4 }),
+  'black-forest-labs/flux.1-dev': (prompt) => ({ prompt, width: 1344, height: 768, steps: 20, seed: 0 }),
 };
 
+// A NVIDIA responde 202 quando a fila demora: aí consulta o status até sair a imagem ou acabar o prazo.
+async function call(model: string, prompt: string, deadline: number): Promise<Response> {
+  const left = () => Math.max(1000, deadline - Date.now());
+  let res = await fetch(`https://ai.api.nvidia.com/v1/genai/${model}`, {
+    method: 'POST', headers: auth(), signal: AbortSignal.timeout(left()),
+    body: JSON.stringify((BODY[model] ?? ((p: string) => ({ prompt: p, width: 1344, height: 768, steps: 4, seed: 0 })))(prompt)),
+  });
+  while (res.status === 202 && Date.now() < deadline) {
+    const reqId = res.headers.get('nvcf-reqid');
+    if (!reqId || !/^[\w-]+$/.test(reqId)) break;
+    await new Promise((r) => setTimeout(r, 1500));
+    res = await fetch(`https://api.nvcf.nvidia.com/v2/nvcf/pex/status/${reqId}`, { headers: auth(), signal: AbortSignal.timeout(left()) });
+  }
+  return res;
+}
+
 async function draw(prompt: string): Promise<{ body: Buffer; type: string }> {
+  const deadline = Date.now() + 42_000;
   let last = 'nenhum modelo de imagem disponível na NVIDIA';
   for (const model of IMAGE_MODELS) {
-    const res = await fetch(`https://ai.api.nvidia.com/v1/genai/${model}`, {
-      method: 'POST', headers: auth(), signal: AbortSignal.timeout(40_000),
-      body: JSON.stringify((BODY[model] ?? ((p: string) => ({ prompt: p, width: 1344, height: 768, steps: 4, seed: 0 })))(prompt)),
-    });
-    if (res.status === 404 || res.status === 410) continue;
-    if (!res.ok) { last = `NVIDIA imagem ${res.status}`; break; }
-    const art = (await res.json()).artifacts?.[0];
-    if (!art?.base64 || (art.finishReason && art.finishReason !== 'SUCCESS')) { last = 'a IA recusou ou não devolveu imagem'; break; }
-    return { body: Buffer.from(art.base64, 'base64'), type: art.base64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg' };
+    if (Date.now() > deadline - 3000) { last = 'a IA demorou demais; tente de novo'; break; }
+    try {
+      const res = await call(model, prompt, deadline);
+      if (!res.ok || res.status === 202) { last = res.status === 202 ? 'a IA demorou demais; tente de novo' : `NVIDIA imagem ${res.status}`; continue; }
+      const art = (await res.json()).artifacts?.[0];
+      if (!art?.base64 || (art.finishReason && art.finishReason !== 'SUCCESS')) { last = 'a IA recusou ou não devolveu imagem'; continue; }
+      return { body: Buffer.from(art.base64, 'base64'), type: art.base64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg' };
+    } catch (e) {
+      last = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'a IA demorou demais; tente de novo' : 'falha ao falar com a NVIDIA';
+    }
   }
   throw new Error(last);
 }
