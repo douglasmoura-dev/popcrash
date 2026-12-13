@@ -1,0 +1,81 @@
+// Cálculos quantitativos determinísticos dos blocos (issue #137, Quantitative Visual Intelligence).
+// A IA só aponta valores que estão na fonte; diferença, percentual e proporção são calculados aqui.
+// Nada é inventado: sem base válida (zero, negativa, unidade diferente), não há percentual.
+
+const norm = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+// Unidades de tempo (menor é mais rápido) e de vazão (maior é mais rápido).
+const TEMPO = /^(ms|milissegundos?|s|seg|segundos?|min|minutos?|h|horas?|dias?|semanas?|meses|anos?)$/;
+const VAZAO = /(fps|tokens?\/s|it\/s|quadros por segundo|\/s$|por segundo|gb\/s|mb\/s|tflops|tops)/;
+const PERCENT = /^(%|por ?cento|pontos? percentua(l|is)|p\.?p\.?)$/;
+
+export function tipoUnidade(unidade = '') {
+  const u = norm(unidade);
+  if (PERCENT.test(u)) return 'percentual';
+  if (TEMPO.test(u)) return 'tempo';
+  if (VAZAO.test(u)) return 'vazao';
+  return 'valor';
+}
+
+// Arredonda para exibir: 1 casa decimal, sem "-0".
+const round1 = (n) => {
+  const r = Math.round(n * 10) / 10;
+  return Object.is(r, -0) ? 0 : r;
+};
+export const fmt = (n) => round1(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+
+/**
+ * Variação entre dois valores comprovados da mesma métrica e unidade.
+ * - percentual (%): diferença em pontos percentuais (12% -> 15% = +3 p.p.), nunca "+25%".
+ * - tempo: tempo menor = mais rápido; mostra a redução e quantas vezes mais rápido.
+ * - demais: variação relativa (novo - antigo) / antigo × 100.
+ * Base zero ou negativa: só a diferença absoluta (percentual não existe).
+ * @returns {{ tipo: string, diferenca: number, percentual?: number, vezes?: number, sentido: 'alta'|'queda'|'estavel' } | null}
+ */
+export function variacao(antes, depois, unidade = '') {
+  if (![antes, depois].every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+  const diferenca = round1(depois - antes);
+  const sentido = diferenca > 0 ? 'alta' : diferenca < 0 ? 'queda' : 'estavel';
+  const tipo = tipoUnidade(unidade);
+  if (tipo === 'percentual') {
+    if ([antes, depois].some((n) => n < 0 || n > 100)) return null;
+    return { tipo: 'pontos', diferenca, sentido };
+  }
+  if (antes <= 0) return { tipo: 'absoluta', diferenca, sentido };
+  const percentual = round1(((depois - antes) / antes) * 100);
+  const out = { tipo: 'relativa', diferenca, percentual, sentido };
+  if (tipo === 'tempo' && depois > 0 && depois < antes) return { ...out, tipo: 'tempo', vezes: round1(antes / depois) };
+  if (tipo === 'vazao' && antes > 0 && depois > antes) return { ...out, tipo: 'vazao', vezes: round1(depois / antes) };
+  return out;
+}
+
+// Texto da variação, neutro: diz o que mudou, sem dizer se é bom ou ruim (a direção sozinha não diz isso).
+export function textoVariacao(v, unidade = '') {
+  if (!v) return '';
+  const sinal = (n) => (n > 0 ? `+${fmt(n)}` : fmt(n));
+  const u = unidade && tipoUnidade(unidade) !== 'percentual' ? ` ${unidade}` : '';
+  if (v.sentido === 'estavel') return 'Sem variação';
+  if (v.tipo === 'pontos') return `${sinal(v.diferenca)} ponto${Math.abs(v.diferenca) === 1 ? '' : 's'} percentua${Math.abs(v.diferenca) === 1 ? 'l' : 'is'}`;
+  if (v.tipo === 'absoluta') return `${sinal(v.diferenca)}${u} (sem base para percentual)`;
+  if (v.tipo === 'tempo') return `${fmt(-v.percentual)}% menos tempo (${fmt(v.vezes)}× mais rápido)`;
+  if (v.tipo === 'vazao') return `${sinal(v.percentual)}% (${fmt(v.vezes)}×)`;
+  return `${sinal(v.percentual)}%`;
+}
+
+/**
+ * Proporções (0 a 100%) com denominador comum.
+ * 1 item: proporção simples (anel). 2+ itens: distribuição; soma acima de 100% = denominadores diferentes (rejeita);
+ * soma abaixo de 100% ganha o resto como "Não detalhado", marcado como calculado.
+ * @returns {{ itens: {rotulo:string, valor:number, calculado?:boolean}[] } | null}
+ */
+export const RESTO = 'Não detalhado';
+export function proporcoes(itens) {
+  if (!Array.isArray(itens) || !itens.length) return null;
+  // Parte com 0% não é parte da distribuição.
+  if (itens.some((i) => !(typeof i.valor === 'number' && Number.isFinite(i.valor) && i.valor > 0 && i.valor <= 100))) return null;
+  if (itens.length === 1) return { itens };
+  const soma = round1(itens.reduce((n, i) => n + i.valor, 0));
+  if (soma > 100.5) return null;
+  if (soma >= 99.5) return { itens };
+  return { itens: [...itens, { rotulo: RESTO, valor: round1(100 - soma), calculado: true }] };
+}

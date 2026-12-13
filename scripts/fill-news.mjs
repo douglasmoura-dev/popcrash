@@ -5,7 +5,7 @@
 //   DATABASE_URL     (obrigatória) Postgres do PopCrash
 //   NVIDIA_API_KEY   (obrigatória) chave de build.nvidia.com
 //   NVIDIA_MODEL     (opcional) preferido; se não estiver disponível, escolhe outro
-//   OPENROUTER_API_KEY / DEEPSEEK_API_KEY / GEMINI_API_KEY (opcionais) entram na cadeia free-first (scripts/llm.mjs);
+//   OPENROUTER_API_KEY / DEEPSEEK_API_KEY (opcionais) entram na cadeia free-first (scripts/llm.mjs);
 //                    LLM_CHAIN, LLM_PREMIUM, LLM_MAX_USD, LLM_CACHE_DIR; LLM_TELEMETRY_DB=1 grava telemetria em llm_runs
 //   FEEDS            (opcional) JSON: [{"niche":"games","url":"https://..."}]
 //   MAX_PER_FEED     (opcional) padrão 1 notícia nova por feed a cada execução
@@ -37,6 +37,8 @@ import { aiCliches, tooAi } from './ai-style.mjs';
 import { stampProvenance } from './editorial.mjs';
 import { buildSurface, validBlocks, numerosDaMateria, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
 import { planBlocks, visualNiches } from './visual-plan.mjs';
+import { comFallback } from './quant-extract.mjs';
+import { COMPONENTS } from './a2ui-catalog.mjs';
 import { stripPhotos, withCastPhotos } from './cast-photos.mjs';
 import { withGallery } from './gallery.mjs';
 import { stripSlugs, withWatchLinks, likePattern } from './watch-links.mjs';
@@ -88,7 +90,7 @@ async function pickModel() {
   // Modelos NVIDIA fora da lista da conta saem da cadeia (evita 404/410 a cada matéria).
   CHAIN = (await loadPrices(chainFromEnv({ ...process.env, NVIDIA_MODEL: MODEL || '' })))
     .filter((m) => m.provider !== 'nvidia' || ids.has(m.model));
-  if (!CHAIN.length) throw new Error('nenhum modelo de chat disponível (NVIDIA fora e sem OPENROUTER/DEEPSEEK/GEMINI_API_KEY)');
+  if (!CHAIN.length) throw new Error('nenhum modelo de chat disponível (NVIDIA fora e sem OPENROUTER/DEEPSEEK_API_KEY)');
   console.log(`Cadeia de modelos: ${CHAIN.map((m) => `${m.provider}:${m.model}(${m.tier})`).join(' > ')}`);
 }
 const MAX_PER_FEED = Number(process.env.MAX_PER_FEED || 1);
@@ -172,6 +174,7 @@ const BLOCOS_GUIDE =
   'Em "blocos" ponha de 2 a 5 blocos visuais que entram no meio do texto, como numa resposta do ChatGPT, só com fatos e números que estão na notícia. Toda matéria deve ter blocos quando a notícia tiver dados para isso. ' +
   'Notícia de um assunto só: ficha (FichaJogo ou FichaTitulo) com os dados citados, Numeros se houver 2 ou mais números, Cronologia se houver datas, Citacao se houver fala entre aspas, Elenco se houver pessoas, Notas se houver notas da crítica, Precos se houver preços, Rumores se a notícia trata de rumor, vazamento, teoria ou desmentido, Requisitos se a notícia lista requisitos de PC, Recomendacoes se a notícia indica títulos parecidos ou uma lista do que jogar/assistir, Episodios se a notícia lista episódios ou onde assistir uma série/anime, Premiacao se a notícia traz indicados ou vencedores de prêmio, HistoricoPrecos se a notícia traz o preço do mesmo produto em datas diferentes, Guia se a notícia é um guia com missões, chefes ou conquistas, Patches se a notícia fala de atualizações ou DLCs, Cenas se a notícia analisa um trailer ou episódio com minutagens, Objetos se a notícia apresenta armaduras, naves, armas ou equipamentos de um universo, TierList se a notícia lista 3 ou mais jogos, filmes ou personagens que o leitor gostaria de ranquear, e Destaques no fim. ' +
   'Notícia de mais de um assunto (várias empresas, jogos, filmes, produtos ou números): Barras para comparar um mesmo número entre os itens, Tabela para comparar os itens em colunas, Ranking para listas ordenadas, além de Numeros e Destaques. ' +
+  'Em qualquer nicho: Variacao quando um mesmo número muda entre dois momentos ou versões (antes e depois, ano a ano, geração a geração, benchmark), e Proporcao quando a notícia dá percentuais de um mesmo total. ' +
 'Cada bloco pode ter "apos": número do parágrafo do content depois do qual ele aparece (0 = antes do texto); espalhe os blocos pelo texto, perto do parágrafo que fala daquilo. Formatos: ' +
   '{"component":"Barras","titulo":"...","unidade":"ex.: demissões, milhões, %","itens":[{"rotulo":"item","valor":123}],"fonte":"quem mediu, se citado (ex.: Comscore)","periodo":"período, se citado"} (2 a 8 itens, valor numérico exatamente como na notícia); ' +
   '{"component":"Serie","titulo":"...","unidade":"ex.: milhões de dólares","pontos":[{"rotulo":"período (ex.: 1º fim de semana, janeiro, episódio 1)","valor":123}],"fonte":"se citado"} (3 a 12 pontos na ordem do tempo, para bilheteria, vendas ou audiência que mudam com o tempo); ' +
@@ -204,6 +207,7 @@ const BLOCOS_GUIDE =
   '{"component":"TierList","titulo":"Monte sua tier list","itens":["3 a 12 nomes citados na notícia"]} (no máximo 1; o leitor é quem ranqueia); ' +
   '{"component":"Objetos","titulo":"...","universo":"franquia citada","itens":[{"nome":"objeto citado","tipo":"armadura|nave|arma|veiculo|equipamento|artefato|lugar|traje","descricao":"o que é, com suas palavras","dono":"personagem, se citado junto","aparece":"filme, série ou jogo, se citado junto"}]} (2 a 8); ' +
   '{"component":"Cenas","titulo":"Cena a cena","obra":"trailer ou episódio citado","itens":[{"tempo":"minutagem como está na notícia, ex.: 1:23","descricao":"o que aparece, com suas palavras","tipo":"detalhe|easter-egg|referencia|teoria"}]} (2 a 10; só minutagens da notícia); ' +
+  COMPONENTS.Variacao.prompt + '; ' + COMPONENTS.Proporcao.prompt + '; ' +
   '{"component":"Secao","titulo":"...","layout":"grid|lista","filhos":[2 ou 3 blocos dos formatos acima]} (opcional: agrupa blocos curtos que se completam, como ficha + números, lado a lado; nunca Secao dentro de Secao).';
 
 async function rewriteOnce(item, niche, maxTokens, strict = false) {
@@ -289,7 +293,9 @@ const A2UI_NICHES = visualNiches();
 // Plano visual na geração: valida contra a fonte, escolhe por valor/nicho, tira redundância e posiciona.
 function plannedSurface(blocos, source, niche, content) {
   // Trailer e Galeria não vêm da IA: são postos pelo código (vídeo e imagens conferidos).
-  const blocks = numerosDaMateria(validBlocks(stripSlugs(stripPhotos(blocos.filter((b) => !CODE_ONLY.has(b?.component)))), source), content);
+  const fromAi = blocos.filter((b) => !CODE_ONLY.has(b?.component));
+  // Fallback determinístico (#137): comparações "de A para B" que a IA não montou viram Variacao pelo motor.
+  const blocks = numerosDaMateria(validBlocks(stripSlugs(stripPhotos(comFallback(fromAi, { source, html: content }))), source), content);
   return buildSurface(planBlocks(blocks, { niche, content }), source);
 }
 // Partes que só o código põe nos blocos: fotos do elenco (TMDB), galeria (Steam/TMDB) e links da maratona.

@@ -66,6 +66,8 @@ id de filho repetido ou em ciclo na superfície gravada (ignorado na leitura).
 | ficha/pessoas | armaduras, naves, armas ou equipamentos de um universo | Objetos (personagens e relações: Personagens) |
 | mostrar/cronologia | análise de trailer ou episódio com minutagens | Cenas |
 | apurar | rumor, vazamento, teoria de fãs ou desmentido | Rumores |
+| quantificar/comparar | mesmo número em dois momentos ou versões (antes/depois, ano a ano, benchmark) | Variacao |
+| quantificar | percentuais de um mesmo total | Proporcao |
 
 ### Rumores (#85)
 
@@ -143,7 +145,32 @@ da IA (2+ palavras em comum). O tipo rotula o que é detalhe e o que é leitura 
 nunca aparece como evidência. Imagem anotada com hotspots, galeria de evolução e colecionáveis ficam para os próximos PRs:
 coordenadas não podem vir da IA e precisam ser marcadas pelo código ou no /admin sobre imagens com licença (Galeria, #77).
 
+### Variacao e Proporcao (#137, Quantitative Visual Intelligence)
+
+Reuso: Numeros (grid de KPIs), Barras (barras comparativas) e Comparacao continuam como estão. O que faltava era a
+variação e a proporção, que agora são calculadas pelo motor (`scripts/quant.mjs`), nunca pela IA.
+
+- **Variacao** (PercentageDelta/BeforeAfterMetric): 1 a 4 métricas, cada uma com valor antigo e novo citados na fonte, na mesma
+  frase da métrica ou cada um ligado ao seu rótulo (ano, versão, produto). O código calcula: variação relativa
+  `(novo - antigo) / antigo × 100`; com `%` na fonte, **pontos percentuais** (2% → 3% = +1 p.p., nunca +50%); tempo menor =
+  "X% menos tempo (N× mais rápido)"; vazão (fps, tokens/s) = "+X% (N×)"; base zero = só diferença absoluta. A direção aparece
+  como "Alta"/"Queda" em texto e símbolo, sem cor de bom/ruim. Unidade que a fonte não usa junto do número é removida;
+  `%` declarado sem `%` na fonte derruba a métrica. A nota diz que os valores são citados e a variação é calculada.
+- **Proporcao** (PercentageRing/PercentageBreakdown): 1 percentual vira anel; 2 a 8 viram barra empilhada com denominador comum
+  (`base`, obrigatório). Cada percentual com `%` na fonte e ligado ao rótulo. Soma acima de 100% = denominadores diferentes (rejeita);
+  abaixo de 100% ganha "Não detalhado", marcado como calculado.
+
+**Fallback determinístico** (`scripts/quant-extract.mjs`, `fromText`/`comFallback`): se a IA não mandou Variacao, o motor procura
+frases "X passou/subiu/caiu de A para B" na fonte e propõe a Variacao, que passa pelo mesmo validador (valores também no texto da
+matéria). Unidades diferentes nos dois lados ("800 mil para 1,2 milhão") não viram comparação. Rótulos "Antes"/"Depois" são do motor.
+
+Limitações: fontes conflitantes (dois valores diferentes para a mesma métrica) não são detectadas além da ligação valor-rótulo;
+o fallback só cobre o padrão "de A para B" (distribuições ainda dependem da IA apontar os percentuais).
+
 ## Evals
 
 `node scripts/evals/a2ui-eval.mjs` (metas da #54: acerto ≥95%, validade 100%, zero inventados e duplicações).
 Os casos ficam em `scripts/evals/a2ui-cases.json`, incluindo composição válida e Secao aninhada/inventada.
+O eval usa o mesmo caminho do fill-news, com os fallbacks do motor. Casos `quant-*` (#137): benchmark de GPU, tempo de IA,
+bilheteria, vendas em queda, audiência, pontos percentuais, distribuição, unidades diferentes, sem comparação (falso positivo)
+e rótulo/unidade inventados. Resultado em 13/12/2026: 57 casos, acerto 100%, validade 100%, 0 inventados, 0 duplicações.

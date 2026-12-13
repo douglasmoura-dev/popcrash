@@ -20,7 +20,7 @@ const nums = (v) => (String(v).match(/\d+(?:[.,]\d+)*/g) || []).map((n) => n.rep
 export function blockEntities(b) {
   if (b.component === 'Secao') return (b.filhos || []).flatMap(blockEntities);
   const out = [b.nome, b.esquerda?.rotulo, b.direita?.rotulo];
-  for (const i of b.itens || []) out.push(typeof i === 'string' ? null : i.rotulo || i.nome || i.veiculo);
+  for (const i of b.itens || []) out.push(typeof i === 'string' ? null : i.rotulo || i.nome || i.veiculo || i.metrica);
   out.push(b.autor);
   for (const l of b.linhas || []) out.push(l?.[0]);
   for (const p of b.pessoas || []) out.push(p.nome);
@@ -28,7 +28,7 @@ export function blockEntities(b) {
 }
 const blockNumbers = (b) => (b.component === 'Secao' ? new Set((b.filhos || []).flatMap((f) => [...blockNumbers(f)])) : new Set([
   ...(b.pontos || []).flatMap((p) => nums(p.valor)),
-  ...(b.itens || []).flatMap((i) => (typeof i === 'object' ? nums(i.valor) : [])),
+  ...(b.itens || []).flatMap((i) => (typeof i === 'object' ? [...nums(i.valor), ...(i.antes === undefined ? [] : [...nums(i.antes), ...nums(i.depois)])] : [])),
   ...(b.linhas || []).flatMap((l) => l.slice(1).flatMap(nums)),
 ]));
 

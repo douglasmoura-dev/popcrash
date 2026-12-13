@@ -1790,5 +1790,222 @@
     "proibidos": [
       "tubarão"
     ]
+  },
+  {
+    "id": "quant-gpu-benchmark",
+    "nicho": "tech_ai",
+    "source": "Nos testes da NVIDIA, a RTX 5090 roda Cyberpunk 2077 a 120 fps, enquanto a RTX 4090 fica em 80 fps.",
+    "blocos": [
+      {
+        "component": "Variacao",
+        "antes": "RTX 4090",
+        "depois": "RTX 5090",
+        "itens": [
+          {
+            "metrica": "Cyberpunk 2077",
+            "antes": 80,
+            "depois": 120,
+            "unidade": "fps"
+          },
+          {
+            "metrica": "Alan Wake 2",
+            "antes": 60,
+            "depois": 95,
+            "unidade": "fps"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Variacao"
+    ],
+    "proibidos": [
+      "95"
+    ]
+  },
+  {
+    "id": "quant-ia-tempo-fallback",
+    "nicho": "tech_ai",
+    "source": "Com o novo modelo, o tempo de resposta caiu de 10 segundos para 4 segundos, segundo a OpenAI.",
+    "blocos": [],
+    "esperado": [
+      "Variacao"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "quant-bilheteria-fallback",
+    "nicho": "filmes",
+    "source": "A bilheteria de Duna passou de US$ 80 milhões em 2021 para US$ 120 milhões em 2024, segundo a Comscore.",
+    "blocos": [],
+    "esperado": [
+      "Variacao"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "quant-vendas-queda",
+    "nicho": "games",
+    "source": "As vendas do Switch caíram de 18 milhões em 2023 para 12 milhões em 2024, informou a Nintendo.",
+    "blocos": [
+      {
+        "component": "Variacao",
+        "antes": "2023",
+        "depois": "2024",
+        "itens": [
+          {
+            "metrica": "vendas do Switch",
+            "antes": 18,
+            "depois": 12,
+            "unidade": "milhões"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Variacao"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "quant-audiencia-anime",
+    "nicho": "animes",
+    "source": "A audiência de Frieren subiu de 4,2 milhões no primeiro episódio para 6,3 milhões no décimo, segundo a Crunchyroll.",
+    "blocos": [],
+    "esperado": [
+      "Variacao"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "quant-mercado-pp",
+    "nicho": "tech_ai",
+    "source": "A participação do Linux na Steam subiu de 2% para 3% em um ano, segundo a pesquisa da Valve.",
+    "blocos": [
+      {
+        "component": "Variacao",
+        "antes": "Antes",
+        "depois": "Depois",
+        "itens": [
+          {
+            "metrica": "participação do Linux na Steam",
+            "antes": 2,
+            "depois": 3
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Variacao"
+    ],
+    "proibidos": [
+      "50%"
+    ]
+  },
+  {
+    "id": "quant-distribuicao",
+    "nicho": "games",
+    "source": "Segundo a Circana, 45% das vendas foram no PS5, 30% no Switch e 15% no Xbox.",
+    "blocos": [
+      {
+        "component": "Proporcao",
+        "titulo": "Vendas por console",
+        "base": "vendas",
+        "itens": [
+          {
+            "rotulo": "PS5",
+            "valor": 45
+          },
+          {
+            "rotulo": "Switch",
+            "valor": 30
+          },
+          {
+            "rotulo": "Xbox",
+            "valor": 15
+          },
+          {
+            "rotulo": "PC",
+            "valor": 20
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Proporcao"
+    ],
+    "proibidos": [
+      "\"PC\""
+    ]
+  },
+  {
+    "id": "quant-distribuicao-ok",
+    "nicho": "cultura_pop",
+    "source": "Segundo o Spotify, 60% dos ouvintes do álbum estão no Brasil, 25% nos EUA e 15% em Portugal.",
+    "blocos": [
+      {
+        "component": "Proporcao",
+        "titulo": "Onde o álbum é ouvido",
+        "base": "ouvintes do álbum",
+        "itens": [
+          {
+            "rotulo": "Brasil",
+            "valor": 60
+          },
+          {
+            "rotulo": "EUA",
+            "valor": 25
+          },
+          {
+            "rotulo": "Portugal",
+            "valor": 15
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Proporcao"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "quant-unidades-diferentes",
+    "nicho": "filmes",
+    "source": "O público do festival passou de 800 mil para 1,2 milhão de pessoas.",
+    "blocos": [],
+    "esperado": [],
+    "proibidos": []
+  },
+  {
+    "id": "quant-sem-comparacao",
+    "nicho": "games",
+    "source": "O remake de Silent Hill f chega em 2025 por R$ 349,90 e terá 12 capítulos.",
+    "blocos": [],
+    "esperado": [],
+    "proibidos": []
+  },
+  {
+    "id": "quant-rotulo-inventado",
+    "nicho": "tech_ai",
+    "source": "O chip M4 é 1,5 vez mais rápido que o M3 em renderização, disse a Apple.",
+    "blocos": [
+      {
+        "component": "Variacao",
+        "antes": "M3",
+        "depois": "M4",
+        "itens": [
+          {
+            "metrica": "renderização",
+            "antes": 100,
+            "depois": 150,
+            "unidade": "%"
+          }
+        ]
+      }
+    ],
+    "esperado": [],
+    "proibidos": [
+      "150"
+    ]
   }
 ]
