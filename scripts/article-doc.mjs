@@ -30,7 +30,13 @@ const PAPEL_DO_BLOCO = {
   Trailer: 'abertura', Galeria: 'evidencia', Quiz: 'conclusao', Enquete: 'conclusao', Secao: 'evidencia',
 };
 
+// Limites por matéria (protegem o render e o tamanho do content, nunca cortam texto de matéria normal):
+// secoes: 12 (matéria longa tem ~6); blocosPorSecao: 30; texto: 4000 caracteres por parágrafo;
+// a2ui: 6 = LIMITS.maxBlocks do catálogo A2UI (#82).
 const LIMITES = { secoes: 12, blocosPorSecao: 30, texto: 4000, a2ui: 6 };
+
+/** @typedef {{ component: string, apos?: number, [k: string]: unknown }} A2uiBloco */
+/** @typedef {{ tipo: string, html?: string, texto?: string, autor?: string, ordenada?: boolean, itens?: string[], bloco?: A2uiBloco }} Bloco */
 const MARK = /<!--pcdoc:([A-Za-z0-9_-]+)-->\s*$/;
 const INLINE = new Set(['strong', 'em', 'b', 'i', 'br']);
 
@@ -53,20 +59,21 @@ function a2uiValid(blocos) {
   return surfaceBlocks(surface);
 }
 
-function bloco(b) {
-  switch (b?.tipo) {
-    case 'texto': { const html = inline(b.html); return textOfHtml(html) ? { tipo: 'texto', html } : null; }
-    case 'subtitulo': { const texto = str(b.texto, 140); return texto ? { tipo: 'subtitulo', texto } : null; }
-    case 'citacao': { const html = inline(b.html); return textOfHtml(html) ? { tipo: 'citacao', html, ...(str(b.autor, 80) ? { autor: str(b.autor, 80) } : {}) } : null; }
-    case 'lista': {
-      const itens = (Array.isArray(b.itens) ? b.itens : []).map((x) => inline(x, 600)).filter((x) => textOfHtml(x)).slice(0, 30);
-      return itens.length ? { tipo: 'lista', ordenada: b.ordenada === true, itens } : null;
-    }
-    case 'nota': { const html = inline(b.html); return textOfHtml(html) ? { tipo: 'nota', html } : null; }
-    case 'a2ui': return b.bloco && typeof b.bloco === 'object' && typeof b.bloco.component === 'string' ? { tipo: 'a2ui', bloco: b.bloco } : null;
-    default: return null;
-  }
-}
+const comTexto = (b) => (textOfHtml(b.html) ? b : null);
+const opcional = (k, v) => (v ? { [k]: v } : {});
+const BLOCOS = {
+  texto: (b) => comTexto({ tipo: 'texto', html: inline(b.html) }),
+  nota: (b) => comTexto({ tipo: 'nota', html: inline(b.html) }),
+  citacao: (b) => comTexto({ tipo: 'citacao', html: inline(b.html), ...opcional('autor', str(b.autor, 80)) }),
+  subtitulo: (b) => (str(b.texto, 140) ? { tipo: 'subtitulo', texto: str(b.texto, 140) } : null),
+  lista: (b) => {
+    const itens = (Array.isArray(b.itens) ? b.itens : []).map((x) => inline(x, 600)).filter(textOfHtml).slice(0, 30);
+    return itens.length ? { tipo: 'lista', ordenada: b.ordenada === true, itens } : null;
+  },
+  a2ui: (b) => (typeof b.bloco?.component === 'string' ? { tipo: 'a2ui', bloco: b.bloco } : null),
+};
+/** @param {Bloco} b @returns {Bloco | null} */
+const bloco = (b) => (Object.hasOwn(BLOCOS, b?.tipo) ? BLOCOS[b.tipo](b) : null);
 
 // Valida e normaliza o documento. Inválido = null (o site usa o content legado).
 export function validateDoc(doc) {
@@ -107,53 +114,63 @@ function nodeToBloco(n) {
   return isNota(n.inner) ? { tipo: 'nota', html: n.inner } : { tipo: 'texto', html: n.inner };
 }
 
+// Fatias do texto: subtítulo abre seção nova; sem subtítulo, o 1º parágrafo é a abertura e o resto é dividido
+// em partes iguais pelas seções da gramática. "inicio" = parágrafos antes da fatia.
+function fatiar(corpo, nSecoes) {
+  const temSub = corpo.some((b) => b.tipo === 'subtitulo');
+  const nPar = corpo.filter((b) => b.tipo !== 'subtitulo').length;
+  const porFatia = Math.max(1, Math.ceil((nPar - 1) / Math.max(1, nSecoes - 1)));
+  const corta = (par) => !temSub && (par === 1 || (par > 1 && (par - 1) % porFatia === 0));
+  return corpo.reduce((fatias, b) => {
+    const par = fatias.reduce((n, f) => n + f.blocos.length, 0);
+    const novo = !fatias.length || b.tipo === 'subtitulo' || corta(par);
+    const atual = novo ? { inicio: par, blocos: [] } : fatias[fatias.length - 1];
+    const prox = b.tipo === 'subtitulo' ? { ...atual, titulo: b.texto } : { ...atual, blocos: [...atual.blocos, b] };
+    return novo ? [...fatias, prox] : [...fatias.slice(0, -1), prox];
+  }, []);
+}
+
+// Papel de cada fatia pela gramática: primeira = abertura, última (com 3+) = conclusão.
+function papelDa(i, total, gram) {
+  if (i === 0) return 'abertura';
+  if (i === total - 1 && total > 2) return 'conclusao';
+  return gram[Math.min(i, gram.length - 2)] || 'contexto';
+}
+
+// Onde entra um bloco A2UI: com "apos", depois daquele parágrafo; sem, no fim da seção do papel natural.
+function destino(b, secoes) {
+  if (Number.isInteger(b.apos)) {
+    const i = secoes.map((s) => s.inicio < Math.max(b.apos, 1)).lastIndexOf(true);
+    const sec = Math.max(i, 0);
+    return { sec, pos: Math.min(Math.max(b.apos - secoes[sec].inicio, 0), secoes[sec].blocos.length) };
+  }
+  const papel = PAPEL_DO_BLOCO[b.component] || 'evidencia';
+  const i = secoes.findIndex((s) => s.papel === papel);
+  const sec = i >= 0 ? i : secoes.length - 1;
+  return { sec, pos: papel === 'abertura' ? Math.min(1, secoes[sec].blocos.length) : secoes[sec].blocos.length };
+}
+
+// Insere sem mutar: devolve seções novas.
+function inserir(secoes, b) {
+  const { apos, ...bloco } = b;
+  const { sec, pos } = destino(b, secoes);
+  return secoes.map((s, i) => (i === sec ? { ...s, blocos: [...s.blocos.slice(0, pos), { tipo: 'a2ui', bloco }, ...s.blocos.slice(pos)] } : s));
+}
+
+// Maior "apos" primeiro: inserir não desloca a posição dos que vêm antes na mesma seção.
+const aposDe = (b) => (Number.isInteger(b.apos) ? b.apos : -1);
+
 // Planejador editorial determinístico: distribui texto e blocos A2UI nas seções da gramática da intenção.
-// blocos: blocos de texto/lista/citação/subtítulo na ordem; a2ui: blocos validados (com "apos" opcional).
-/** @param {{ intencao?: string, blocos?: any[], a2ui?: any[] }} [opts] */
+/** @param {{ intencao?: string, blocos?: Bloco[], a2ui?: A2uiBloco[] }} [opts] */
 export function composeDoc({ intencao = 'noticia', blocos = [], a2ui = [] } = {}) {
   const gram = GRAMATICA[intencao] || GRAMATICA.noticia;
+  const fatias = fatiar(blocos.filter((b) => b.tipo !== 'nota'), gram.length);
+  if (!fatias.length) return null;
+  const base = fatias.map((f, i) => ({ papel: papelDa(i, fatias.length, gram), ...opcional('titulo', f.titulo), inicio: f.inicio, blocos: f.blocos }));
+  const comA2ui = [...a2ui].sort((x, y) => aposDe(y) - aposDe(x)).reduce(inserir, base);
   const notas = blocos.filter((b) => b.tipo === 'nota');
-  const corpo = blocos.filter((b) => b.tipo !== 'nota');
-  const nPar = corpo.filter((b) => b.tipo !== 'subtitulo').length;
-  // Fatias do texto: subtítulo abre seção nova; sem subtítulo, 1º parágrafo = abertura e o resto é dividido.
-  const fatias = [];
-  let cur = null;
-  let par = 0;
-  const alvo = Math.max(1, gram.length - 1);
-  const porFatia = Math.max(1, Math.ceil((nPar - 1) / alvo));
-  for (const b of corpo) {
-    const novo = !cur || b.tipo === 'subtitulo' || (b.tipo !== 'subtitulo' && !corpo.some((x) => x.tipo === 'subtitulo') && (par === 1 || (par > 1 && (par - 1) % porFatia === 0)));
-    if (novo) { cur = { inicio: par, blocos: [] }; fatias.push(cur); }
-    if (b.tipo === 'subtitulo') { cur.titulo = b.texto; continue; }
-    cur.blocos.push(b);
-    par += 1;
-  }
-  const secoes = fatias.map((f, i) => ({
-    papel: i === 0 ? 'abertura' : i === fatias.length - 1 && fatias.length > 2 ? 'conclusao' : gram[Math.min(i, gram.length - 2)] || 'contexto',
-    ...(f.titulo ? { titulo: f.titulo } : {}),
-    inicio: f.inicio,
-    blocos: f.blocos,
-  }));
-  // Blocos A2UI: com "apos" entram depois daquele parágrafo; sem, vão para a seção do papel natural.
-  // Maior "apos" primeiro: inserir não desloca a posição dos que vêm antes na mesma seção.
-  const ordem = [...a2ui].sort((x, y) => (Number.isInteger(y.apos) ? y.apos : -1) - (Number.isInteger(x.apos) ? x.apos : -1));
-  for (const b of ordem) {
-    const { apos, ...bloco } = b;
-    let alvoSec;
-    let pos;
-    if (Number.isInteger(apos)) {
-      alvoSec = [...secoes].reverse().find((s) => s.inicio < Math.max(apos, 1)) || secoes[0];
-      pos = Math.min(Math.max(apos - alvoSec.inicio, 0), alvoSec.blocos.length);
-    } else {
-      const papel = PAPEL_DO_BLOCO[b.component] || 'evidencia';
-      alvoSec = secoes.find((s) => s.papel === papel) || secoes[secoes.length - 1];
-      pos = papel === 'abertura' ? Math.min(1, alvoSec.blocos.length) : alvoSec.blocos.length;
-    }
-    if (!alvoSec) continue;
-    alvoSec.blocos.splice(pos, 0, { tipo: 'a2ui', bloco });
-  }
-  if (notas.length && secoes.length) secoes[secoes.length - 1].blocos.push(...notas);
-  return validateDoc({ kind: DOC_KIND, version: DOC_VERSION, intencao, secoes: secoes.map(({ inicio, ...s }) => s) });
+  const secoes = comA2ui.map(({ inicio, ...s }, i) => (i === comA2ui.length - 1 ? { ...s, blocos: [...s.blocos, ...notas] } : s));
+  return validateDoc({ kind: DOC_KIND, version: DOC_VERSION, intencao, secoes });
 }
 
 // Intenção inferida da matéria legada (sem IA): trailer, comparação ou notícia.
@@ -175,20 +192,20 @@ export function fromLegacy(content, { title = '', intencao } = {}) {
 }
 
 // HTML de fallback (texto puro do documento, sem os blocos visuais): busca, RSS, newsletter, leitor sem JS.
+const esc = (t) => t.replace(/</g, '&lt;');
+const lista = (b) => { const t = b.ordenada ? 'ol' : 'ul'; return `<${t}>${b.itens.map((i) => `<li>${i}</li>`).join('')}</${t}>`; };
+const HTML = {
+  texto: (b) => `<p>${b.html}</p>`,
+  nota: (b) => `<p>${b.html}</p>`,
+  citacao: (b) => `<blockquote>${b.html}</blockquote>`,
+  subtitulo: (b) => `<h3>${esc(b.texto)}</h3>`,
+  lista,
+  a2ui: () => '',
+};
 export function docToHtml(doc) {
   const d = validateDoc(doc);
   if (!d) return '';
-  const out = [];
-  for (const s of d.secoes) {
-    if (s.titulo) out.push(`<h2>${s.titulo.replace(/</g, '&lt;')}</h2>`);
-    for (const b of s.blocos) {
-      if (b.tipo === 'texto' || b.tipo === 'nota') out.push(`<p>${b.html}</p>`);
-      else if (b.tipo === 'citacao') out.push(`<blockquote>${b.html}</blockquote>`);
-      else if (b.tipo === 'lista') { const t = b.ordenada ? 'ol' : 'ul'; out.push(`<${t}>${b.itens.map((i) => `<li>${i}</li>`).join('')}</${t}>`); }
-      else if (b.tipo === 'subtitulo') out.push(`<h3>${b.texto.replace(/</g, '&lt;')}</h3>`);
-    }
-  }
-  return out.join('');
+  return d.secoes.map((s) => (s.titulo ? `<h2>${esc(s.titulo)}</h2>` : '') + s.blocos.map((b) => HTML[b.tipo](b)).join('')).join('');
 }
 
 // Texto corrido do documento (para checagens e testes de "sem perda").
