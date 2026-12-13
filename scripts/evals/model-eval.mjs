@@ -35,7 +35,8 @@ async function generate(item, model, mode) {
     }, { chain: [model] });
     return { out: value, call: run.summary() };
   } catch (e) {
-    return { out: null, call: { ...run.summary(), error: String(e.message).slice(0, 200) } };
+    const sum = run.summary();
+    return { out: null, call: { ...sum, error: [e.message, ...sum.errors].join('; ').slice(0, 300) } };
   }
 }
 
