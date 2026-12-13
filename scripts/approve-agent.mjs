@@ -101,7 +101,7 @@ export async function fixGenericCover(post, { db, ask, fallbackPrefix, realCover
   const subjects = parseSubjects(await ask(SUBJECTS_PROMPT(clean(`${post.title}. ${post.excerpt || ''}`, 400))));
   if (subjects.length === 0) return false;
   const cover = await realCover(
-    { title: post.title, image_query: subjects[0], image_query_2: subjects[1], image_query_3: subjects[2] }, post.niche,
+    { title: post.title, excerpt: post.excerpt, image_query: subjects[0], image_query_2: subjects[1], image_query_3: subjects[2] }, post.niche,
   );
   if (!cover?.cover_url || isGenericCover(cover.cover_url, fallbackPrefix)) return false;
   const content = withCredit(String(post.content).replace(/<p><em>Imagem: [^<]*<\/em><\/p>\s*$/, ''), cover);
