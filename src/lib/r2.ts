@@ -8,9 +8,12 @@ export async function uploadR2(key: string, body: Buffer, type: string): Promise
   if (!r2Ready()) throw new Error('R2 não configurado na Vercel');
   const bucket = process.env.R2_BUCKET || 'popcrash';
   const r2 = new AwsClient({ accessKeyId: process.env.R2_ACCESS_KEY_ID!, secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!, service: 's3', region: 'auto' });
-  const res = await r2.fetch(`https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${bucket}/${key}`, {
-    method: 'PUT', body: new Uint8Array(body), headers: { 'Content-Type': type },
+  // Assina e manda os bytes direto: com r2.fetch o corpo vira stream (Request) e o R2 responde 411 sem Content-Length.
+  const bytes = new Uint8Array(body);
+  const signed = await r2.sign(`https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${bucket}/${key}`, {
+    method: 'PUT', body: bytes, headers: { 'Content-Type': type },
   });
+  const res = await fetch(signed.url, { method: 'PUT', headers: signed.headers, body: bytes });
   if (!res.ok) throw new Error(`não salvei a imagem no R2 (HTTP ${res.status})`);
   return `${(process.env.IMG_PUBLIC_URL || 'https://img.popcrash.com.br').replace(/\/$/, '')}/${key}`;
 }
