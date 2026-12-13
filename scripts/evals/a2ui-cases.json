@@ -1467,5 +1467,39 @@
       "90%",
       "Half-Life"
     ]
+  },
+  {
+    "id": "games-requisitos-pc",
+    "nicho": "games",
+    "source": "A Capcom divulgou os requisitos de Resident Evil Requiem para PC. Mínimos: Windows 10, Intel Core i5-8400, GeForce GTX 1660, 8 GB de RAM e 50 GB de armazenamento. Recomendados: Windows 11, Intel Core i7-12700, GeForce RTX 3070, 16 GB de RAM.",
+    "blocos": [
+      {
+        "component": "Requisitos",
+        "jogo": "Resident Evil Requiem",
+        "niveis": [
+          {
+            "nome": "Mínimos",
+            "so": "Windows 10",
+            "cpu": "Intel Core i5-8400",
+            "gpu": "GeForce GTX 1660",
+            "ram": "8 GB",
+            "fps": "60 FPS"
+          },
+          {
+            "nome": "Recomendados",
+            "cpu": "Intel Core i7-12700",
+            "gpu": "GeForce RTX 4090",
+            "ram": "16 GB"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Requisitos"
+    ],
+    "proibidos": [
+      "60 FPS",
+      "RTX 4090"
+    ]
   }
 ]
