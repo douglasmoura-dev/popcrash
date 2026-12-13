@@ -161,3 +161,12 @@ export async function resolveImages(request, deps, alt) {
   const r = await research(request, deps);
   return { ...r, images: r.assets.map((a) => resolvedImage(a, alt)).filter(Boolean) };
 }
+
+/**
+ * Dependências padrão sem modelos (regra + hash + Sharp): download seguro e validador #146.
+ * Para evals e tarefas; o fill-news usa buildDeps (pipeline.mjs), que liga visão, CLIP e planner.
+ */
+export async function defaultDeps({ db = null, store, log } = {}) {
+  const [{ validate }, { fetchImage }] = await Promise.all([import('./validate.mjs'), import('./fetch-image.mjs')]);
+  return { ...(db ? { db } : {}), ...(store ? { store } : {}), ...(log ? { log } : {}), validate, fetchImage: (url) => fetchImage(url) };
+}

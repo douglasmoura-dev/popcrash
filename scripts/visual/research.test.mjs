@@ -105,3 +105,10 @@ test('com biblioteca: 2ª matéria da mesma entidade não faz chamada externa; a
     assert.equal(r2.from, 'cache');
   } finally { await db.end(); }
 });
+
+test('defaultDeps traz validador e download seguro reais', async () => {
+  const { defaultDeps } = await import('./research.mjs');
+  const d = await defaultDeps();
+  assert.equal(typeof d.validate, 'function');
+  await assert.rejects(d.fetchImage('http://127.0.0.1/x.jpg'), /não permitida/);
+});
