@@ -127,11 +127,18 @@ export function coverTargets(queries, out = {}, niche) {
  */
 export async function agentCover(queries, out, niche, deps, { compose, credit } = {}) {
   const cost = newLedger();
+  const { picked, results } = await pickAssets(coverTargets(queries, out, niche), out, niche, deps, cost);
+  const cover = await coverFrom(picked, out, niche, deps, { compose, credit });
+  return { cover, results, cost: cost.snapshot() };
+}
+
+// Busca alvo por alvo (assuntos, depois entidades) até ter as fotos pedidas. Teto de chamadas é por matéria
+// e conferido entre alvos (limite brando: um alvo pode passar um pouco, nunca mais que o orçamento dele).
+async function pickAssets({ main, extra }, out, niche, deps, cost) {
+  const want = Math.min(3, Math.max(1, main.length));
   const results = [];
   const picked = [];
   const usedHashes = [];
-  const { main, extra } = coverTargets(queries, out, niche);
-  const want = Math.min(3, Math.max(1, main.length));
   for (const t of [...main, ...extra]) {
     if (picked.length >= want || cost.snapshot().externalCalls >= MAX_ARTICLE_CALLS) break;
     const req = coverRequest(t, out, niche, { constraints: { excludeHashes: usedHashes } });
@@ -145,8 +152,14 @@ export async function agentCover(queries, out, niche, deps, { compose, credit } 
     picked.push(a);
     if (a.phash) usedHashes.push(a.phash);
   }
+  return { picked, results };
+}
+
+// Motor de capas > montagem (2-3 fotos) > foto única. null quando não há foto.
+async function coverFrom(picked, out, niche, deps, { compose, credit }) {
+  if (!picked.length) return null;
   let cover = null;
-  if (picked.length && deps.engine) cover = await editorialCover(picked, out, niche, deps).catch((e) => {
+  if (deps.engine) cover = await editorialCover(picked, out, niche, deps).catch((e) => {
     deps.log?.(`motor de capas falhou (${e.message}); usando foto/montagem`);
     return null;
   });
@@ -156,8 +169,7 @@ export async function agentCover(queries, out, niche, deps, { compose, credit } 
       if (url) cover = { cover_url: url, ...credit(picked.map(toOldCover)), assetIds: picked.map((a) => a.id).filter(Boolean) };
     } catch (e) { deps.log?.(`montagem falhou (${e.message}); usando capa única`); }
   }
-  if (!cover && picked[0]) cover = { ...toOldCover(picked[0]), assetIds: [picked[0].id].filter(Boolean) };
-  return { cover, results, cost: cost.snapshot() };
+  return cover || { ...toOldCover(picked[0]), assetIds: [picked[0].id].filter(Boolean) };
 }
 
 const recentDirections = []; // por rodada: evita a mesma direção em matérias seguidas
