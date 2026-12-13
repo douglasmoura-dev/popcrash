@@ -501,10 +501,37 @@ function recomendacoes(c, source, ev) {
   return itens.length >= 2 ? { component: 'Recomendacoes', titulo: str(c.titulo, 80) || 'Para jogar ou assistir depois', ...(base && inSource(base, source) ? { base } : {}), itens } : null;
 }
 
+// Episodios (#88, EpisodeGuide + StreamingAvailability + SpoilerReveal): guia de episódios de série/anime
+// com data ligada ao episódio na fonte, onde assistir (serviço e região citados) e resumo com spoiler opt-in
+// (fica fechado num <details>). Resumo é texto da IA e entra na checagem anti-cópia.
+function episodios(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ numero: str(String(i?.numero ?? ''), 12), titulo: str(i?.titulo, 80), data: str(i?.data, 30), resumo: str(i?.resumo, 200), spoiler: i?.spoiler === true }))
+    .filter((i) => i.titulo && inSource(i.titulo, source));
+  const names = raw.map((i) => i.titulo);
+  const dataOk = (i) => i.data && inSource(i.data, source) && (!ev || ev.keep(/\d/.test(i.data) ? supports(ev.src, i.titulo, i.data, names) : together(ev.src, i.titulo, i.data)));
+  const itens = raw
+    .map((i) => {
+      if (ev) ev.keep(together(ev.src, i.titulo, i.titulo));
+      return { ...(/^\d{1,4}$|^[sS]?\d{1,2}[eExX]\d{1,3}$/.test(i.numero) ? { numero: i.numero } : {}), titulo: i.titulo, ...(dataOk(i) ? { data: i.data } : {}), ...(i.resumo ? { resumo: i.resumo, spoiler: i.spoiler } : {}) };
+    })
+    .filter(firstOf)
+    .slice(0, 12);
+  const serieNome = str(c.serie, 80);
+  const onde = (Array.isArray(c.onde) ? c.onde : [])
+    .map((o) => ({ servico: str(o?.servico, 40), regiao: str(o?.regiao, 30), data: str(o?.data, 30) }))
+    .filter((o) => o.servico && inSource(o.servico, source))
+    .map((o) => ({ servico: o.servico, ...(o.regiao && inSource(o.regiao, source) ? { regiao: o.regiao } : {}), ...(o.data && inSource(o.data, source) && (!ev || ev.keep(together(ev.src, o.servico, o.data))) ? { data: o.data } : {}) }))
+    .filter(firstOf)
+    .slice(0, 6);
+  if (itens.length < 2 && !onde.length) return null;
+  return { component: 'Episodios', titulo: str(c.titulo, 80) || 'Guia de episódios', ...(serieNome && inSource(serieNome, source) ? { serie: serieNome } : {}), ...(onde.length ? { onde } : {}), itens: itens.length >= 2 ? itens : [] };
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -660,7 +687,7 @@ export function youtubeIds(html = '') {
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return leaves(surfaceBlocks(surface))
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.pontos || []).map((p) => p.rotulo), ...(b.component === 'Maratona' ? b.itens.map((i) => i.nome) : []), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : []), ...(b.component === 'Rumores' ? b.itens.map((i) => i.afirmacao) : []), ...(b.component === 'Recomendacoes' ? b.itens.map((i) => i.motivo) : [])])
+    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.pontos || []).map((p) => p.rotulo), ...(b.component === 'Maratona' ? b.itens.map((i) => i.nome) : []), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : []), ...(b.component === 'Rumores' ? b.itens.map((i) => i.afirmacao) : []), ...(b.component === 'Recomendacoes' ? b.itens.map((i) => i.motivo) : []), ...(b.component === 'Episodios' ? b.itens.map((i) => i.resumo) : [])])
     .filter(Boolean)
     .join(' ');
 }

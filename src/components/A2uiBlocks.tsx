@@ -170,6 +170,37 @@ function Recomendacoes({ b }: { b: Block }) {
   return <RecomendacoesInterativa titulo={b.titulo} base={b.base} itens={b.itens} />;
 }
 
+// Episodios (#88): lista de episódios e onde assistir; resumo com spoiler fica fechado (opt-in) e funciona sem JS.
+function Episodios({ b }: { b: Block }) {
+  const onde = Array.isArray(b.onde) ? b.onde : [];
+  const itens = Array.isArray(b.itens) ? b.itens : [];
+  return (
+    <section className="a2ui-block a2ui-episodios" aria-label={b.titulo}>
+      <h2 className="a2ui-title">{b.titulo}{b.serie ? ` · ${b.serie}` : ''}</h2>
+      {onde.length > 0 && (
+        <p className="a2ui-ep-onde"><strong>Onde assistir:</strong> {onde.map((o: Block) => [o.servico, o.regiao && `(${o.regiao})`, o.data && `desde ${o.data}`].filter(Boolean).join(' ')).join(' · ')}</p>
+      )}
+      {itens.length > 0 && (
+        <ol>
+          {itens.map((e: Block, i: number) => (
+            <li key={i}>
+              <div className="a2ui-ep-head">
+                {e.numero && <span className="a2ui-ep-num">{e.numero}</span>}
+                <strong>{e.titulo}</strong>
+                {e.data && <time>{e.data}</time>}
+              </div>
+              {e.resumo && (e.spoiler
+                ? <details className="a2ui-spoiler"><summary>Mostrar resumo (spoiler)</summary><p>{e.resumo}</p></details>
+                : <p>{e.resumo}</p>)}
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="a2ui-nota-fonte">Datas e disponibilidade como informadas na notícia; podem mudar por região.</p>
+    </section>
+  );
+}
+
 // Preços (#78): valor e moeda como a fonte publicou.
 function Precos({ b }: { b: Block }) {
   return (
@@ -386,7 +417,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
