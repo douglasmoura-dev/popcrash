@@ -7,7 +7,9 @@ import { splitContent } from '../a2ui.mjs';
 export const MULTI_PATHS = /\/(duplas|triplas)\/|\/capa-montada\?/;
 // Heurística: título que cita 2 ou 3 nomes próprios ligados por vírgula, "e", "x" ou "vs" (ex.: "Embracer, EA e Ubisoft").
 const NAME = String.raw`\p{Lu}[\p{L}\p{N}:'&.-]*(?:\s(?:\p{Lu}|\p{N})[\p{L}\p{N}:'&.-]*)*`;
-const MULTI_TITLE = new RegExp(`${NAME}\\s*(?:,|\\se\\s|\\sx\\s|\\svs\\.?\\s)\\s*${NAME}`, 'u');
+// "Duna supera Oppenheimer", "Nintendo contra Sony" também contam (comparação entre dois nomes).
+const SEP = String.raw`\s*(?:,|\se\s|\sx\s|\svs\.?\s|\s(?:supera|superam|contra|vence|vencem|enfrenta)\s(?:[a-zà-ú]+\s){0,3})\s*`;
+const MULTI_TITLE = new RegExp(`${NAME}${SEP}${NAME}`, 'u');
 // Quantas fotos a capa montada tem (0 = capa simples).
 export function montageCount(url = '') {
   if (/\/triplas\//.test(url)) return 3;
@@ -15,11 +17,13 @@ export function montageCount(url = '') {
   if (/\/capa-montada\?/.test(url)) { try { return new URL(url).searchParams.getAll('u').length; } catch { return 0; } }
   return 0;
 }
-export const isMultiSubject = (title = '') => MULTI_TITLE.test(String(title));
+// Verbo de comparação entre dois nomes, mesmo com palavras no meio ("Duna estreia com US$ 180 milhões e supera Oppenheimer").
+const VERSUS_TITLE = new RegExp(`${NAME}[^.:;]{0,60}?\\s(?:supera|superam|contra|vence|vencem|enfrenta|desbanca)\\s(?:[a-zà-ú]+\\s){0,3}${NAME}`, 'u');
+export const isMultiSubject = (title = '') => MULTI_TITLE.test(String(title)) || VERSUS_TITLE.test(String(title));
 // Quantos nomes o título cita (2 ou 3), para conferir se a capa montada tem o mesmo número de fotos.
 export function subjectCount(title = '') {
-  const m = String(title).match(new RegExp(`${NAME}(?:\\s*(?:,|\\se\\s|\\sx\\s|\\svs\\.?\\s)\\s*${NAME})+`, 'u'));
-  return m ? Math.min(3, m[0].split(/\s*(?:,|\se\s|\sx\s|\svs\.?\s)\s*/u).length) : 1;
+  const m = String(title).match(new RegExp(`${NAME}(?:${SEP}${NAME})+`, 'u'));
+  return m ? Math.min(3, m[0].split(new RegExp(SEP, 'u')).length) : 1;
 }
 
 // Capa no padrão 1200x630 (1,9:1). Fora de 1,5 a 2,4 o recorte no site corta demais ou estica.
