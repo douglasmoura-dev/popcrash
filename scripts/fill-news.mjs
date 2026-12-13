@@ -32,6 +32,7 @@ import { buildSurface, validBlocks, withSurface, surfaceText, youtubeIds, splitC
 import { planBlocks, visualNiches } from './visual-plan.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
 import slugify from 'slugify';
+// Matéria generativa: documento editorial (#93) e rollout por flag (GJ_MODE, #97). Ver docs/materia-generativa.md.
 import { applyFormat, INTENCOES } from './article-doc.mjs';
 import { formatFor } from './gj-rollout.mjs';
 import sanitizeHtml from 'sanitize-html';
@@ -273,7 +274,8 @@ function validateOutput(o, item) {
     image_query_3: plain(o?.image_query_3, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
     image_prompt: plain(o?.image_prompt, 500),
     brasil: o?.brasil === true,
-    intencao: INTENCOES.includes(o?.intencao) ? o.intencao : undefined,
+    // Lista fechada (INTENCOES): só decide a gramática de seções; qualquer outro valor da IA é descartado.
+    intencao: typeof o?.intencao === 'string' && INTENCOES.includes(o.intencao) ? o.intencao : undefined,
     surface: surfaceFor(o, item),
   };
   if (!out.title || !out.content) throw new Error('resposta sem title/content válidos');
