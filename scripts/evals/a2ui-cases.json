@@ -2175,5 +2175,103 @@
     "proibidos": [
       "9 horas"
     ]
+  },
+  {
+    "id": "simulador-api-ia",
+    "nicho": "tech_ai",
+    "source": "A Anthropic cobra US$ 3 por milhão de tokens de entrada e US$ 15 por milhão de tokens de saída no novo modelo.",
+    "blocos": [
+      {
+        "component": "Simulador",
+        "titulo": "Quanto custa usar a API",
+        "constantes": [
+          {
+            "id": "pin",
+            "rotulo": "tokens de entrada",
+            "valor": 3,
+            "unidade": "US$"
+          },
+          {
+            "id": "pout",
+            "rotulo": "tokens de saída",
+            "valor": 15,
+            "unidade": "US$"
+          }
+        ],
+        "entradas": [
+          {
+            "id": "mi",
+            "rotulo": "Milhões de tokens de entrada",
+            "padrao": 10
+          },
+          {
+            "id": "mo",
+            "rotulo": "Milhões de tokens de saída",
+            "padrao": 2
+          }
+        ],
+        "formula": "mi * pin + mo * pout",
+        "resultado": {
+          "rotulo": "Custo por mês",
+          "unidade": "US$"
+        }
+      }
+    ],
+    "esperado": [
+      "Simulador"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "simulador-fallback-energia",
+    "nicho": "games",
+    "source": "Segundo a Aneel, a energia custa em média R$ 0,95 por kWh no Brasil.",
+    "blocos": [],
+    "esperado": [
+      "Simulador"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "simulador-js-arbitrario",
+    "nicho": "tech_ai",
+    "source": "A Anthropic cobra US$ 3 por milhão de tokens de entrada e US$ 15 por milhão de tokens de saída no novo modelo.",
+    "blocos": [
+      {
+        "component": "Simulador",
+        "constantes": [
+          {
+            "id": "p",
+            "rotulo": "tokens de entrada",
+            "valor": 3
+          }
+        ],
+        "entradas": [
+          {
+            "id": "x",
+            "rotulo": "x",
+            "padrao": 1
+          }
+        ],
+        "formula": "fetch(\"https://x\")*p*x",
+        "resultado": {
+          "rotulo": "r"
+        }
+      }
+    ],
+    "esperado": [
+      "Simulador"
+    ],
+    "proibidos": [
+      "fetch"
+    ]
+  },
+  {
+    "id": "simulador-preco-unico",
+    "nicho": "games",
+    "source": "O jogo custa R$ 349,90 no lançamento.",
+    "blocos": [],
+    "esperado": [],
+    "proibidos": []
   }
 ]

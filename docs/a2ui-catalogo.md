@@ -198,6 +198,17 @@ a referência (percentual vira pontos percentuais). A tabela diz "maior"/"menor"
 Comparacao: o que está igual nos dois lados vai para "Em comum" (`<details>`), separado das diferenças.
 Correção de evidência: na mesma posição, o nome mais longo é o dono do número ("Switch 2 tem 12 GB" é do Switch 2).
 
+### Simulador (#141, InteractiveCalculator)
+
+Fórmula declarativa (`scripts/formula.mjs`): só números, ids do bloco, `+ - * /` e parênteses; parser próprio, sem `eval`/`Function`,
+até 160 caracteres. `constantes` (1 a 4) são valores citados (o número na frase do assunto do rótulo, unidade conferida);
+`entradas` (1 a 3) são premissas do leitor, com padrão, mínimo, máximo e passo. A fórmula usa todas as constantes e pelo menos
+uma entrada; divisão por zero com os padrões derruba o bloco. Sem JS: constantes, padrões e o resultado com eles (SSR). Com JS:
+campos numéricos com rótulo, limites e `aria-live` no resultado; a conta roda no navegador e nada é enviado.
+Fallback sem IA: "US$ 3 por milhão de tokens", "R$ 0,95 por kWh", "por mês/hora/GB/usuário" vira "Simule o custo"
+(preço citado × quantidade). Exemplos nos testes e no eval: API de IA (entrada/saída), energia, preço único (sem simulador).
+Limitação: sem funções (mín., máx., arredondamento) e sem condicionais; ficam para quando houver caso real.
+
 ## Evals
 
 `node scripts/evals/a2ui-eval.mjs` (metas da #54: acerto ≥95%, validade 100%, zero inventados e duplicações).

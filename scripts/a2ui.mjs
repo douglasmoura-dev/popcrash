@@ -7,6 +7,7 @@
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
 import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
+import { parseFormula, idsOf, evalFormula } from './formula.mjs';
 import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
 import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount } from './a2ui-catalog.mjs';
@@ -842,11 +843,58 @@ function proporcao(c, source, ev) {
   return { component: 'Proporcao', titulo: str(c.titulo, 80), ...(base && baseOk(base, source) ? { base } : {}), itens: out.itens, ...fonteOf(c, source) };
 }
 
+// Simulador (#141, InteractiveCalculator): fórmula declarativa (formula.mjs: só + - * / e parênteses) sobre
+// constantes citadas na fonte (preço por milhão de tokens, consumo em W) e entradas que o leitor ajusta (premissas,
+// nunca fatos). Cada constante com o número na frase do rótulo e unidade conferida; a fórmula usa todas as constantes e
+// pelo menos uma entrada. O resultado com os valores padrão é calculado na geração (SSR); no navegador a mesma conta.
+const SIM_ID = /^[a-z][a-z0-9_]{0,23}$/;
+function simConstante(k, source, ev) {
+  const x = { id: str(k?.id, 24), rotulo: str(k?.rotulo, 60), valor: toNum(k?.valor), unidade: str(k?.unidade, 24) };
+  if (!SIM_ID.test(x.id) || !x.rotulo || !Number.isFinite(x.valor) || (source && !numInSource(x.valor, source))) return null;
+  if (ev) {
+    // Palavras genéricas de preço não provam nada; o assunto do rótulo (tokens, kWh, mês) é que tem que estar na frase.
+    const assunto = norm(x.rotulo).replace(/\b(preco|valor|custo|taxa|por|de|do|da)\b/g, ' ');
+    if (!ev.keep(sameSentenceNumbers(ev.src, [String(x.valor)], assunto))) return null;
+    if (x.unidade && !numberWithUnit(ev.src, `${x.unidade} ${x.valor}`) && !numberWithUnit(ev.src, `${x.valor} ${x.unidade}`)) x.unidade = '';
+  }
+  return x.unidade ? x : { id: x.id, rotulo: x.rotulo, valor: x.valor };
+}
+function simEntrada(e) {
+  const x = { id: str(e?.id, 24), rotulo: str(e?.rotulo, 60), unidade: str(e?.unidade, 24), padrao: toNum(e?.padrao) };
+  if (!SIM_ID.test(x.id) || !x.rotulo || !Number.isFinite(x.padrao) || x.padrao < 0) return null;
+  // Campo ausente usa o padrão (toNum('') daria 0).
+  const numOr = (v, def) => (v === undefined || v === null || v === '' || !Number.isFinite(toNum(v)) ? def : toNum(v));
+  const min = numOr(e?.min, 0);
+  const max = numOr(e?.max, Math.max(10, x.padrao * 10));
+  const passo = numOr(e?.passo, 1) > 0 ? numOr(e?.passo, 1) : 1;
+  if (!(min <= x.padrao && x.padrao <= max) || max - min > 1e9) return null;
+  return { id: x.id, rotulo: x.rotulo, ...(x.unidade ? { unidade: x.unidade } : {}), padrao: x.padrao, min, max, passo };
+}
+function simulador(c, source, ev) {
+  const constantes = (Array.isArray(c.constantes) ? c.constantes : []).slice(0, 4).map((k) => simConstante(k, source, ev));
+  const entradas = (Array.isArray(c.entradas) ? c.entradas : []).slice(0, 3).map(simEntrada);
+  if (!constantes.length || !entradas.length || [...constantes, ...entradas].some((x) => !x)) return null;
+  const ids = [...constantes, ...entradas].map((x) => x.id);
+  if (new Set(ids).size !== ids.length) return null;
+  const formula = str(c.formula, 160);
+  const ast = parseFormula(formula, ids);
+  const usados = idsOf(ast);
+  if (!ast || !constantes.every((k) => usados.has(k.id)) || !entradas.some((e) => usados.has(e.id))) return null;
+  const env = Object.fromEntries([...constantes.map((k) => [k.id, k.valor]), ...entradas.map((e) => [e.id, e.padrao])]);
+  const padrao = evalFormula(ast, env);
+  if (padrao === null) return null;
+  const resultado = { rotulo: str(c.resultado?.rotulo, 60) || 'Resultado', ...(str(c.resultado?.unidade, 24) ? { unidade: str(c.resultado.unidade, 24) } : {}) };
+  return {
+    component: 'Simulador', titulo: str(c.titulo, 80) || 'Simule', constantes, entradas, formula, resultado,
+    premissas: list(c.premissas, 3, 140), ...fonteOf(c, source),
+  };
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
-  Variacao: variacao, Proporcao: proporcao,
+  Variacao: variacao, Proporcao: proporcao, Simulador: simulador,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -1030,6 +1078,7 @@ const TEXTO_DO_BLOCO = {
   Objetos: (b) => b.itens.map((i) => i.descricao),
   Variacao: (b) => [b.antes, b.depois, ...b.itens.map((i) => i.metrica)],
   Destaques: (b) => (b.impactos || []).flatMap((i) => [i.muda, i.limitacao]),
+  Simulador: (b) => [...b.premissas, ...b.entradas.map((e) => e.rotulo), ...b.constantes.map((k) => k.rotulo), b.resultado.rotulo],
 };
 const itemTexto = (i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo);
 const textoComum = (b) => [
