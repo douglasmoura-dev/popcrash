@@ -10,7 +10,7 @@ export type CoverOption = {
 export type SourceResult = { source: string; items: CoverOption[]; error?: string };
 
 import sharp from 'sharp';
-import { safeFetch } from './safe-url';
+import { safeFetch } from './safe-url.ts';
 
 const TIMEOUT = 8000;
 // Cada fonte traz até 24 candidatos; o /admin mostra 8 por página ("Carregar mais" busca a próxima).
@@ -54,6 +54,29 @@ async function steam(q: string) {
     // library_hero (1920px) em vez do header (460px, sai borrado como capa).
     .map((i) => promo(`https://cdn.cloudflare.steamstatic.com/steam/apps/${num(i, 'id')}/library_hero.jpg`, str(i, 'name'), 'Steam',
       `https://store.steampowered.com/app/${num(i, 'id')}/`));
+}
+
+// Epic Games Store: busca do catálogo (GraphQL público da loja); arte larga oficial de cada oferta.
+const EPIC_QUERY = 'query searchStoreQuery($keywords:String,$country:String!,$locale:String,$count:Int){Catalog{searchStore(keywords:$keywords,country:$country,locale:$locale,count:$count,category:"games/edition/base"){elements{title productSlug urlSlug keyImages{type url} catalogNs{mappings(pageType:"productHome"){pageSlug}} offerMappings{pageSlug}}}}}';
+const EPIC_WIDE = ['OfferImageWide', 'DieselStoreFrontWide', 'featuredMedia', 'DieselGameBoxWide'];
+const EPIC_HOST = /^https:\/\/([a-z0-9-]+\.)*(epicgames\.com|unrealengine\.com)\//i;
+export function epicOptions(data: unknown): CoverOption[] {
+  const els = list(obj(obj(obj(data, 'data'), 'Catalog'), 'searchStore'), 'elements');
+  return els.flatMap((e) => {
+    const img = EPIC_WIDE.map((t) => list(e, 'keyImages').find((i) => str(i, 'type') === t && EPIC_HOST.test(str(i, 'url')))).find(Boolean);
+    if (!img) return [];
+    const slug = str(list(obj(e, 'catalogNs'), 'mappings')[0], 'pageSlug') || str(list(e, 'offerMappings')[0], 'pageSlug') || str(e, 'productSlug') || str(e, 'urlSlug');
+    const page = /^[a-z0-9-]+$/i.test(slug) ? `https://store.epicgames.com/pt-BR/p/${slug}` : 'https://store.epicgames.com/pt-BR/';
+    return [promo(str(img, 'url'), str(e, 'title'), 'Epic Games Store', page)];
+  }).slice(0, MAX_PER_SOURCE);
+}
+async function epic(q: string) {
+  const data = await getJson('https://graphql.epicgames.com/graphql', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query: EPIC_QUERY, variables: { keywords: q, country: 'BR', locale: 'pt-BR', count: MAX_PER_SOURCE } }),
+  });
+  return epicOptions(data);
 }
 
 const MS_CLIENT = '7F27B536-CF6B-4C65-8638-A0F8CBDFCA65';
@@ -276,7 +299,7 @@ async function openverse(q: string) {
 }
 
 const SOURCES: [string, (q: string) => Promise<CoverOption[]>][] = [
-  ['Steam', steam], ['Xbox', xbox], ['Nintendo', nintendo], ['PlayStation', playstation],
+  ['Steam', steam], ['Epic Games Store', epic], ['Xbox', xbox], ['Nintendo', nintendo], ['PlayStation', playstation],
   ['TMDB (filmes e séries)', tmdb], ['AniList', anilist], ['Wikimedia Commons', commons], ['Openverse', openverse], ['Pexels', pexels], ['Unsplash', unsplash],
 ];
 
