@@ -1,6 +1,7 @@
 // Renderer da matéria generativa (#96): decide no servidor entre documento editorial e legado.
 // A decisão de publicar no formato generativo é tomada na geração (fill-news + gj-rollout); o site renderiza
 // o que foi gravado. GJ_KILL=1 no site força o legado na hora (rollback sem redeploy do fill-news).
+// GJ_KILL é env de servidor (Vercel), só é comparado com '1' e nunca vem do request nem é exposto ao cliente.
 import { readDoc, docText } from '../../scripts/article-doc.mjs';
 
 export type ArticleBody = { kind: 'documento'; doc: NonNullable<ReturnType<typeof readDoc>['doc']> } | { kind: 'legado' };

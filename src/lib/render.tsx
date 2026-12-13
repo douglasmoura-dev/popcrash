@@ -34,6 +34,7 @@ export function renderContent(html: string, links: TermLink[] = [], used: Set<st
       stack.push(node);
     }
   }
+  // Texto vira filho de createElement (React escapa ao renderizar; nada vai por dangerouslySetInnerHTML).
   // Liga a primeira menção de cada pessoa/empresa/obra à página do tema (fora de títulos).
   const linkText = (text: string, key: number): ReactNode =>
     linkTerms(text, links, used).map((p, i) =>
