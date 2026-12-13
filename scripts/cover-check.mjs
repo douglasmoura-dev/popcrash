@@ -116,3 +116,15 @@ export async function coverMatches(cover, { title, subject, niche, generic = fal
     return false;
   }
 }
+
+// Pergunta SIM/NAO livre sobre uma imagem (usada pelos evals). Sem modelo de visão, lança erro.
+export async function askVision(imageUrl, question) {
+  if (!model) throw new Error('sem modelo de visão');
+  try {
+    return await ask(imageUrl, question);
+  } catch (e) {
+    const data = await inline(imageUrl);
+    if (!data) throw e;
+    return ask(data, question);
+  }
+}
