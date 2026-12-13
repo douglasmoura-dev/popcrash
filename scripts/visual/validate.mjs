@@ -128,30 +128,30 @@ const NUM = /^\d{1,2}$/; // número de sequência (2, 6); anos (2026) não conta
  * unknown: nada conclusivo.
  */
 export function identityByText(entity, cand) {
-  const text = [cand.title, cand.about, fileName(cand.url), fileName(cand.sourcePage)].join(' ');
-  const have = norm(text);
+  const have = norm([cand.title, cand.about, fileName(cand.url), fileName(cand.sourcePage)].join(' '));
   const haveSet = new Set(have);
   const names = [entity.name, ...(entity.aliases || [])].map((n) => norm(n)).filter((w) => w.length);
-  let best = 'unknown';
-  for (const words of names) {
-    const base = words.filter((w) => !NUM.test(w));
-    if (!base.length || !base.every((w) => haveSet.has(w))) continue;
-    const want = words.filter((w) => NUM.test(w));
-    const seq = sequelAfter(base, have);
-    if (want.length && seq && !want.includes(seq)) { best = best === 'match' ? best : 'conflict'; continue; }
-    if (want.length && !want.every((w) => haveSet.has(w))) continue;
-    if (!want.length && seq) { best = best === 'match' ? best : 'conflict'; continue; }
-    best = 'match';
-  }
-  if (best === 'match' && entity.version) {
-    const v = norm(entity.version);
-    if (v.every((w) => haveSet.has(w))) return 'match';
-    // versão pedida "S26" e texto com "S24" (mesmo prefixo, outro número) = outra versão
-    const prefix = (w) => w.replace(/\d+/g, '#');
-    const clash = v.some((w) => /\d/.test(w) && /[a-z]/.test(w) && !haveSet.has(w) && have.some((h) => h !== w && prefix(h) === prefix(w)));
-    return clash ? 'conflict' : 'unknown';
-  }
-  return best;
+  const results = names.map((words) => nameAgainst(words, have, haveSet));
+  const best = results.includes('match') ? 'match' : results.includes('conflict') ? 'conflict' : 'unknown';
+  if (best !== 'match' || !entity.version) return best;
+  return versionAgainst(norm(entity.version), have, haveSet);
+}
+// Um nome (ou apelido) contra o texto: match, conflict (outra sequência) ou unknown.
+function nameAgainst(words, have, haveSet) {
+  const base = words.filter((w) => !NUM.test(w));
+  if (!base.length || !base.every((w) => haveSet.has(w))) return 'unknown';
+  const want = words.filter((w) => NUM.test(w));
+  const seq = sequelAfter(base, have);
+  if (seq) return want.includes(seq) ? 'match' : 'conflict';
+  return want.every((w) => haveSet.has(w)) ? 'match' : 'unknown';
+}
+// Versão pedida "S26" e texto com "S24" (mesmo prefixo, outro número) = outra versão.
+function versionAgainst(v, have, haveSet) {
+  if (v.every((w) => haveSet.has(w))) return 'match';
+  const prefix = (w) => w.replace(/\d+/g, '#');
+  const versioned = (w) => /\d/.test(w) && /[a-z]/.test(w) && !haveSet.has(w);
+  const clash = v.some((w) => versioned(w) && have.some((h) => h !== w && prefix(h) === prefix(w)));
+  return clash ? 'conflict' : 'unknown';
 }
 function fileName(url = '') {
   try { return decodeURIComponent(new URL(url).pathname.split('/').pop() || '').replace(/\.[a-z0-9]{2,4}$/i, ' '); } catch { return ''; }
@@ -196,6 +196,126 @@ export function visionQuestion(req) {
 }
 const CLIP_NEGATIVES = ['a logo or app icon', 'a chart, diagram or map', 'a screenshot of text', 'an unrelated photo'];
 
+
+// ---------- degrau 1: regras sem download ----------
+function rightsCheck(cand, req) {
+  if (!canPublish(cand)) return { pass: false, method: 'rule', reason: `direito "${cand.rights}" sem crédito/página ou não publicável` };
+  if (cand.rights === 'stock' && !req.constraints.allowStock) return { pass: false, method: 'rule', reason: 'pedido não aceita banco de imagens' };
+  if (cand.rights === 'ai_illustration' && !req.constraints.allowAi) return { pass: false, method: 'rule', reason: 'pedido não aceita ilustração de IA' };
+  return { pass: true, method: 'rule' };
+}
+function provenanceCheck(cand) {
+  const fail = (reason) => ({ pass: false, method: 'rule', reason });
+  if (!isPublicHttps(cand.url) || !Object.hasOwn(SOURCES, cand.source)) return fail('url não pública ou fonte desconhecida');
+  if (!hostOk(cand.url, cand.source)) return fail(`host ${new URL(cand.url).hostname} não é da fonte ${cand.source}`);
+  if (SOURCES[cand.source] !== 'own' && !cand.sourcePage) return fail('sem página de origem');
+  return { pass: true, method: 'rule' };
+}
+/** Checagens que não precisam da imagem. Devolve os checks e se algum já bloqueia. */
+function ruleChecks(cand, req, textId) {
+  const checks = { rights: rightsCheck(cand, req), provenance: provenanceCheck(cand) };
+  if (req.constraints.excludeUrls.includes(cand.url)) checks.duplicate = { pass: false, method: 'rule', reason: 'url já usada' };
+  const weak = weakCoverName(cand.url) || weakCoverName(cand.title || '');
+  if (weak && req.framing !== 'product') checks.quality = { pass: false, method: 'rule', reason: 'nome indica ícone/logo/gráfico/mapa' };
+  if (textId === 'conflict') checks.identity = { pass: false, score: 0, method: 'rule', reason: 'outra versão/sequência da entidade' };
+  const blocked = !checks.rights.pass || !checks.provenance.pass || Boolean(checks.duplicate || checks.identity);
+  return { checks, blocked };
+}
+
+// ---------- degrau 2: imagem (Sharp) ----------
+async function loadBytes(cand, { bytes, fetchImage, ledger }) {
+  if (bytes) return { bytes };
+  try {
+    if (!fetchImage) throw new Error('sem bytes nem fetchImage');
+    const b = await fetchImage(cand.url);
+    ledger?.add('externalCalls');
+    return { bytes: b };
+  } catch (e) {
+    ledger?.add('failures');
+    return { error: `não abriu: ${e.message}` };
+  }
+}
+function resolutionCheck(info, req) {
+  if (info.width >= req.minWidth) return { pass: true, score: 1, method: 'rule' };
+  const up = req.constraints.allowUpscale ? ' (ampliável)' : '';
+  return { pass: false, score: round(info.width / req.minWidth), method: 'rule', reason: `${info.width}px < ${req.minWidth}px${up}` };
+}
+function qualityCheck(info) {
+  const score = round(Math.min(1, info.sharpness / (MIN_SHARPNESS * 3)) * 0.5 + Math.min(1, info.entropy / 7) * 0.5);
+  if (info.sharpness < MIN_SHARPNESS) return { pass: false, score, method: 'rule', reason: `borrada (nitidez ${info.sharpness})` };
+  if (info.entropy < MIN_ENTROPY) return { pass: false, score, method: 'rule', reason: `pouca informação (entropia ${info.entropy})` };
+  return { pass: true, score, method: 'rule' };
+}
+function duplicateCheck(ph, hashes) {
+  const near = hashes.map((h) => hamming(ph, h)).reduce((m, d) => Math.min(m, d), Infinity);
+  if (near <= DUP_DISTANCE) return { pass: false, score: 0, method: 'hash', reason: `pHash a ${near} bits de imagem já usada` };
+  return { pass: true, score: 1, method: 'hash' };
+}
+const detectFraming = (w, h) => {
+  const a = w / (h || 1);
+  if (a >= 1.3) return 'wide';
+  return a <= 0.85 ? 'portrait' : 'any';
+};
+/** Mede a imagem e devolve os campos extras do veredito (hashes, tamanho, foco, enquadramento detectado). */
+async function measure(bytes) {
+  const info = await analyze(bytes);
+  const [ph, dh] = await Promise.all([phash(bytes), dhash(bytes)]);
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const extra = { phash: ph, dhash: dh, sha256, width: info.width, height: info.height, mime: info.mime, focal: info.focal, framing: detectFraming(info.width, info.height) };
+  return { info, extra };
+}
+
+// ---------- degraus 3-5: identidade ----------
+async function clipDecision(clip, bytes, req, ledger) {
+  if (!clip) return null;
+  try {
+    const [pos] = await clip.score(bytes, [`a picture of ${subjectOf(req)}`, ...CLIP_NEGATIVES]);
+    if (pos >= 0.6) return { pass: true, score: round(pos), method: 'clip' };
+    if (pos <= 0.2) return { pass: false, score: round(pos), method: 'clip', reason: 'CLIP não reconhece a entidade' };
+  } catch {
+    ledger?.add('failures');
+  }
+  return null;
+}
+function visionAllowed(req, ledger, used) {
+  if (ledger?.canVision) return ledger.canVision(req.budget);
+  const count = ledger ? ledger.snapshot().visionCalls : used;
+  return count < req.budget.maxVisionCalls;
+}
+async function visionDecision(vision, cand, req, { ledger, visionUsd = 0 }) {
+  if (!vision || !visionAllowed(req, ledger, 0)) return null;
+  try {
+    ledger?.add('visionCalls', 1, visionUsd);
+    const yes = Boolean(await vision(cand.url, visionQuestion(req)));
+    return yes ? { pass: true, score: 0.9, method: 'vision' } : { pass: false, score: 0, method: 'vision', reason: 'visão recusou' };
+  } catch {
+    ledger?.add('failures');
+    return null;
+  }
+}
+/** Identidade e relevância, do mais barato ao mais caro. Dúvida que nada resolve = recusa. */
+async function identityChecks(cand, req, textId, bytes, opts) {
+  const rel = relevanceByText(req.context, cand);
+  // Arte própria (montagem, genérica do R2) não mostra a entidade: identidade não se aplica.
+  if (SOURCES[cand.source] === 'own') {
+    return { identity: { pass: true, method: 'skip', reason: 'arte própria' }, relevance: { pass: true, score: rel, method: 'rule' } };
+  }
+  // Oficial ou biblioteca com o nome certo é a própria arte do produto. Banco/Commons com o nome ainda é "provável".
+  const trusted = SOURCES[cand.source] === 'official' || cand.source === 'library';
+  if (textId === 'match' && trusted) {
+    return { identity: { pass: true, score: 1, method: 'rule' }, relevance: { pass: true, score: Math.max(rel, 0.5), method: 'rule' } };
+  }
+  const { clip = null, vision = null, ledger = null } = opts;
+  let identity = (await clipDecision(clip, bytes, req, ledger)) || (await visionDecision(vision, cand, req, opts));
+  // Sem CLIP e sem visão configurados (comportamento de hoje sem modelo de visão): nome no título basta.
+  if (!identity && textId === 'match' && !clip && !vision) identity = { pass: true, score: 0.6, method: 'rule', reason: 'só texto (sem CLIP/visão)' };
+  identity ||= { pass: false, score: 0, method: 'rule', reason: 'identidade não confirmada' };
+  const relevance = identity.pass
+    ? { pass: true, score: Math.max(rel, identity.score ?? 0.5), method: identity.method }
+    : { pass: false, score: rel, method: identity.method, reason: 'depende da identidade' };
+  return { identity, relevance };
+}
+
 /**
  * Valida um candidato.
  * @param {import('./contracts.mjs').Candidate} cand
@@ -203,135 +323,32 @@ const CLIP_NEGATIVES = ['a logo or app icon', 'a chart, diagram or map', 'a scre
  * @param {{ bytes?: Buffer, fetchImage?: (url:string)=>Promise<Buffer>, known?: string[] | { phashes?: string[] },
  *   clip?: { score(bytes: Buffer, labels: string[]): Promise<number[]> } | null,
  *   vision?: ((url: string, question: string) => Promise<boolean>) | null,
- *   ledger?: ReturnType<typeof import('./contracts.mjs').ledger> }} [opts]
- * @returns {Promise<import('./contracts.mjs').Verdict>} veredito; `bytes` (não enumerável) traz a imagem baixada.
+ *   ledger?: ReturnType<typeof import('./contracts.mjs').ledger>, visionUsd?: number }} [opts]
+ * @returns {Promise<import('./contracts.mjs').Verdict>} veredito; `bytes` (não enumerável) traz a imagem usada.
  */
 export async function validate(cand, req, opts = {}) {
-  const { fetchImage = null, known = [], clip = null, vision = null, ledger = null, visionUsd = 0 } = opts;
-  const knownHashes = Array.isArray(known) ? known : known.phashes || [];
-  const checks = {};
-  const stop = (extra) => verdict(checks, extra);
-
-  // 1. Regras sem download
   if (!cand?.url || !req?.entity) return verdict({ provenance: { pass: false, method: 'rule', reason: 'candidato ou pedido inválido' } });
-  let rights = canPublish(cand);
-  let rightsWhy = rights ? undefined : `direito "${cand.rights}" sem crédito/página ou não publicável`;
-  if (rights && cand.rights === 'stock' && !req.constraints.allowStock) { rights = false; rightsWhy = 'pedido não aceita banco de imagens'; }
-  if (rights && cand.rights === 'ai_illustration' && !req.constraints.allowAi) { rights = false; rightsWhy = 'pedido não aceita ilustração de IA'; }
-  checks.rights = { pass: rights, method: 'rule', ...(rightsWhy ? { reason: rightsWhy } : {}) };
+  const textId = identityByText(req.entity, cand);
+  const { checks, blocked } = ruleChecks(cand, req, textId);
+  if (blocked) return verdict(checks);
 
-  let prov = isPublicHttps(cand.url) && Object.hasOwn(SOURCES, cand.source);
-  let provWhy = prov ? '' : 'url não pública ou fonte desconhecida';
-  if (prov && !hostOk(cand.url, cand.source)) { prov = false; provWhy = `host ${new URL(cand.url).hostname} não é da fonte ${cand.source}`; }
-  if (prov && SOURCES[cand.source] !== 'own' && !cand.sourcePage) { prov = false; provWhy = 'sem página de origem'; }
-  checks.provenance = { pass: prov, method: 'rule', ...(provWhy ? { reason: provWhy } : {}) };
-
-  if (req.constraints.excludeUrls.includes(cand.url)) checks.duplicate = { pass: false, method: 'rule', reason: 'url já usada' };
-  const weak = weakCoverName(cand.url) || weakCoverName(cand.title || '');
-  if (weak && req.framing !== 'product') checks.quality = { pass: false, method: 'rule', reason: 'nome indica ícone/logo/gráfico/mapa' };
-
-  let textId = identityByText(req.entity, cand);
-  const own = SOURCES[cand.source] === 'own';
-  if (textId === 'conflict') checks.identity = { pass: false, score: 0, method: 'rule', reason: 'outra versão/sequência da entidade' };
-  if (!checks.rights.pass || !checks.provenance.pass || checks.duplicate || checks.identity) return stop({});
-
-  // 2. Download único + Sharp
-  let bytes = opts.bytes;
-  if (!bytes) {
-    try {
-      if (!fetchImage) throw new Error('sem bytes nem fetchImage');
-      bytes = await fetchImage(cand.url);
-      ledger?.add('externalCalls');
-    } catch (e) {
-      ledger?.add('failures');
-      checks.resolution = { pass: false, method: 'rule', reason: `não abriu: ${e.message}` };
-      return stop({});
-    }
+  const loaded = await loadBytes(cand, opts);
+  if (loaded.error) return verdict({ ...checks, resolution: { pass: false, method: 'rule', reason: loaded.error } });
+  const { bytes } = loaded;
+  let measured;
+  try { measured = await measure(bytes); } catch (e) {
+    return verdict({ ...checks, resolution: { pass: false, method: 'rule', reason: `imagem inválida: ${e.message}` } });
   }
-  let info;
-  try { info = await analyze(bytes); } catch (e) {
-    checks.resolution = { pass: false, method: 'rule', reason: `imagem inválida: ${e.message}` };
-    return stop({});
-  }
-  const sha256 = createHash('sha256').update(bytes).digest('hex');
-  const [ph, dh] = await Promise.all([phash(bytes), dhash(bytes)]);
-  const a = info.width / (info.height || 1);
-  const framing = a >= 1.3 ? 'wide' : a <= 0.85 ? 'portrait' : 'any'; // enquadramento detectado (a biblioteca grava)
-  const extra = { phash: ph, dhash: dh, sha256, width: info.width, height: info.height, mime: info.mime, focal: info.focal, framing };
+  const { info, extra } = measured;
   const out = (v) => Object.defineProperty(v, 'bytes', { value: bytes, enumerable: false });
 
-  const small = info.width < req.minWidth;
-  checks.resolution = small
-    ? { pass: false, score: round(info.width / req.minWidth), method: 'rule', reason: `${info.width}px < ${req.minWidth}px${req.constraints.allowUpscale ? ' (ampliável)' : ''}` }
-    : { pass: true, score: 1, method: 'rule' };
-
-  if (!checks.quality) {
-    const sharpOk = info.sharpness >= MIN_SHARPNESS;
-    const entOk = info.entropy >= MIN_ENTROPY;
-    checks.quality = {
-      pass: sharpOk && entOk,
-      score: round(Math.min(1, info.sharpness / (MIN_SHARPNESS * 3)) * 0.5 + Math.min(1, info.entropy / 7) * 0.5),
-      method: 'rule',
-      ...(!sharpOk ? { reason: `borrada (nitidez ${info.sharpness})` } : !entOk ? { reason: `pouca informação (entropia ${info.entropy})` } : {}),
-    };
-  }
+  const known = Array.isArray(opts.known) ? opts.known : opts.known?.phashes || [];
+  checks.resolution = resolutionCheck(info, req);
+  checks.quality ||= qualityCheck(info);
   checks.framing = framingCheck(req, info);
+  checks.duplicate = duplicateCheck(extra.phash, [...known, ...req.constraints.excludeHashes].filter(Boolean));
+  if (!checks.resolution.pass || !checks.duplicate.pass) return out(verdict(checks, extra));
 
-  const hashes = [...knownHashes, ...req.constraints.excludeHashes].filter(Boolean);
-  const near = hashes.map((h) => hamming(ph, h)).reduce((m, d) => Math.min(m, d), Infinity);
-  checks.duplicate = near <= DUP_DISTANCE
-    ? { pass: false, score: 0, method: 'hash', reason: `pHash a ${near} bits de imagem já usada` }
-    : { pass: true, score: 1, method: 'hash' };
-  if (!checks.resolution.pass || !checks.duplicate.pass) return out(stop(extra));
-
-  // 3-5. Identidade e relevância: texto -> CLIP -> visão
-  const rel = relevanceByText(req.context, cand);
-  if (own) {
-    // arte própria (montagem, genérica do R2) não mostra a entidade: identidade não se aplica, relevância vem do pedido
-    checks.identity = { pass: true, method: 'skip', reason: 'arte própria' };
-    checks.relevance = { pass: true, score: rel, method: 'rule' };
-    return out(stop(extra));
-  }
-  // Oficial com o nome certo é a própria arte do produto. Banco/Commons com o nome no título ainda é "provável".
-  const official = SOURCES[cand.source] === 'official';
-  if (textId === 'match' && (official || cand.source === 'library')) {
-    checks.identity = { pass: true, score: 1, method: 'rule' };
-    checks.relevance = { pass: true, score: Math.max(rel, 0.5), method: 'rule' };
-    return out(stop(extra));
-  }
-
-  let decided = null; // { pass, score, method, reason }
-  if (clip) {
-    try {
-      const labels = [`a picture of ${subjectOf(req)}`, ...CLIP_NEGATIVES];
-      const p = await clip.score(bytes, labels);
-      const pos = p[0];
-      if (pos >= 0.6) decided = { pass: true, score: round(pos), method: 'clip' };
-      else if (pos <= 0.2) decided = { pass: false, score: round(pos), method: 'clip', reason: 'CLIP não reconhece a entidade' };
-    } catch (e) {
-      ledger?.add('failures');
-    }
-  }
-  let localVision = 0;
-  const visionLeft = () => (ledger?.canVision ? ledger.canVision(req.budget)
-    : (ledger ? ledger.snapshot().visionCalls : localVision) < req.budget.maxVisionCalls);
-  if (!decided && vision && visionLeft()) {
-    try {
-      localVision++;
-      ledger?.add('visionCalls', 1, visionUsd);
-      const yes = await vision(cand.url, visionQuestion(req));
-      decided = { pass: Boolean(yes), score: yes ? 0.9 : 0, method: 'vision', ...(yes ? {} : { reason: 'visão recusou' }) };
-    } catch (e) {
-      ledger?.add('failures');
-    }
-  }
-  if (!decided && textId === 'match' && !clip && !vision) {
-    // sem CLIP e sem visão configurados (mesmo comportamento de hoje sem modelo de visão): nome no título basta
-    decided = { pass: true, score: 0.6, method: 'rule', reason: 'só texto (sem CLIP/visão)' };
-  }
-  checks.identity = decided || { pass: false, score: 0, method: 'rule', reason: 'identidade não confirmada' };
-  checks.relevance = checks.identity.pass
-    ? { pass: true, score: Math.max(rel, checks.identity.score ?? 0.5), method: checks.identity.method }
-    : { pass: false, score: rel, method: checks.identity.method, reason: 'depende da identidade' };
-  return out(stop(extra));
+  Object.assign(checks, await identityChecks(cand, req, textId, bytes, opts));
+  return out(verdict(checks, extra));
 }
