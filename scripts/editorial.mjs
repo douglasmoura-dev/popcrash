@@ -1,0 +1,82 @@
+// Pipeline editorial (issue #95): proveniência por bloco, checagem antes de publicar e edição/reordenação
+// dos blocos A2UI no /admin. Só funções puras sobre blocos já validados por scripts/a2ui.mjs (sem schema novo):
+// a superfície é remontada com buildSurface, que revalida catálogo e mantém as evidências gravadas.
+import { CODE_ONLY, buildSurface, withSurface, splitContent } from './a2ui.mjs';
+import { paragraphs } from './visual-plan.mjs';
+
+// Origem de cada bloco, para o editor separar evidência de ilustração:
+// - codigo: montado e conferido pelo código (vídeo oficial, imagens com licença), nunca pela IA;
+// - evidencia: dado sustentado por trechos da fonte (gravados em @metadata.evidencias);
+// - ilustracao: sem evidência gravada (resumo, quiz, enquete): não pode ser lido como fato verificado.
+export function provenance(b) {
+  if (CODE_ONLY.has(b?.component)) return { kind: 'codigo', label: 'Conferido pelo código' };
+  if (Array.isArray(b?.evidencias) && b.evidencias.length) return { kind: 'evidencia', label: `Evidência da fonte (${b.evidencias.length})` };
+  return { kind: 'ilustracao', label: 'Ilustração, sem evidência' };
+}
+
+// Componentes que afirmam fatos (números, datas, fichas): sem evidência, o editor precisa conferir.
+const FACTUAL = new Set(['FichaJogo', 'FichaTitulo', 'Numeros', 'Barras', 'Tabela', 'Cronologia', 'Calendario', 'Elenco', 'Comparacao']);
+
+const MAX_APOS = 30;
+const clampApos = (n, total) => Math.max(0, Math.min(Number(n), Math.min(total, MAX_APOS)));
+
+// Aplica uma operação do editor na lista de blocos. Devolve lista nova (não muda a original).
+// op: { type: 'up'|'down'|'remove', index } ou { type: 'apos', index, value } (parágrafo depois do qual entra).
+export function editBlocks(blocks, op, { total = MAX_APOS } = {}) {
+  const list = blocks.map((b) => ({ ...b }));
+  const i = Number(op?.index);
+  if (!Number.isInteger(i) || i < 0 || i >= list.length) throw new Error('bloco inválido');
+  if (op.type === 'remove') return list.filter((_, j) => j !== i);
+  if (op.type === 'up' || op.type === 'down') {
+    const j = op.type === 'up' ? i - 1 : i + 1;
+    if (j < 0 || j >= list.length) return list;
+    [list[i], list[j]] = [list[j], list[i]];
+    // Com posição fixa no texto, trocar a ordem também troca a posição (senão a troca não aparece na matéria).
+    if (Number.isInteger(list[i].apos) && Number.isInteger(list[j].apos)) [list[i].apos, list[j].apos] = [list[j].apos, list[i].apos];
+    return list;
+  }
+  if (op.type === 'apos') {
+    const v = Number(op.value);
+    if (!Number.isInteger(v)) throw new Error('posição inválida');
+    list[i].apos = clampApos(v, total);
+    return list;
+  }
+  throw new Error('operação inválida');
+}
+
+// Content novo com os blocos editados. Sem bloco válido, a superfície sai e fica só o texto.
+// Os blocos lidos vêm achatados (apos/evidencias soltos): voltam para @metadata para buildSurface manter as evidências.
+const asComponent = ({ apos, evidencias, ...props }) => ({ ...props, '@metadata': { apos, evidencias } });
+export function contentWithBlocks(content, blocks) {
+  return withSurface(content, blocks.length ? buildSurface(blocks.map(asComponent)) : null);
+}
+
+// Executa a operação direto no content (o que a server action do /admin usa).
+export function editContent(content, op) {
+  const { html, blocks } = splitContent(content);
+  const next = editBlocks(blocks, op, { total: paragraphs(html).length });
+  return contentWithBlocks(content, next);
+}
+
+const CREDIT_TAIL = /<p><em>Imagem: [^<]*<\/em><\/p>\s*$/;
+const MIN_PARAGRAPHS = 3;
+
+// Checagem editorial antes de publicar: lista de problemas com nível (bloqueia/aviso).
+// "bloqueia" = não deveria ir ao ar assim; "aviso" = o editor confere.
+export function editorialChecks(post) {
+  const issues = [];
+  const add = (level, msg) => issues.push({ level, msg });
+  const { html, blocks } = splitContent(post?.content);
+  if (!String(post?.title ?? '').trim()) add('bloqueia', 'Matéria sem título.');
+  if (!post?.cover_url) add('bloqueia', 'Matéria sem capa.');
+  else if (!String(post?.cover_credit ?? '').trim() && !CREDIT_TAIL.test(html)) add('bloqueia', 'Capa sem crédito.');
+  if (!post?.source_url) add('bloqueia', 'Sem link da fonte.');
+  const paras = paragraphs(html).filter((p) => p.trim()).length;
+  if (paras < MIN_PARAGRAPHS) add('aviso', `Texto curto (${paras} parágrafo(s)).`);
+  if (!String(post?.excerpt ?? '').trim()) add('aviso', 'Sem linha fina (excerpt).');
+  blocks.forEach((b, i) => {
+    if (FACTUAL.has(b.component) && provenance(b).kind === 'ilustracao') add('aviso', `Bloco ${i + 1} (${b.component}) afirma dados sem evidência gravada: confira na fonte.`);
+    if (Number.isInteger(b.apos) && b.apos > paras) add('aviso', `Bloco ${i + 1} (${b.component}) aponta para depois do parágrafo ${b.apos}, mas o texto tem ${paras}: vai para o fim.`);
+  });
+  return { ok: !issues.some((x) => x.level === 'bloqueia'), issues };
+}

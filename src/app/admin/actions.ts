@@ -13,6 +13,7 @@ import { checkCredentials } from '@/lib/admin-password';
 import { firstRegistrationOpen } from '@/lib/admin-passkey';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { montageCredit, montageUrl } from '@/lib/cover-montage';
+import { editContent, editorialChecks } from '../../../scripts/editorial.mjs';
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
 async function requireAdmin() {
@@ -97,6 +98,13 @@ export async function setStatus(form: FormData) {
     action === 'approve' ? PUBLISHED : action === 'reject' ? rejectedStatus(schema) : action === 'pending' ? pendingStatus(schema) : null;
   if (!status) throw new Error('ação indisponível neste banco');
   if (action === 'approve') {
+    // Checagem editorial (#95): sem capa, crédito, título ou fonte a matéria não vai ao ar.
+    const [post] = await db.unsafe('SELECT * FROM posts WHERE id = $1', [id]);
+    const { ok, issues } = editorialChecks(post ?? {});
+    if (!ok) {
+      const msg = issues.filter((x) => x.level === 'bloqueia').map((x) => x.msg).join(' ');
+      redirect(`/admin/posts/${id}?erro_status=${encodeURIComponent(`não aprovei: ${msg}`.slice(0, 200))}`);
+    }
     // A data da matéria passa a ser a da aprovação, para ela entrar no topo e no sitemap de notícias.
     await db.unsafe('UPDATE posts SET status = $1, created_at = now() WHERE id = $2', [status, id]);
   } else {
@@ -263,4 +271,27 @@ export async function setCover(form: FormData) {
   }
   refresh(id);
   redirect(erro ? `/admin/posts/${id}?erro=${encodeURIComponent(erro.slice(0, 200))}#capa` : `/admin/posts/${id}`);
+}
+
+// Edição dos blocos A2UI (issue #95): subir, descer, remover e mudar a posição no texto.
+// A versão vem do formulário (md5 do content lido): se o fill-news mexeu na matéria no meio, não sobrescreve.
+export async function editBlock(form: FormData) {
+  await requireAdmin();
+  const id = postId(form);
+  const version = String(form.get('version') ?? '');
+  let erro = '';
+  try {
+    const [post] = await db.unsafe('SELECT content, md5(content) AS v FROM posts WHERE id = $1', [id]);
+    if (!post) throw new Error('matéria não encontrada');
+    if (post.v !== version) throw new Error('a matéria mudou desde que a página abriu; confira e tente de novo');
+    const op = { type: String(form.get('op') ?? ''), index: Number(form.get('index')), value: Number(form.get('value')) };
+    const content = editContent(String(post.content ?? ''), op as Parameters<typeof editContent>[1]);
+    const res = await db.unsafe('UPDATE posts SET content = $1 WHERE id = $2 AND md5(content) = $3', [content, id, version]);
+    if (!res.count) throw new Error('a matéria mudou desde que a página abriu; confira e tente de novo');
+    console.info(`[admin] post ${id}: bloco ${op.index} ${op.type}`);
+  } catch (e) {
+    erro = e instanceof Error ? e.message : 'não deu para editar o bloco';
+  }
+  refresh(id);
+  redirect(erro ? `/admin/posts/${id}?erro_bloco=${encodeURIComponent(erro.slice(0, 200))}#blocos` : `/admin/posts/${id}#blocos`);
 }
