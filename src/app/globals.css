@@ -381,3 +381,4 @@ h1, h2, h3 { margin: 0; }
 .newsletter-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .newsletter-msg { padding: 10px 14px; border-left: 4px solid var(--orange); }
 .newsletter-msg.is-error { border-left-color: #c62828; }
+.newsletter-msg.is-ok { border-left-color: #2e7d32; }

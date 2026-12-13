@@ -125,7 +125,10 @@ export async function subscribe(env: NewsletterEnv, email: string) {
     if (!isDuplicateContact(err)) throw err;
     const id = encodeURIComponent(email);
     await resend(env, `/contacts/${id}`, { method: 'PATCH', body: { unsubscribed: false } });
-    await resend(env, `/contacts/${id}/segments/${encodeURIComponent(env.segmentId)}`, { method: 'POST' }).catch(() => undefined);
+    await resend(env, `/contacts/${id}/segments/${encodeURIComponent(env.segmentId)}`, { method: 'POST' }).catch((err) => {
+      // Já estar no segmento também cai aqui; registra para não esconder falha real.
+      console.warn('newsletter: falha ao pôr contato no segmento', (err as Error).message);
+    });
   }
 }
 
