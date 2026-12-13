@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { vote, voterHash, pollEnabled } from '@/lib/poll';
+import { vote, voterHash, pollEnabled, pollResults } from '@/lib/poll';
 import { percentages } from '@/lib/poll-key';
 import { createLimiter } from '@/lib/rate-limit';
 
@@ -56,4 +56,19 @@ export async function POST(req: NextRequest) {
   const rows = r.opcoes.map((o, i) => `<li>${esc(o)}: ${pct[i]}%</li>`).join('');
   const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width"><title>Enquete</title><body style="font-family:system-ui;max-width:600px;margin:40px auto;padding:0 16px"><h1>Obrigado pelo voto!</h1><p>${esc(r.pergunta)}</p><ul>${rows}</ul><p><a href="/posts/${slug}">Voltar para a matéria</a></p></body></html>`;
   return new NextResponse(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+}
+
+// GET (#81): resultado atual sem votar (botão "Ver resultado"). Mesmo limite por IP; nunca cacheado.
+export async function GET(req: NextRequest) {
+  if (!pollEnabled()) return NextResponse.json({ error: 'desligada' }, { status: 503 });
+  // Mesmo controle de origem do POST: só o próprio site lê o resultado por aqui.
+  if (!sameOrigin(req)) return NextResponse.json({ error: 'origem' }, { status: 403 });
+  const slug = req.nextUrl.searchParams.get('slug') ?? '';
+  const poll = req.nextUrl.searchParams.get('poll') ?? '';
+  if (!SLUG.test(slug) || !KEY.test(poll)) return NextResponse.json({ error: 'dados' }, { status: 400 });
+  const ip = req.ip || req.headers.get('x-real-ip') || '';
+  if (!limiter.hit(ip || 'sem-ip')) return NextResponse.json({ error: 'limite' }, { status: 429 });
+  const r = await pollResults(slug, poll);
+  if (!r) return NextResponse.json({ error: 'enquete' }, { status: 404 });
+  return NextResponse.json({ counts: r.counts }, { headers: { 'Cache-Control': 'no-store' } });
 }

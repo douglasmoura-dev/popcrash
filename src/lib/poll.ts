@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { db } from '@/lib/db';
-import { splitContent } from '../../scripts/a2ui.mjs';
+import { splitContent, leaves } from '../../scripts/a2ui.mjs';
 import { pollKey } from './poll-key';
 
 // Votos das enquetes (#53) numa tabela própria (poll_votes); posts não muda.
@@ -49,7 +49,8 @@ async function findPoll(slug: string, poll: string) {
     WHERE slug = ${slug} AND status = 'published'
   `;
   if (!post) return null;
-  const blocks: Bloco[] = splitContent(post.content).blocks;
+  // Enquete pode estar dentro de uma Secao (#82): procura nos blocos folha.
+  const blocks: Bloco[] = leaves(splitContent(post.content).blocks);
   const b = blocks.find((x) => x.component === 'Enquete' && typeof x.pergunta === 'string' && pollKey(x.pergunta) === poll);
   return b?.pergunta && b.opcoes ? { pergunta: b.pergunta, opcoes: b.opcoes } : null;
 }
@@ -63,6 +64,14 @@ export async function results(slug: string, poll: string, opcoes: number) {
   const counts = Array.from({ length: opcoes }, () => 0);
   for (const r of rows) if (r.opcao < opcoes) counts[r.opcao] = r.n;
   return counts;
+}
+
+// Resultado sem votar (#81): só de enquete que existe numa matéria publicada.
+export async function pollResults(slug: string, poll: string) {
+  const p = await findPoll(slug, poll);
+  if (!p) return null;
+  await ensureTable();
+  return { ...p, counts: await results(slug, poll, p.opcoes.length) };
 }
 
 export async function vote(slug: string, poll: string, opcao: number, voter: string) {
