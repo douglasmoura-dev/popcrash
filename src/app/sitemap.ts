@@ -21,6 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'hourly' as const,
       priority: 0.8,
     })),
+    { url: `${SITE_URL}/newsletter`, lastModified: latest, changeFrequency: 'monthly' as const, priority: 0.4 },
     { url: `${SITE_URL}${AUTHOR.path}`, lastModified: latest, changeFrequency: 'daily' as const, priority: 0.5 },
     ...posts.map((p) => ({
       url: `${SITE_URL}/posts/${encodeURIComponent(p.slug)}`,

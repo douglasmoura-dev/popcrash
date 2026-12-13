@@ -1,0 +1,3 @@
+{
+  "crons": [{ "path": "/api/newsletter/enviar", "schedule": "0 12 * * 5" }]
+}

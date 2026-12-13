@@ -2,14 +2,25 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { SESSION_COOKIE, validSession } from '@/lib/admin-auth';
 import { createLimiter } from '@/lib/rate-limit';
 
+// Limites best-effort, na memória de cada instância (sem Redis/KV de propósito): barram rajadas de uma
+// origem, não um ataque distribuído entre instâncias. Abuso pesado fica com o firewall da Vercel.
 // Busca pública: 30 consultas por minuto por IP (por instância).
 const searchLimiter = createLimiter(30, 60_000);
+// Inscrição na newsletter: 5 por minuto por IP (cada uma manda um e-mail).
+const newsletterLimiter = createLimiter(5, 60_000);
 const clientIp = (req: NextRequest) =>
   req.ip || req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
 
 // Todo o /admin exige sessão completa (senha + passkey), menos as telas de login.
 const PUBLIC = new Set(['/admin/login', '/admin/login/passkey']);
 export async function middleware(req: NextRequest) {
+  if (req.nextUrl.pathname === '/api/newsletter/inscrever') {
+    if (newsletterLimiter.hit(clientIp(req))) return NextResponse.next();
+    return new NextResponse('Muitas tentativas. Tente de novo em um minuto.', {
+      status: 429,
+      headers: { 'Retry-After': '60', 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+  }
   if (req.nextUrl.pathname === '/busca') {
     if (searchLimiter.hit(clientIp(req))) return NextResponse.next();
     return new NextResponse('Muitas buscas seguidas. Tente de novo em um minuto.', {
@@ -25,4 +36,4 @@ export async function middleware(req: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-export const config = { matcher: ['/admin', '/admin/:path*', '/busca'] };
+export const config = { matcher: ['/admin', '/admin/:path*', '/busca', '/api/newsletter/inscrever'] };

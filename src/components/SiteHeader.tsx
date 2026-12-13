@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Logo, LogoMono } from './Logo';
 import { NICHES, formatDate, nichePath } from './niches';
+import { NewsletterForm } from './NewsletterForm';
 
 export function SiteHeader({ active }: { active?: string | null }) {
   return (
@@ -41,6 +42,7 @@ export function SiteFooter() {
         <div className="footer-brand">
           <LogoMono />
           <p>Notícias de games, cultura pop e tecnologia, todo dia.</p>
+          <NewsletterForm compact />
         </div>
         <nav className="footer-nav" aria-label="Categorias">
           {NICHES.map(({ key, label }) => (
