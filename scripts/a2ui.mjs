@@ -625,10 +625,17 @@ function patches(c, source, ev) {
   return itens.length ? { component: 'Patches', titulo: str(c.titulo, 80) || 'Atualizações e DLCs', itens } : null;
 }
 
+// TierList (#90, InteractiveRanking): o leitor monta a própria tier list com itens citados na notícia.
+// Nada é gravado no servidor (sem moderação/abuso a tratar); compartilhar = link com a escolha no #hash.
+function tierList(c, source) {
+  const itens = list(c.itens, 12, 60).filter((n) => inSource(n, source));
+  return itens.length >= 3 ? { component: 'TierList', titulo: str(c.titulo, 80) || 'Monte sua tier list', itens } : null;
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);

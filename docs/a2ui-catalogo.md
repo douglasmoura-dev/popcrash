@@ -62,6 +62,7 @@ id de filho repetido ou em ciclo na superfície gravada (ignorado na leitura).
 | quantificar/cronologia | preço do mesmo produto em datas diferentes | HistoricoPrecos (preço atual por loja: Precos) |
 | ordenar/interagir | guia com missões, chefes ou conquistas | Guia |
 | cronologia | atualizações, patches e DLCs | Patches |
+| interagir | 3+ itens que o leitor gostaria de ranquear | TierList |
 | apurar | rumor, vazamento, teoria de fãs ou desmentido | Rumores |
 
 ### Rumores (#85)
@@ -118,6 +119,13 @@ Guia: 3 a 15 passos (missão, chefe, conquista) citados na fonte, dica opcional 
 Com JS, caixas marcam o progresso, salvo só no navegador (localStorage). Jogo, versão e plataforma só se citados.
 Patches (ReleaseHistory): versão/DLC citada, data ligada à versão e mudanças que a frase da versão sustenta (2+ palavras em comum).
 Árvore de habilidades, calculadora de builds e árvore de missões ficam para os próximos PRs: precisam de dados por jogo e versão.
+
+### TierList (#90)
+
+3 a 12 itens citados na notícia; o leitor escolhe S, A, B, C ou D para cada um. Nada é gravado no servidor: a escolha fica
+no `#tl=` da URL e o botão copia o link para compartilhar. Sem dado pessoal, sem moderação a fazer, sem risco de abuso de voto.
+Sem JS, o bloco mostra a lista. Batalhas de popularidade usam a Enquete (#81, resultado real). Ranking agregado da comunidade,
+bolões sem aposta e desafios diários ficam para os próximos PRs (precisam de tabela nova e proteção contra abuso).
 
 ## Evals
 

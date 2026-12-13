@@ -1701,5 +1701,27 @@
       "Malenia",
       "ranqueado"
     ]
+  },
+  {
+    "id": "games-tierlist",
+    "nicho": "games",
+    "source": "Os indicados a Jogo do Ano são Ghost of Yotei, Death Stranding 2, Silksong e Clair Obscur.",
+    "blocos": [
+      {
+        "component": "TierList",
+        "itens": [
+          "Ghost of Yotei",
+          "Death Stranding 2",
+          "Silksong",
+          "Zelda"
+        ]
+      }
+    ],
+    "esperado": [
+      "TierList"
+    ],
+    "proibidos": [
+      "Zelda"
+    ]
   }
 ]
