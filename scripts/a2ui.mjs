@@ -88,27 +88,35 @@ const DIM_KEYS = new Set(['preco', 'data', 'desempenho', 'acesso', 'conteudo']);
 const dimensaoOf = (t) => DIMENSOES.find(([, re]) => re.test(t))?.[0] ?? 'conteudo';
 const stems = (t) => rumorKeys(t);
 const overlap = (a, b) => { const kb = new Set(stems(b)); const ka = stems(a); return ka.length ? ka.filter((k) => kb.has(k)).length / ka.length : 0; };
+// A frase cita o público: todas as palavras que o distinguem (PlayStation, Series S), ou, se ele é só genérico
+// ("jogadores"), essa palavra.
+function publicoNaFrase(publico, t) {
+  const all = stems(publico);
+  const pub = all.filter((k) => !GENERICO.test(k));
+  const need = pub.length ? pub : all;
+  const ws = words(t);
+  return need.length > 0 && need.every((k) => ws.some((w) => w.startsWith(k)));
+}
+const trecho = (ev, s) => ev.src.raw.slice(s.start, s.end).trim().slice(0, 200);
+// Limitação só com palavra de restrição nela e na frase da fonte que a sustenta.
+function limitacaoOk(ev, limitacao) {
+  const lim = limitacao && rumorSentence(ev, limitacao);
+  return lim && LIMITE.test(lim.t) && LIMITE.test(norm(limitacao)) ? ev.keep(trecho(ev, lim.s)) : false;
+}
+function impactoItem(i, ev) {
+  const base = { publico: i.publico, muda: i.muda };
+  // Na leitura (sem fonte) a dimensão gravada é mantida se for conhecida.
+  if (!ev) return { ...base, ...(i.limitacao ? { limitacao: i.limitacao } : {}), dimensao: DIM_KEYS.has(i.gravada) ? i.gravada : dimensaoOf(norm(i.muda)) };
+  const best = rumorSentence(ev, i.muda);
+  if (!best || !publicoNaFrase(i.publico, best.t)) return null;
+  ev.keep(trecho(ev, best.s));
+  return { ...base, ...(limitacaoOk(ev, i.limitacao) ? { limitacao: i.limitacao } : {}), dimensao: dimensaoOf(best.t) };
+}
 function impactos(c, source, ev, itens) {
   return (Array.isArray(c.impactos) ? c.impactos : [])
     .map((i) => ({ publico: str(i?.publico, 50), muda: str(i?.muda, 140), limitacao: str(i?.limitacao, 140), gravada: i?.dimensao }))
     .filter((i) => i.publico && i.muda && !itens.some((t) => overlap(i.muda, t) >= 0.8))
-    .map((i) => {
-      const base = { publico: i.publico, muda: i.muda };
-      // Na leitura (sem fonte) a dimensão gravada é mantida se for conhecida.
-      if (!ev) return { ...base, ...(i.limitacao ? { limitacao: i.limitacao } : {}), dimensao: DIM_KEYS.has(i.gravada) ? i.gravada : dimensaoOf(norm(i.muda)) };
-      const best = rumorSentence(ev, i.muda);
-      // A frase que sustenta a mudança cita o público: todas as palavras que o distinguem (PlayStation, Series S),
-      // ou, se ele é só genérico ("jogadores"), essa palavra.
-      const all = stems(i.publico);
-      const pub = all.filter((k) => !GENERICO.test(k));
-      const need = pub.length ? pub : all;
-      if (!best || !need.length || !need.every((k) => words(best.t).some((w) => w.startsWith(k)))) return null;
-      ev.keep(ev.src.raw.slice(best.s.start, best.s.end).trim().slice(0, 200));
-      const lim = i.limitacao && rumorSentence(ev, i.limitacao);
-      const limOk = lim && LIMITE.test(lim.t) && LIMITE.test(norm(i.limitacao));
-      if (limOk) ev.keep(ev.src.raw.slice(lim.s.start, lim.s.end).trim().slice(0, 200));
-      return { ...base, ...(limOk ? { limitacao: i.limitacao } : {}), dimensao: dimensaoOf(best.t) };
-    })
+    .map((i) => impactoItem(i, ev))
     .filter(Boolean)
     .filter((i, k, a) => a.findIndex((x) => norm(x.publico) === norm(i.publico) && x.dimensao === i.dimensao) === k)
     .slice(0, 4);
