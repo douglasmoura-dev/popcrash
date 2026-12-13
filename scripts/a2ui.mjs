@@ -245,10 +245,24 @@ const imageUrl = (u) => {
     return '';
   }
 };
+// Página de origem da imagem (crédito com link): só https da loja Steam ou do TMDB, caminho fixo e sem usuário,
+// query ou fragmento (link público, nada de dado da sessão).
+const PAGINA_PATH = { 'store.steampowered.com': /^\/app\/\d+\/$/, 'www.themoviedb.org': /^\/(movie|tv)\/\d+$/ };
+const paginaOk = (u) => {
+  try {
+    const url = new URL(String(u));
+    const path = PAGINA_PATH[url.hostname];
+    return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash && !url.port && !!path && path.test(url.pathname)
+      ? `${url.origin}${url.pathname}` : '';
+  } catch {
+    return '';
+  }
+};
 function galeria(c) {
   const imagens = (Array.isArray(c.imagens) ? c.imagens : [])
-    .map((i) => ({ url: imageUrl(i?.url), alt: str(i?.alt, 120), credito: str(i?.credito, 120), licenca: str(i?.licenca, 40) }))
+    .map((i) => ({ url: imageUrl(i?.url), alt: str(i?.alt, 120), credito: str(i?.credito, 120), licenca: str(i?.licenca, 40), pagina: paginaOk(i?.pagina) }))
     .filter((i) => i.url && i.alt && i.credito && i.licenca)
+    .map(({ pagina, ...i }) => (pagina ? { ...i, pagina } : i))
     .filter(firstOf)
     .slice(0, 6);
   return imagens.length >= 2 ? { component: 'Galeria', titulo: str(c.titulo, 60), imagens } : null;

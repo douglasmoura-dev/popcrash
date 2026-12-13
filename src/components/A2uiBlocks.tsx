@@ -267,8 +267,10 @@ function Galeria({ b }: { b: Block }) {
       <div className="a2ui-grid">
         {b.imagens.map((im: Block, i: number) => (
           <figure key={i}>
-            <img src={im.url} alt={im.alt} loading="lazy" width={400} height={225} />
-            <figcaption>{im.credito} · {im.licenca}</figcaption>
+            <img src={im.url} alt={im.alt} loading="lazy" decoding="async" width={400} height={225} />
+            <figcaption>
+              {im.pagina ? <a href={im.pagina} rel="nofollow noopener" target="_blank">{im.credito}</a> : im.credito} · {im.licenca}
+            </figcaption>
           </figure>
         ))}
       </div>
