@@ -24,3 +24,13 @@ test('#79 Série: valor trocado de período ou fonte inventada caem', () => {
   assert.equal(b.unidade, '');
   assert.ok(!b.fonte);
 });
+
+test('#79 Série: pontos fora de lista, sem rótulo ou sem valor são ignorados; período fora da fonte cai', () => {
+  assert.equal(validBlocks([{ component: 'Serie', pontos: 'x' }], src).length, 0);
+  assert.equal(validBlocks([{ component: 'Serie', pontos: [null, { rotulo: '' , valor: 120 }, { rotulo: 'primeiro fim de semana' }] }], src).length, 0);
+  const [b] = validBlocks([{ component: 'Serie', periodo: 'dezembro de 1999', fonte: '<b>Comscore</b>', pontos: [
+    { rotulo: 'primeiro fim de semana', valor: 120 }, { rotulo: 'segundo fim de semana', valor: 80 }, { rotulo: 'terceiro fim de semana', valor: 45 },
+  ] }], src);
+  assert.ok(!b.periodo);
+  assert.equal(b.fonte, 'Comscore');
+});
