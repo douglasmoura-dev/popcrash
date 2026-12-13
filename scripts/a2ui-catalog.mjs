@@ -104,6 +104,9 @@ export const COMPONENTS = {
   // #83: objetos de um universo (armaduras, naves, equipamentos); dono e aparição só na mesma frase da fonte.
   Objetos: { primitive: 'grid', intents: ['ficha', 'pessoas'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 7.5,
     props: { titulo: 'string', universo: 'string', itens: 'object[]{nome,tipo?,descricao,dono?,aparece?}' } },
+  // #84: momentos de trailer/episódio com minutagem citada; tipo rotula o que é detalhe confirmado e o que é leitura/teoria.
+  Cenas: { primitive: 'timeline', intents: ['mostrar', 'cronologia'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 6.8,
+    props: { titulo: 'string', obra: 'string', itens: 'object[]{tempo,descricao,tipo:detalhe|easter-egg|referencia|teoria}' } },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,

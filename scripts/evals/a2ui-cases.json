@@ -1758,5 +1758,37 @@
     "proibidos": [
       "Mjolnir"
     ]
+  },
+  {
+    "id": "games-cenas-trailer",
+    "nicho": "games",
+    "source": "No trailer de GTA 6, aos 0:42 aparece a placa de Vice City. Em 1:15 Lucia dirige um carro esportivo vermelho.",
+    "blocos": [
+      {
+        "component": "Cenas",
+        "obra": "GTA 6",
+        "itens": [
+          {
+            "tempo": "0:42",
+            "descricao": "placa de Vice City"
+          },
+          {
+            "tempo": "1:15",
+            "descricao": "Lucia em carro esportivo"
+          },
+          {
+            "tempo": "2:30",
+            "descricao": "tubarão gigante no mar",
+            "tipo": "teoria"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Cenas"
+    ],
+    "proibidos": [
+      "tubarão"
+    ]
   }
 ]

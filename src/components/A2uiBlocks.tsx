@@ -292,6 +292,27 @@ function Objetos({ b }: { b: Block }) {
   );
 }
 
+// Cenas (#84): minutagem + descrição; o rótulo diz se é detalhe ou leitura (easter egg, referência, teoria). Sem JS.
+const CENA_LABEL: Record<string, string> = { detalhe: 'Detalhe', 'easter-egg': 'Easter egg', referencia: 'Referência', teoria: 'Teoria' };
+function Cenas({ b }: { b: Block }) {
+  const itens = Array.isArray(b.itens) ? b.itens : [];
+  return (
+    <section className="a2ui-block a2ui-cenas" aria-label={b.titulo}>
+      <h2 className="a2ui-title">{b.titulo}{b.obra ? ` · ${b.obra}` : ''}</h2>
+      <ol>
+        {itens.map((c: Block, i: number) => (
+          <li key={i}>
+            <time className="a2ui-cena-tempo">{c.tempo}</time>
+            <span className={`a2ui-cena-tipo a2ui-cena-${CENA_LABEL[c.tipo] ? c.tipo : 'detalhe'}`}>{CENA_LABEL[c.tipo] ?? 'Detalhe'}</span>
+            <span>{c.descricao}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="a2ui-nota-fonte">Minutagens citadas na notícia. Easter eggs, referências e teorias são leituras, não confirmação oficial.</p>
+    </section>
+  );
+}
+
 // Preços (#78): valor e moeda como a fonte publicou.
 function Precos({ b }: { b: Block }) {
   return (
@@ -508,7 +529,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
