@@ -35,7 +35,8 @@ async function generate(item, model, mode) {
     }, { chain: [model] });
     return { out: value, call: run.summary() };
   } catch (e) {
-    return { out: null, call: { ...run.summary(), error: String(e.message).slice(0, 200) } };
+    const sum = run.summary();
+    return { out: null, call: { ...sum, error: [e.message, ...sum.errors].join('; ').slice(0, 300) } };
   }
 }
 
@@ -49,7 +50,7 @@ const db = postgres(process.env.DATABASE_URL, { max: 1 });
 const { items: all, faltando } = await loadCorpus(db, await readManifest());
 await db.end();
 const items = (await withSourceText(all.slice(0, limit), { fetcher: safeFetchUrl })).filter((i) => (i.source_text || '').length >= 300);
-console.log(`corpus: ${items.length} matérias com fonte (${faltando.length} apagadas, ${all.length - items.length} sem fonte legível); modelos: ${models.map((m) => m.model).join(', ')}; prompts: ${modes.join(', ')}`);
+console.log(`corpus: ${items.length} matérias com fonte (${faltando.length} apagadas, ${Math.min(all.length, limit) - items.length} sem fonte legível); modelos: ${models.map((m) => m.model).join(', ')}; prompts: ${modes.join(', ')}`);
 
 const report = { gerado: new Date().toISOString(), corpus: items.length, resultados: [] };
 // Linha de base sem IA: só o fallback determinístico do motor sobre o texto já publicado.
@@ -70,6 +71,9 @@ for (const model of models) {
     const resumo = summarize(rows);
     report.resultados.push({ modelo: `${model.provider}:${model.model}`, tier: model.tier, prompt: mode, resumo, metas_falhas: missedTargets(resumo), linhas: rows });
     console.log(`${model.model} [${mode}] ${JSON.stringify(resumo)}`);
+    // Motivo das falhas (sem isso, 100% de falha não diz se foi chave, timeout, 404 ou JSON inválido).
+    const erros = [...new Set(rows.filter((r) => r.falhou).map((r) => r.erro))].slice(0, 5);
+    if (erros.length) console.log(`  erros: ${erros.join(' | ')}`);
   }
 }
 console.table(report.resultados.map((r) => ({
