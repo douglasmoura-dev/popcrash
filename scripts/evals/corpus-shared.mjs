@@ -7,13 +7,17 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
 import { NICHES } from '../a2ui-catalog.mjs';
 import { splitContent } from '../a2ui.mjs';
 import { readDoc } from '../article-doc.mjs';
 import { detectNeeds } from './a2ui-score.mjs';
 
 export const MANIFEST_PATH = fileURLToPath(new URL('./corpus-100.json', import.meta.url));
-export const SOURCE_CACHE = fileURLToPath(new URL('./.cache/sources.json', import.meta.url));
+// EVAL_CACHE_DIR: no Coolify /app não é gravável pelo usuário do container (EACCES); use /tmp lá.
+export const SOURCE_CACHE = process.env.EVAL_CACHE_DIR
+  ? `${process.env.EVAL_CACHE_DIR.replace(/\/$/, '')}/sources.json`
+  : fileURLToPath(new URL('./.cache/sources.json', import.meta.url));
 export const CORPUS_VERSION = 1;
 
 // Mesmo filtro do fill-news: oferta, cupom e loteria não são notícia e ficam fora do corpus.
@@ -100,7 +104,9 @@ export async function withSourceText(items, { fetcher, cachePath = SOURCE_CACHE 
     }
     it.source_text = cache[it.source_url] || '';
   }
-  await mkdir(new URL('./.cache/', import.meta.url), { recursive: true });
-  await writeFile(cachePath, JSON.stringify(cache));
+  // Cache é só otimização: sem permissão de escrita, segue sem gravar.
+  await mkdir(dirname(cachePath), { recursive: true })
+    .then(() => writeFile(cachePath, JSON.stringify(cache)))
+    .catch((e) => console.warn(`[corpus] cache não gravado (${e.code || e.message})`));
   return items;
 }
