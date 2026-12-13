@@ -651,10 +651,33 @@ function objetos(c, source, ev) {
   return itens.length >= 2 ? { component: 'Objetos', titulo: str(c.titulo, 80) || 'Explore o universo', ...(universo && inSource(universo, source) ? { universo } : {}), itens } : null;
 }
 
+// Cenas (#84, TrailerBreakdown / análise de cenas): momentos de trailer ou episódio com minutagem citada.
+// A minutagem tem que estar na fonte, e a frase dela tem que sustentar a descrição (2+ palavras em comum).
+// Tipo distingue o que a fonte confirma (detalhe) de leitura/teoria (easter egg, referência), sempre rotulado.
+const CENA_TIPOS = new Set(['detalhe', 'easter-egg', 'referencia', 'teoria']);
+const TEMPO = /^\d{1,2}:\d{2}(:\d{2})?$/;
+function cenas(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ tempo: str(i?.tempo, 8), descricao: str(i?.descricao, 160), tipo: norm(str(i?.tipo, 16)) }))
+    .filter((i) => TEMPO.test(i.tempo) && i.descricao && inSource(i.tempo, source));
+  const itens = raw
+    .filter((i) => {
+      if (!ev) return true;
+      const keys = rumorKeys(i.descricao);
+      const s = ev.src.sentences.find((x) => { const t = ev.src.text.slice(x.start, x.end); const ws = words(t); return t.includes(i.tempo) && keys.filter((k) => ws.some((w) => w.startsWith(k))).length >= Math.min(2, keys.length); });
+      return s ? ev.keep(ev.src.raw.slice(s.start, s.end).trim().slice(0, 200)) : false;
+    })
+    .map((i) => ({ tempo: i.tempo, descricao: i.descricao, tipo: CENA_TIPOS.has(i.tipo) ? i.tipo : 'detalhe' }))
+    .filter((i, k, a) => a.findIndex((x) => x.tempo === i.tempo) === k)
+    .slice(0, 10);
+  const obra = str(c.obra, 80);
+  return itens.length >= 2 ? { component: 'Cenas', titulo: str(c.titulo, 80) || 'Cena a cena', ...(obra && inSource(obra, source) ? { obra } : {}), itens } : null;
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -818,6 +841,7 @@ const TEXTO_DO_BLOCO = {
   Episodios: (b) => b.itens.map((i) => i.resumo),
   Guia: (b) => b.passos.map((p) => p.dica),
   Patches: (b) => b.itens.flatMap((i) => i.mudancas || []),
+  Cenas: (b) => b.itens.map((i) => i.descricao),
   Objetos: (b) => b.itens.map((i) => i.descricao),
 };
 const itemTexto = (i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo);

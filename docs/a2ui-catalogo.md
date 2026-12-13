@@ -64,6 +64,7 @@ id de filho repetido ou em ciclo na superfície gravada (ignorado na leitura).
 | cronologia | atualizações, patches e DLCs | Patches |
 | interagir | 3+ itens que o leitor gostaria de ranquear | TierList |
 | ficha/pessoas | armaduras, naves, armas ou equipamentos de um universo | Objetos (personagens e relações: Personagens) |
+| mostrar/cronologia | análise de trailer ou episódio com minutagens | Cenas |
 | apurar | rumor, vazamento, teoria de fãs ou desmentido | Rumores |
 
 ### Rumores (#85)
@@ -134,6 +135,13 @@ bolões sem aposta e desafios diários ficam para os próximos PRs (precisam de 
 Dono e onde aparece só se estão na mesma frase do objeto. Relações entre personagens com evidência continuam no bloco
 Personagens (#75), e comparação de personagens usa Comparacao/Tabela. Grafo de relações navegável, mapa de mundos fictícios
 e filmografia ligada às matérias ficam para os próximos PRs (precisam do índice de entidades das matérias).
+
+### Cenas (#84)
+
+2 a 10 momentos de trailer ou episódio. A minutagem (m:ss) tem que estar na fonte, e a frase dela tem que sustentar a descrição
+da IA (2+ palavras em comum). O tipo rotula o que é detalhe e o que é leitura (easter egg, referência, teoria): ilustração
+nunca aparece como evidência. Imagem anotada com hotspots, galeria de evolução e colecionáveis ficam para os próximos PRs:
+coordenadas não podem vir da IA e precisam ser marcadas pelo código ou no /admin sobre imagens com licença (Galeria, #77).
 
 ## Evals
 
