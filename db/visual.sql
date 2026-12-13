@@ -1,5 +1,5 @@
 -- Visual Asset Library (#147). Só tabelas novas: posts não muda. Idempotente.
--- Aplicar com: node scripts/visual/migrate.mjs  (depois: node scripts/posts-admin.mjs lock-public)
+-- Aplicar com: node scripts/visual/migrate.mjs (já liga RLS e tira anon/authenticated, como o lock-public)
 CREATE TABLE IF NOT EXISTS visual_assets (
   id            BIGSERIAL PRIMARY KEY,
   sha256        TEXT        NOT NULL UNIQUE,          -- bytes da imagem original
@@ -62,3 +62,16 @@ CREATE TABLE IF NOT EXISTS visual_searches (
   expires_at  TIMESTAMPTZ NOT NULL,
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Mesmo padrão do lock-public: RLS ligado sem policies (site e fill-news conectam como postgres, que ignora RLS)
+-- e nenhum acesso para os papéis da API pública do Supabase.
+ALTER TABLE visual_assets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE visual_asset_entities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE visual_asset_uses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE visual_searches ENABLE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON visual_assets, visual_asset_entities, visual_asset_uses, visual_searches FROM anon, authenticated;
+    REVOKE ALL ON SEQUENCE visual_assets_id_seq, visual_asset_uses_id_seq FROM anon, authenticated;
+  END IF;
+END $$;
