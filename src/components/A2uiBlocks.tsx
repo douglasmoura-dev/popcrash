@@ -132,7 +132,87 @@ function Tabela({ b }: { b: Block }) {
   );
 }
 
-const CATALOG: Record<string, (p: { b: Block }) => JSX.Element> = { FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela };
+const TIPO: Record<string, string> = { filme: 'Ficha do filme', serie: 'Ficha da série', anime: 'Ficha do anime', documentario: 'Ficha do documentário' };
+function FichaTitulo({ b }: { b: Block }) {
+  const rows: [string, string | undefined][] = [
+    ['Estreia', b.estreia], ['Onde ver', b.onde], ['Direção', b.direcao], ['Criação', b.criacao],
+    ['Temporadas', b.temporadas], ['Episódios', b.episodios], ['Gênero', b.genero], ['Classificação', b.classificacao],
+  ];
+  return (
+    <aside className="a2ui-block a2ui-ficha" aria-label={`Ficha de ${b.nome}`}>
+      <p className="a2ui-kicker">{TIPO[b.tipo] ?? 'Ficha'}</p>
+      <h2 className="a2ui-title">{b.nome}</h2>
+      <dl>
+        {rows.filter(([, v]) => v).map(([k, v]) => (
+          <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+        ))}
+      </dl>
+    </aside>
+  );
+}
+
+function Elenco({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-elenco">
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      <ul>
+        {b.pessoas.map((p: Block, i: number) => (
+          <li key={i}><strong>{p.nome}</strong>{p.papel && <span>{p.papel}</span>}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Cronologia({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-cronologia">
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      <ol>
+        {b.eventos.map((e: Block, i: number) => (
+          <li key={i}><time>{e.data}</time><span>{e.texto}</span></li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Calendario({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-calendario">
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      <ul>
+        {b.itens.map((i: Block, k: number) => (
+          <li key={k}>
+            <time>{i.data}</time>
+            <strong>{i.nome}</strong>
+            {i.onde && <span>{i.onde.join(', ')}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Galeria({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-galeria">
+      {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
+      <div className="a2ui-grid">
+        {b.imagens.map((im: Block, i: number) => (
+          <figure key={i}>
+            <img src={im.url} alt={im.alt} loading="lazy" width={400} height={225} />
+            <figcaption>{im.credito} · {im.licenca}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const CATALOG: Record<string, (p: { b: Block }) => JSX.Element> = {
+  FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria,
+};
 
 const renderBlock = (b: Block, key: number | string) => {
   const C = CATALOG[b.component];
