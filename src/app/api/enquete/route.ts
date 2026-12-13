@@ -13,19 +13,15 @@ const SLUG = /^[a-z0-9-]{1,200}$/; // vazio (prévia do /admin) não passa
 const KEY = /^[a-z0-9]{1,8}$/;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// Hosts do site: o domínio público (raiz e www) e o host que chegou na requisição (Vercel ou proxy).
-function allowedHosts(req: NextRequest) {
-  const hosts = new Set(['popcrash.com.br', 'www.popcrash.com.br']);
-  for (const h of [req.headers.get('host'), req.headers.get('x-forwarded-host')]) if (h) hosts.add(h.split(',')[0].trim());
-  return hosts;
-}
+// Hosts do site: lista fixa (raiz e www) + POLL_HOSTS opcional (ex.: domínio de preview). Nunca vem da requisição.
+const HOSTS = new Set(['popcrash.com.br', 'www.popcrash.com.br', ...(process.env.POLL_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean)]);
 
 // Só aceita voto vindo do próprio site: Origin (ou, sem ele, Referer) tem que ser do mesmo host. Sem nenhum dos dois, recusa.
 function sameOrigin(req: NextRequest) {
   const from = req.headers.get('origin') || req.headers.get('referer');
   if (!from) return false;
   try {
-    return allowedHosts(req).has(new URL(from).host);
+    return HOSTS.has(new URL(from).host);
   } catch {
     return false;
   }
