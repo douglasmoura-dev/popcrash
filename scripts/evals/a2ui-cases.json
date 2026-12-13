@@ -1381,5 +1381,50 @@
       "Guardiões",
       "2011"
     ]
+  },
+  {
+    "id": "games-quiz-verificado",
+    "nicho": "games",
+    "source": "Hades II chega em 25 de setembro para PC e Switch. A Supergiant vendeu 1 milhão de cópias no acesso antecipado. O estúdio fica em San Francisco.",
+    "blocos": [
+      {
+        "component": "FichaJogo",
+        "nome": "Hades II",
+        "plataformas": [
+          "PC",
+          "Switch"
+        ],
+        "lancamento": "25 de setembro",
+        "desenvolvedora": "Supergiant"
+      },
+      {
+        "component": "Quiz",
+        "perguntas": [
+          {
+            "pergunta": "Quantas cópias Hades II vendeu no acesso antecipado?",
+            "opcoes": [
+              "500 mil",
+              "1 milhão"
+            ],
+            "correta": 1
+          },
+          {
+            "pergunta": "Hades II é exclusivo de qual console?",
+            "opcoes": [
+              "San Francisco",
+              "Xbox"
+            ],
+            "correta": 0
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "FichaJogo",
+      "Quiz"
+    ],
+    "proibidos": [
+      "exclusivo"
+    ]
   }
 ]

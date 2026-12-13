@@ -152,17 +152,21 @@ export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: str
   const [counts, setCounts] = useState<number[] | null>(null);
   const [erro, setErro] = useState(false);
   const [busy, setBusy] = useState(false);
-  const send = async (opcao: number) => {
+  const load = async (req: Promise<Response | null>) => {
     if (busy) return;
     setBusy(true);
     setErro(false);
-    const res = await fetch('/api/enquete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, poll, opcao }), signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    const res = await req;
     const data = res?.ok ? await res.json().catch(() => null) : null;
     if (Array.isArray(data?.counts)) setCounts(data.counts);
     else setErro(true);
     setBusy(false);
   };
+  const send = (opcao: number) => load(fetch('/api/enquete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, poll, opcao }), signal: AbortSignal.timeout(10_000) }).catch(() => null));
+  // Ver o resultado sem votar (#81).
+  const peek = () => load(fetch(`/api/enquete?${new URLSearchParams({ slug: slug ?? '', poll })}`, { signal: AbortSignal.timeout(10_000) }).catch(() => null));
   const pct = counts ? percentages(counts) : [];
+  const total = counts ? counts.reduce((a, b) => a + b, 0) : 0;
   return (
     <section className="a2ui-block a2ui-enquete" id="enquete">
       <p className="a2ui-kicker">Enquete</p>
@@ -171,7 +175,8 @@ export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: str
           <legend className="a2ui-title">{pergunta}</legend>
           <input type="hidden" name="slug" value={slug ?? ''} />
           <input type="hidden" name="poll" value={poll} />
-          {counts ? (
+          {counts && total === 0 && <p aria-live="polite">Ainda sem votos. Seja o primeiro!</p>}
+          {counts && total > 0 ? (
             <ul aria-live="polite">
               {opcoes.map((o, i) => (
                 <li key={i}>
@@ -192,6 +197,10 @@ export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: str
                 </li>
               ))}
             </ol>
+          )}
+          {counts && total > 0 && <p className="a2ui-nota-fonte">{total === 1 ? '1 voto' : `${total.toLocaleString('pt-BR')} votos`}</p>}
+          {on && slug && (!counts || total === 0) && (
+            <button type="button" className="a2ui-enquete-ver" onClick={peek} disabled={busy}>{counts ? 'Atualizar' : 'Ver resultado'}</button>
           )}
           {!on && slug && <button type="submit" className="a2ui-enquete-votar">Votar</button>}
           {erro && <p role="alert">Não deu para registrar o voto agora.</p>}

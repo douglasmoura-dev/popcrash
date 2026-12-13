@@ -318,11 +318,36 @@ function numeros(c, source, ev) {
 
 // Quiz (#53): 1 a 3 perguntas sobre a notícia; a resposta certa tem que estar na fonte.
 // Sem JS a resposta fica num <details>; com JS a pessoa clica na opção e vê se acertou.
-function quiz(c, source) {
+// Resposta conferida (#81): na fonte, numa frase que também tem uma palavra-chave da pergunta.
+const QUIZ_STOP = new Set(['quando', 'quantos', 'quantas', 'qual', 'quais', 'onde', 'quem', 'sobre', 'segundo', 'noticia', 'materia', 'ganhou', 'tera']);
+// Radical de 3 letras no começo de palavra ("dirige" casa com "Direção"): sinal de que a frase fala do assunto da pergunta.
+const keywords = (q) => norm(q).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 5 && !QUIZ_STOP.has(w))
+  .map((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w.slice(0, 3)}`, 'u'));
+const answerBacked = (ev, pergunta, resposta) => {
+  const r = norm(resposta);
+  const keys = keywords(pergunta);
+  const hit = ev.src.sentences.find((s) => {
+    const t = ev.src.text.slice(s.start, s.end);
+    return t.includes(r) && keys.some((k) => k.test(t));
+  });
+  return hit ? ev.keep(ev.src.raw.slice(hit.start, hit.end).trim().slice(0, 200)) : false;
+};
+
+function quizItem(q) {
+  const raw = Array.isArray(q?.opcoes) ? q.opcoes : [];
+  // A certa é pelo texto (antes de tirar repetidas), para o índice não apontar outra opção.
+  const certa = Number.isInteger(q?.correta) ? str(raw[q.correta], 80) : '';
+  const opcoes = list(raw, 4, 80);
+  const correta = opcoes.findIndex((o) => norm(o) === norm(certa));
+  return { pergunta: str(q?.pergunta, 160), opcoes, correta, explicacao: str(q?.explicacao, 200) };
+}
+
+function quiz(c, source, ev) {
   const perguntas = (Array.isArray(c.perguntas) ? c.perguntas : [])
-    .map((q) => ({ pergunta: str(q?.pergunta, 160), opcoes: list(q?.opcoes, 4, 80), correta: q?.correta, explicacao: str(q?.explicacao, 200) }))
-    .filter((q) => q.pergunta && q.opcoes.length >= 2 && Number.isInteger(q.correta) && q.correta >= 0 && q.correta < q.opcoes.length)
+    .map(quizItem)
+    .filter((q) => q.pergunta && q.opcoes.length >= 2 && q.correta >= 0)
     .filter((q) => inSource(q.opcoes[q.correta], source) || (/\d/.test(q.opcoes[q.correta]) && digitsInSource(q.opcoes[q.correta], source)))
+    .filter((q) => !ev || answerBacked(ev, q.pergunta, q.opcoes[q.correta]))
     .map((q) => (q.explicacao ? q : { pergunta: q.pergunta, opcoes: q.opcoes, correta: q.correta }))
     .filter(firstOf)
     .slice(0, 3);
