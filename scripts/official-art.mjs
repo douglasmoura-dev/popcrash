@@ -182,8 +182,8 @@ async function anilist(query) {
 
 // Todas as fontes valem para qualquer matéria (série, jogo, filme, anime...): a categoria só define a ordem.
 const ALL = [steam, xbox, nintendo, playstation, tmdb, anilist];
-const FIRST = { games: [steam, xbox, nintendo, playstation], cultura_pop: [tmdb, anilist], filmes: [tmdb] };
-const SOURCES = Object.fromEntries(['games', 'cultura_pop', 'filmes', 'tech_ai'].map((n) => {
+const FIRST = { games: [steam, xbox, nintendo, playstation], animes: [anilist, tmdb], cultura_pop: [tmdb, anilist], filmes: [tmdb] };
+const SOURCES = Object.fromEntries(['games', 'animes', 'cultura_pop', 'filmes', 'tech_ai'].map((n) => {
   const first = FIRST[n] || [];
   return [n, [...first, ...ALL.filter((f) => !first.includes(f))]];
 }));
@@ -205,7 +205,7 @@ export async function officialArt(query, niche, accept = async () => true) {
 
 // Banco de imagens livres (Openverse: fotos com licença CC/domínio público de várias fontes), com crédito do autor.
 // Termos concretos: "technology" sozinho trazia foto de político em escritório.
-const GENERIC = { games: 'video game controller', cultura_pop: 'comic books', filmes: 'movie theater', tech_ai: 'circuit board' };
+const GENERIC = { games: 'video game controller', animes: 'manga books', cultura_pop: 'comic books', filmes: 'movie theater', tech_ai: 'circuit board' };
 const shuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(([, x]) => x);
 const stockCover = (img) => {
   const lic = `${(img.license || '').toUpperCase()} ${img.license_version || ''}`.trim();

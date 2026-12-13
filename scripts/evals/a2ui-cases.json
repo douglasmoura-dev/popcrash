@@ -800,5 +800,84 @@
   ],
   "esperado": [],
   "proibidos": []
+ },
+ {
+  "id": "animes-ficha-elenco",
+  "nicho": "animes",
+  "source": "Frieren: Beyond Journey's End ganha 2ª temporada em 16 de janeiro de 2027 na Crunchyroll, com 10 episódios. Produção do estúdio Madhouse, com Atsumi Tanezaki como Frieren, Kana Ichinose como Fern e dublagem em português no mesmo dia.",
+  "blocos": [
+   {
+    "component": "FichaTitulo",
+    "nome": "Frieren: Beyond Journey's End",
+    "tipo": "anime",
+    "estreia": "16 de janeiro de 2027",
+    "onde": "Crunchyroll",
+    "temporadas": "2",
+    "episodios": "10",
+    "genero": "fantasia"
+   },
+   {
+    "component": "Elenco",
+    "pessoas": [
+     {
+      "nome": "Atsumi Tanezaki",
+      "papel": "Frieren"
+     },
+     {
+      "nome": "Kana Ichinose",
+      "papel": "Fern"
+     },
+     {
+      "nome": "Chiaki Kobayashi",
+      "papel": "Stark"
+     }
+    ]
+   }
+  ],
+  "esperado": [
+   "FichaTitulo",
+   "Elenco"
+  ],
+  "proibidos": [
+   "Chiaki Kobayashi",
+   "fantasia"
+  ]
+ },
+ {
+  "id": "animes-ranking",
+  "nicho": "animes",
+  "source": "O mangá One Piece vendeu 3,2 milhões de cópias no Japão em 2026, Jujutsu Kaisen vendeu 2,1 milhões e Kagurabachi vendeu 1,4 milhão, segundo a Oricon.",
+  "blocos": [
+   {
+    "component": "Barras",
+    "titulo": "Vendas de mangá no Japão em 2026",
+    "unidade": "milhões de cópias",
+    "itens": [
+     {
+      "rotulo": "One Piece",
+      "valor": 3.2
+     },
+     {
+      "rotulo": "Jujutsu Kaisen",
+      "valor": 2.1
+     },
+     {
+      "rotulo": "Kagurabachi",
+      "valor": 1.4
+     },
+     {
+      "rotulo": "Chainsaw Man",
+      "valor": 1.9
+     }
+    ]
+   }
+  ],
+  "esperado": [
+   "Barras"
+  ],
+  "proibidos": [
+   "Chainsaw Man",
+   "1.9"
+  ]
  }
 ]

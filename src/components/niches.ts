@@ -2,7 +2,8 @@
 export const NICHES = [
   { key: 'games', slug: 'games', label: 'Games', description: 'Notícias de games: lançamentos, consoles, PC, mobile e e-sports.' },
   { key: 'filmes', slug: 'filmes', label: 'Filmes & Séries', description: 'Notícias de filmes e séries: estreias, trailers, bilheteria e streaming.' },
-  { key: 'cultura_pop', slug: 'cultura-pop', label: 'Cultura Pop', description: 'Notícias de cultura pop: filmes, séries, animes, quadrinhos e celebridades.' },
+  { key: 'animes', slug: 'animes', label: 'Animes', description: 'Notícias de animes e mangás: estreias, novas temporadas, trailers, dublagem e simulcast no Brasil.' },
+  { key: 'cultura_pop', slug: 'cultura-pop', label: 'Cultura Pop', description: 'Notícias de cultura pop: quadrinhos, música, celebridades e colecionáveis.' },
   { key: 'tech_ai', slug: 'tech-ia', label: 'Tech & IA', description: 'Notícias de tecnologia e inteligência artificial.' },
 ] as const;
 

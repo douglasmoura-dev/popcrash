@@ -7,6 +7,7 @@
 export const NICHE_COMPONENTS = {
   games: ['FichaJogo', 'Barras', 'Tabela', 'Numeros', 'Calendario', 'Cronologia', 'Comparacao', 'Destaques', 'Elenco'],
   filmes: ['FichaTitulo', 'Elenco', 'Barras', 'Tabela', 'Numeros', 'Calendario', 'Cronologia', 'Comparacao', 'Destaques'],
+  animes: ['FichaTitulo', 'Elenco', 'Barras', 'Tabela', 'Numeros', 'Calendario', 'Cronologia', 'Comparacao', 'Destaques'],
   cultura_pop: ['FichaTitulo', 'Elenco', 'Barras', 'Tabela', 'Numeros', 'Calendario', 'Cronologia', 'Destaques'],
   tech_ai: ['Tabela', 'Barras', 'Numeros', 'Comparacao', 'Cronologia', 'Destaques'],
 };
@@ -75,6 +76,6 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
   return kept.map((b, i) => ({ ...b, apos: place(b, paras, i, kept.length) }));
 }
 
-// Nichos com blocos (feature flag). Padrão: games e filmes; os demais entram por A2UI_NICHES.
+// Nichos com blocos (feature flag). Padrão: games, filmes e animes; os demais entram por A2UI_NICHES.
 export const visualNiches = (env = process.env.A2UI_NICHES) =>
-  (env ?? 'games,filmes').split(',').map((s) => s.trim()).filter((n) => Object.hasOwn(NICHE_COMPONENTS, n));
+  (env ?? 'games,filmes,animes').split(',').map((s) => s.trim()).filter((n) => Object.hasOwn(NICHE_COMPONENTS, n));

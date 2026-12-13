@@ -34,6 +34,9 @@ const THEMES = {
   cultura_pop: ['movie clapperboard and film reel', 'cinema seats and popcorn', 'comic book panels explosion',
     'streaming screen with play button', 'concert stage lights', 'superhero cape silhouette', 'anime style cityscape',
     'vinyl record and headphones', 'red carpet and spotlights', 'TV series binge on a couch'],
+  animes: ['anime style cityscape at night', 'manga pages and ink brushes', 'japanese street with neon signs', 'cherry blossoms and train station',
+    'mecha robot silhouette', 'shonen battle energy burst', 'tokyo skyline at sunset', 'anime convention crowd lights',
+    'katana and lanterns', 'magical girl sparkles'],
   tech_ai: ['abstract neural network', 'microchip circuit board', 'smartphone with glowing interface', 'robot hand',
     'data center servers', 'satellite orbiting earth', 'laptop with code windows', 'smart home devices',
     'futuristic city with drones', 'cloud computing network'],
@@ -150,8 +153,9 @@ export const FALLBACK_PREFIX = `${PUBLIC_URL}/fallback/`;
 
 // Arte de reserva para a categoria (sorteada), ou null se não houver.
 export function pickFallback(niche) {
-  // Filmes usa as artes de Cultura Pop (cinema, pipoca, claquete).
-  const keys = available.get(niche === 'filmes' ? 'cultura_pop' : niche) || [];
+  // Filmes usa as artes de Cultura Pop (cinema, pipoca, claquete); categoria sem lote próprio ainda também.
+  const own = niche === 'filmes' ? [] : available.get(niche) || [];
+  const keys = own.length ? own : available.get('cultura_pop') || [];
   if (!keys.length) return null;
   const key = keys[Math.floor(Math.random() * keys.length)];
   return {
