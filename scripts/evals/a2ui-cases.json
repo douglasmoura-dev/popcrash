@@ -1501,5 +1501,44 @@
       "60 FPS",
       "RTX 4090"
     ]
+  },
+  {
+    "id": "games-recomendacoes",
+    "nicho": "games",
+    "source": "Quem gostou de Hollow Knight pode testar Dead Cells, roguelike para PC e Switch. Celeste é um plataforma de cerca de 8 horas no PC.",
+    "blocos": [
+      {
+        "component": "Recomendacoes",
+        "base": "Hollow Knight",
+        "itens": [
+          {
+            "nome": "Dead Cells",
+            "motivo": "combate rápido e rejogável",
+            "genero": "roguelike",
+            "plataformas": [
+              "PC",
+              "Switch",
+              "PS5"
+            ]
+          },
+          {
+            "nome": "Celeste",
+            "motivo": "plataforma difícil e curto",
+            "duracao": "8 horas"
+          },
+          {
+            "nome": "Hades",
+            "motivo": "outro roguelike premiado"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Recomendacoes"
+    ],
+    "proibidos": [
+      "Hades",
+      "PS5"
+    ]
   }
 ]

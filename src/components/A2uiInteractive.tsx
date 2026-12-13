@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { sortRows, filterRows, step, quizScore, FILTER_MIN_ROWS, type SortDir } from '../lib/interactive';
+import { sortRows, filterRows, recFilters, filterRecs, type Rec, step, quizScore, FILTER_MIN_ROWS, type SortDir } from '../lib/interactive';
 import { percentages } from '../lib/poll-key';
 import { daysUntil } from '../../scripts/datas.mjs';
 
@@ -273,6 +273,40 @@ export function MaratonaInterativa({ titulo, ordem, itens }: { titulo: string; o
         ))}
       </ol>
       {on && <p aria-live="polite" className="a2ui-progresso">{feitos} de {itens.length} vistos</p>}
+    </section>
+  );
+}
+
+// Recomendações (#89): lista completa no HTML; depois da hidratação, botões filtram por gênero ou plataforma.
+export function RecomendacoesInterativa({ titulo, base, itens }: { titulo: string; base?: string; itens: Rec[] }) {
+  const on = useHydrated();
+  const [filtro, setFiltro] = useState('');
+  const opcoes = recFilters(itens);
+  const shown = filterRecs(itens, filtro);
+  return (
+    <section className="a2ui-block a2ui-recomendacoes" aria-label={titulo}>
+      <h2 className="a2ui-title">{titulo}</h2>
+      {base && <p className="a2ui-rec-base">Se você curtiu {base}:</p>}
+      {on && opcoes.length >= 2 && (
+        <div className="a2ui-rec-filtros" role="group" aria-label="Filtrar recomendações">
+          {['', ...opcoes].map((o) => (
+            <button key={o || 'todos'} type="button" aria-pressed={filtro === o} onClick={() => setFiltro(o)}>{o || 'Todos'}</button>
+          ))}
+        </div>
+      )}
+      <ul>
+        {shown.map((r) => (
+          <li key={r.nome}>
+            <a href={`/busca?q=${encodeURIComponent(r.nome)}`}><strong>{r.nome}</strong></a>
+            <span>{r.motivo}</span>
+            {(r.genero || r.duracao || r.plataformas?.length) && (
+              <small>{[r.genero, r.duracao, r.plataformas?.join(', ')].filter(Boolean).join(' · ')}</small>
+            )}
+          </li>
+        ))}
+      </ul>
+      {on && filtro && <p className="a2ui-filtro-info" aria-live="polite">{shown.length} de {itens.length}</p>}
+      <p className="a2ui-nota-fonte">Títulos citados na notícia; o motivo é um resumo do PopCrash. Clique para ver matérias sobre cada um.</p>
     </section>
   );
 }

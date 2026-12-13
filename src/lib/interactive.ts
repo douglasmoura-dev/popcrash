@@ -59,3 +59,17 @@ export function quizScore(corretas: number[], respostas: (number | undefined)[])
   });
   return { acertos, respondidas };
 }
+
+// Recomendações (#89): opções de filtro (gênero e plataformas) e itens que passam no filtro escolhido.
+export type Rec = { nome: string; motivo: string; genero?: string; duracao?: string; plataformas?: string[] };
+export function recFilters(itens: Rec[]): string[] {
+  const all = itens.flatMap((i) => [i.genero, ...(i.plataformas || [])]).filter((x): x is string => !!x);
+  const seen = new Map<string, string>();
+  for (const x of all) if (!seen.has(fold(x))) seen.set(fold(x), x);
+  return [...seen.values()];
+}
+export function filterRecs(itens: Rec[], filtro: string): Rec[] {
+  if (!filtro) return itens;
+  const f = fold(filtro);
+  return itens.filter((i) => fold(i.genero || '') === f || (i.plataformas || []).some((p) => fold(p) === f));
+}
