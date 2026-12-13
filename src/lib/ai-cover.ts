@@ -61,6 +61,7 @@ async function call(model: string, prompt: string, deadline: number): Promise<Re
   while (res.status === 202 && Date.now() < deadline) {
     const reqId = res.headers.get('nvcf-reqid');
     if (!reqId || !/^[\w-]+$/.test(reqId)) break;
+    await new Promise((r) => setTimeout(r, 1500));
     res = await fetch(`https://api.nvcf.nvidia.com/v2/nvcf/pex/status/${reqId}`, { headers: auth(), signal: AbortSignal.timeout(left()) });
   }
   return res;
@@ -78,7 +79,7 @@ async function draw(prompt: string): Promise<{ body: Buffer; type: string }> {
       if (!art?.base64 || (art.finishReason && art.finishReason !== 'SUCCESS')) { last = 'a IA recusou ou não devolveu imagem'; continue; }
       return { body: Buffer.from(art.base64, 'base64'), type: art.base64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg' };
     } catch (e) {
-      last = e instanceof Error && e.name === 'TimeoutError' ? 'a IA demorou demais; tente de novo' : 'falha ao falar com a NVIDIA';
+      last = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'a IA demorou demais; tente de novo' : 'falha ao falar com a NVIDIA';
     }
   }
   throw new Error(last);
