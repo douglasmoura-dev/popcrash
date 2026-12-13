@@ -14,7 +14,7 @@ const HOSTS = [
   [/(^|\.)nintendo(-europe)?\.(com|net)$|(^|\.)nintendo\.co\.jp$/, 'nintendo'],
   [/(^|\.)xbox\.com$|(^|\.)microsoft\.com$|(^|\.)s-microsoft\.com$/, 'xbox'],
   [/(^|\.)ytimg\.com$|(^|\.)youtube\.com$/, 'youtube'],
-  [/^upload\.wikimedia\.org$/, 'commons'],
+  [/^(upload|thumb)\.wikimedia\.org$/, 'commons'],
   [/(^|\.)openverse\.org$|(^|\.)staticflickr\.com$/, 'openverse'],
   [/(^|\.)pexels\.com$/, 'pexels'],
   [/(^|\.)unsplash\.com$/, 'unsplash'],
@@ -32,6 +32,32 @@ export function sourceOf(url = '') {
 export { dhash, hamming } from '../visual/validate.mjs';
 
 const CREDIT_IN_TEXT = /<em>\s*Imagem:\s*([^<]+)<\/em>/i;
+// Banco sem as colunas cover_*: o fill-news grava "Imagem: crédito, licença" no fim do texto.
+const LICENSE_TAIL = /^(cc0|pdm?\b|public domain|dom[ií]nio p[uú]blico|(cc[- ]?)?by(-sa|-nc|-nd)*[- ]?\d|licen[çc]a |material de divulga)/i;
+export function creditFromText(html = '') {
+  const raw = String(html).match(CREDIT_IN_TEXT)?.[1]?.replace(/&amp;/g, '&').trim() || '';
+  const i = raw.lastIndexOf(', ');
+  const tail = i > 0 ? raw.slice(i + 2).trim() : '';
+  return LICENSE_TAIL.test(tail) ? { credit: raw.slice(0, i).trim(), license: tail } : { credit: raw, license: '' };
+}
+
+// Página de origem que o endereço da imagem determina sem ambiguidade (arquivo do Commons, foto do Flickr, app da
+// Steam). Só serve quando a coluna cover_source_url não existe ou veio vazia.
+export function sourcePageFromUrl(url = '') {
+  let u;
+  try { u = new URL(url); } catch { return ''; }
+  if (/^(upload|thumb)\.wikimedia\.org$/.test(u.hostname)) {
+    const parts = u.pathname.split('/');
+    const at = parts.indexOf('thumb');
+    const file = at > 0 ? parts[at + 3] : parts.at(-1);
+    return /\.\w{3,4}$/.test(file || '') ? `https://commons.wikimedia.org/wiki/File:${file}` : '';
+  }
+  const flickr = u.hostname.endsWith('staticflickr.com') && u.pathname.match(/\/(\d{5,})_[0-9a-f]+/);
+  if (flickr) return `https://www.flickr.com/photo.php?id=${flickr[1]}`;
+  const steam = /steamstatic\.com$/.test(u.hostname) && u.pathname.match(/\/apps\/(\d+)\//);
+  if (steam) return `https://store.steampowered.com/app/${steam[1]}/`;
+  return '';
+}
 
 /**
  * Pontua a parte visual de uma matéria.
@@ -41,13 +67,15 @@ const CREDIT_IN_TEXT = /<em>\s*Imagem:\s*([^<]+)<\/em>/i;
 export function scoreVisual(item, ctx = {}) {
   const url = item.cover_url || '';
   const source = ctx.source ?? sourceOf(url);
-  const credit = item.cover_credit || item.html?.match(CREDIT_IN_TEXT)?.[1]?.trim() || '';
-  const rights = ctx.rights ?? (source ? rightsFor(source, item.cover_license || '') : 'unknown');
+  const inText = creditFromText(item.html);
+  const credit = item.cover_credit || inText.credit;
+  const license = item.cover_license || inText.license;
+  const rights = ctx.rights ?? (source ? rightsFor(source, license) : 'unknown');
   // Montagem é arte própria feita com fotos de outras fontes: só passa com o crédito das fotos.
-  const sourcePage = item.cover_source_url || '';
+  const sourcePage = item.cover_source_url || sourcePageFromUrl(url);
   const publishable = source === 'composed' ? Boolean(credit) : canPublish({ rights, credit, sourcePage });
   const motivoDireito = publishable || !url ? null
-    : rights === 'unknown' ? 'licenca_desconhecida' : !credit ? 'sem_credito' : !sourcePage ? 'sem_pagina_origem' : rights;
+    : !source ? 'fonte_desconhecida' : rights === 'unknown' ? 'licenca_desconhecida' : !credit ? 'sem_credito' : !sourcePage ? 'sem_pagina_origem' : rights;
   const a2 = scoreItem({ ...item, blocks: item.blocks || [] });
   const hasBlocks = (item.blocks || []).length > 0;
   const real = Boolean(url) && !['r2_fallback', 'ai'].includes(source);
