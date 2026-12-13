@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutSecao, layoutClasse } from './article-layout.ts';
+import { layoutSecao, layoutClasse, resumoNoTopo } from './article-layout.ts';
 
 // Fixtures rotuladas (não são matérias reais).
 const t = (html: string) => ({ tipo: 'texto', html });
@@ -25,10 +25,15 @@ test('excesso de visuais sem texto entre eles cai, o texto nunca cai', () => {
   assert.equal(items.filter((i) => i.tipo === 'texto').length, 2);
 });
 
-test('Destaques na conclusão vira fechamento', () => {
-  const items = layoutSecao({ papel: 'conclusao', blocos: [t('a'), v('Destaques')] });
-  assert.equal((items[1] as any).largura, 'fechamento');
-  assert.equal((layoutSecao({ papel: 'evidencia', blocos: [t('a'), v('Destaques')] })[1] as any).largura, 'compacto');
+test('Destaques da conclusão sobe para logo depois do lede', () => {
+  const secoes = resumoNoTopo([
+    { papel: 'abertura', blocos: [t('lede'), v('Trailer'), t('b')] },
+    { papel: 'conclusao', blocos: [t('fim'), v('Destaques')] },
+  ]);
+  assert.deepEqual(secoes[0].blocos.map((b: any) => b.bloco?.component ?? b.html), ['lede', 'Destaques', 'Trailer', 'b']);
+  assert.deepEqual(secoes[1].blocos.map((b: any) => b.html), ['fim']);
+  const items = layoutSecao(secoes[0], true);
+  assert.equal((items[1] as any).largura, 'resumo');
 });
 
 test('ritmo pela intenção, não pelo nicho', () => {

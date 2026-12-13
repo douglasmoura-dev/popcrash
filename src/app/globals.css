@@ -211,13 +211,13 @@ h1, h2, h3 { margin: 0; }
 .materia-citacao blockquote p { margin: 0; }
 .materia-citacao figcaption { margin-top: 8px; font-size: 14px; color: var(--muted); }
 .materia-nota { font-size: 14px; color: var(--muted); }
-/* Visual storytelling (#94): lede, visuais largos, pares de compactos e fechamento. */
+/* Visual storytelling (#94): lede, visuais largos, pares de compactos e resumo no topo. */
 .materia-lede p { font-size: 21px; line-height: 1.6; color: var(--white); }
 .materia-visual .a2ui { margin: 8px 0 30px; }
 .materia-largo { margin-left: -24px; margin-right: -24px; }
 .materia-grupo { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
 .materia-grupo .a2ui { margin: 8px 0 30px; }
-.materia-fechamento { border-top: 1px solid var(--line); padding-top: 22px; margin-top: 10px; }
+.materia-resumo { margin: 6px 0 18px; }
 .materia-conclusao .materia-secao-titulo { font-size: 28px; }
 .materia-layout-denso .prose { margin-top: 22px; }
 .materia-layout-denso .materia-secao + .materia-secao { margin-top: 0; }

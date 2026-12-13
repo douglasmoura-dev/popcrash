@@ -5,11 +5,11 @@
 //   - blocos compactos seguidos (ficha, números, destaques) viram um grupo lado a lado (até 2), não uma pilha de cards;
 //   - blocos largos (tabela, barras, comparação, cronologia, mídia) ocupam a largura toda, sozinhos;
 //   - no máximo 2 blocos visuais por seção sem texto entre eles: o excedente cai (o texto nunca cai);
-//   - conclusão: Destaques vira o fechamento ("Em resumo"), separado do texto.
+//   - resumo: Destaques ("Em resumo") sobe para o topo, logo depois do lede, sozinho e largo (resumoNoTopo).
 type Bloco = Record<string, any>;
 export type Item =
   | { tipo: 'texto'; blocos: Bloco[]; lede?: boolean }
-  | { tipo: 'visual'; bloco: Bloco; largura: 'largo' | 'compacto' | 'fechamento' }
+  | { tipo: 'visual'; bloco: Bloco; largura: 'largo' | 'compacto' | 'resumo' }
   | { tipo: 'grupo'; blocos: Bloco[] }
   | { tipo: 'outro'; bloco: Bloco };
 
@@ -17,8 +17,9 @@ const LARGOS = new Set(['Tabela', 'Barras', 'Comparacao', 'Cronologia', 'Calenda
 const MAX_VISUAIS_SEGUIDOS = 2;
 
 const ehTexto = (b: Bloco) => b.tipo === 'texto' || b.tipo === 'lista' || b.tipo === 'subtitulo';
-const largura = (b: Bloco, papel: string): 'largo' | 'compacto' | 'fechamento' => {
-  if (papel === 'conclusao' && b.bloco?.component === 'Destaques') return 'fechamento';
+const ehResumo = (b: Bloco) => b.tipo === 'a2ui' && b.bloco?.component === 'Destaques';
+const largura = (b: Bloco): 'largo' | 'compacto' | 'resumo' => {
+  if (ehResumo(b)) return 'resumo';
   return LARGOS.has(b.bloco?.component) ? 'largo' : 'compacto';
 };
 
@@ -35,7 +36,7 @@ function corridas(blocos: Bloco[]) {
 }
 
 // Visuais seguidos: corta o excesso e põe compactos em pares.
-function visuais(vs: Bloco[], papel: string): Item[] {
+function visuais(vs: Bloco[]): Item[] {
   const items: Item[] = [];
   let par: Bloco[] = [];
   const fecha = () => {
@@ -44,7 +45,7 @@ function visuais(vs: Bloco[], papel: string): Item[] {
     par = [];
   };
   for (const b of vs.slice(0, MAX_VISUAIS_SEGUIDOS)) {
-    const l = largura(b, papel);
+    const l = largura(b);
     if (l !== 'compacto') { fecha(); items.push({ tipo: 'visual', bloco: b.bloco, largura: l }); continue; }
     par.push(b);
     if (par.length === 2) fecha();
@@ -62,9 +63,20 @@ function lede(texto: Bloco[]): Item[] {
 export function layoutSecao(secao: { papel: string; blocos: Bloco[] }, primeira = false): Item[] {
   return corridas(secao.blocos).flatMap((c, i): Item[] => {
     if (c.texto) return primeira && i === 0 && c.texto[0].tipo === 'texto' ? lede(c.texto) : [{ tipo: 'texto', blocos: c.texto }];
-    if (c.visuais) return visuais(c.visuais, secao.papel);
+    if (c.visuais) return visuais(c.visuais);
     return [{ tipo: 'outro', bloco: c.outro! }];
   });
+}
+
+// O resumo (Destaques) é a primeira coisa depois do lede, venha de qual seção vier.
+export function resumoNoTopo<S extends { blocos: Bloco[] }>(secoes: S[]): S[] {
+  const resumos = secoes.flatMap((s) => s.blocos.filter(ehResumo));
+  if (!resumos.length || !secoes.length) return secoes;
+  const out = secoes.map((s) => ({ ...s, blocos: s.blocos.filter((b) => !ehResumo(b)) }));
+  const primeira = out[0].blocos;
+  const pos = primeira[0]?.tipo === 'texto' ? 1 : 0;
+  out[0] = { ...out[0], blocos: [...primeira.slice(0, pos), resumos[0], ...primeira.slice(pos)] };
+  return out.filter((s, i) => i === 0 || s.blocos.length);
 }
 
 // Classe do layout da matéria pela intenção (ritmo geral; sem template por nicho).
