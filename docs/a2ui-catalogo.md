@@ -63,6 +63,7 @@ id de filho repetido ou em ciclo na superfície gravada (ignorado na leitura).
 | ordenar/interagir | guia com missões, chefes ou conquistas | Guia |
 | cronologia | atualizações, patches e DLCs | Patches |
 | interagir | 3+ itens que o leitor gostaria de ranquear | TierList |
+| ficha/pessoas | armaduras, naves, armas ou equipamentos de um universo | Objetos (personagens e relações: Personagens) |
 | apurar | rumor, vazamento, teoria de fãs ou desmentido | Rumores |
 
 ### Rumores (#85)
@@ -126,6 +127,13 @@ Patches (ReleaseHistory): versão/DLC citada, data ligada à versão e mudanças
 no `#tl=` da URL e o botão copia o link para compartilhar. Sem dado pessoal, sem moderação a fazer, sem risco de abuso de voto.
 Sem JS, o bloco mostra a lista. Batalhas de popularidade usam a Enquete (#81, resultado real). Ranking agregado da comunidade,
 bolões sem aposta e desafios diários ficam para os próximos PRs (precisam de tabela nova e proteção contra abuso).
+
+### Objetos (#83)
+
+2 a 8 objetos citados (armadura, nave, arma, veículo, equipamento, artefato, lugar, traje), com descrição da IA (anti-cópia).
+Dono e onde aparece só se estão na mesma frase do objeto. Relações entre personagens com evidência continuam no bloco
+Personagens (#75), e comparação de personagens usa Comparacao/Tabela. Grafo de relações navegável, mapa de mundos fictícios
+e filmografia ligada às matérias ficam para os próximos PRs (precisam do índice de entidades das matérias).
 
 ## Evals
 

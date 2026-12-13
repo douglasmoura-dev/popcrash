@@ -271,6 +271,27 @@ function TierList({ b }: { b: Block }) {
   return <TierListInterativa titulo={b.titulo} itens={Array.isArray(b.itens) ? b.itens : []} />;
 }
 
+// Objetos (#83): cartões com tipo, dono e onde aparece. Sem JS.
+const OBJ_LABEL: Record<string, string> = { armadura: 'Armadura', nave: 'Nave', arma: 'Arma', veiculo: 'Veículo', equipamento: 'Equipamento', artefato: 'Artefato', lugar: 'Lugar', traje: 'Traje' };
+function Objetos({ b }: { b: Block }) {
+  const itens = Array.isArray(b.itens) ? b.itens : [];
+  return (
+    <section className="a2ui-block a2ui-objetos" aria-label={b.titulo}>
+      <h2 className="a2ui-title">{b.titulo}{b.universo ? ` · ${b.universo}` : ''}</h2>
+      <ul>
+        {itens.map((o: Block, i: number) => (
+          <li key={i}>
+            {o.tipo && OBJ_LABEL[o.tipo] && <span className="a2ui-obj-tipo">{OBJ_LABEL[o.tipo]}</span>}
+            <h3>{o.nome}</h3>
+            <p>{o.descricao}</p>
+            {(o.dono || o.aparece) && <small>{[o.dono && `De ${o.dono}`, o.aparece && `Aparece em ${o.aparece}`].filter(Boolean).join(' · ')}</small>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 // Preços (#78): valor e moeda como a fonte publicou.
 function Precos({ b }: { b: Block }) {
   return (
@@ -487,7 +508,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
