@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chat, chainFromEnv, newRun, resetHealth, costOf, parseJsonObject } from './llm.mjs';
+import { chat, chainFromEnv, newRun, resetHealth, costOf, parseJsonObject, maxUsdFrom, redact } from './llm.mjs';
 
 const free = { provider: 'nvidia', model: 'free-a', tier: 'free', in: 0, out: 0 };
 const free2 = { provider: 'openrouter', model: 'free-b', tier: 'free', in: 0, out: 0 };
@@ -98,4 +98,71 @@ test('chainFromEnv: sem chave o provedor sai; premium só com LLM_PREMIUM=1', ()
 
 test('custo estimado por 1M tokens', () => {
   assert.equal(costOf(cheap, 1_000_000, 1_000_000), 0.8);
+});
+
+test('5xx e timeout caem para o próximo; erro de rede espera, saída inválida não', async () => {
+  resetHealth();
+  const waits = [];
+  const f = async (url, init) => {
+    const m = JSON.parse(init.body).model;
+    if (m === 'free-a') return reply('', 503);
+    if (m === 'free-b') throw new Error('The operation was aborted due to timeout');
+    return reply('ok');
+  };
+  const r = await chat({ task: 't', messages: msgs }, { env, chain: [free, free2, cheap], fetch: f, sleep: async (ms) => waits.push(ms) });
+  assert.equal(r.model, 'cheap-a');
+  assert.deepEqual(waits, [500]);
+  waits.length = 0;
+  resetHealth();
+  await chat({ task: 't', messages: msgs, validate: parseJsonObject },
+    { env, chain: [free, cheap], fetch: scripted({ 'free-a': ['sem json'], 'cheap-a': ['{"a":1}'] }), sleep: async (ms) => waits.push(ms) });
+  assert.deepEqual(waits, []);
+});
+
+test('Retry-After do 429 define a espera do modelo', async () => {
+  resetHealth();
+  const f = async (url, init) => (JSON.parse(init.body).model === 'free-a'
+    ? { ok: false, status: 429, headers: new Map([['retry-after', '1']]), body: null }
+    : reply('ok'));
+  await chat({ task: 't', messages: msgs }, { env, chain: [free, free2], fetch: f });
+  let calledA = false;
+  const g = async (url, init) => { if (JSON.parse(init.body).model === 'free-a') calledA = true; return reply('ok'); };
+  await chat({ task: 't', messages: msgs }, { env, chain: [free, free2], fetch: g });
+  assert.equal(calledA, false);
+  await new Promise((r) => setTimeout(r, 1100));
+  await chat({ task: 't', messages: msgs }, { env, chain: [free, free2], fetch: g });
+  assert.equal(calledA, true);
+});
+
+test('teto pula o modelo caro e usa o próximo grátis', async () => {
+  resetHealth();
+  const run = newRun();
+  const r = await chat({ task: 't', messages: msgs, maxTokens: 100000, run },
+    { env: { ...env, LLM_MAX_USD: '0.001' }, chain: [free, cheap, free2], fetch: scripted({ 'free-a': [429], 'cheap-a': ['caro'], 'free-b': ['ok'] }) });
+  assert.equal(r.model, 'free-b');
+  assert.equal(run.events.filter((e) => e.kind === 'orcamento').length, 1);
+});
+
+test('preferTier: nível preferido falha e cai para o grátis', async () => {
+  resetHealth();
+  const r = await chat({ task: 't', messages: msgs, preferTier: 'cheap', validate: parseJsonObject },
+    { env, chain: [free, cheap], fetch: scripted({ 'cheap-a': ['inválido'], 'free-a': ['{"ok":true}'] }) });
+  assert.equal(r.model, 'free-a');
+});
+
+test('saída inválida não vai para o cache', async () => {
+  resetHealth();
+  const dir = await mkdtemp(join(tmpdir(), 'llm-cache-'));
+  const e = { ...env, LLM_CACHE: '1', LLM_CACHE_DIR: dir };
+  await assert.rejects(chat({ task: 't', messages: msgs, validate: parseJsonObject }, { env: e, chain: [free], fetch: async () => reply('sem json') }));
+  let calls = 0;
+  await chat({ task: 't', messages: msgs, validate: parseJsonObject }, { env: e, chain: [free], fetch: async () => { calls++; return reply('{"a":1}'); } });
+  assert.equal(calls, 1);
+});
+
+test('LLM_MAX_USD inválido usa o padrão; erros não vazam chave', () => {
+  assert.equal(maxUsdFrom({ LLM_MAX_USD: 'abc' }), 0.02);
+  assert.equal(maxUsdFrom({ LLM_MAX_USD: '-1' }), 0.02);
+  assert.equal(maxUsdFrom({ LLM_MAX_USD: '0.5' }), 0.5);
+  assert.ok(!redact('falhou Bearer nvapi-abcdefghijkl123 e sk-or-v1-abcdef123456').includes('abcdef'));
 });

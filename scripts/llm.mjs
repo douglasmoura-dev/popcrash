@@ -42,13 +42,15 @@ export const DEFAULT_CHAIN = [
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
+const nonNeg = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
+
 export function chainFromEnv(env = process.env) {
   let chain = DEFAULT_CHAIN;
   if (env.LLM_CHAIN) {
     const parsed = JSON.parse(env.LLM_CHAIN);
     if (!Array.isArray(parsed)) throw new Error('LLM_CHAIN tem que ser uma lista');
     chain = parsed.filter((m) => PROVIDERS[m?.provider] && typeof m.model === 'string' && TIERS.includes(m.tier))
-      .map((m) => ({ in: 0, out: 0, ...m }));
+      .map((m) => ({ ...m, in: nonNeg(m.in), out: nonNeg(m.out) }));
   }
   if (env.NVIDIA_MODEL && !chain.some((m) => m.model === env.NVIDIA_MODEL)) {
     chain = [{ provider: 'nvidia', model: env.NVIDIA_MODEL, tier: 'free', in: 0, out: 0 }, ...chain];
@@ -121,6 +123,12 @@ async function cachePut(key, value, env) {
 }
 
 export class OutputError extends Error {}
+
+// Erros vão para log/telemetria: sem nada que pareça chave ou token, e curtos.
+export const redact = (msg) => String(msg)
+  .replace(/Bearer\s+\S+/gi, 'Bearer ***')
+  .replace(/\b(sk|nvapi|AIza)[-_A-Za-z0-9]{8,}/g, '***')
+  .slice(0, 160);
 
 // preferTier: escalada por qualidade (ex.: a reescrita grátis copiou a fonte). Modelos desse nível ou acima vêm
 // primeiro; se não houver nenhum (sem chave paga), segue com os outros em vez de falhar.
@@ -198,7 +206,7 @@ async function attempt(m, o, ctx) {
     call.ok = true;
     return { value, text: raw, model: m.model, provider: m.provider, tier: m.tier, cached: false };
   } catch (e) {
-    call.error = String(e.message || e).slice(0, 160);
+    call.error = redact(e.message || e);
     throw e;
   } finally {
     call.ms = Date.now() - t0;
@@ -222,30 +230,43 @@ async function attempt(m, o, ctx) {
 export async function chat(o, deps = {}) {
   const env = deps.env || process.env;
   const ctx = {
-    env, doFetch: deps.fetch || fetch, run: o.run || newRun(), validate: o.validate || ((t) => t),
-    promptChars: o.messages.reduce((a, msg) => a + String(msg.content).length, 0),
+    env, doFetch: deps.fetch || fetch, wait: deps.sleep || sleep, run: o.run || newRun(), validate: o.validate || ((t) => t),
+    promptChars: o.messages.reduce((a, msg) => a + String(msg.content).length, 0), maxUsd: maxUsdFrom(env),
   };
   const key = cacheKey(o);
   const cached = await fromCache(key, o, ctx.run, ctx.validate, env);
   if (cached) return cached;
   const chain = orderChain(deps.chain || chainFromEnv(env), o.preferTier);
   if (!chain.length) throw new Error('nenhum modelo disponível (faltam chaves de API ou LLM_CHAIN vazio)');
-  const maxUsd = Number(env.LLM_MAX_USD || 0.02);
-  const spent = () => ctx.run.calls.reduce((a, c) => a + (c.usd || 0), 0);
-  for (const m of chain.filter((x) => !isDown(x))) {
-    // Não estoura o teto da matéria: estima o pior caso antes de chamar um modelo pago.
-    const worst = costOf(m, Math.ceil(ctx.promptChars / 4), o.maxTokens || 2000);
-    if (worst > 0 && spent() + worst > maxUsd) {
-      ctx.run.note('orcamento', { model: m.model, estimado: worst });
-      continue;
-    }
+  const out = await tryChain(chain, o, ctx);
+  if (key) await cachePut(key, { text: out.text, provider: out.provider, model: out.model, tier: out.tier }, env);
+  return out;
+}
+
+// Teto por matéria: número finito e não negativo; qualquer outra coisa vira o padrão (US$ 0,02).
+export function maxUsdFrom(env) {
+  const v = Number(env.LLM_MAX_USD);
+  return env.LLM_MAX_USD !== undefined && Number.isFinite(v) && v >= 0 ? v : 0.02;
+}
+
+// Não estoura o teto da matéria: estima o pior caso antes de chamar um modelo pago.
+function overBudget(m, o, ctx) {
+  const worst = costOf(m, Math.ceil(ctx.promptChars / 4), o.maxTokens || 2000);
+  if (worst === 0) return false;
+  const spent = ctx.run.calls.reduce((a, c) => a + (c.usd || 0), 0);
+  if (spent + worst <= ctx.maxUsd) return false;
+  ctx.run.note('orcamento', { model: m.model, estimado: worst });
+  return true;
+}
+
+async function tryChain(chain, o, ctx) {
+  for (const m of chain) {
+    if (isDown(m) || overBudget(m, o, ctx)) continue;
     try {
-      const out = await attempt(m, o, ctx);
-      if (key) await cachePut(key, { text: out.text, provider: m.provider, model: m.model, tier: m.tier }, env);
-      return out;
+      return await attempt(m, o, ctx);
     } catch (e) {
       // Timeout ou erro de rede: folga curta antes do próximo provedor.
-      if (!(e instanceof OutputError) && !/HTTP/.test(e.message)) await (deps.sleep || sleep)(500);
+      if (!(e instanceof OutputError) && !/HTTP/.test(e.message)) await ctx.wait(500);
     }
   }
   const fails = ctx.run.calls.filter((c) => c.task === o.task && !c.ok).map((c) => `${c.model}: ${c.error}`);
