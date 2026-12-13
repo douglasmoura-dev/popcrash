@@ -35,10 +35,10 @@ import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
 import { stampProvenance } from './editorial.mjs';
-import { buildSurface, validBlocks, numerosDaMateria, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
+import { withImages, buildSurface, validBlocks, numerosDaMateria, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
 import { planBlocks, visualNiches } from './visual-plan.mjs';
 import { comFallback } from './quant-extract.mjs';
-import { COMPONENTS } from './a2ui-catalog.mjs';
+import { COMPONENTS, IMAGEM_PROMPT } from './a2ui-catalog.mjs';
 import { stripPhotos, withCastPhotos } from './cast-photos.mjs';
 import { withGallery } from './gallery.mjs';
 import { stripSlugs, withWatchLinks, likePattern } from './watch-links.mjs';
@@ -208,6 +208,7 @@ const BLOCOS_GUIDE =
   '{"component":"Objetos","titulo":"...","universo":"franquia citada","itens":[{"nome":"objeto citado","tipo":"armadura|nave|arma|veiculo|equipamento|artefato|lugar|traje","descricao":"o que é, com suas palavras","dono":"personagem, se citado junto","aparece":"filme, série ou jogo, se citado junto"}]} (2 a 8); ' +
   '{"component":"Cenas","titulo":"Cena a cena","obra":"trailer ou episódio citado","itens":[{"tempo":"minutagem como está na notícia, ex.: 1:23","descricao":"o que aparece, com suas palavras","tipo":"detalhe|easter-egg|referencia|teoria"}]} (2 a 10; só minutagens da notícia); ' +
   COMPONENTS.Variacao.prompt + '; ' + COMPONENTS.Proporcao.prompt + '; ' + COMPONENTS.Simulador.prompt + '; ' + COMPONENTS.Diagrama.prompt + '; ' +
+  IMAGEM_PROMPT + '; ' +
   '{"component":"Secao","titulo":"...","layout":"grid|lista","filhos":[2 ou 3 blocos dos formatos acima]} (opcional: agrupa blocos curtos que se completam, como ficha + números, lado a lado; nunca Secao dentro de Secao).';
 
 async function rewriteOnce(item, niche, maxTokens, strict = false) {
@@ -304,7 +305,14 @@ async function findPublishedSlug(nome) {
   const rows = await db.unsafe("select slug from posts where status::text = 'published' and title ilike $1 order by created_at desc limit 1", [likePattern(nome)]);
   return rows[0]?.slug ?? null;
 }
-const enrichSurface = async (surface) => withWatchLinks(await withGallery(await withCastPhotos(surface)), findPublishedSlug);
+// #148: pedidos de imagem dos blocos resolvidos pela biblioteca visual (#147) com VISUAL_AGENT=on|shadow; o agente
+// (#145) entra no mesmo resolver quando chegar (#160). Desligado ou sem asset publicável, o bloco fica sem imagem.
+async function imagemDoBloco(req) {
+  if ((process.env.VISUAL_AGENT || 'off') === 'off') return null;
+  const { findAssets } = await import('./visual/library.mjs');
+  return (await findAssets(db, req, { limit: 1 }))[0] ?? null;
+}
+const enrichSurface = async (surface) => withWatchLinks(await withGallery(await withCastPhotos(await withImages(surface, imagemDoBloco))), findPublishedSlug);
 
 function surfaceFor(o, item) {
   if (!item || !A2UI_NICHES.includes(o?.categoria) || !Array.isArray(o?.blocos)) return null;
