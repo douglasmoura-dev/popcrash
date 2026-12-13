@@ -26,7 +26,8 @@ import { createHash } from 'node:crypto';
 import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
-import { buildSurface, withSurface, surfaceText, youtubeIds, splitContent } from './a2ui.mjs';
+import { buildSurface, validBlocks, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
+import { planBlocks, visualNiches } from './visual-plan.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
 import slugify from 'slugify';
 import sanitizeHtml from 'sanitize-html';
@@ -142,7 +143,11 @@ const BLOCOS_GUIDE =
   '{"component":"FichaJogo","nome":"nome do jogo","plataformas":["..."],"lancamento":"data","desenvolvedora":"...","publicadora":"...","genero":"..."} (só campos citados na notícia; omita o resto); ' +
   '{"component":"Destaques","titulo":"Em resumo","itens":["2 a 5 frases curtas com os pontos principais, com suas palavras"]}; ' +
   '{"component":"Comparacao","titulo":"...","esquerda":{"rotulo":"...","itens":["..."]},"direita":{"rotulo":"...","itens":["..."]}} (só quando a notícia compara duas coisas, como versões, edições ou consoles); ' +
-  '{"component":"Numeros","itens":[{"valor":"número como está na notícia","rotulo":"o que ele mede"}]} (2 a 4 números da notícia).';
+  '{"component":"Numeros","itens":[{"valor":"número como está na notícia","rotulo":"o que ele mede"}]} (2 a 4 números da notícia); ' +
+  '{"component":"FichaTitulo","nome":"nome do filme/série/anime","tipo":"filme|serie|anime|documentario","estreia":"...","onde":"cinema ou streaming","direcao":"...","criacao":"...","temporadas":"2","episodios":"8","genero":"..."} (só campos citados); ' +
+  '{"component":"Elenco","titulo":"Elenco","pessoas":[{"nome":"pessoa citada","papel":"personagem ou função"}]} (2 a 12 pessoas citadas); ' +
+  '{"component":"Cronologia","titulo":"...","eventos":[{"data":"data como está na notícia","texto":"o que aconteceu, com suas palavras"}]} (2 a 8 eventos em ordem); ' +
+  '{"component":"Calendario","titulo":"...","itens":[{"nome":"jogo, filme ou episódio","data":"data como está na notícia","onde":["plataforma ou serviço"]}]} (2 a 10 lançamentos ou estreias).';
 
 async function rewriteOnce(item, niche, maxTokens, strict = false) {
   const res = await fetch(NVIDIA_URL, {
@@ -231,12 +236,16 @@ const fixCase = (t) => (t && t === t.toLowerCase() ? t.charAt(0).toUpperCase() +
 // A saída do modelo é tratada como não confiável: tipos, tamanhos e caracteres conferidos antes de usar.
 const plain = (v, max) => (typeof v === 'string' ? stripHtml(v).slice(0, max) : '');
 // Blocos A2UI só nos nichos de A2UI_NICHES (padrão: games), validados contra o catálogo e a fonte.
-const A2UI_NICHES = (process.env.A2UI_NICHES ?? 'games').split(',').map((s) => s.trim()).filter(Boolean);
+const A2UI_NICHES = visualNiches();
+// Plano visual na geração: valida contra a fonte, escolhe por valor/nicho, tira redundância e posiciona.
+function plannedSurface(blocos, source, niche, content) {
+  // Trailer e Galeria não vêm da IA: são postos pelo código (vídeo e imagens conferidos).
+  const blocks = validBlocks(blocos.filter((b) => !CODE_ONLY.has(b?.component)), source);
+  return buildSurface(planBlocks(blocks, { niche, content }), source);
+}
 function surfaceFor(o, item) {
   if (!item || !A2UI_NICHES.includes(o?.categoria) || !Array.isArray(o?.blocos)) return null;
-  // Trailer não vem da IA: é posto pelo código com vídeo da fonte confirmado no YouTube (trailer.mjs).
-  const blocks = o.blocos.filter((b) => b?.component !== 'Trailer');
-  return buildSurface(blocks, `${item.title} ${item.text}`);
+  return plannedSurface(o.blocos, `${item.title} ${item.text}`, o.categoria, o.content);
 }
 
 function validateOutput(o, item) {
@@ -659,6 +668,7 @@ function pageText(html = '') {
   const article = clean.match(/<article\b[\s\S]*<\/article>/i)?.[0];
   return stripHtml(article || clean).slice(0, 12000);
 }
+const splitContentBlocks = (surface) => (surface ? splitContent(withSurface('', surface)).blocks : []);
 async function blocksFor(row, source) {
   const safe = (t, n) => stripHtml(t).replace(/[<>]/g, ' ').slice(0, n);
   const out = await askText(
@@ -668,8 +678,11 @@ async function blocksFor(row, source) {
   );
   const json = out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1);
   const blocos = JSON.parse(json || '{}').blocos;
-  const existing = splitContent(row.content).blocks;
-  return Array.isArray(blocos) ? buildSurface([...existing, ...blocos.filter((b) => b?.component !== 'Trailer')], `${row.title} ${source}`) : null;
+  if (!Array.isArray(blocos)) return null;
+  const planned = plannedSurface(blocos, `${row.title} ${source}`, row.niche, row.content);
+  const existing = splitContent(row.content).blocks.filter((b) => CODE_ONLY.has(b.component));
+  // Trailer/Galeria já gravados ficam; sem eles, só os blocos planejados.
+  return existing.length ? buildSurface([...existing, ...splitContentBlocks(planned)]) : planned;
 }
 async function backfillBlocks() {
   if (!COLUMNS.has('status') || !PENDING) return;

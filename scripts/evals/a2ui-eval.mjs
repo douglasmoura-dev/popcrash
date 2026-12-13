@@ -1,0 +1,66 @@
+// Eval A2UI (sem LLM): corpus anotado por nicho com blocos candidatos (como a IA mandaria, inclusive com fatos
+// inventados plantados) e o resultado esperado. Mede: acerto (componentes finais = anotação), validade (superfície
+// relê igual do banco), fatos inventados que passaram e duplicações. Metas da issue #54.
+// Acerto inclui posição quando o caso anota "posicao" (componente -> parágrafo).
+// Uso: node scripts/evals/a2ui-eval.mjs [--json]
+import { readFile } from 'node:fs/promises';
+import { buildSurface, validBlocks, withSurface, splitContent, surfaceBlocks, CODE_ONLY } from '../a2ui.mjs';
+import { planBlocks } from '../visual-plan.mjs';
+
+// Mesmo caminho do fill-news: tira blocos só do código, valida contra a fonte e aplica o plano visual.
+export const planned = (c) => planBlocks(validBlocks(c.blocos.filter((b) => !CODE_ONLY.has(b?.component)), c.source), { niche: c.nicho, content: c.conteudo || '' });
+
+export const METAS = { acerto: 0.95, validade: 1, inventados: 0, duplicacoes: 0 };
+
+const flat = (v) => JSON.stringify(v).toLowerCase();
+const dupItems = (b) => {
+  const lists = [b.itens, b.pessoas, b.eventos, b.linhas, b.imagens].filter(Array.isArray);
+  return lists.reduce((n, l) => n + (l.length - new Set(l.map((x) => flat(x))).size), 0);
+};
+
+export function runCase(c, plan = planned) {
+  const surface = buildSurface(plan(c), c.source);
+  const blocks = surface ? splitContent(withSurface('<p>x</p>', surface)).blocks : [];
+  const got = blocks.map((b) => b.component);
+  const valid = !surface || flat(surfaceBlocks(surface)) === flat(blocks);
+  const text = flat(blocks);
+  const inventados = (c.proibidos || []).filter((p) => text.includes(p.toLowerCase())).length;
+  const duplicacoes = got.length - new Set(got).size + blocks.reduce((n, b) => n + dupItems(b), 0);
+  const posOk = Object.entries(c.posicao || {}).every(([comp, apos]) => blocks.find((b) => b.component === comp)?.apos === apos);
+  const ok = flat([...got].sort()) === flat([...c.esperado].sort()) && posOk;
+  return { id: c.id, nicho: c.nicho, ok, valid, inventados, duplicacoes, got };
+}
+
+export async function runEval(plan) {
+  const cases = JSON.parse(await readFile(new URL('./a2ui-cases.json', import.meta.url), 'utf8'));
+  const results = cases.map((c) => runCase(c, plan));
+  const by = {};
+  for (const r of results) {
+    const n = (by[r.nicho] ??= { casos: 0, acertos: 0 });
+    n.casos++;
+    if (r.ok) n.acertos++;
+  }
+  const total = results.length;
+  return {
+    total,
+    acerto: results.filter((r) => r.ok).length / total,
+    validade: results.filter((r) => r.valid).length / total,
+    inventados: results.reduce((n, r) => n + r.inventados, 0),
+    duplicacoes: results.reduce((n, r) => n + r.duplicacoes, 0),
+    porNicho: by,
+    falhas: results.filter((r) => !r.ok || !r.valid || r.inventados || r.duplicacoes),
+  };
+}
+
+export const passes = (r) => r.acerto >= METAS.acerto && r.validade >= METAS.validade && r.inventados <= METAS.inventados && r.duplicacoes <= METAS.duplicacoes;
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const r = await runEval();
+  if (process.argv.includes('--json')) console.log(JSON.stringify(r, null, 2));
+  else {
+    console.log(`A2UI eval: ${r.total} casos · acerto ${(r.acerto * 100).toFixed(1)}% (meta ≥95%) · validade ${(r.validade * 100).toFixed(1)}% (meta 100%) · inventados ${r.inventados} (meta 0) · duplicações ${r.duplicacoes} (meta 0)`);
+    for (const [n, v] of Object.entries(r.porNicho)) console.log(`  ${n}: ${v.acertos}/${v.casos}`);
+    for (const f of r.falhas) console.log(`  falha ${f.id}: ${f.got.join(', ') || '(nenhum)'}`);
+  }
+  process.exit(passes(r) ? 0 : 1);
+}

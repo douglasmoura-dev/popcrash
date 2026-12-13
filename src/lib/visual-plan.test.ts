@@ -1,0 +1,21 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { planBlocks, visualNiches, paragraphs } from '../../scripts/visual-plan.mjs';
+
+test('flag de nichos: padrão games e filmes, env amplia e ignora nicho desconhecido', () => {
+  assert.deepEqual(visualNiches(undefined), ['games', 'filmes']);
+  assert.deepEqual(visualNiches('games,tech_ai,xyz'), ['games', 'tech_ai']);
+});
+
+test('plano limita a 4 blocos, um de cada, por valor informativo', () => {
+  const d = { component: 'Destaques', itens: ['a', 'b'] };
+  const blocks = [d, d, { component: 'Cronologia', eventos: [] }, { component: 'Calendario', itens: [] }, { component: 'Elenco', pessoas: [] }, { component: 'Tabela', linhas: [] }];
+  const out = planBlocks(blocks, { niche: 'games' });
+  assert.deepEqual(out.map((b) => b.component), ['Tabela', 'Calendario', 'Cronologia', 'Elenco']);
+});
+
+test('apos da IA é respeitado; subtítulo não conta como parágrafo', () => {
+  assert.equal(paragraphs('<p>a</p><h2>t</h2><ul><li>x</li></ul>').length, 2);
+  const out = planBlocks([{ component: 'Tabela', apos: 1, linhas: [['A', '1']] }, { component: 'Destaques', itens: ['x', 'y'] }], { niche: 'tech_ai', content: '<p>a</p><p>b</p>' });
+  assert.deepEqual(out.map((b) => b.apos), [1, 2]);
+});

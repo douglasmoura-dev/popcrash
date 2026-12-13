@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSurface, withSurface, splitContent, stripSurface, youtubeIds, CATALOG_ID } from '../../scripts/a2ui.mjs';
+import { buildSurface, withSurface, splitContent, stripSurface, youtubeIds, CATALOG_ID, CATALOG_V1, surfaceBlocks } from '../../scripts/a2ui.mjs';
 
 const source = 'Hollow Knight Silksong chega em 4 de setembro para PS5, Switch e PC. Team Cherry confirmou 40 chefes e preço de R$ 99,90.';
 
@@ -80,4 +80,48 @@ test('apos é guardado e sobrevive à leitura do banco', () => {
   const { blocks } = splitContent(withSurface('<p>x</p>', s));
   assert.equal(blocks[0].apos, 2);
   assert.equal(blocks[1].apos, undefined);
+});
+
+const filme = 'Duna: Parte Três estreia em 17 de dezembro de 2026 nos cinemas. Direção de Denis Villeneuve, com Timothée Chalamet como Paul e Zendaya como Chani. Em 2021 saiu o primeiro filme e em 2024 a Parte Dois. The Last of Us tem 2 temporadas e 16 episódios na HBO Max.';
+
+test('v2: posição vai em @metadata e superfície v1 antiga continua lendo', () => {
+  const s: any = buildSurface([{ component: 'Destaques', apos: 1, itens: ['a', 'b'] }]);
+  assert.equal(s.createSurface.catalogId, CATALOG_ID);
+  assert.deepEqual(s.createSurface.components[1]['@metadata'], { apos: 1 });
+  assert.equal(splitContent(withSurface('<p>x</p>', s)).blocks[0].apos, 1);
+  const v1 = { version: '1.0', createSurface: { surfaceId: 'materia', catalogId: CATALOG_V1, components: [
+    { id: 'root', component: 'Column', children: ['b1', 'b2'] },
+    { id: 'b1', component: 'Destaques', apos: 2, itens: ['a', 'b'] },
+    { id: 'b2', component: 'Elenco', pessoas: [{ nome: 'A' }, { nome: 'B' }] },
+  ] } };
+  const blocks = surfaceBlocks(v1);
+  assert.deepEqual(blocks.map((b: any) => b.component), ['Destaques']);
+  assert.equal(blocks[0].apos, 2);
+});
+
+test('FichaTitulo e Elenco só com fatos da fonte', () => {
+  const s: any = buildSurface([
+    { component: 'FichaTitulo', nome: 'Duna: Parte Três', tipo: 'filme', estreia: '17 de dezembro de 2026', onde: 'cinemas', direcao: 'Denis Villeneuve', genero: 'Inventado' },
+    { component: 'Elenco', pessoas: [{ nome: 'Timothée Chalamet', papel: 'Paul' }, { nome: 'Zendaya', papel: 'Chani' }, { nome: 'Fulano', papel: 'X' }] },
+  ], filme);
+  const [, ficha, elenco] = s.createSurface.components;
+  assert.equal(ficha.genero, undefined);
+  assert.equal(ficha.direcao, 'Denis Villeneuve');
+  assert.deepEqual(elenco.pessoas.map((p: any) => p.nome), ['Timothée Chalamet', 'Zendaya']);
+});
+
+test('Cronologia e Calendario exigem datas da fonte', () => {
+  const s: any = buildSurface([
+    { component: 'Cronologia', eventos: [{ data: '2021', texto: 'Primeiro filme' }, { data: '2024', texto: 'Parte Dois' }, { data: '2019', texto: 'inventado' }] },
+    { component: 'Calendario', itens: [{ nome: 'Duna: Parte Três', data: '17 de dezembro de 2026', onde: ['cinemas'] }, { nome: 'The Last of Us', data: '2026' }, { nome: 'Falso', data: '2030' }] },
+  ], filme);
+  const [, cron, cal] = s.createSurface.components;
+  assert.equal(cron.eventos.length, 2);
+  assert.deepEqual(cal.itens.map((i: any) => i.nome), ['Duna: Parte Três', 'The Last of Us']);
+});
+
+test('Galeria só com https de host conhecido, crédito e licença', () => {
+  const ok = { url: 'https://upload.wikimedia.org/a.jpg', alt: 'a', credito: 'Fulano', licenca: 'CC BY 4.0' };
+  const s: any = buildSurface([{ component: 'Galeria', imagens: [ok, { ...ok, url: 'https://image.tmdb.org/t/p/w780/b.jpg' }, { ...ok, url: 'http://upload.wikimedia.org/c.jpg' }, { ...ok, url: 'https://evil.example/d.jpg' }, { ...ok, licenca: '' }] }]);
+  assert.equal(s.createSurface.components[1].imagens.length, 2);
 });
