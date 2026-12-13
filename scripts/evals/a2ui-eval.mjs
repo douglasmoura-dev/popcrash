@@ -4,7 +4,7 @@
 // Acerto inclui posição quando o caso anota "posicao" (componente -> parágrafo).
 // Uso: node scripts/evals/a2ui-eval.mjs [--json]
 import { readFile } from 'node:fs/promises';
-import { buildSurface, validBlocks, withSurface, splitContent, surfaceBlocks, CODE_ONLY } from '../a2ui.mjs';
+import { buildSurface, validBlocks, withSurface, splitContent, surfaceBlocks, leaves, CODE_ONLY } from '../a2ui.mjs';
 import { planBlocks } from '../visual-plan.mjs';
 
 // Mesmo caminho do fill-news: tira blocos só do código, valida contra a fonte e aplica o plano visual.
@@ -21,12 +21,15 @@ const dupItems = (b) => {
 export function runCase(c, plan = planned) {
   const surface = buildSurface(plan(c), c.source);
   const blocks = surface ? splitContent(withSurface('<p>x</p>', surface)).blocks : [];
-  const got = blocks.map((b) => b.component);
+  // Secao (#82) conta pelos filhos; a posição é a do bloco de topo que contém o componente.
+  const all = leaves(blocks);
+  const got = all.map((b) => b.component);
   const valid = !surface || flat(surfaceBlocks(surface)) === flat(blocks);
   const text = flat(blocks);
   const inventados = (c.proibidos || []).filter((p) => text.includes(p.toLowerCase())).length;
-  const duplicacoes = got.length - new Set(got).size + blocks.reduce((n, b) => n + dupItems(b), 0);
-  const posOk = Object.entries(c.posicao || {}).every(([comp, apos]) => blocks.find((b) => b.component === comp)?.apos === apos);
+  const duplicacoes = got.length - new Set(got).size + all.reduce((n, b) => n + dupItems(b), 0);
+  const top = (comp) => blocks.find((b) => leaves([b]).some((f) => f.component === comp));
+  const posOk = Object.entries(c.posicao || {}).every(([comp, apos]) => top(comp)?.apos === apos);
   const ok = flat([...got].sort()) === flat([...c.esperado].sort()) && posOk;
   return { id: c.id, nicho: c.nicho, ok, valid, inventados, duplicacoes, got };
 }

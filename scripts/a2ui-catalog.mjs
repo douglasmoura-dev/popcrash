@@ -1,0 +1,102 @@
+// Registro único do catálogo A2UI do PopCrash (issue #82: arquitetura composicional).
+// Cada experiência é a composição de um primitivo do design system (card, grid, galeria, gráfico, seletor,
+// cronologia, formulário, estado) com uma intenção editorial. Para criar um componente novo:
+//   1. entrada aqui (primitivo, intenções, nichos, props);
+//   2. validador em scripts/a2ui.mjs (fatos contra a fonte);
+//   3. renderizador SSR em src/components/A2uiBlocks.tsx (interação só em A2uiInteractive, hidratada à parte).
+// Os testes (src/lib/a2ui-catalog.test.ts) falham se um dos três faltar.
+
+export const CATALOG_V1 = 'https://popcrash.com.br/a2ui/catalog/v1';
+export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v2';
+export const CATALOG_VERSION = '2.1.0';
+
+// Primitivos do design system (classes .a2ui-* em globals.css).
+export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media'];
+
+// Intenções editoriais: o plano visual escolhe por intenção, não por widget.
+export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir'];
+
+export const NICHES = ['games', 'filmes', 'animes', 'cultura_pop', 'tech_ai'];
+const ALL = NICHES;
+const MIDIA = ['filmes', 'animes', 'cultura_pop'];
+
+// Limites de composição e orçamento por superfície.
+export const LIMITS = {
+  maxBlocks: 6, // blocos folha por matéria (Secao não conta, os filhos contam)
+  maxDepth: 2, // root > Secao > bloco (Secao dentro de Secao é rejeitada)
+  maxChildren: 3, // filhos por Secao
+  maxItems: 60, // soma de itens/linhas/eventos/pessoas/perguntas/imagens da matéria
+};
+
+/**
+ * origem: 'ia' (a IA pode propor; validado contra a fonte) ou 'codigo' (só o pipeline grava, ex.: Trailer).
+ * value: ordem de valor informativo no plano (menor = mais valioso).
+ * props: esquema descritivo (tipo: string | number | string[] | object[] | blocks).
+ * @type {Record<string, { primitive: string, intents: string[], niches: string[], origem: 'ia'|'codigo', interactive: boolean, v1?: boolean, value: number, props: Record<string,string> }>}
+ */
+export const COMPONENTS = {
+  Barras: { primitive: 'chart', intents: ['comparar', 'quantificar'], niches: ALL, origem: 'ia', interactive: false, v1: true, value: 1,
+    props: { titulo: 'string', unidade: 'string', itens: 'object[]{rotulo,valor:number}' } },
+  Tabela: { primitive: 'grid', intents: ['comparar'], niches: ALL, origem: 'ia', interactive: true, v1: true, value: 2,
+    props: { titulo: 'string', colunas: 'string[]', linhas: 'string[][]' } },
+  FichaJogo: { primitive: 'card', intents: ['ficha'], niches: ['games'], origem: 'ia', interactive: false, v1: true, value: 3,
+    props: { nome: 'string', plataformas: 'string[]', lancamento: 'string', desenvolvedora: 'string', publicadora: 'string', genero: 'string' } },
+  FichaTitulo: { primitive: 'card', intents: ['ficha'], niches: MIDIA, origem: 'ia', interactive: false, value: 4,
+    props: { nome: 'string', tipo: 'filme|serie|anime|documentario', estreia: 'string', onde: 'string', direcao: 'string', criacao: 'string', temporadas: 'string', episodios: 'string', genero: 'string' } },
+  Calendario: { primitive: 'timeline', intents: ['cronologia'], niches: ALL.filter((n) => n !== 'tech_ai'), origem: 'ia', interactive: false, value: 5,
+    props: { titulo: 'string', itens: 'object[]{nome,data,onde:string[]}' } },
+  Cronologia: { primitive: 'timeline', intents: ['cronologia'], niches: ALL, origem: 'ia', interactive: true, value: 6,
+    props: { titulo: 'string', eventos: 'object[]{data,texto}' } },
+  Elenco: { primitive: 'grid', intents: ['pessoas'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 7,
+    props: { titulo: 'string', pessoas: 'object[]{nome,papel}' } },
+  Comparacao: { primitive: 'grid', intents: ['comparar'], niches: ['games', 'filmes', 'animes', 'tech_ai'], origem: 'ia', interactive: false, v1: true, value: 8,
+    props: { titulo: 'string', esquerda: 'object{rotulo,itens:string[]}', direita: 'object{rotulo,itens:string[]}' } },
+  Numeros: { primitive: 'card', intents: ['quantificar'], niches: ALL, origem: 'ia', interactive: false, v1: true, value: 9,
+    props: { itens: 'object[]{valor,rotulo}' } },
+  Destaques: { primitive: 'card', intents: ['resumir'], niches: ALL, origem: 'ia', interactive: false, v1: true, value: 10,
+    props: { titulo: 'string', itens: 'string[]' } },
+  Quiz: { primitive: 'form', intents: ['interagir'], niches: ALL, origem: 'ia', interactive: true, value: 11,
+    props: { titulo: 'string', perguntas: 'object[]{pergunta,opcoes:string[],correta:number,explicacao}' } },
+  Enquete: { primitive: 'form', intents: ['interagir'], niches: ALL, origem: 'ia', interactive: true, value: 12,
+    props: { pergunta: 'string', opcoes: 'string[]' } },
+  Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
+    props: { videoId: 'string', titulo: 'string' } },
+  Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,
+    props: { titulo: 'string', imagens: 'object[]{url,alt,credito,licenca}' } },
+  // Composição declarativa: agrupa 2 ou 3 blocos lado a lado (grid) ou em pilha (lista).
+  Secao: { primitive: 'grid', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
+    props: { titulo: 'string', layout: 'grid|lista', filhos: 'blocks' } },
+};
+
+export const CONTAINERS = new Set(['Secao']);
+export const CODE_ONLY = new Set(Object.keys(COMPONENTS).filter((k) => COMPONENTS[k].origem === 'codigo'));
+export const V1_COMPONENTS = new Set(Object.keys(COMPONENTS).filter((k) => COMPONENTS[k].v1));
+export const LEAVES = Object.keys(COMPONENTS).filter((k) => !CONTAINERS.has(k));
+
+// Componentes (folha) que um nicho usa, por ordem de valor.
+export const nicheComponents = (niche) =>
+  LEAVES.filter((k) => COMPONENTS[k].origem === 'ia' && COMPONENTS[k].niches.includes(niche))
+    .sort((a, b) => COMPONENTS[a].value - COMPONENTS[b].value);
+
+export const valueOf = (name) => COMPONENTS[name]?.value ?? 100;
+export const intentsOf = (name) => COMPONENTS[name]?.intents ?? [];
+
+// Quantos itens um bloco consome do orçamento.
+export const itemCount = (b) =>
+  ['itens', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes']
+    .reduce((n, k) => n + (Array.isArray(b?.[k]) ? b[k].length : 0), 0);
+
+// Descrição pública do catálogo (servida em /a2ui/catalog/v2): versão, limites, primitivos e props.
+export function catalogDocument() {
+  return {
+    catalogId: CATALOG_ID,
+    version: CATALOG_VERSION,
+    spec: 'A2UI v1.0 (createSurface)',
+    limits: LIMITS,
+    primitives: PRIMITIVES,
+    intents: INTENTS,
+    components: Object.fromEntries(Object.entries(COMPONENTS).map(([k, c]) => [k, {
+      primitive: c.primitive, intents: c.intents, niches: c.niches, origem: c.origem, interactive: c.interactive, props: c.props,
+    }])),
+  };
+}

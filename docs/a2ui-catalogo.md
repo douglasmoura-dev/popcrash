@@ -1,0 +1,64 @@
+# Catálogo A2UI do PopCrash (v2)
+
+Os blocos visuais das matérias usam o formato A2UI v1.0 (`createSurface`) com o catálogo
+`https://popcrash.com.br/a2ui/catalog/v2`, publicado em `/a2ui/catalog/v2` (JSON gerado do registro).
+
+## Arquitetura (#82)
+
+- **Registro único**: `scripts/a2ui-catalog.mjs`. Cada componente declara o primitivo do design system
+  (card, grid, gallery, chart, selector, timeline, form, state, media), as intenções editoriais, os nichos,
+  a origem (`ia` ou `codigo`), se tem interação e as props.
+- **Validação factual**: `scripts/a2ui.mjs` (um validador por componente; número ligado à entidade e à unidade
+  na fonte, via `scripts/evidence.mjs`). Bloco sem suporte na fonte é descartado e nunca é "consertado".
+- **Plano visual**: `scripts/visual-plan.mjs` escolhe por intenção (no máximo 2 blocos da mesma intenção),
+  por valor informativo, sem redundância, com até 4 blocos planejados por matéria.
+- **Renderização**: `src/components/A2uiBlocks.tsx`, em HTML semântico no servidor (SSR). Só a interação
+  (tabela ordenável, cronologia navegável, quiz, enquete) fica em `A2uiInteractive.tsx`, hidratada à parte.
+  Sem JS, o conteúdo continua legível.
+- **Persistência**: a superfície é gerada na produção editorial (fill-news) e gravada no começo do `content`
+  como `<!--a2ui:BASE64URL-->`. Não há LLM por visita.
+
+Para adicionar um componente: entrada no registro, validador e renderizador. O teste
+`src/lib/a2ui-catalog.test.ts` falha se um dos três faltar.
+
+## Composição: `Secao`
+
+Agrupa 2 ou 3 blocos que se completam, lado a lado (`grid`) ou em pilha (`lista`).
+
+```json
+{ "component": "Secao", "titulo": "Hades II em números", "layout": "grid", "filhos": [
+  { "component": "FichaJogo", "nome": "Hades II", "plataformas": ["PC", "Nintendo Switch"] },
+  { "component": "Numeros", "itens": [{ "valor": "1 milhão", "rotulo": "cópias" }, { "valor": "300 mil", "rotulo": "jogadores simultâneos" }] }
+] }
+```
+
+Na superfície, a Secao vira um componente com `children` (ids), como o `Column` raiz.
+
+Limites (`LIMITS`):
+- profundidade 2 (raiz > Secao > bloco); Secao dentro de Secao é descartada;
+- até 3 filhos por Secao; com 1 filho válido, ela vira o próprio filho; sem filhos válidos, some;
+- até 6 blocos folha por matéria, um de cada componente;
+- até 60 itens (itens, linhas, eventos, pessoas, perguntas, imagens, opções) por matéria.
+
+Exemplos inválidos: Secao aninhada; filho com número que não está na fonte (cai só o filho);
+id de filho repetido ou em ciclo na superfície gravada (ignorado na leitura).
+
+## Critérios de seleção (intenção → componente)
+
+| Intenção | Quando | Componentes |
+|---|---|---|
+| ficha | um jogo/filme/série é o assunto | FichaJogo, FichaTitulo |
+| comparar | 2+ itens com o mesmo atributo | Barras, Tabela, Comparacao |
+| quantificar | 2+ números relevantes | Numeros, Barras |
+| cronologia | datas ou lançamentos | Cronologia, Calendario |
+| pessoas | elenco, dubladores, equipe | Elenco |
+| resumir | sempre que couber | Destaques |
+| mostrar | vídeo/imagens conferidos pelo código | Trailer, Galeria |
+| interagir | fatos bons para teste ou tema de opinião | Quiz, Enquete |
+
+Nada é forçado: sem dado na fonte, a matéria fica só com o texto.
+
+## Evals
+
+`node scripts/evals/a2ui-eval.mjs` (metas da #54: acerto ≥95%, validade 100%, zero inventados e duplicações).
+Os casos ficam em `scripts/evals/a2ui-cases.json`, incluindo composição válida e Secao aninhada/inventada.

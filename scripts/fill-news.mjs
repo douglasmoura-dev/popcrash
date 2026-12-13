@@ -156,7 +156,8 @@ const BLOCOS_GUIDE =
   '{"component":"Cronologia","titulo":"...","eventos":[{"data":"data como está na notícia","texto":"o que aconteceu, com suas palavras"}]} (2 a 8 eventos em ordem); ' +
   '{"component":"Calendario","titulo":"...","itens":[{"nome":"jogo, filme ou episódio","data":"data como está na notícia","onde":["plataforma ou serviço"]}]} (2 a 10 lançamentos ou estreias); ' +
   '{"component":"Quiz","titulo":"Teste rápido","perguntas":[{"pergunta":"pergunta sobre a notícia","opcoes":["2 a 4 opções"],"correta":0,"explicacao":"por que, com suas palavras"}]} (1 a 3 perguntas; a resposta certa tem que estar escrita na notícia; use no máximo 1 Quiz e só quando a notícia tem fatos bons para isso); ' +
-  '{"component":"Enquete","pergunta":"pergunta de opinião para o leitor sobre a notícia","opcoes":["2 a 4 opções curtas"]} (no máximo 1; sem fatos, só opinião, linguagem neutra).';
+  '{"component":"Enquete","pergunta":"pergunta de opinião para o leitor sobre a notícia","opcoes":["2 a 4 opções curtas"]} (no máximo 1; sem fatos, só opinião, linguagem neutra); ' +
+  '{"component":"Secao","titulo":"...","layout":"grid|lista","filhos":[2 ou 3 blocos dos formatos acima]} (opcional: agrupa blocos curtos que se completam, como ficha + números, lado a lado; nunca Secao dentro de Secao).';
 
 async function rewriteOnce(item, niche, maxTokens, strict = false) {
   const res = await fetch(NVIDIA_URL, {
