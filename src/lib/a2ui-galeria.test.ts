@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildSurface, surfaceBlocks, validBlocks } from '../../scripts/a2ui.mjs';
+import { withGallery } from '../../scripts/gallery.mjs';
+
+const shot = (i: number) => ({ url: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1/ss_${i}.1920x1080.jpg`, alt: `Cena (${i})`, credito: 'Hades II / Steam', licenca: 'Divulgação', pagina: 'https://store.steampowered.com/app/1/' });
+const ficha = { component: 'FichaJogo', nome: 'Hades II', plataformas: ['PC'] };
+const destaques = { component: 'Destaques', itens: ['a', 'b'] };
+
+test('#77 galeria do jogo vem da Steam, com crédito e página', async () => {
+  const s = buildSurface([ficha, destaques]);
+  const out = await withGallery(s, { steam: async () => [1, 2, 3].map(shot), tmdb: async () => { throw new Error('não'); } });
+  const g = surfaceBlocks(out).find((b: any) => b.component === 'Galeria');
+  assert.equal(g.imagens.length, 3);
+  assert.equal(g.imagens[0].pagina, 'https://store.steampowered.com/app/1/');
+  assert.equal(g.titulo, 'Imagens de Hades II');
+});
+
+test('#77 sem ficha, com poucas imagens ou com erro, sem galeria', async () => {
+  const none = async () => [];
+  const d = buildSurface([destaques]);
+  assert.equal(await withGallery(d, { steam: async () => [1, 2, 3].map(shot), tmdb: none }), d);
+  const s = buildSurface([ficha]);
+  assert.equal(await withGallery(s, { steam: async () => [shot(1), shot(2)], tmdb: none }), s);
+  assert.equal(await withGallery(s, { steam: async () => { throw new Error('x'); }, tmdb: none }), s);
+});
+
+test('#77 imagem fora dos hosts ou página estranha', () => {
+  const [g] = validBlocks([{ component: 'Galeria', imagens: [shot(1), { ...shot(2), pagina: 'https://evil.example/' }, { ...shot(3), url: 'https://evil.example/a.jpg' }] }]);
+  assert.equal(g.imagens.length, 2);
+  assert.ok(!g.imagens[1].pagina);
+});
