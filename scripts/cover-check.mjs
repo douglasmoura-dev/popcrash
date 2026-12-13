@@ -16,6 +16,7 @@ let model;
 let checks = 0;
 import { fetchWithRetry } from './retry.mjs';
 import { bigEnough } from './image-size.mjs';
+import sharp from 'sharp';
 
 let safeFetch = fetch;
 
@@ -32,15 +33,31 @@ let small = [];
 export const resetChecks = () => { checks = 0; small = []; };
 export const smallCandidates = () => [...small].sort((a, b) => b.width - a.width);
 
+const MAX_DOWNLOAD = 15_000_000;
+
+// O endpoint às vezes não consegue baixar a imagem (422 "media could not be downloaded", ex.: Wikimedia):
+// baixamos aqui e mandamos em base64. Imagem grande é reduzida para 768px em JPEG, que cabe no limite.
 async function inline(url) {
   const res = await safeFetch(url);
   if (!res.ok) throw new Error(`imagem ${res.status}`);
-  if (Number(res.headers.get('content-length') || 0) > MAX_INLINE) return null;
+  if (Number(res.headers.get('content-length') || 0) > MAX_DOWNLOAD) return null;
   const type = (res.headers.get('content-type') || 'image/jpeg').split(';')[0];
   if (!type.startsWith('image/')) throw new Error(`não é imagem (${type})`);
   const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > MAX_INLINE) return null;
-  return `data:${type};base64,${buf.toString('base64')}`;
+  if (buf.length > MAX_DOWNLOAD) return null;
+  if (buf.length <= MAX_INLINE) return `data:${type};base64,${buf.toString('base64')}`;
+  const small = await shrink(buf);
+  return small ? `data:image/jpeg;base64,${small.toString('base64')}` : null;
+}
+
+export async function shrink(buf) {
+  for (const [size, quality] of [[768, 80], [512, 70]]) {
+    const out = await sharp(buf, { limitInputPixels: 80_000_000 }).rotate()
+      .resize(size, size, { fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' }).jpeg({ quality }).toBuffer();
+    if (out.length <= MAX_INLINE) return out;
+  }
+  return null;
 }
 
 async function ask(imageUrl, question) {
