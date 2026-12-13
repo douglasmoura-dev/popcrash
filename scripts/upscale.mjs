@@ -12,7 +12,9 @@ const BIN = process.env.REALESRGAN_BIN || '/opt/realesrgan/realesrgan-ncnn-vulka
 const MIN_SOURCE = 400; // abaixo disso nem a ampliação salva
 const MAX_BYTES = 15 * 1024 * 1024;
 const TARGET = 1600;
-const MODEL = process.env.REALESRGAN_MODEL || 'realesr-animevideov3';
+// Só modelos que vêm no zip do Real-ESRGAN; qualquer outro valor cai no padrão.
+const MODELS = new Set(['realesr-animevideov3', 'realesrgan-x4plus', 'realesrgan-x4plus-anime']);
+export const MODEL = MODELS.has(process.env.REALESRGAN_MODEL) ? process.env.REALESRGAN_MODEL : 'realesr-animevideov3';
 
 let available;
 export async function upscaleOn() {

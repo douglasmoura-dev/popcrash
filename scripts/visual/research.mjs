@@ -173,14 +173,24 @@ async function tryCandidate(ctx, cand) {
     return null;
   }
   // Ampliada (Real-ESRGAN) só vale se a versão grande ficar guardada no R2; a URL original continua pequena.
-  if (v.upscaled && (!db || !ctx.deps.store)) { if (ctx.deps.debug) log(`recusada ${cand.source}: ampliada sem onde guardar`); return null; }
+  if (v.upscaled && (!db || !ctx.deps.store)) return refuse(ctx, cand, 'ampliada sem onde guardar');
   known.push(v.phash);
   const entities = entitiesOf(request);
   if (!db) return { ...cand, originalUrl: cand.url, phash: v.phash, width: v.width, height: v.height, focal: v.focal || null, entities, verdict: v };
-  const used = v.bytes || bytes;
+  return saveAsset(ctx, cand, v, v.bytes || bytes, entities);
+}
+
+function refuse(ctx, cand, why) {
+  if (ctx.deps.debug) ctx.log(`recusada ${cand.source}: ${why}`);
+  return null;
+}
+
+async function saveAsset(ctx, cand, v, used, entities) {
+  const { db, cost, request } = ctx;
   const { asset } = await upsertAsset(db, { ...cand, framing: v.framing || request.framing }, v, { bytes: used, sha256: v.sha256 || sha(used), entities, store: ctx.deps.store });
-  if (v.upscaled && asset.url === cand.url) { if (ctx.deps.debug) log(`recusada ${cand.source}: ampliada não foi guardada`); return null; }
-  if (ctx.deps.store && asset.url !== cand.url) cost.add('bytesStored', used.length);
+  const stored = asset.url !== cand.url;
+  if (v.upscaled && !stored) return refuse(ctx, cand, 'ampliada não foi guardada');
+  if (ctx.deps.store && stored) cost.add('bytesStored', used.length);
   return asset;
 }
 
