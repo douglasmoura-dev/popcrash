@@ -19,7 +19,7 @@ test('normalizeEmail aceita e-mail válido e recusa lixo', () => {
 test('token confirma o e-mail, expira e não aceita adulteração', () => {
   const t = makeToken('a@x.com', env.mac, 0);
   assert.equal(readToken(t, env.mac, 1000), 'a@x.com');
-  assert.equal(readToken(t, env.mac, 4 * 24 * 3600 * 1000), null);
+  assert.equal(readToken(t, env.mac, 24 * 3600 * 1000), null);
   assert.equal(readToken(t, other.mac, 1000), null);
   const [p, mac] = t.split('.');
   const forged = Buffer.from('b@x.com|9999999999999').toString('base64url');
@@ -42,6 +42,7 @@ test('newsletterEnv exige todas as variáveis, segredo longo e não expõe chave
 
 test('só 409/422 do Resend contam como contato duplicado', () => {
   assert.equal(isDuplicateContact(new ResendError('x', 409)), true);
+  assert.equal(isDuplicateContact(new ResendError('x', 422)), true);
   assert.equal(isDuplicateContact(new ResendError('x', 429)), false);
   assert.equal(isDuplicateContact(new Error('rede')), false);
 });

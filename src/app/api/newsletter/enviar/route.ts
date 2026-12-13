@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
   const env = newsletterEnv();
   if (!env) return NextResponse.json({ sent: false, reason: 'newsletter não configurada' });
 
+  // Consulta fixa, sem nenhuma entrada do usuário.
   const rows = await db`
     SELECT title, slug, excerpt FROM posts
     WHERE status = 'published' AND created_at > now() - interval '7 days'

@@ -3,7 +3,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const RESEND = 'https://api.resend.com';
-const TOKEN_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+// Link de confirmação vale 24h. Reusar o link dentro da validade só repete a mesma inscrição (idempotente):
+// o token carrega o e-mail assinado, então não dá para inscrever outro endereço com ele.
+const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 
 // As chaves ficam presas em closures: o objeto de config não carrega nenhum segredo como campo.
 export type NewsletterEnv = {
@@ -63,7 +65,7 @@ export function confirmEmailHtml(link: string): string {
   return `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#0e0e0e">
 <p>Oi! Falta só um passo para receber a newsletter do PopCrash.</p>
 <p><a href="${href}" style="display:inline-block;background:#ff6a00;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">Confirmar inscrição</a></p>
-<p style="font-size:13px;color:#555">Se não foi você, ignore este e-mail. O link vale por 3 dias.</p>
+<p style="font-size:13px;color:#555">Se não foi você, ignore este e-mail. O link vale por 24 horas.</p>
 </div>`;
 }
 

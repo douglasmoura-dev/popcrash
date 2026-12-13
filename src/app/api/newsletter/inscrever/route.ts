@@ -13,6 +13,7 @@ export async function POST(req: NextRequest) {
   if (!form) return back('erro');
   // Campo escondido: robô que preenche tudo cai aqui e recebe a mesma resposta de sucesso.
   if (String(form.get('site') ?? '') !== '') return back('enviado');
+  // normalizeEmail valida o formato e devolve null se for inválido; só e-mail válido segue.
   const email = normalizeEmail(form.get('email'));
   if (!email) return back('email-invalido');
   const link = `${SITE_URL}/api/newsletter/confirmar?t=${encodeURIComponent(makeToken(email, env.mac))}`;
