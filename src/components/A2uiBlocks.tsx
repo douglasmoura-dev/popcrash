@@ -127,13 +127,16 @@ function Rumores({ b }: { b: Block }) {
     <section className="a2ui-block a2ui-rumores" aria-label={b.titulo}>
       <h2 className="a2ui-title">{b.titulo}</h2>
       <ul>
-        {b.itens.map((r: Block, i: number) => (
-          <li key={i} className={`a2ui-rumor a2ui-rumor-${r.status}`}>
-            <span className="a2ui-rumor-status">{RUMOR_LABEL[r.status] ?? r.status}</span>
-            <span className="a2ui-rumor-texto">{r.afirmacao}</span>
-            {(r.fonte || r.data) && <small>{[r.fonte && `Fonte: ${r.fonte}`, r.data].filter(Boolean).join(' · ')}</small>}
-          </li>
-        ))}
+        {(Array.isArray(b.itens) ? b.itens : [])
+          // Defesa extra: só status do enum e texto string (o validador já garante; React escapa o texto).
+          .filter((r: Block) => Object.hasOwn(RUMOR_LABEL, r?.status) && typeof r.afirmacao === 'string')
+          .map((r: Block, i: number) => (
+            <li key={i} className={`a2ui-rumor a2ui-rumor-${r.status}`}>
+              <span className="a2ui-rumor-status">{RUMOR_LABEL[r.status]}</span>
+              <span className="a2ui-rumor-texto">{r.afirmacao}</span>
+              {(r.fonte || r.data) && <small>{[r.fonte && `Fonte: ${r.fonte}`, r.data].filter((x) => typeof x === 'string' && x).join(' · ')}</small>}
+            </li>
+          ))}
       </ul>
       <p className="a2ui-nota-fonte">Status segundo as fontes citadas na notícia, na data da publicação. Teorias de fãs aparecem como especulação.</p>
     </section>
