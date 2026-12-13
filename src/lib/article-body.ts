@@ -8,6 +8,8 @@ export type ArticleBody = { kind: 'documento'; doc: NonNullable<ReturnType<typeo
 
 export function articleBody(content: string, env: Record<string, string | undefined> = process.env): ArticleBody {
   if (env.GJ_KILL === '1') return { kind: 'legado' };
+  // readDoc só devolve documento que passou em validateDoc (kind/versão, tipos de bloco conhecidos, texto inline
+  // limpo sem atributos, A2UI revalidado pelo catálogo); qualquer falha cai no legado, que segue o caminho de sempre.
   const { doc, origem } = readDoc(content);
   return origem === 'documento' && doc ? { kind: 'documento', doc } : { kind: 'legado' };
 }
