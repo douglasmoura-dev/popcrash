@@ -16,13 +16,14 @@ export const metadata: Metadata = {
 export default async function SearchPage({ searchParams }: { searchParams: { q?: string | string[] } }) {
   const q = normalizeQuery(searchParams.q);
   const ok = q.length >= SEARCH_MIN;
+  const pattern = likePattern(q);
   const rows = ok
     ? await db`
         SELECT id, title, slug, excerpt, cover_url, niche, created_at
         FROM posts
         WHERE status = 'published'
-          AND (title ILIKE ${likePattern(q)} ESCAPE '\\' OR excerpt ILIKE ${likePattern(q)} ESCAPE '\\')
-        ORDER BY (title ILIKE ${likePattern(q)} ESCAPE '\\') DESC, created_at DESC
+          AND (title ILIKE ${pattern} ESCAPE '\\' OR excerpt ILIKE ${pattern} ESCAPE '\\')
+        ORDER BY (title ILIKE ${pattern} ESCAPE '\\') DESC, created_at DESC
         LIMIT 30
       `
     : [];
