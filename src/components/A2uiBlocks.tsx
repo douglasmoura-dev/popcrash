@@ -246,6 +246,9 @@ function HistoricoPrecos({ b }: { b: Block }) {
     <section className="a2ui-block a2ui-historico" aria-label={b.titulo}>
       <h2 className="a2ui-title">{b.titulo}{b.produto ? ` · ${b.produto}` : ''}</h2>
       {b.menor && <p className="a2ui-historico-menor">Menor preço citado: <strong>{b.menor}</strong></p>}
+      {b.variacao && b.variacao.sentido !== 'estavel' && (
+        <p className="a2ui-historico-menor">Do primeiro ao último preço citado: <strong>{b.variacao.sentido === 'queda' ? 'queda' : 'alta'} de {textoVariacao(b.variacao).replace(/^[+-]/, '')}</strong></p>
+      )}
       <table>
         <thead><tr><th scope="col">Data</th><th scope="col">Loja</th><th scope="col">Preço</th></tr></thead>
         <tbody>
@@ -467,21 +470,46 @@ function Fonte({ b }: { b: Block }) {
 }
 
 // Série (#79): colunas no tempo, com o valor escrito em cada uma (legível sem JS e por leitor de tela).
+// Série (#79/#139): colunas no tempo com o valor escrito em cada uma (legível sem JS e por leitor de tela), linha de
+// tendência (sparkline SVG decorativa), lacunas marcadas como "sem dado" e resumo da tendência calculado pelo código.
+const DIRECAO: Record<string, string> = { alta: 'Em alta', queda: 'Em queda', estavel: 'Estável', oscila: 'Oscila' };
+function Sparkline({ valores }: { valores: (number | null)[] }) {
+  const nums = valores.filter((v): v is number => typeof v === 'number');
+  const max = Math.max(...nums);
+  const min = Math.min(...nums);
+  const x = (i: number) => (valores.length > 1 ? (i / (valores.length - 1)) * 100 : 50);
+  const y = (v: number) => (max === min ? 15 : 28 - ((v - min) / (max - min)) * 26);
+  // Lacuna quebra a linha (novo trecho depois dela).
+  const d = valores.map((v, i) => (v === null ? '' : `${i && valores[i - 1] !== null ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`)).join(' ');
+  return <svg className="a2ui-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d={d} /></svg>;
+}
 function Serie({ b }: { b: Block }) {
-  const max = Math.max(...b.pontos.map((p: Block) => p.valor));
+  const valores = b.pontos.map((p: Block) => (typeof p.valor === 'number' ? p.valor : null));
+  const max = Math.max(...valores.filter((v: number | null) => v !== null));
   const fmt = (v: number) => `${v.toLocaleString('pt-BR')}${b.unidade ? ` ${b.unidade}` : ''}`;
+  const t = b.tendencia;
   return (
     <figure className="a2ui-block a2ui-serie">
       {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
+      {t && (
+        <p className="a2ui-tendencia">
+          <strong>{DIRECAO[t.direcao] || ''}</strong>
+          {t.variacao && t.direcao !== 'estavel' ? ` · ${textoVariacao(t.variacao, b.unidade)} de ${b.pontos[0].rotulo} a ${b.pontos.at(-1).rotulo}` : ''}
+          {t.direcao === 'oscila' && b.pontos[t.pico] ? ` · pico em ${b.pontos[t.pico].rotulo}` : ''}
+          {t.lacunas ? ` · ${t.lacunas} período${t.lacunas > 1 ? 's' : ''} sem dado` : ''}
+        </p>
+      )}
+      <Sparkline valores={valores} />
       <ol className="a2ui-serie-cols">
         {b.pontos.map((p: Block, k: number) => (
-          <li key={k}>
-            <strong>{fmt(p.valor)}</strong>
-            <span className="a2ui-serie-col" aria-hidden="true" style={{ height: `${max ? Math.max(3, (p.valor / max) * 100) : 0}%` }} />
+          <li key={k} className={p.valor === null ? 'a2ui-serie-lacuna' : undefined}>
+            <strong>{p.valor === null ? 'sem dado' : fmt(p.valor)}</strong>
+            <span className="a2ui-serie-col" aria-hidden="true" style={{ height: p.valor === null || !max ? '0%' : `${Math.max(3, (p.valor / max) * 100)}%` }} />
             <span className="a2ui-serie-label">{p.rotulo}</span>
           </li>
         ))}
       </ol>
+      {t?.variacao && <p className="a2ui-nota-fonte">Valores citados na notícia; tendência calculada pelo PopCrash.</p>}
       <Fonte b={b} />
     </figure>
   );

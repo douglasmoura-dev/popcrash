@@ -2062,5 +2062,64 @@
     "proibidos": [
       "metade"
     ]
+  },
+  {
+    "id": "tendencia-audiencia-fallback",
+    "nicho": "filmes",
+    "source": "A audiência de The Last of Us foi de 4,7 milhões no episódio 1, 5,7 milhões no episódio 2 e 8,2 milhões no episódio 4. A HBO não divulgou o número do episódio 3.",
+    "blocos": [],
+    "esperado": [
+      "Serie"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "tendencia-lacuna",
+    "nicho": "animes",
+    "source": "Solo Leveling teve 2,1 milhões de visualizações em janeiro, 2,8 milhões em fevereiro e 3,5 milhões em abril. A Crunchyroll não informou março.",
+    "blocos": [
+      {
+        "component": "Serie",
+        "titulo": "Visualizações por mês",
+        "unidade": "milhões",
+        "pontos": [
+          {
+            "rotulo": "janeiro",
+            "valor": 2.1
+          },
+          {
+            "rotulo": "fevereiro",
+            "valor": 2.8
+          },
+          {
+            "rotulo": "março",
+            "valor": null
+          },
+          {
+            "rotulo": "abril",
+            "valor": 3.5
+          },
+          {
+            "rotulo": "maio",
+            "valor": 4.9
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Serie"
+    ],
+    "proibidos": [
+      "4.9",
+      "maio"
+    ]
+  },
+  {
+    "id": "tendencia-unidades-misturadas",
+    "nicho": "games",
+    "source": "O jogo vendeu 800 mil em janeiro, 1,2 milhão em fevereiro e 900 mil em março.",
+    "blocos": [],
+    "esperado": [],
+    "proibidos": []
   }
 ]

@@ -7,7 +7,7 @@
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
 import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
-import { variacao as calcVariacao, proporcoes, tipoUnidade } from './quant.mjs';
+import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
 import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount } from './a2ui-catalog.mjs';
 
@@ -170,16 +170,31 @@ const fonteOf = (c, source) => {
 
 // Série (#79): evolução de um número no tempo (bilheteria por fim de semana, vendas por mês, audiência por episódio).
 // Cada valor ligado ao seu período na fonte; 3 a 12 pontos, na ordem dada.
+// #139: ponto com "valor": null é lacuna (período citado sem dado); fica só entre pontos com valor e até 1/3 da série.
+// Tendência (direção, variação do primeiro ao último, pico, vale) calculada pelo código (quant.mjs).
+const serieValor = (v) => (v === null ? null : typeof v === 'number' ? v : Number(String(v ?? '').replace(',', '.')));
+function seriePontoOk(p, source, ev, names) {
+  if (!p.rotulo) return false;
+  if (p.valor === null) return inSource(p.rotulo, source);
+  if (!(Number.isFinite(p.valor) && p.valor >= 0 && numInSource(p.valor, source))) return false;
+  return !ev || !!ev.keep(supports(ev.src, p.rotulo, String(p.valor), names));
+}
+// Lacunas só no meio: as das pontas caem (sem dado no começo/fim não é lacuna, é série menor).
+function semLacunaNasPontas(pontos) {
+  const first = pontos.findIndex((p) => p.valor !== null);
+  const last = pontos.findLastIndex((p) => p.valor !== null);
+  return first < 0 ? [] : pontos.slice(first, last + 1);
+}
 function serie(c, source, ev) {
-  const raw = (Array.isArray(c.pontos) ? c.pontos : [])
-    .map((p) => ({ rotulo: str(p?.rotulo, 30), valor: typeof p?.valor === 'number' ? p.valor : Number(String(p?.valor ?? '').replace(',', '.')) }))
-    .filter((p) => p.rotulo && Number.isFinite(p.valor) && p.valor >= 0 && numInSource(p.valor, source));
+  const raw = (Array.isArray(c.pontos) ? c.pontos : []).map((p) => ({ rotulo: str(p?.rotulo, 30), valor: serieValor(p?.valor) }));
   const names = raw.map((p) => p.rotulo);
-  const pontos = raw.filter((p) => !ev || ev.keep(supports(ev.src, p.rotulo, String(p.valor), names))).filter(firstOf).slice(0, 12);
-  if (pontos.length < 3) return null;
+  const pontos = semLacunaNasPontas(raw.filter((p) => seriePontoOk(p, source, ev, names)).filter(firstOf).slice(0, 12));
+  const comValor = pontos.filter((p) => p.valor !== null);
+  if (comValor.length < 3 || (pontos.length - comValor.length) * 3 > pontos.length) return null;
   let unidade = str(c.unidade, 16);
-  if (ev && unidade && !pontos.some((p) => numberWithUnit(ev.src, `${p.valor} ${unidade}`))) unidade = '';
-  return { component: 'Serie', titulo: str(c.titulo, 80), unidade, pontos, ...fonteOf(c, source) };
+  if (ev && unidade && !comValor.some((p) => numberWithUnit(ev.src, `${p.valor} ${unidade}`))) unidade = '';
+  const t = tendencia(pontos.map((p) => p.valor), unidade);
+  return { component: 'Serie', titulo: str(c.titulo, 80), unidade, pontos, ...(t ? { tendencia: t } : {}), ...fonteOf(c, source) };
 }
 
 // Barras: compara um número entre vários itens (ex.: demissões por publisher). Valores precisam estar na fonte.
@@ -645,7 +660,9 @@ function historicoPrecos(c, source, ev) {
   if (pontos.length < 2 || !pontos.every((p) => moedaDe(p.valor) === moeda) || !pontos.every((p) => Number.isFinite(precoNum(p.valor)))) return null;
   const produto = str(c.produto, 80);
   const menor = pontos.reduce((m, p) => (precoNum(p.valor) < precoNum(m.valor) ? p : m), pontos[0]);
-  return { component: 'HistoricoPrecos', titulo: str(c.titulo, 80) || 'Histórico de preço', ...(produto && inSource(produto, source) ? { produto } : {}), pontos, menor: menor.valor };
+  // #139: variação do primeiro ao último preço citado, calculada pelo código.
+  const variacao = calcVariacao(precoNum(pontos[0].valor), precoNum(pontos.at(-1).valor), moeda);
+  return { component: 'HistoricoPrecos', titulo: str(c.titulo, 80) || 'Histórico de preço', ...(produto && inSource(produto, source) ? { produto } : {}), pontos, menor: menor.valor, ...(variacao ? { variacao } : {}) };
 }
 
 // Guia (#87, GameWalkthrough): passos de um guia/missões/conquistas. Nome de cada passo citado na fonte; dica com as

@@ -177,6 +177,17 @@ têm uma palavra de restrição ("só", "exceto", "a partir de", "não terá"). 
 Sem impacto da fonte, nada é inventado: Destaques volta a ser só o resumo. Destaques com impacto conta como bloco informativo
 no plano (não é só complemento). Limitação: não há fallback sem IA para impacto, porque exige entender a consequência.
 
+### Série e histórico com tendência (#139, HistoricalMetric)
+
+Reuso de Serie, Barras e HistoricoPrecos, sem componente novo. Serie ganhou:
+- **tendência** calculada pelo código (`tendencia` em `quant.mjs`): direção (alta, queda, estável, oscila), variação do primeiro
+  ao último ponto com as mesmas regras da #137 (pontos percentuais, base zero), pico, vale e número de lacunas;
+- **lacunas**: ponto com `valor: null` é um período citado sem dado ("sem dado"), só no meio da série e até 1/3 dos pontos;
+- **sparkline** SVG decorativa (aria-hidden) acima das colunas, quebrada nas lacunas; os valores continuam em texto.
+HistoricoPrecos ganhou a variação do primeiro ao último preço citado.
+Fallback determinístico: "4,7 milhões no episódio 1, 5,7 milhões no episódio 2 e 8,2 milhões no episódio 4" (3+ pontos na mesma
+frase, mesma unidade) vira Serie sem IA, pelo mesmo validador. Limitação: séries espalhadas em várias frases ainda dependem da IA.
+
 ## Evals
 
 `node scripts/evals/a2ui-eval.mjs` (metas da #54: acerto ≥95%, validade 100%, zero inventados e duplicações).
