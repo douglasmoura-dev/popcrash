@@ -528,10 +528,40 @@ function episodios(c, source, ev) {
   return { component: 'Episodios', titulo: str(c.titulo, 80) || 'Guia de episódios', ...(serieNome && inSource(serieNome, source) ? { serie: serieNome } : {}), ...(onde.length ? { onde } : {}), itens: itens.length >= 2 ? itens : [] };
 }
 
+// Premiacao (#91, AwardsTracker): categorias com indicados e vencedor. Indicados no trecho da categoria na fonte
+// (do nome dela até a próxima); vencedor só se a fonte diz que ganhou, na mesma frase. Sem palpite de vencedor.
+const VENCEU = /\b(venc\w*|ganh(ou|aram|ador\w*)|levou|levaram|eleit\w*|premiad\w*|conquist\w*)/;
+function premiacao(c, source, ev) {
+  const raw = (Array.isArray(c.categorias) ? c.categorias : [])
+    .map((k) => ({ categoria: str(k?.categoria, 60), indicados: list(k?.indicados, 8, 60), vencedor: str(k?.vencedor, 60) }))
+    .filter((k) => k.categoria && inSource(k.categoria, source))
+    .slice(0, 8);
+  const trechos = source ? nivelTrechos(norm(source), raw.map((k) => k.categoria)) : null;
+  const venceu = (k) => {
+    if (!k.vencedor) return false;
+    if (!ev) return true;
+    const v = norm(k.vencedor);
+    const s = ev.src.sentences.find((x) => { const t = ev.src.text.slice(x.start, x.end); return t.includes(v) && t.includes(norm(k.categoria)) && VENCEU.test(t); });
+    return s ? ev.keep(ev.src.raw.slice(s.start, s.end).trim().slice(0, 200)) : false;
+  };
+  const categorias = raw
+    .map((k) => {
+      const t = trechos?.[norm(k.categoria)];
+      const indicados = k.indicados.filter((n) => !trechos || (t && t.includes(norm(n))));
+      return { categoria: k.categoria, indicados, ...(venceu(k) ? { vencedor: k.vencedor } : {}) };
+    })
+    .filter((k) => k.indicados.length >= 2 || k.vencedor)
+    .filter((k, i, a) => a.findIndex((x) => norm(x.categoria) === norm(k.categoria)) === i);
+  if (!categorias.length) return null;
+  const evento = str(c.evento, 80);
+  const data = str(c.data, 30);
+  return { component: 'Premiacao', titulo: str(c.titulo, 80) || 'Indicados e vencedores', ...(evento && inSource(evento, source) ? { evento } : {}), ...(data && inSource(data, source) ? { data } : {}), categorias };
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
