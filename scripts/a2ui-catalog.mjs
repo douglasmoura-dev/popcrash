@@ -14,7 +14,7 @@ export const CATALOG_VERSION = '2.1.0';
 export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media'];
 
 // Intenções editoriais: o plano visual escolhe por intenção, não por widget.
-export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'avaliar', 'citar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir'];
+export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'avaliar', 'citar', 'apurar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir'];
 
 export const NICHES = ['games', 'filmes', 'animes', 'cultura_pop', 'tech_ai'];
 const ALL = NICHES;
@@ -75,6 +75,9 @@ export const COMPONENTS = {
     props: { titulo: 'string', itens: 'object[]{rotulo,valor}' } },
   Citacao: { primitive: 'card', intents: ['citar'], niches: ALL, origem: 'ia', interactive: false, value: 9.5,
     props: { texto: 'string', autor: 'string', cargo: 'string' } },
+  // #85: status de cada afirmação decidido pelo código a partir da frase da fonte (nunca percentual de confiança).
+  Rumores: { primitive: 'state', intents: ['apurar'], niches: ALL, origem: 'ia', interactive: false, value: 5.5,
+    props: { titulo: 'string', itens: 'object[]{afirmacao,status:confirmado|rumor|especulacao|desmentido,fonte?,data?}' } },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,

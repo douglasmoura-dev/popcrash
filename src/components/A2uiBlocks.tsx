@@ -120,6 +120,26 @@ function Notas({ b }: { b: Block }) {
   );
 }
 
+// Rumores (#85): status com rótulo em texto (não só cor), fonte e data quando a notícia cita. Sem JS.
+const RUMOR_LABEL: Record<string, string> = { confirmado: 'Confirmado', rumor: 'Rumor', especulacao: 'Especulação', desmentido: 'Desmentido' };
+function Rumores({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-rumores" aria-label={b.titulo}>
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      <ul>
+        {b.itens.map((r: Block, i: number) => (
+          <li key={i} className={`a2ui-rumor a2ui-rumor-${r.status}`}>
+            <span className="a2ui-rumor-status">{RUMOR_LABEL[r.status] ?? r.status}</span>
+            <span className="a2ui-rumor-texto">{r.afirmacao}</span>
+            {(r.fonte || r.data) && <small>{[r.fonte && `Fonte: ${r.fonte}`, r.data].filter(Boolean).join(' · ')}</small>}
+          </li>
+        ))}
+      </ul>
+      <p className="a2ui-nota-fonte">Status segundo as fontes citadas na notícia, na data da publicação. Teorias de fãs aparecem como especulação.</p>
+    </section>
+  );
+}
+
 // Preços (#78): valor e moeda como a fonte publicou.
 function Precos({ b }: { b: Block }) {
   return (
@@ -336,7 +356,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 

@@ -423,6 +423,17 @@ h1, h2, h3 { margin: 0; }
 .a2ui-citacao blockquote { margin: 0; font-size: 1.15rem; font-style: italic; }
 .a2ui-citacao figcaption { margin-top: .4rem; font-size: .9rem; opacity: .8; }
 
+/* A2UI #85: Rumores */
+.a2ui-rumores ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.a2ui-rumor { display: grid; grid-template-columns: auto 1fr; gap: .2rem .75rem; align-items: baseline; border-left: 4px solid rgba(255,255,255,.25); padding-left: .75rem; }
+.a2ui-rumor small { grid-column: 2; opacity: .7; }
+.a2ui-rumor-status { font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: .1rem .45rem; border-radius: 4px; background: rgba(255,255,255,.12); }
+.a2ui-rumor-confirmado { border-color: #3CCB7F; } .a2ui-rumor-confirmado .a2ui-rumor-status { background: #3CCB7F; color: #0E0E0E; }
+.a2ui-rumor-rumor { border-color: #FFB000; } .a2ui-rumor-rumor .a2ui-rumor-status { background: #FFB000; color: #0E0E0E; }
+.a2ui-rumor-especulacao { border-style: dashed; }
+.a2ui-rumor-desmentido { border-color: #FF4D4D; } .a2ui-rumor-desmentido .a2ui-rumor-status { background: #FF4D4D; color: #0E0E0E; }
+.a2ui-rumor-desmentido .a2ui-rumor-texto { text-decoration: line-through; text-decoration-thickness: 1px; }
+
 /* A2UI #75: fotos do elenco e personagens */
 .a2ui-elenco-foto { margin: 0 0 .35rem; }
 .a2ui-elenco-foto img { display: block; width: 92px; height: 138px; object-fit: cover; border-radius: 6px; background: #1a1a1a; }
