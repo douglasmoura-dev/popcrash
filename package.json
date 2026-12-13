@@ -6,7 +6,8 @@
         "build": "next build",
         "start": "next start -p 3002",
         "test": "node --test src/lib/*.test.ts",
-        "eval:corpus": "node scripts/evals/corpus-eval.mjs"
+        "eval:corpus": "node scripts/evals/corpus-eval.mjs",
+        "eval:artigos": "node scripts/evals/article-eval.mjs"
     },
     "dependencies": {
         "@fontsource/barlow-condensed": "^5.3.1",

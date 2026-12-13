@@ -1,0 +1,61 @@
+{
+ "materias": 12,
+ "elegiveis": 8,
+ "aprovadas": {
+  "ok": 12,
+  "de": 12,
+  "pct": 100
+ },
+ "narrativa": {
+  "ok": 12,
+  "de": 12,
+  "pct": 100
+ },
+ "visual": {
+  "ok": 12,
+  "de": 12,
+  "pct": 100
+ },
+ "composicao": {
+  "ok": 12,
+  "de": 12,
+  "pct": 100
+ },
+ "factualidade": {
+  "ok": 12,
+  "de": 12,
+  "pct": 100
+ },
+ "acessibilidade": {
+  "ok": 12,
+  "de": 12,
+  "pct": 100
+ },
+ "seo": {
+  "ok": 12,
+  "de": 12,
+  "pct": 100
+ },
+ "performance": {
+  "ok": 12,
+  "de": 12,
+  "pct": 100
+ },
+ "adequacao_visual_elegiveis": {
+  "ok": 8,
+  "de": 8,
+  "pct": 100
+ },
+ "validade": {
+  "ok": 12,
+  "de": 12,
+  "pct": 100
+ },
+ "duplicacoes": 0,
+ "fatos_inventados": 0,
+ "diversidade_layouts": {
+  "ok": 5,
+  "de": 8,
+  "pct": 62.5
+ }
+}
