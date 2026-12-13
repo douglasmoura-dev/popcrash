@@ -90,6 +90,9 @@ export const COMPONENTS = {
   // #91: premiações; indicados no trecho da categoria, vencedor só com "venceu/ganhou" na frase da fonte.
   Premiacao: { primitive: 'grid', intents: ['ordenar', 'resumir'], niches: ALL, origem: 'ia', interactive: false, value: 4.8,
     props: { titulo: 'string', evento: 'string', data: 'string', categorias: 'object[]{categoria,indicados:string[],vencedor?}' } },
+  // #92: preço em datas diferentes (valor e data na mesma frase da fonte); menor preço calculado pelo código.
+  HistoricoPrecos: { primitive: 'chart', intents: ['quantificar', 'cronologia'], niches: ['games', 'tech_ai', 'cultura_pop'], origem: 'ia', interactive: false, value: 4.6,
+    props: { titulo: 'string', produto: 'string', pontos: 'object[]{data,valor,loja?}', menor: 'string' } },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,

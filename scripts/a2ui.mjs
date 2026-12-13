@@ -558,10 +558,38 @@ function premiacao(c, source, ev) {
   return { component: 'Premiacao', titulo: str(c.titulo, 80) || 'Indicados e vencedores', ...(evento && inSource(evento, source) ? { evento } : {}), ...(data && inSource(data, source) ? { data } : {}), categorias };
 }
 
+// HistoricoPrecos (#92, PriceHistory): preço de um produto em datas diferentes, como a fonte publicou.
+// Cada ponto: valor com moeda e data na MESMA frase da fonte (loja também, se dada). O menor preço é calculado
+// pelo código. Mesma moeda em todos os pontos. Não é oferta ativa: o bloco diz a data de cada preço.
+const moedaDe = (v) => v.match(MOEDA)?.[1] ?? '';
+const precoNum = (v) => Number(v.replace(/^[^\d]+/, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
+function historicoPrecos(c, source, ev) {
+  const raw = (Array.isArray(c.pontos) ? c.pontos : [])
+    .map((p) => ({ data: str(p?.data, 30), valor: str(p?.valor, 20), loja: str(p?.loja, 40) }))
+    .filter((p) => p.data && MOEDA.test(p.valor) && inSource(p.data, source) && digitsInSource(p.valor, source));
+  const frase = (p) => {
+    if (!ev) return true;
+    const nums = p.valor.match(/\d+(?:[.,]\d+)*/g) || [];
+    const s = ev.src.sentences.find((x) => { const t = ev.src.text.slice(x.start, x.end); return t.includes(norm(p.data)) && nums.every((n) => numberIn(n, t)) && (!p.loja || t.includes(norm(p.loja))); });
+    return s ? ev.keep(ev.src.raw.slice(s.start, s.end).trim().slice(0, 200)) : false;
+  };
+  const pontos = raw
+    .map((p) => (p.loja && !inSource(p.loja, source) ? { data: p.data, valor: p.valor } : p))
+    .filter(frase)
+    .map(({ loja, ...p }) => (loja ? { ...p, loja } : p))
+    .filter(firstOf)
+    .slice(0, 12);
+  const moeda = moedaDe(pontos[0]?.valor ?? '');
+  if (pontos.length < 2 || !pontos.every((p) => moedaDe(p.valor) === moeda) || !pontos.every((p) => Number.isFinite(precoNum(p.valor)))) return null;
+  const produto = str(c.produto, 80);
+  const menor = pontos.reduce((m, p) => (precoNum(p.valor) < precoNum(m.valor) ? p : m), pontos[0]);
+  return { component: 'HistoricoPrecos', titulo: str(c.titulo, 80) || 'Histórico de preço', ...(produto && inSource(produto, source) ? { produto } : {}), pontos, menor: menor.valor };
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);

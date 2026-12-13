@@ -494,6 +494,13 @@ h1, h2, h3 { margin: 0; }
 .a2ui-vencedor { margin: 0; font-weight: 800; }
 .a2ui-vencedor span { font-size: .7rem; text-transform: uppercase; background: #FF6A00; color: #0E0E0E; border-radius: 4px; padding: .1rem .4rem; margin-right: .3rem; }
 
+/* A2UI #92: Histórico de preço */
+.a2ui-historico table { width: 100%; border-collapse: collapse; }
+.a2ui-historico th, .a2ui-historico td { padding: .45rem .3rem; border-bottom: 1px solid rgba(255,255,255,.1); text-align: left; }
+.a2ui-historico td:last-child { text-align: right; font-weight: 700; }
+.a2ui-historico-min td:last-child { color: #3CCB7F; }
+.a2ui-historico-menor { margin: 0 0 .5rem; }
+
 /* A2UI #75: fotos do elenco e personagens */
 .a2ui-elenco-foto { margin: 0 0 .35rem; }
 .a2ui-elenco-foto img { display: block; width: 92px; height: 138px; object-fit: cover; border-radius: 6px; background: #1a1a1a; }

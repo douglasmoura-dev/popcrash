@@ -59,6 +59,7 @@ id de filho repetido ou em ciclo na superfície gravada (ignorado na leitura).
 | recomendar | lista do que jogar/assistir ou títulos parecidos | Recomendacoes (notas da crítica: Notas) |
 | cronologia/ficha | episódios ou onde assistir série/anime | Episodios |
 | ordenar/resumir | indicados ou vencedores de prêmio | Premiacao |
+| quantificar/cronologia | preço do mesmo produto em datas diferentes | HistoricoPrecos (preço atual por loja: Precos) |
 | apurar | rumor, vazamento, teoria de fãs ou desmentido | Rumores |
 
 ### Rumores (#85)
@@ -101,6 +102,13 @@ Categorias citadas (1 a 8) com indicados que aparecem no trecho da categoria (do
 Vencedor só se uma frase da fonte tem o vencedor, a categoria e "venceu/ganhou/levou/eleito". Sem palpite de vencedor.
 Evento e data só se citados. LiveBlog, chaveamento de eSports, agenda e mapa de estandes ficam para os próximos PRs,
 porque precisam de atualização verificável depois da publicação (fora do fluxo de geração única).
+
+### HistoricoPrecos (#92)
+
+Preço de um produto em 2 a 12 datas. Cada ponto precisa de valor com moeda e data na mesma frase da fonte (loja também, se dada;
+loja fora da fonte é removida). Todos os pontos na mesma moeda. O menor preço é calculado pelo código. O bloco diz que não são
+ofertas ativas. Comparação por loja/edição continua no bloco Precos (#78). Alertas de oferta (precisam de consentimento e envio)
+e montador de orçamento ficam para os próximos PRs. Não há links de afiliado nos blocos.
 
 ## Evals
 
