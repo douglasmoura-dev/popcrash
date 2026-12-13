@@ -12,9 +12,11 @@ import {
 import { checkCredentials } from '@/lib/admin-password';
 import { firstRegistrationOpen } from '@/lib/admin-passkey';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
-import { montageCredit, montageUrl } from '@/lib/cover-montage';
+import { composeCropped, downloadImage, montageCredit, montageUrl } from '@/lib/cover-montage';
+import { r2Ready, uploadR2 } from '@/lib/r2';
 import { editContent, editText, editorialChecks } from '../../../scripts/editorial.mjs';
 import { cleanHtml } from '@/lib/html';
+import { AI_CREDIT, AI_LICENSE, generateAiCover, promptFor } from '@/lib/ai-cover';
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
 async function requireAdmin() {
@@ -236,6 +238,7 @@ async function saveMontage(form: FormData, id: number) {
   const covers = await Promise.all(picks.map(async (p) => {
     await assertImage(parseCoverUrl(s(p.u, 2000)));
     const src = s(p.s, 2000);
+    if (!s(p.c, 300)) throw new Error('cada imagem da capa dividida precisa de crédito');
     return { url: s(p.u, 2000), cover_credit: s(p.c, 300), cover_license: s(p.l, 120), cover_source_url: /^https?:\/\//.test(src) ? src : null };
   }));
   const credit = montageCredit(covers);
@@ -258,6 +261,72 @@ export async function setMontage(form: FormData) {
   }
   refresh(id);
   redirect(erro ? `/admin/posts/${id}?erro=${encodeURIComponent(erro.slice(0, 200))}#capa` : `/admin/posts/${id}`);
+}
+
+// Capa recortada à mão (1 a 3 imagens, link ou arquivo do computador, com foco e zoom): gera a imagem final
+// aqui mesmo e sobe no R2. Arquivo enviado é reprocessado pelo sharp (só pixels saem). Cada imagem exige crédito.
+const MAX_UPLOAD = 4 * 1024 * 1024;
+async function saveComposite(form: FormData, id: number) {
+  const n = Number(form.get('n'));
+  if (![1, 2, 3].includes(n)) throw new Error('use de 1 a 3 imagens');
+  if (!r2Ready()) throw new Error('recorte e envio de arquivo precisam do R2 configurado na Vercel');
+  const items = await Promise.all(Array.from({ length: n }, async (_, i) => {
+    const credit = field(form, `c${i}`, 300);
+    if (!credit) throw new Error(`falta o crédito da imagem ${i + 1}`);
+    const file = form.get(`f${i}`);
+    let buf: Buffer;
+    if (file instanceof File && file.size > 0) {
+      if (file.size > MAX_UPLOAD) throw new Error(`imagem ${i + 1} grande demais (máx. 4 MB)`);
+      if (!file.type.startsWith('image/')) throw new Error(`o arquivo ${i + 1} não é imagem`);
+      buf = Buffer.from(await file.arrayBuffer());
+    } else {
+      const url = await assertImage(parseCoverUrl(field(form, `u${i}`, 2000)));
+      buf = await downloadImage(url.toString());
+    }
+    const src = field(form, `s${i}`, 2000);
+    return {
+      crop: { buf, fx: Number(form.get(`x${i}`)), fy: Number(form.get(`y${i}`)), z: Number(form.get(`z${i}`)) },
+      credit: { cover_credit: credit, cover_license: field(form, `l${i}`, 120), cover_source_url: /^https?:\/\//.test(src) ? src : null },
+    };
+  }));
+  const jpg = await composeCropped(items.map((x) => x.crop));
+  const url = await uploadR2(`admin/${id}-${Date.now()}.jpg`, jpg, 'image/jpeg');
+  const credit = montageCredit(items.map((x) => x.credit));
+  await writeCover(id, {
+    url, credit: credit.cover_credit.slice(0, 300), license: credit.cover_license.slice(0, 120), sourceUrl: credit.cover_source_url,
+  });
+}
+
+export async function setComposite(form: FormData) {
+  await requireAdmin();
+  const id = postId(form);
+  let erro = '';
+  try {
+    await saveComposite(form, id);
+  } catch (e) {
+    erro = e instanceof Error ? e.message : 'não deu para montar a capa';
+  }
+  refresh(id);
+  redirect(erro ? `/admin/posts/${id}?erro=${encodeURIComponent(erro.slice(0, 200))}#capa` : `/admin/posts/${id}#capa`);
+}
+
+// Capa por IA: lê a matéria, gera a ilustração (NVIDIA), sobe no R2 e grava com crédito de ilustração por IA.
+export async function setAiCover(form: FormData) {
+  await requireAdmin();
+  const id = postId(form);
+  let erro = '';
+  try {
+    const [post] = await db.unsafe('SELECT title, excerpt, content FROM posts WHERE id = $1', [id]);
+    if (!post) throw new Error('matéria não encontrada');
+    const prompt = await promptFor(post as Record<string, unknown>, field(form, 'hint', 300));
+    const url = await generateAiCover(id, prompt);
+    await writeCover(id, { url, credit: AI_CREDIT, license: AI_LICENSE, sourceUrl: null });
+    console.info(`[admin] post ${id}: capa por IA (${prompt.slice(0, 120)})`);
+  } catch (e) {
+    erro = e instanceof Error ? e.message : 'não deu para gerar a capa';
+  }
+  refresh(id);
+  redirect(erro ? `/admin/posts/${id}?erro=${encodeURIComponent(erro.slice(0, 200))}#capa` : `/admin/posts/${id}#capa`);
 }
 
 // Erro de capa volta como aviso na própria página (em produção o Next esconde a mensagem e quebra a tela).

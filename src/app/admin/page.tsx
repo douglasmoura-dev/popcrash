@@ -16,7 +16,7 @@ const TABS = [
   { key: 'reprovadas', label: 'Reprovadas' },
 ] as const;
 
-export default async function AdminPage({ searchParams }: { searchParams: { s?: string } }) {
+export default async function AdminPage({ searchParams }: { searchParams: { s?: string; q?: string } }) {
   const schema = await postsSchema();
   const statusOf = { pendentes: pendingStatus(schema), publicadas: PUBLISHED, reprovadas: rejectedStatus(schema) };
   const tab = TABS.find((t) => t.key === searchParams.s)?.key ?? 'pendentes';
@@ -25,10 +25,13 @@ export default async function AdminPage({ searchParams }: { searchParams: { s?: 
   const counts = new Map<string, number>(
     (await db`SELECT status::text AS s, COUNT(*)::int AS n FROM posts GROUP BY 1`).map((r) => [String(r.s), Number(r.n)]),
   );
+  const q = (searchParams.q ?? '').trim().slice(0, 100);
+  // Filtro por título (ILIKE parametrizado; % e _ do texto viram literais).
+  const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const rows = status
     ? await db.unsafe(
-        'SELECT id, title, slug, excerpt, cover_url, niche, created_at FROM posts WHERE status::text = $1 ORDER BY created_at DESC LIMIT 100',
-        [status],
+        'SELECT id, title, slug, excerpt, cover_url, niche, created_at FROM posts WHERE status::text = $1 AND title ILIKE $2 ORDER BY created_at DESC LIMIT 100',
+        [status, like],
       )
     : [];
   const back = `/admin?s=${tab}`;
@@ -54,6 +57,12 @@ export default async function AdminPage({ searchParams }: { searchParams: { s?: 
           </Link>
         ))}
       </nav>
+
+      <form method="get" action="/admin" className="adm-search">
+        <input type="hidden" name="s" value={tab} />
+        <input name="q" defaultValue={q} placeholder="Filtrar pelo título" />
+        <button className="adm-btn">Filtrar</button>
+      </form>
 
       {rows.length === 0 && <p className="adm-empty">Nada por aqui.</p>}
 

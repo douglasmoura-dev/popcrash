@@ -1,0 +1,171 @@
+'use client';
+
+import { useState } from 'react';
+import { setAiCover, setComposite, setCover, setMontage } from '../../actions';
+
+type Slot = { u: string; c: string; l: string; s: string; x: number; y: number; z: number; file?: File; preview?: string };
+type Group = { source: string; error?: string; items: { cover_url: string; cover_credit: string; cover_license: string; cover_source_url?: string | null; label?: string }[] };
+
+const EMPTY: Slot = { u: '', c: '', l: '', s: '', x: 50, y: 50, z: 1 };
+const src = (p: Slot) => p.preview || (/^https:\/\//.test(p.u.trim()) ? p.u.trim() : '');
+
+// Reduz o arquivo no navegador (até 2000 px de largura, JPEG): cabe no limite do server action e sobe rápido.
+async function shrink(file: File): Promise<File> {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 2000 / bmp.width);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * k);
+  canvas.height = Math.round(bmp.height * k);
+  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', 0.88));
+  return blob ? new File([blob], 'capa.jpg', { type: 'image/jpeg' }) : file;
+}
+
+// Mesmo recorte do servidor (composeCropped): cover + foco em % + zoom a partir do foco.
+const cropStyle = (p: Slot) => ({ objectPosition: `${p.x}% ${p.y}%`, transform: `scale(${p.z})`, transformOrigin: `${p.x}% ${p.y}%` });
+
+export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }: {
+  id: number; aiReady: boolean; r2: boolean; current: { url: string; credit: string } | null; groups: Group[]; q: string; title: string; erro?: string;
+}) {
+  const [slots, setSlots] = useState<Slot[]>([{ ...EMPTY }, { ...EMPTY }]);
+  const [busy, setBusy] = useState(false);
+
+  const edit = (i: number, patch: Partial<Slot>) => setSlots((s) => s.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const resize = (n: number) => setSlots((s) => Array.from({ length: n }, (_, i) => s[i] ?? { ...EMPTY }));
+  const ready = slots.every((p) => src(p));
+  const missingCredit = slots.some((p) => src(p) && !p.c.trim());
+  const cropped = slots.some((p) => p.file || p.x !== 50 || p.y !== 50 || p.z !== 1);
+
+  async function onFile(i: number, f?: File) {
+    if (!f) return;
+    const small = await shrink(f).catch(() => f);
+    edit(i, { file: small, preview: URL.createObjectURL(small), u: '', c: slots[i].c || 'Arquivo enviado pela redação', s: '' });
+  }
+
+  // O FormData é montado na hora: leva o arquivo já reduzido e escolhe a ação certa.
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    const fd = new FormData();
+    fd.set('id', String(id));
+    if (!r2 || !cropped) {
+      // Sem recorte: 1 imagem vira capa direta; 2-3 usam a montagem sob demanda (/capa-montada).
+      if (slots.length === 1) {
+        const p = slots[0];
+        Object.entries({ cover_url: p.u, cover_credit: p.c, cover_license: p.l, cover_source_url: p.s }).forEach(([k, v]) => fd.set(k, v));
+        return setCover(fd);
+      }
+      slots.forEach((p) => fd.append('pick', JSON.stringify({ u: p.u, c: p.c, l: p.l, s: p.s })));
+      return setMontage(fd);
+    }
+    fd.set('n', String(slots.length));
+    slots.forEach((p, i) => {
+      Object.entries({ u: p.u, c: p.c, l: p.l, s: p.s, x: String(p.x), y: String(p.y), z: String(p.z) }).forEach(([k, v]) => fd.set(`${k}${i}`, v));
+      if (p.file) fd.set(`f${i}`, p.file);
+    });
+    return setComposite(fd);
+  }
+
+  return (
+    <section className="adm-card" id="capa">
+      <h2>Capa</h2>
+      {erro && <p className="adm-error" role="alert">Não troquei a capa: {erro}</p>}
+      <div className="adm-cover-now">
+        {current ? <img src={current.url} alt="Capa atual" /> : <span className="adm-warn">Matéria sem capa.</span>}
+        {current && <small>Atual · {current.credit || 'sem crédito'}</small>}
+      </div>
+
+      <details className="adm-acc">
+        <summary>Gerar ilustração com IA (a partir do texto)</summary>
+        {aiReady ? (
+          <form action={setAiCover} onSubmit={() => setBusy(true)} className="adm-fields">
+            <input type="hidden" name="id" value={id} />
+            <input name="hint" maxLength={300} placeholder="Direção opcional (ex.: estádio lotado à noite, clima tenso)" />
+            <small className="adm-hint">A IA lê a matéria e desenha uma ilustração (sem pessoas reais, rostos, texto ou logos). Leva até ~40 s e substitui a capa atual. Crédito: &quot;Ilustração gerada por IA&quot;.</small>
+            <button className="adm-btn adm-approve" disabled={busy}>{busy ? 'Gerando…' : 'Gerar capa com IA'}</button>
+          </form>
+        ) : <p className="adm-hint">Falta configurar as chaves da NVIDIA e do R2 na Vercel.</p>}
+      </details>
+
+      <details className="adm-acc" open>
+        <summary>Montar capa: 1 imagem ou tela dividida, com recorte</summary>
+        <div className="adm-seg" role="tablist">
+          {[1, 2, 3].map((n) => (
+            <button key={n} type="button" role="tab" aria-selected={slots.length === n} className={slots.length === n ? 'is-on' : ''} onClick={() => resize(n)}>
+              {n === 1 ? '1 imagem' : `Dividir em ${n}`}
+            </button>
+          ))}
+        </div>
+        <form onSubmit={submit} className="adm-split">
+          <div className="adm-split-preview" style={{ gridTemplateColumns: `repeat(${slots.length}, 1fr)` }}>
+            {slots.map((p, i) => (src(p)
+              ? <div key={i} className="adm-crop"><img src={src(p)} alt={`Imagem ${i + 1}`} style={cropStyle(p)} /></div>
+              : <span key={i}>Imagem {i + 1}</span>))}
+          </div>
+          <div className="adm-slots" style={{ gridTemplateColumns: `repeat(${slots.length}, 1fr)` }}>
+            {slots.map((p, i) => (
+              <fieldset key={i} className="adm-slot">
+                <legend>Imagem {i + 1}</legend>
+                <input type="url" placeholder="https://… link da imagem" value={p.file ? '' : p.u} disabled={Boolean(p.file)}
+                  onChange={(e) => edit(i, { u: e.target.value, file: undefined, preview: undefined })} />
+                {r2 && (
+                  <label className="adm-file">ou enviar do computador
+                    <input type="file" accept="image/*" onChange={(e) => onFile(i, e.target.files?.[0])} />
+                  </label>
+                )}
+                <input placeholder="Crédito (obrigatório)" value={p.c} onChange={(e) => edit(i, { c: e.target.value })} />
+                <input placeholder="Licença" value={p.l} onChange={(e) => edit(i, { l: e.target.value })} />
+                {r2 && src(p) && (
+                  <div className="adm-sliders">
+                    <label>Horizontal <input type="range" min={0} max={100} value={p.x} onChange={(e) => edit(i, { x: Number(e.target.value) })} /></label>
+                    <label>Vertical <input type="range" min={0} max={100} value={p.y} onChange={(e) => edit(i, { y: Number(e.target.value) })} /></label>
+                    <label>Zoom <input type="range" min={1} max={3} step={0.05} value={p.z} onChange={(e) => edit(i, { z: Number(e.target.value) })} /></label>
+                  </div>
+                )}
+                {src(p) && <button type="button" className="adm-link" onClick={() => edit(i, { ...EMPTY })}>Limpar</button>}
+              </fieldset>
+            ))}
+          </div>
+          <div className="adm-actions adm-left">
+            <button className="adm-btn adm-approve" disabled={busy || !ready || missingCredit}>{busy ? 'Salvando…' : 'Salvar capa'}</button>
+            {!ready && <small>Preencha todas as imagens (busca abaixo, link ou arquivo).</small>}
+            {missingCredit && <small>Falta crédito em alguma imagem.</small>}
+            {!r2 && <small>Recorte e envio de arquivo ficam disponíveis quando o R2 estiver configurado na Vercel.</small>}
+          </div>
+        </form>
+
+      <form method="get" action={`/admin/posts/${id}#capa`} className="adm-search">
+        <input name="q" defaultValue={q || title} placeholder="Nome do jogo, filme, série… (vários: A + B)" />
+        <button className="adm-btn">Buscar imagens</button>
+      </form>
+      {!q && <p className="adm-hint">Busque para ver opções. Para dividir a tela entre dois assuntos, busque &quot;A + B&quot;.</p>}
+
+      {/* Acordeão por fonte: abre só a primeira com resultado; vazias e com erro vão para o fim. */}
+      {[...groups].sort((a, b) => Number(!a.items.length) - Number(!b.items.length)).map((g, gi) => (
+        <details key={g.source} className="adm-source adm-acc" open={gi === 0 && g.items.length > 0}>
+          <summary>{g.source} <small>{g.error ? `erro: ${g.error}` : `${g.items.length} resultado(s)`}</small></summary>
+          <div className="adm-grid">
+            {g.items.map((c) => {
+              const at = slots.findIndex((x) => x.u === c.cover_url);
+              return (
+                <div key={c.cover_url} className={`adm-option${at >= 0 ? ' is-picked' : ''}`}>
+                  <img src={c.cover_url} alt={c.label ?? ''} loading="lazy" />
+                  <p title={c.cover_credit}>{c.label || c.cover_credit}</p>
+                  <div className="adm-actions adm-left">
+                    {slots.map((_, i) => (
+                      <button key={i} type="button" className={`adm-btn${at === i ? ' adm-approve' : ''}`}
+                        onClick={() => edit(i, { ...EMPTY, u: c.cover_url, c: c.cover_credit, l: c.cover_license, s: c.cover_source_url ?? '' })}>
+                        {slots.length === 1 ? 'Escolher' : `Imagem ${i + 1}`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </details>
+      ))}
+      </details>
+    </section>
+  );
+}

@@ -1,0 +1,72 @@
+// Capa gerada por IA no /admin: a IA lê a matéria, escreve o pedido da imagem e a NVIDIA (FLUX) desenha.
+// A imagem vai para o R2 (img.popcrash.com.br) e entra com crédito explícito de ilustração por IA.
+// Variáveis na Vercel: NVIDIA_API_KEY, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
+// R2_BUCKET (padrão popcrash), IMG_PUBLIC_URL (padrão https://img.popcrash.com.br), NVIDIA_IMAGE_MODEL, NVIDIA_MODEL.
+import { r2Ready, uploadR2 } from './r2.ts';
+
+export const AI_CREDIT = 'Ilustração gerada por IA / PopCrash';
+export const AI_LICENSE = 'ilustração, não é foto real';
+
+// Sem gente real, rosto, texto ou logo: ilustração não pode se passar por foto de quem está na notícia.
+const STYLE =
+  'editorial illustration, bold shapes, cinematic lighting, orange (#FF6A00) and amber accents, wide 16:9 composition, ' +
+  'no text, no letters, no logos, no brand marks, no real people, no recognizable faces, no photorealism';
+
+const IMAGE_MODELS = [process.env.NVIDIA_IMAGE_MODEL, 'black-forest-labs/flux-3-image-klein', 'black-forest-labs/flux.1-dev', 'black-forest-labs/flux.1-schnell']
+  .filter(Boolean) as string[];
+const CHAT_MODELS = [process.env.NVIDIA_MODEL, 'nvidia/nemotron-3.5-lightning-30b-a3b', 'meta/llama-4-maverick-17b-128e-instruct']
+  .filter(Boolean) as string[];
+
+export const aiCoverReady = () =>
+  Boolean(process.env.NVIDIA_API_KEY) && r2Ready();
+
+const auth = () => ({ Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, 'Content-Type': 'application/json', Accept: 'application/json' });
+const strip = (s: string) => s.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+
+// A IA resume a matéria numa cena em inglês (o FLUX entende melhor). Se falhar, usa título e linha fina.
+export async function promptFor(post: { title?: unknown; excerpt?: unknown; content?: unknown }, hint = ''): Promise<string> {
+  const text = `${strip(String(post.title ?? ''))}. ${strip(String(post.excerpt ?? ''))} ${strip(String(post.content ?? '')).slice(0, 1500)}`;
+  const ask = 'Write ONE English sentence (max 40 words) describing a striking illustration for this news article cover. ' +
+    'Describe objects, setting and mood only; never real people, faces, names, logos or text.' +
+    (hint ? ` Editor's direction: ${hint.slice(0, 300)}` : '') + `\n\nArticle: ${text}`;
+  for (const model of CHAT_MODELS) {
+    try {
+      const res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+        method: 'POST', headers: auth(), signal: AbortSignal.timeout(8_000),
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: ask }], max_tokens: 120, temperature: 0.7 }),
+      });
+      if (!res.ok) continue;
+      const out = strip(String((await res.json()).choices?.[0]?.message?.content ?? '')).replace(/^["']|["']$/g, '');
+      if (out) return `${out.slice(0, 400)}, ${STYLE}`;
+    } catch { /* tenta o próximo */ }
+  }
+  return `${hint || strip(String(post.title ?? ''))}, ${STYLE}`;
+}
+
+const BODY: Record<string, (p: string) => object> = {
+  'black-forest-labs/flux-3-image-klein': (prompt) => ({ prompt, width: 1344, height: 768, steps: 20 }),
+  'black-forest-labs/flux.1-dev': (prompt) => ({ prompt, width: 1344, height: 768, steps: 30, seed: 0 }),
+};
+
+async function draw(prompt: string): Promise<{ body: Buffer; type: string }> {
+  let last = 'nenhum modelo de imagem disponível na NVIDIA';
+  for (const model of IMAGE_MODELS) {
+    const res = await fetch(`https://ai.api.nvidia.com/v1/genai/${model}`, {
+      method: 'POST', headers: auth(), signal: AbortSignal.timeout(40_000),
+      body: JSON.stringify((BODY[model] ?? ((p: string) => ({ prompt: p, width: 1344, height: 768, steps: 4, seed: 0 })))(prompt)),
+    });
+    if (res.status === 404 || res.status === 410) continue;
+    if (!res.ok) { last = `NVIDIA imagem ${res.status}`; break; }
+    const art = (await res.json()).artifacts?.[0];
+    if (!art?.base64 || (art.finishReason && art.finishReason !== 'SUCCESS')) { last = 'a IA recusou ou não devolveu imagem'; break; }
+    return { body: Buffer.from(art.base64, 'base64'), type: art.base64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg' };
+  }
+  throw new Error(last);
+}
+
+export async function generateAiCover(postId: number, prompt: string): Promise<string> {
+  if (!aiCoverReady()) throw new Error('geração por IA não configurada na Vercel (faltam chaves da NVIDIA/R2)');
+  const img = await draw(prompt);
+  const key = `ai/${postId}-${Date.now()}.${img.type === 'image/png' ? 'png' : 'jpg'}`;
+  return uploadR2(key, img.body, img.type);
+}
