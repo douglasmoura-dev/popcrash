@@ -1,12 +1,13 @@
 // Roteador de modelos (Free First). Toda chamada de IA do pipeline passa por aqui; nunca por visita do leitor.
-// Provedores com API compatível com OpenAI: NVIDIA (grátis), OpenRouter (modelos :free e pagos), DeepSeek e Gemini (baratos).
+// Provedores com API compatível com OpenAI: NVIDIA (grátis), OpenRouter (modelos :free) e DeepSeek (barato).
+// Gemini fica fora da cadeia padrão (cobra; decisão do Douglas 13/12); só entra via LLM_CHAIN explícito.
 // A ordem é sempre: grátis -> barato -> premium (premium só com LLM_PREMIUM=1 ou escalada explícita).
 // Cai para o próximo modelo em 429 (com espera), 5xx, timeout, modelo fora de linha (404/410) e resposta inválida
 // (o validador do chamador lança erro). Guarda telemetria por matéria (modelo, tokens, custo, latência, falhas)
 // e cache por conteúdo (mesma entrada + mesma versão do prompt = mesma resposta, sem chamar a IA de novo).
 //
 // Variáveis (todas opcionais; provedor sem chave é pulado):
-//   NVIDIA_API_KEY, OPENROUTER_API_KEY, DEEPSEEK_API_KEY, GEMINI_API_KEY
+//   NVIDIA_API_KEY, OPENROUTER_API_KEY, DEEPSEEK_API_KEY (GEMINI_API_KEY só com LLM_CHAIN)
 //   NVIDIA_MODEL       modelo NVIDIA preferido (vai para o topo da cadeia grátis)
 //   LLM_CHAIN          JSON [{provider, model, tier, in, out}] substitui a cadeia padrão (in/out = US$ por 1M tokens)
 //   LLM_PREMIUM=1      libera modelos premium da cadeia
@@ -35,8 +36,7 @@ export const DEFAULT_CHAIN = [
   { provider: 'nvidia', model: 'qwen/qwen3-next-80b-a3b-instruct', tier: 'free', in: 0, out: 0 },
   { provider: 'openrouter', model: 'openrouter/free', tier: 'free', in: 0, out: 0 },
   { provider: 'deepseek', model: 'deepseek-chat', tier: 'cheap', in: 0.28, out: 0.42 },
-  { provider: 'gemini', model: 'gemini-2.5-flash-lite', tier: 'cheap', in: 0.1, out: 0.4 },
-  { provider: 'openrouter', model: 'google/gemini-2.5-flash', tier: 'premium', in: 0.3, out: 2.5 },
+  { provider: 'deepseek', model: 'deepseek-reasoner', tier: 'premium', in: 0.28, out: 0.42 },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
