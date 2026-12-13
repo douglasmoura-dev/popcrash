@@ -94,3 +94,32 @@ composeCover({ direction, assets, title, niche }) -> { main: Buffer, og: Buffer,
 | F. #150 evals | contratos; roda de verdade depois de A-C | `scripts/evals/visual-*` |
 
 Integração no `fill-news.mjs` (troca de `findCover`/`coverFor` por `research` atrás da flag) fica para o fim, num PR só, para não conflitar.
+
+## 8. Visual Validator (#146)
+
+`scripts/visual/validate.mjs`: `validate(candidate, request, { bytes | fetchImage, known, clip?, vision?, ledger?, visionUsd? }) -> Verdict`.
+O agente (#145) já baixa com `fetch-image.mjs` e passa `bytes`; o validador não tem download próprio.
+
+Ordem (para no primeiro bloqueio, do mais barato ao mais caro):
+
+| Degrau | Checagens | Custo |
+|---|---|---|
+| Regra, sem download | `rights` (`canPublish` + `allowStock`/`allowAi`), `provenance` (host da URL tem que ser da fonte: URL inventada cai aqui; página de origem obrigatória), URL já usada, nome de ícone/logo/gráfico (`cover-filter.mjs`), sequência/versão errada no título (GTA V para GTA 6) | 0 |
+| Sharp na CPU (~100 ms por imagem 1920x1080) | `resolution` (`minWidth`, diz se é ampliável), `quality` (nitidez pelo Laplaciano + entropia), `framing` (perda no recorte para a proporção, retrato/horizontal), ponto focal (estratégia attention), `duplicate` (pHash DCT 64 bits vs `known` + `excludeHashes`, Hamming <= 10) | 0 |
+| Texto | `identity`: nome/apelido/versão da entidade no título, descrição e nome do arquivo. Oficial ou biblioteca com o nome certo passa aqui | 0 |
+| CLIP/SigLIP ONNX (opcional) | só se a identidade ficou em dúvida; >= 0,6 aprova, <= 0,2 recusa | CPU |
+| Visão (NVIDIA grátis, injetada) | só se CLIP não decidiu e `ledger.canVision(budget)` | 1 chamada |
+
+Dúvida sem CLIP e sem visão = recusa. Exceção igual ao comportamento atual: sem nenhum dos dois configurado, nome no título de Commons/banco basta (score 0,6, reportado nas evals).
+
+O veredito traz `phash` (pHash DCT), `dhash`, `sha256`, `width`, `height`, `mime`, `focal`, `framing` detectado e `bytes` (não enumerável, não vai para log/JSON).
+
+**Avaliação de ferramentas**
+
+- **Sharp** (já no projeto): resolução, nitidez, entropia, foco e hashes. Cobre o que OpenCV faria aqui sem binário novo.
+- **OpenCV**: não adotado. Detecção de rosto/saliência do Sharp basta para foco; opencv4nodejs pesa centenas de MB no build.
+- **Perceptual hashing**: pHash (DCT) e dHash implementados em JS puro, sem dependência.
+- **CLIP/SigLIP + ONNX Runtime**: `scripts/visual/clip.mjs` usa transformers.js (ONNX Runtime na CPU) se `VISUAL_CLIP=1` e `@huggingface/transformers` estiver instalado. Padrão `Xenova/clip-vit-base-patch32` q8; SigLIP (`Xenova/siglip-base-patch16-224`) dá probabilidades sigmoides, então os limiares precisam de calibração própria. Não é dependência obrigatória e vem desligado: o modelo baixa do Hugging Face no primeiro uso e a latência no VPS (2 núcleos) ainda precisa ser medida nas evals (#150).
+- **Modelo de visão**: só o último degrau, contado no `ledger`.
+
+Variáveis: `VISUAL_DUP_DISTANCE` (10), `VISUAL_MIN_SHARPNESS` (3), `VISUAL_MIN_ENTROPY` (3), `VISUAL_EXTRA_HOSTS` (`fonte:host,...`), `VISUAL_CLIP`, `VISUAL_CLIP_MODEL`. Limiares de nitidez/entropia foram calibrados com imagens sintéticas; calibrar com o corpus real no #150.
