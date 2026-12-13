@@ -5,16 +5,14 @@
 
 // Catálogo versionado: v2 = v1 + Elenco, Cronologia, Calendario, FichaTitulo, Galeria, Quiz e Enquete; posição e evidências
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
+// Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
 import { evidenceSource, supports, numberWithUnit, together, roleOf } from './evidence.mjs';
+import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount } from './a2ui-catalog.mjs';
 
-export const CATALOG_V1 = 'https://popcrash.com.br/a2ui/catalog/v1';
-export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v2';
-const V1_COMPONENTS = new Set(['FichaJogo', 'Trailer', 'Comparacao', 'Destaques', 'Numeros', 'Barras', 'Tabela']);
-// Blocos que só o código monta (vídeo e imagens conferidos); a IA nunca os propõe.
-export const CODE_ONLY = new Set(['Trailer', 'Galeria']);
+export { CATALOG_V1, CATALOG_ID, CODE_ONLY };
 
 const MARK = /^\s*<!--a2ui:([A-Za-z0-9_-]+)-->/;
-const MAX_BLOCKS = 5;
+const MAX_BLOCKS = LIMITS.maxBlocks;
 
 const str = (v, max) => (typeof v === 'string' ? v.replace(/<[^>]*>/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 // Lista sem repetidos (a IA às vezes repete item).
@@ -222,25 +220,50 @@ const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
 };
+// Componentes com validador (o teste do catálogo confere contra o registro).
+export const VALIDATED = Object.keys(VALIDATORS);
+
+// Secao (composição declarativa): 2 a 3 blocos lado a lado (grid) ou em pilha (lista), um nível só.
+// Com 1 filho válido vira o próprio filho (fallback seguro); sem filhos válidos, some.
+function secao(c, source, depth) {
+  if (depth >= LIMITS.maxDepth - 1) return null;
+  const filhos = (Array.isArray(c.filhos) ? c.filhos : [])
+    .filter((f) => !CONTAINERS.has(f?.component))
+    .map((f) => block(f, source, depth + 1))
+    .filter(Boolean)
+    .filter((f, i, a) => a.findIndex((g) => g.component === f.component) === i)
+    .slice(0, LIMITS.maxChildren);
+  if (filhos.length < 2) return filhos[0] ?? null;
+  return { component: 'Secao', titulo: str(c.titulo, 60), layout: c.layout === 'lista' ? 'lista' : 'grid', filhos };
+}
+
+// Blocos folha (filhos de Secao incluídos), na ordem.
+export const leaves = (blocks) => blocks.flatMap((b) => (b.component === 'Secao' ? b.filhos : [b]));
 
 // Valida um bloco contra o catálogo. Com source, fatos da ficha e números também precisam estar na fonte.
-function block(c, source) {
+function block(c, source, depth = 0) {
+  if (c?.component === 'Secao') return withPlacement(secao(c, source, depth), c);
   const validate = Object.hasOwn(VALIDATORS, c?.component) ? VALIDATORS[c.component] : null;
   const ev = proofCtx(source);
   const out = validate ? validate(c, source, ev) : null;
   // Evidências: trechos da fonte que sustentam o bloco (gravados em @metadata; na leitura, mantidos como vieram).
   const kept = ev?.got.length ? ev.got : c?.['@metadata']?.evidencias;
   if (out && Array.isArray(kept)) out.evidencias = list(kept, 12, 200);
-  // "apos": parágrafo depois do qual o bloco aparece no meio do texto (como numa resposta de chat).
-  // Na v2 fica em "@metadata"; "apos" solto é da IA ou de superfície antiga.
+  return withPlacement(out, c);
+}
+
+// "apos": parágrafo depois do qual o bloco aparece no meio do texto (como numa resposta de chat).
+// Na v2 fica em "@metadata"; "apos" solto é da IA ou de superfície antiga.
+function withPlacement(out, c) {
   const apos = c?.['@metadata']?.apos ?? c?.apos;
   if (out && Number.isInteger(apos) && apos >= 0 && apos <= 30) out.apos = apos;
   return out;
 }
 
 // Bloco validado -> componente da spec (posição em @metadata).
-function toComponent(b, id) {
-  const { apos, evidencias, ...props } = b;
+function toComponent(b, id, children) {
+  const { apos, evidencias, filhos, ...rest } = b;
+  const props = children ? { ...rest, children } : rest;
   const meta = { ...(apos === undefined ? {} : { apos }), ...(evidencias?.length ? { evidencias } : {}) };
   return Object.keys(meta).length ? { id, ...props, '@metadata': meta } : { id, ...props };
 }
@@ -250,18 +273,43 @@ function toComponent(b, id) {
 // Blocos válidos (catálogo + fatos da fonte), sem montar a superfície: usado pelo plano visual.
 export const validBlocks = (blocks, source = '') => (Array.isArray(blocks) ? blocks : []).map((b) => block(b, source)).filter(Boolean);
 
-export function buildSurface(blocks, source = '') {
-  const valid = validBlocks(blocks, source);
+// Orçamento da superfície: um bloco de cada componente, até maxBlocks folhas e maxItems itens no total.
+function withinBudget(valid) {
   const seen = new Set();
-  const unique = valid.filter((b) => (seen.has(b.component) ? false : seen.add(b.component))).slice(0, MAX_BLOCKS);
+  let blocks = 0;
+  let items = 0;
+  const fits = (b) => {
+    if (seen.has(b.component) || blocks >= MAX_BLOCKS || items + itemCount(b) > LIMITS.maxItems) return false;
+    seen.add(b.component);
+    blocks++;
+    items += itemCount(b);
+    return true;
+  };
+  return valid
+    .map((b) => (b.component === 'Secao' ? { ...b, filhos: b.filhos.filter(fits) } : fits(b) && b))
+    .map((b) => (b && b.component === 'Secao' && b.filhos.length < 2 ? b.filhos[0] && { ...b.filhos[0], apos: b.apos } : b))
+    .filter(Boolean);
+}
+
+export function buildSurface(blocks, source = '') {
+  const unique = withinBudget(validBlocks(blocks, source));
   if (!unique.length) return null;
-  const ids = unique.map((_, i) => `b${i + 1}`);
+  const components = [];
+  let n = 0;
+  const emit = (b) => {
+    const id = `b${++n}`;
+    if (b.component !== 'Secao') return components.push(toComponent(b, id)) && id;
+    const at = components.push(null) - 1;
+    components[at] = toComponent(b, id, b.filhos.map(emit));
+    return id;
+  };
+  const ids = unique.map(emit);
   return {
     version: '1.0',
     createSurface: {
       surfaceId: 'materia',
       catalogId: CATALOG_ID,
-      components: [{ id: 'root', component: 'Column', children: ids }, ...unique.map((b, i) => toComponent(b, ids[i]))],
+      components: [{ id: 'root', component: 'Column', children: ids }, ...components],
     },
   };
 }
@@ -277,7 +325,11 @@ export function surfaceBlocks(surface) {
   if (root?.component !== 'Column' || !Array.isArray(root.children)) return [];
   // Superfície v1 só usa componentes da v1 (o catálogo dela não conhece os novos).
   const allowed = (c) => c && (!v1 || V1_COMPONENTS.has(c.component));
-  return root.children.map((id) => byId.get(id)).filter(allowed).map((c) => block(c)).filter(Boolean).slice(0, MAX_BLOCKS);
+  // Secao: filhos por id (um nível só; id repetido ou ciclo não passa).
+  const resolve = (c) => (c?.component === 'Secao' && Array.isArray(c.children)
+    ? { ...c, filhos: c.children.map((id) => byId.get(id)).filter((f) => allowed(f) && f.component !== 'Secao') }
+    : c);
+  return withinBudget(root.children.map((id) => byId.get(id)).filter(allowed).map(resolve).map((c) => block(c)).filter(Boolean));
 }
 
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64url');
@@ -315,7 +367,7 @@ export function youtubeIds(html = '') {
 
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
-  return surfaceBlocks(surface)
+  return leaves(surfaceBlocks(surface))
     .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : [])])
     .filter(Boolean)
     .join(' ');

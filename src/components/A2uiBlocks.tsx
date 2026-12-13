@@ -197,7 +197,23 @@ function Enquete({ b, slug }: { b: Block; slug?: string }) {
   return <EnqueteInterativa slug={votacaoLigada() ? slug : undefined} poll={pollKey(b.pergunta)} pergunta={b.pergunta} opcoes={b.opcoes} />;
 }
 
+// Secao (composição, #82): 2 ou 3 blocos do catálogo lado a lado (grid) ou em pilha; um nível só.
+function Secao({ b, slug }: { b: Block; slug?: string }) {
+  return (
+    <section className={`a2ui-secao a2ui-secao-${b.layout === 'lista' ? 'lista' : 'grid'}`} aria-label={b.titulo || undefined}>
+      {b.titulo && <h3>{b.titulo}</h3>}
+      <div className="a2ui-secao-filhos">
+        {(b.filhos || []).map((f: Block, i: number) => {
+          const C = f.component === 'Secao' ? undefined : CATALOG[f.component];
+          return C ? <div className="a2ui-secao-item" key={i}><C b={f} slug={slug} /></div> : null;
+        })}
+      </div>
+    </section>
+  );
+}
+
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
+  Secao,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 

@@ -399,3 +399,9 @@ h1, h2, h3 { margin: 0; }
 .newsletter-msg { padding: 10px 14px; border-left: 4px solid var(--orange); }
 .newsletter-msg.is-error { border-left-color: #c62828; }
 .newsletter-msg.is-ok { border-left-color: #2e7d32; }
+
+/* A2UI Secao (#82): composição de 2 ou 3 blocos */
+.a2ui-secao > h3 { margin: 0 0 .5rem; font-size: 1.05rem; }
+.a2ui-secao-filhos { display: grid; gap: 1rem; }
+.a2ui-secao-grid .a2ui-secao-filhos { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.a2ui-secao-item { min-width: 0; }
