@@ -683,7 +683,10 @@ if (!REFAZER) await backfillCovers().catch((e) => console.error(`[capas] backfil
 // REVISAR_CAPAS=1: confere de novo, com a checagem atual, capas de Commons e bancos de imagem já gravadas
 // (últimos REVISAR_CAPAS_DIAS, padrão 3) e troca as recusadas. Só troca se achar uma capa nova aprovada:
 // a matéria nunca fica sem capa. Até REVISAR_CAPAS_MAX (padrão 8) por rodada; desligar depois de passar por todas.
+// Matérias já revisadas (aceitas, trocadas ou sem substituta): a rodada seguinte passa para as próximas.
+const REVIEWED_FILE = join(tmpdir(), 'popcrash-capas-revisadas.json');
 async function reviewCovers() {
+  const reviewed = new Set(await readFile(REVIEWED_FILE, 'utf8').then(JSON.parse).catch(() => []));
   const days = Math.min(Math.max(Number(process.env.REVISAR_CAPAS_DIAS) || 3, 1), 30);
   const max = Math.min(Math.max(Number(process.env.REVISAR_CAPAS_MAX) || 8, 1), 40);
   const rows = await db.unsafe(
@@ -697,11 +700,16 @@ async function reviewCovers() {
   let checked = 0;
   for (const row of rows) {
     if (checked >= max) break;
+    if (reviewed.has(String(row.id))) continue;
     checked++;
     resetChecks();
     const generic = row.cover_url.startsWith(FALLBACK_PREFIX);
-    if (!generic && await coverMatches({ cover_url: row.cover_url }, { title: row.title, subject: row.title, niche: row.niche })) continue;
+    if (!generic && await coverMatches({ cover_url: row.cover_url }, { title: row.title, subject: row.title, niche: row.niche })) {
+      reviewed.add(String(row.id));
+      continue;
+    }
     if (visionFailed()) continue; // erro da visão não é recusa: não troca às cegas
+    reviewed.add(String(row.id));
     const cover = await coverForTitle(row.title, row.niche);
     if (!cover?.cover_url || cover.cover_url === row.cover_url || (generic && cover.cover_url.startsWith(FALLBACK_PREFIX))) {
       console.log(`[capas] revisão: capa fraca mantida (sem substituta) em "${row.title}"`);
@@ -711,6 +719,9 @@ async function reviewCovers() {
     await db.unsafe('update posts set cover_url = $1, content = $2 where id = $3', [cover.cover_url, withCredit(content, cover), row.id]);
     console.log(`[capas] revisão: capa trocada em "${row.title}": ${row.cover_url} -> ${cover.cover_url}`);
   }
+  await writeFile(REVIEWED_FILE, JSON.stringify([...reviewed].slice(-5000))).catch(() => {});
+  const left = rows.filter((r) => !reviewed.has(String(r.id))).length;
+  console.log(`[capas] revisão: ${checked} conferida(s) nesta rodada, faltam ${left}`);
 }
 if (!REFAZER && process.env.REVISAR_CAPAS === '1') await reviewCovers().catch((e) => console.error(`[capas] revisão: ${errMsg(e)}`));
 
