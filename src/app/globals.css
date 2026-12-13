@@ -358,6 +358,11 @@ h1, h2, h3 { margin: 0; }
 .a2ui-nav button { min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font-size: 18px; cursor: pointer; }
 .a2ui-nav button:disabled { opacity: .4; cursor: default; }
 
+/* Busca */
+.search-form { display: flex; gap: 8px; margin-bottom: 24px; max-width: 640px; }
+.search-form input { flex: 1; min-width: 0; padding: 12px 14px; border: 2px solid currentColor; border-radius: 0; font: inherit; background: transparent; color: inherit; }
+.search-form button { padding: 12px 20px; border: 0; background: var(--orange); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.search-count { margin-bottom: 16px; opacity: .75; }
 /* Página de autor */
 .byline { font-size: 13px; font-weight: 700; color: inherit; text-decoration: none; }
 .byline:hover { color: var(--orange); }

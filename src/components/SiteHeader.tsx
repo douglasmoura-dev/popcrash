@@ -24,6 +24,9 @@ export function SiteHeader({ active }: { active?: string | null }) {
               {label}
             </Link>
           ))}
+          <Link href="/busca" className="nav-link nav-search" aria-label="Buscar matérias">
+            Buscar
+          </Link>
         </nav>
       </div>
     </header>
