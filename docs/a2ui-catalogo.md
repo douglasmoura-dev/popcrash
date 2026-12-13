@@ -209,6 +209,15 @@ Fallback sem IA: "US$ 3 por milhão de tokens", "R$ 0,95 por kWh", "por mês/hor
 (preço citado × quantidade). Exemplos nos testes e no eval: API de IA (entrada/saída), energia, preço único (sem simulador).
 Limitação: sem funções (mín., máx., arredondamento) e sem condicionais; ficam para quando houver caso real.
 
+### Diagrama (#142, InteractiveDiagram)
+
+Primitivo novo `diagram` e intenção `explicar`. Nós (3 a 10) citados na fonte, com detalhe opcional da IA que precisa de uma frase
+da fonte citando o nó; conexões (2 a 15) só com os dois nós na mesma frase. Nó sem conexão sai. Os níveis (etapas/camadas) são
+calculados pelo código pela maior distância desde a raiz; ciclo não trava (os nós do ciclo vão para o fim e a nota avisa).
+Renderização sem JS: colunas por nível, cada nó com as saídas em texto ("→ banco vetorial") e o detalhe em `<details>`
+(teclado nativo); em tela estreita as colunas viram pilha na mesma ordem. Linha do tempo com datas continua na Cronologia e
+passos de jogo no Guia. Limitação: sem fallback sem IA (relações entre partes pedem leitura do texto).
+
 ## Evals
 
 `node scripts/evals/a2ui-eval.mjs` (metas da #54: acerto ≥95%, validade 100%, zero inventados e duplicações).
