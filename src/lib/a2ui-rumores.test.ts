@@ -46,3 +46,9 @@ test('#85 Rumores: ida e volta na superfície, texto anti-cópia e releitura', (
   // Releitura sem fonte: status inválido gravado cai.
   assert.equal(validBlocks([{ component: 'Rumores', itens: [item('x y', '87%')] }]).length, 0);
 });
+
+test('#85 Rumores: "não confirmado" é rumor e "desmentiu" é desmentido', () => {
+  const s = 'A Nintendo não confirmou o novo Zelda para 2027. A Sony desmentiu o fim do PS Plus Extra.';
+  const [b] = validBlocks([{ component: 'Rumores', itens: [item('Novo Zelda sai em 2027'), item('Fim do PS Plus Extra', 'confirmado')] }], s);
+  assert.deepEqual(b.itens.map((i: any) => i.status), ['rumor', 'desmentido']);
+});

@@ -413,7 +413,7 @@ function precos(c, source, ev) {
 const RUMOR_STATUS = ['confirmado', 'rumor', 'especulacao', 'desmentido'];
 const RUMOR_CUES = [
   ['desmentido', /\b(desment\w*|neg(ou|am|aram|a)\b|nao e verdade|e falso|boato falso)/],
-  ['rumor', /\b(nao (foi )?confirmad\w*|sem confirmacao|rumor\w*|vazament\w*|vazad\w*|insider\w*|segundo fontes|fontes (proximas|anonimas)|supost\w*|teria[mn]?\b|leak\w*)/],
+  ['rumor', /\b(nao (foi |foram |ha )?confirm\w*|sem confirmacao|rumor\w*|vazament\w*|vazad\w*|insider\w*|segundo fontes|fontes (proximas|anonimas)|supost\w*|teria[mn]?\b|leak\w*)/],
   ['especulacao', /\b(teoria\w*|especula\w*|fas (acreditam|suspeitam|apostam)|pode(ria)? ser|possivelmente)/],
   ['confirmado', /\b(confirm\w*|anunci\w*|oficializ\w*|oficialmente|revelou|divulgou)/],
 ];
