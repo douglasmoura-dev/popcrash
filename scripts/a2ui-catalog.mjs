@@ -8,7 +8,7 @@
 
 export const CATALOG_V1 = 'https://popcrash.com.br/a2ui/catalog/v1';
 export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v2';
-export const CATALOG_VERSION = '2.1.0';
+export const CATALOG_VERSION = '2.2.0';
 
 // Primitivos do design system (classes .a2ui-* em globals.css).
 export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media'];
@@ -107,6 +107,14 @@ export const COMPONENTS = {
   // #84: momentos de trailer/episódio com minutagem citada; tipo rotula o que é detalhe confirmado e o que é leitura/teoria.
   Cenas: { primitive: 'timeline', intents: ['mostrar', 'cronologia'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 6.8,
     props: { titulo: 'string', obra: 'string', itens: 'object[]{tempo,descricao,tipo:detalhe|easter-egg|referencia|teoria}' } },
+  // #137: diferença e percentual calculados pelo código (quant.mjs); % vira pontos percentuais; base zero sem percentual.
+  Variacao: { primitive: 'chart', intents: ['quantificar', 'comparar'], niches: ALL, origem: 'ia', interactive: false, value: 0.8,
+    props: { titulo: 'string', antes: 'string (rótulo: ano, versão, produto)', depois: 'string', unidade: 'string', itens: 'object[]{metrica,antes:number,depois:number,unidade?}', fonte: 'string', periodo: 'string' },
+    prompt: '{"component":"Variacao","titulo":"...","antes":"rótulo do valor antigo como na notícia (ano, versão, produto)","depois":"rótulo do valor novo","itens":[{"metrica":"o que mede","antes":80,"depois":120,"unidade":"ex.: milhões, fps, %, segundos"}]} (1 a 4 métricas com os dois valores citados na notícia; não calcule nada, o site calcula a diferença e o percentual)' },
+  // #137: proporção (anel) ou distribuição com denominador comum; soma > 100% rejeitada, resto "Não detalhado" calculado.
+  Proporcao: { primitive: 'chart', intents: ['quantificar'], niches: ALL, origem: 'ia', interactive: false, value: 1.5,
+    props: { titulo: 'string', base: 'string (denominador)', itens: 'object[]{rotulo,valor:number (0-100)}', fonte: 'string', periodo: 'string' },
+    prompt: '{"component":"Proporcao","titulo":"...","base":"do que é o percentual, ex.: jogadores da Steam","itens":[{"rotulo":"parte","valor":42}]} (1 percentual, ou 2 a 8 partes do mesmo total, todos com % na notícia; não complete o que falta)' },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,

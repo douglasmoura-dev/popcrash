@@ -54,8 +54,10 @@ export function blockNumbers(blocks) {
   const out = [];
   const walk = (v, key) => {
     if (Array.isArray(v)) v.forEach((x) => walk(x, key));
-    else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => walk(x, k));
+    // Valor calculado pelo código (#137: resto "Não detalhado", variação) não é número citado.
+    else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => !v.calculado && k !== 'calculo' && k !== 'tendencia' && k !== 'variacao' && walk(x, k));
     else if ((key === 'valor' || key === 'celulas' || key === 'linhas') && /\d/.test(String(v))) out.push(String(v));
+    else if ((key === 'antes' || key === 'depois') && typeof v === 'number') out.push(String(v));
   };
   blocks.filter((b) => b.component !== 'Trailer').forEach((b) => walk(b));
   return out;

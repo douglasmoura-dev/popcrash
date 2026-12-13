@@ -6,7 +6,8 @@
 // Catálogo versionado: v2 = v1 + Elenco, Cronologia, Calendario, FichaTitulo, Galeria, Quiz e Enquete; posição e evidências
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
-import { evidenceSource, supports, numberWithUnit, together, roleOf } from './evidence.mjs';
+import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
+import { variacao as calcVariacao, proporcoes, tipoUnidade } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
 import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount } from './a2ui-catalog.mjs';
 
@@ -684,10 +685,82 @@ function cenas(c, source, ev) {
   return itens.length >= 2 ? { component: 'Cenas', titulo: str(c.titulo, 80) || 'Cena a cena', ...(obra && inSource(obra, source) ? { obra } : {}), itens } : null;
 }
 
+// Variacao (#137, PercentageDelta/BeforeAfterMetric): mesma métrica em dois momentos ou duas versões.
+// Os dois valores vêm da fonte (na mesma frase da métrica, ou cada um ligado ao seu rótulo); a diferença e o
+// percentual são calculados pelo código (quant.mjs). Percentual vira pontos percentuais; base zero não tem percentual.
+const toNum = (v) => (typeof v === 'number' ? v : Number(String(v ?? '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')));
+// Os dois valores da mesma métrica: na mesma frase dela, ou cada um ligado ao seu rótulo.
+function variacaoProva(ev, i, rotulos) {
+  return sameSentenceNumbers(ev.src, [String(i.antes), String(i.depois)], i.metrica)
+    || (supports(ev.src, rotulos[0], String(i.antes), rotulos) && supports(ev.src, rotulos[1], String(i.depois), rotulos));
+}
+// Unidade conferida na fonte: % na fonte vira pontos percentuais (mesmo sem a IA dizer); % declarado sem % na fonte
+// derruba a métrica (undefined); outra unidade que a fonte não usa junto dos números é removida ('').
+function variacaoUnidade(ev, i, unidade) {
+  const pct = [i.antes, i.depois].every((n) => numberWithUnit(ev.src, `${n}%`));
+  if (pct) return '%';
+  if (tipoUnidade(unidade) === 'percentual') return undefined;
+  return unidade && [i.antes, i.depois].every((n) => numberWithUnit(ev.src, `${n} ${unidade}`)) ? unidade : '';
+}
+function variacaoItem(raw, source, ev, rotulos, unidadeGeral) {
+  const i = { metrica: str(raw?.metrica, 60), antes: toNum(raw?.antes), depois: toNum(raw?.depois) };
+  if (!i.metrica || ![i.antes, i.depois].every((n) => Number.isFinite(n) && n >= 0)) return null;
+  if (source && !(numInSource(i.antes, source) && numInSource(i.depois, source))) return null;
+  let unidade = str(raw?.unidade, 20) || unidadeGeral;
+  if (ev) {
+    if (!ev.keep(variacaoProva(ev, i, rotulos))) return null;
+    unidade = variacaoUnidade(ev, i, unidade);
+    if (unidade === undefined) return null;
+  }
+  const calculo = calcVariacao(i.antes, i.depois, unidade);
+  return calculo ? { ...i, ...(unidade ? { unidade } : {}), calculo } : null;
+}
+function variacao(c, source, ev) {
+  const rotuloAntes = str(c.antes, 40);
+  const rotuloDepois = str(c.depois, 40);
+  if (!rotuloAntes || !rotuloDepois || norm(rotuloAntes) === norm(rotuloDepois)) return null;
+  // "Antes"/"Depois" são rótulos genéricos do motor (fallback); outros rótulos têm que estar na fonte.
+  const generico = norm(rotuloAntes) === 'antes' && norm(rotuloDepois) === 'depois';
+  if (source && !generico && !(inSource(rotuloAntes, source) && inSource(rotuloDepois, source))) return null;
+  const rotulos = [rotuloAntes, rotuloDepois];
+  const itens = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => variacaoItem(i, source, ev, rotulos, str(c.unidade, 20)))
+    // Métrica sem variação não acrescenta nada ao bloco.
+    .filter((i) => i && i.calculo.sentido !== 'estavel')
+    .filter((i, k, a) => a.findIndex((x) => norm(x.metrica) === norm(i.metrica)) === k)
+    .slice(0, 4);
+  if (!itens.length) return null;
+  return { component: 'Variacao', titulo: str(c.titulo, 80), antes: rotuloAntes, depois: rotuloDepois, itens, ...fonteOf(c, source) };
+}
+
+// Proporcao (#137, PercentageRing/PercentageBreakdown): 1 percentual (anel) ou distribuição com denominador comum.
+// Cada percentual com "%" na fonte e ligado ao rótulo; soma acima de 100% é rejeitada, abaixo ganha "Não detalhado".
+const baseOk = (base, source) => !source || norm(base).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4).every((w) => norm(source).includes(w.slice(0, 5)));
+function proporcao(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ rotulo: str(i?.rotulo, 50), valor: toNum(i?.valor) }))
+    .filter((i) => i.rotulo && norm(i.rotulo) !== norm('Não detalhado') && Number.isFinite(i.valor) && i.valor > 0 && (!source || numInSource(i.valor, source)))
+    .filter((i, k, a) => a.findIndex((x) => norm(x.rotulo) === norm(i.rotulo)) === k)
+    .slice(0, 8);
+  const names = raw.map((i) => i.rotulo);
+  const proof = (i) => numberWithUnit(ev.src, `${i.valor}%`) && (raw.length === 1
+    ? sameSentenceNumbers(ev.src, [String(i.valor)], i.rotulo)
+    : supports(ev.src, i.rotulo, String(i.valor), names));
+  const itens = raw.filter((i) => !ev || ev.keep(proof(i)));
+  // Distribuição: todos os itens propostos têm que passar (sem um deles o resto não seria "o que falta").
+  if (!itens.length || (raw.length > 1 && itens.length < raw.length)) return null;
+  const base = str(c.base, 60);
+  if (itens.length > 1 && !(base && baseOk(base, source))) return null;
+  const out = proporcoes(itens);
+  if (!out) return null;
+  return { component: 'Proporcao', titulo: str(c.titulo, 80), ...(base && baseOk(base, source) ? { base } : {}), itens: out.itens, ...fonteOf(c, source) };
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
+  Variacao: variacao, Proporcao: proporcao,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -753,6 +826,10 @@ export function numerosDaMateria(blocks, materia = '') {
   const texto = String(materia).replace(/<[^>]*>/g, ' ');
   return blocks.flatMap((b) => {
     if (b.component === 'Secao') return [{ ...b, filhos: numerosDaMateria(b.filhos, texto) }];
+    if (b.component === 'Variacao') {
+      const itens = b.itens.filter((i) => numInSource(i.antes, texto) && numInSource(i.depois, texto));
+      return itens.length ? [{ ...b, itens }] : [];
+    }
     if (b.component !== 'Numeros') return [b];
     const itens = b.itens.filter((i) => digitsInSource(i.valor, texto));
     return itens.length >= 2 ? [{ ...b, itens }] : [];
@@ -865,6 +942,7 @@ const TEXTO_DO_BLOCO = {
   Patches: (b) => b.itens.flatMap((i) => i.mudancas || []),
   Cenas: (b) => b.itens.map((i) => i.descricao),
   Objetos: (b) => b.itens.map((i) => i.descricao),
+  Variacao: (b) => [b.antes, b.depois, ...b.itens.map((i) => i.metrica)],
 };
 const itemTexto = (i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo);
 const textoComum = (b) => [

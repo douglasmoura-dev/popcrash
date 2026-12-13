@@ -2,6 +2,7 @@ import { isValidElement, type ReactNode } from 'react';
 import { splitContent } from '../../scripts/a2ui.mjs';
 import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
+import { textoVariacao, fmt as fmtNum } from '../../scripts/quant.mjs';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
 // Renderiza no servidor, com HTML semântico e só com o DS (classes .a2ui-*): bom para SEO.
@@ -363,6 +364,87 @@ function Barras({ b }: { b: Block }) {
   );
 }
 
+// Valor com unidade: moeda antes ("US$ 80 milhões"), % colado ("12%"), resto depois ("120 fps").
+const MOEDA = /^(R\$|US\$|\$|€|£)\s*/;
+function comUnidade(v: number, unidade = '') {
+  const m = unidade.match(MOEDA);
+  const resto = m ? unidade.slice(m[0].length) : unidade;
+  const n = fmtNum(v);
+  const corpo = resto === '%' ? `${n}%` : resto ? `${n} ${resto}` : n;
+  return m ? `${m[1]} ${corpo}` : corpo;
+}
+
+// Variacao (#137): antes e depois em barras, com a variação calculada pelo código. A direção aparece em texto
+// (alta/queda) e símbolo, nunca só por cor, e sem dizer se é bom ou ruim. Sem JS.
+function Variacao({ b }: { b: Block }) {
+  const itens = Array.isArray(b.itens) ? b.itens : [];
+  return (
+    <figure className="a2ui-block a2ui-variacao">
+      {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
+      <div className="a2ui-variacao-grid">
+        {itens.filter((i: Block) => i.calculo).map((i: Block, k: number) => {
+          const max = Math.max(i.antes, i.depois) || 1;
+          const s = i.calculo?.sentido;
+          return (
+            <div key={k} className="a2ui-variacao-item">
+              <h3>{i.metrica}</h3>
+              <dl>
+                {([[b.antes, i.antes], [b.depois, i.depois]] as [string, number][]).map(([r, v], j) => (
+                  <div key={j} className="a2ui-variacao-row">
+                    <dt>{r}</dt>
+                    <dd>
+                      <span className="a2ui-bar-track" aria-hidden="true"><span className={j ? 'a2ui-bar' : 'a2ui-bar a2ui-bar-antes'} style={{ width: `${Math.max(2, (v / max) * 100)}%` }} /></span>
+                      <strong>{comUnidade(v, i.unidade)}</strong>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className={`a2ui-delta a2ui-delta-${s}`}>
+                <span aria-hidden="true">{s === 'alta' ? '▲' : s === 'queda' ? '▼' : '■'}</span>{' '}
+                {s === 'alta' ? 'Alta: ' : s === 'queda' ? 'Queda: ' : ''}{textoVariacao(i.calculo, i.unidade)}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+      <p className="a2ui-nota-fonte">Valores citados na notícia; variação calculada pelo PopCrash.{b.periodo ? ` ${b.periodo}.` : ''}{b.fonte ? ` Fonte: ${b.fonte}.` : ''}</p>
+    </figure>
+  );
+}
+
+// Proporcao (#137): 1 percentual vira anel; 2+ viram barra empilhada com a lista. O valor sempre em texto. Sem JS.
+function Proporcao({ b }: { b: Block }) {
+  const itens = Array.isArray(b.itens) ? b.itens : [];
+  if (itens.length === 1) {
+    const [i] = itens;
+    return (
+      <figure className="a2ui-block a2ui-proporcao">
+        {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
+        <div className="a2ui-anel-wrap">
+          <span className="a2ui-anel" aria-hidden="true" style={{ background: `conic-gradient(var(--orange) ${i.valor * 3.6}deg, var(--line) 0)` }}><span /></span>
+          <p><strong>{fmtNum(i.valor)}%</strong> {i.rotulo}{b.base ? ` (${b.base})` : ''}</p>
+        </div>
+        <Fonte b={b} />
+      </figure>
+    );
+  }
+  return (
+    <figure className="a2ui-block a2ui-proporcao">
+      {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
+      {b.base && <p className="a2ui-nota-fonte">Total: {b.base}</p>}
+      <div className="a2ui-pilha" aria-hidden="true">
+        {itens.map((i: Block, k: number) => <span key={k} className={`a2ui-pilha-${k % 6}${i.calculado ? ' a2ui-pilha-resto' : ''}`} style={{ width: `${i.valor}%` }} />)}
+      </div>
+      <ul className="a2ui-pilha-lista">
+        {itens.map((i: Block, k: number) => (
+          <li key={k}><span className={`a2ui-pilha-cor a2ui-pilha-${k % 6}${i.calculado ? ' a2ui-pilha-resto' : ''}`} aria-hidden="true" />{i.rotulo}: <strong>{fmtNum(i.valor)}%</strong>{i.calculado ? ' (calculado: o que a notícia não detalha)' : ''}</li>
+        ))}
+      </ul>
+      <Fonte b={b} />
+    </figure>
+  );
+}
+
 // Fonte e período dos números (#79), como a notícia cita.
 function Fonte({ b }: { b: Block }) {
   if (!b.fonte && !b.periodo) return null;
@@ -529,7 +611,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
