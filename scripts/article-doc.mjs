@@ -233,3 +233,18 @@ export function readDoc(content, opts = {}) {
   }
   return { doc: fromLegacy(content, opts), origem: 'legado' };
 }
+
+// Usado pelo fill-news na gravação da matéria nova. formato = formatFor() de scripts/gj-rollout.mjs:
+// 'generativo' grava o documento no fim do content; 'sombra' só monta (para avaliar e logar); 'legado' não mexe.
+// Documento inválido nunca é gravado: o content fica como veio.
+/**
+ * @param {string} content HTML legado já sanitizado (com a superfície A2UI, se houver)
+ * @param {string} formato 'legado' | 'sombra' | 'generativo'
+ * @param {{ title?: string, intencao?: string }} [opts]
+ * @returns {{ content: string, doc: object | null }} content a gravar e o documento montado (null em 'legado')
+ */
+export function applyFormat(content, formato, opts = {}) {
+  if (formato !== 'generativo' && formato !== 'sombra') return { content, doc: null };
+  const doc = fromLegacy(content, opts);
+  return { content: formato === 'generativo' && doc ? withDoc(content, doc) : content, doc };
+}
