@@ -632,10 +632,29 @@ function tierList(c, source) {
   return itens.length >= 3 ? { component: 'TierList', titulo: str(c.titulo, 80) || 'Monte sua tier list', itens } : null;
 }
 
+// Objetos (#83, ObjectExplorer): armaduras, naves, armas, equipamentos e lugares de um universo. Nome citado;
+// tipo da lista; dono e onde aparece só se estão na mesma frase do nome; descrição com as palavras da IA.
+const OBJ_TIPOS = new Set(['armadura', 'nave', 'arma', 'veiculo', 'equipamento', 'artefato', 'lugar', 'traje']);
+function objetos(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ nome: str(i?.nome, 60), tipo: norm(str(i?.tipo, 20)), descricao: str(i?.descricao, 160), dono: str(i?.dono, 60), aparece: str(i?.aparece, 80) }))
+    .filter((i) => i.nome && i.descricao && inSource(i.nome, source));
+  const near = (nome, v) => v && (!ev ? inSource(v, source) : ev.keep(together(ev.src, nome, v)));
+  const itens = raw
+    .map((i) => {
+      if (ev) ev.keep(together(ev.src, i.nome, i.nome));
+      return { nome: i.nome, ...(OBJ_TIPOS.has(i.tipo) ? { tipo: i.tipo } : {}), descricao: i.descricao, ...(near(i.nome, i.dono) ? { dono: i.dono } : {}), ...(near(i.nome, i.aparece) ? { aparece: i.aparece } : {}) };
+    })
+    .filter((i, k, a) => a.findIndex((x) => norm(x.nome) === norm(i.nome)) === k)
+    .slice(0, 8);
+  const universo = str(c.universo, 60);
+  return itens.length >= 2 ? { component: 'Objetos', titulo: str(c.titulo, 80) || 'Explore o universo', ...(universo && inSource(universo, source) ? { universo } : {}), itens } : null;
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -799,6 +818,7 @@ const TEXTO_DO_BLOCO = {
   Episodios: (b) => b.itens.map((i) => i.resumo),
   Guia: (b) => b.passos.map((p) => p.dica),
   Patches: (b) => b.itens.flatMap((i) => i.mudancas || []),
+  Objetos: (b) => b.itens.map((i) => i.descricao),
 };
 const itemTexto = (i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo);
 const textoComum = (b) => [

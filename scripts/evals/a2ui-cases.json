@@ -1723,5 +1723,40 @@
     "proibidos": [
       "Zelda"
     ]
+  },
+  {
+    "id": "filmes-objetos",
+    "nicho": "filmes",
+    "source": "Em Homem de Ferro 3, Tony Stark usa a armadura Mark 42. A Milano é a nave dos Guardiões da Galáxia.",
+    "blocos": [
+      {
+        "component": "Objetos",
+        "itens": [
+          {
+            "nome": "Mark 42",
+            "tipo": "armadura",
+            "descricao": "armadura que se monta sozinha",
+            "dono": "Tony Stark"
+          },
+          {
+            "nome": "Milano",
+            "tipo": "nave",
+            "descricao": "nave da equipe de Quill",
+            "dono": "Guardiões da Galáxia"
+          },
+          {
+            "nome": "Mjolnir",
+            "tipo": "arma",
+            "descricao": "martelo de Thor"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Objetos"
+    ],
+    "proibidos": [
+      "Mjolnir"
+    ]
   }
 ]

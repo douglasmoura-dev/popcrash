@@ -29,7 +29,7 @@ const PAPEL_DO_BLOCO = {
   Comparacao: 'comparacao', Cronologia: 'contexto', Calendario: 'contexto', Elenco: 'contexto', Destaques: 'conclusao',
   Trailer: 'abertura', Galeria: 'evidencia', Quiz: 'conclusao', Enquete: 'conclusao', Secao: 'evidencia',
   // Blocos #85-#92: Requisitos, Premiacao e HistoricoPrecos ficam no padrão (evidencia).
-  Rumores: 'contexto', Episodios: 'contexto', Recomendacoes: 'conclusao', Patches: 'contexto', TierList: 'conclusao',
+  Rumores: 'contexto', Episodios: 'contexto', Recomendacoes: 'conclusao', Patches: 'contexto', TierList: 'conclusao', Objetos: 'contexto',
 };
 
 // Limites por matéria (protegem o render e o tamanho do content, nunca cortam texto de matéria normal):
