@@ -3,21 +3,32 @@
 // A superfície vai no começo do content como comentário HTML <!--a2ui:BASE64URL-->:
 // sem mudança de schema, invisível para cleanHtml/stripTags e para o crédito no fim do texto.
 
-export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v1';
+// Catálogo versionado: v2 = v1 + Elenco, Cronologia, Calendario, FichaTitulo e Galeria; posição e evidências
+// em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
+export const CATALOG_V1 = 'https://popcrash.com.br/a2ui/catalog/v1';
+export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v2';
+const V1_COMPONENTS = new Set(['FichaJogo', 'Trailer', 'Comparacao', 'Destaques', 'Numeros', 'Barras', 'Tabela']);
+// Blocos que só o código monta (vídeo e imagens conferidos); a IA nunca os propõe.
+export const CODE_ONLY = new Set(['Trailer', 'Galeria']);
 
 const MARK = /^\s*<!--a2ui:([A-Za-z0-9_-]+)-->/;
 const MAX_BLOCKS = 5;
 
 const str = (v, max) => (typeof v === 'string' ? v.replace(/<[^>]*>/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
-const list = (v, max, len) => (Array.isArray(v) ? v.map((x) => str(x, len)).filter(Boolean).slice(0, max) : []);
+// Lista sem repetidos (a IA às vezes repete item).
+const uniq = (arr) => { const seen = new Set(); return arr.filter((x) => { const k = norm(JSON.stringify(x)); return seen.has(k) ? false : seen.add(k); }); };
+const firstOf = (x, i, a) => a.findIndex((y) => norm(JSON.stringify(y)) === norm(JSON.stringify(x))) === i;
+const list = (v, max, len) => (Array.isArray(v) ? uniq(v.map((x) => str(x, len)).filter(Boolean)).slice(0, max) : []);
 const norm = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 // Confere que o texto aparece na fonte (fatos da ficha e números não podem ser inventados).
 const inSource = (v, source) => !source || norm(source).includes(norm(v));
+// Número inteiro na fonte, não pedaço de outro ("1" não vale por causa de "12%", nem "40" por "1.400").
+const numberIn = (n, source) => new RegExp(`(?<![\\d.,])${n.replace(/[.,]/g, '[.,]')}(?![\\d]|[.,]\\d)`).test(source);
 const digitsInSource = (v, source) => {
   if (!source) return true;
-  const nums = v.match(/\d+(?:[.,]\d+)?/g);
-  return !!nums && nums.every((n) => source.includes(n));
+  const nums = v.match(/\d+(?:[.,]\d+)*/g);
+  return !!nums && nums.every((n) => numberIn(n, source));
 };
 
 // Validadores por componente: só props conhecidas e texto puro. Inválido vira null.
@@ -58,8 +69,8 @@ function destaques(c) {
 // Número da fonte em qualquer grafia comum (12.5, 12,5, 1.234, 1234).
 const numInSource = (n, source) => {
   if (!source) return true;
-  const forms = [String(n), String(n).replace('.', ','), n.toLocaleString('pt-BR'), n.toLocaleString('en-US')];
-  return forms.some((f) => source.includes(f));
+  const forms = [String(n), n.toLocaleString('pt-BR'), n.toLocaleString('en-US')];
+  return forms.some((f) => numberIn(f, source));
 };
 
 // Barras: compara um número entre vários itens (ex.: demissões por publisher). Valores precisam estar na fonte.
@@ -67,6 +78,7 @@ function barras(c, source) {
   const itens = (Array.isArray(c.itens) ? c.itens : [])
     .map((i) => ({ rotulo: str(i?.rotulo, 40), valor: typeof i?.valor === 'number' ? i.valor : Number(String(i?.valor ?? '').replace(',', '.')) }))
     .filter((i) => i.rotulo && Number.isFinite(i.valor) && i.valor >= 0 && numInSource(i.valor, source))
+    .filter(firstOf)
     .slice(0, 8);
   if (itens.length < 2 || !itens.some((i) => i.valor > 0)) return null;
   return { component: 'Barras', titulo: str(c.titulo, 80), unidade: str(c.unidade, 16), itens };
@@ -79,27 +91,112 @@ function tabela(c, source) {
   const linhas = (Array.isArray(c.linhas) ? c.linhas : [])
     .map((l) => (Array.isArray(l) ? l.slice(0, colunas.length).map((x) => str(typeof x === 'number' ? String(x) : x, 60)) : []))
     .filter((l) => l.length === colunas.length && l[0] && l.every((x) => !/\d/.test(x) || digitsInSource(x, source)))
+    .filter(firstOf)
     .slice(0, 8);
   return linhas.length >= 2 ? { component: 'Tabela', titulo: str(c.titulo, 80), colunas, linhas } : null;
+}
+
+// Ficha de filme, série, anime ou documentário. Campos só quando estão na fonte.
+const TIPOS = new Set(['filme', 'serie', 'anime', 'documentario']);
+function fichaTitulo(c, source) {
+  const nome = str(c.nome, 80);
+  if (!nome || !inSource(nome, source)) return null;
+  const tipo = norm(str(c.tipo, 20));
+  const out = { component: 'FichaTitulo', nome, tipo: TIPOS.has(tipo) ? tipo : 'filme' };
+  for (const k of ['estreia', 'onde', 'direcao', 'criacao', 'genero', 'classificacao']) {
+    const v = str(c[k], 60);
+    if (v && inSource(v, source)) out[k] = v;
+  }
+  for (const k of ['temporadas', 'episodios']) {
+    const v = str(String(c[k] ?? ''), 10);
+    if (/^\d+$/.test(v) && digitsInSource(v, source)) out[k] = v;
+  }
+  return Object.keys(out).length > 4 ? out : null;
+}
+
+// Elenco: pessoas citadas na fonte (2 a 12), papel opcional.
+function elenco(c, source) {
+  const pessoas = (Array.isArray(c.pessoas) ? c.pessoas : [])
+    .map((p) => ({ nome: str(p?.nome, 60), papel: str(p?.papel, 60) }))
+    .filter((p) => p.nome && inSource(p.nome, source))
+    .map((p) => (p.papel && inSource(p.papel, source) ? p : { nome: p.nome }))
+    .filter(firstOf)
+    .slice(0, 12);
+  return pessoas.length >= 2 ? { component: 'Elenco', titulo: str(c.titulo, 60) || 'Elenco', pessoas } : null;
+}
+
+// Data da fonte: os números dela precisam estar na fonte (ou o texto inteiro, como "2027").
+const dateOk = (d, source) => d && (inSource(d, source) || digitsInSource(d, source));
+
+// Cronologia: eventos em ordem (2 a 8), cada um com data da fonte.
+function cronologia(c, source) {
+  const eventos = (Array.isArray(c.eventos) ? c.eventos : [])
+    .map((e) => ({ data: str(e?.data, 30), texto: str(e?.texto, 140) }))
+    .filter((e) => e.texto && dateOk(e.data, source))
+    .filter(firstOf)
+    .slice(0, 8);
+  return eventos.length >= 2 ? { component: 'Cronologia', titulo: str(c.titulo, 60) || 'Linha do tempo', eventos } : null;
+}
+
+// Calendário de lançamentos/estreias: nome e data da fonte (2 a 10), plataformas opcionais.
+function calendario(c, source) {
+  const itens = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ nome: str(i?.nome, 80), data: str(i?.data, 30), onde: list(i?.onde, 6, 30).filter((o) => inSource(o, source)) }))
+    .filter((i) => i.nome && inSource(i.nome, source) && dateOk(i.data, source))
+    .map((i) => (i.onde.length ? i : { nome: i.nome, data: i.data }))
+    .filter(firstOf)
+    .slice(0, 10);
+  return itens.length >= 2 ? { component: 'Calendario', titulo: str(c.titulo, 60) || 'Calendário', itens } : null;
+}
+
+// Galeria: só imagens com crédito e licença, em https de hosts conhecidos (montada pelo código, nunca pela IA).
+const IMAGE_HOSTS = /^(upload\.wikimedia\.org|thumb\.wikimedia\.org|img\.popcrash\.com\.br|image\.tmdb\.org|(shared|cdn)\.(akamai|cloudflare)\.steamstatic\.com|images\.pexels\.com|images\.unsplash\.com)$/;
+const imageUrl = (u) => {
+  try {
+    const url = new URL(String(u));
+    return url.protocol === 'https:' && IMAGE_HOSTS.test(url.hostname) ? url.toString() : '';
+  } catch {
+    return '';
+  }
+};
+function galeria(c) {
+  const imagens = (Array.isArray(c.imagens) ? c.imagens : [])
+    .map((i) => ({ url: imageUrl(i?.url), alt: str(i?.alt, 120), credito: str(i?.credito, 120), licenca: str(i?.licenca, 40) }))
+    .filter((i) => i.url && i.alt && i.credito && i.licenca)
+    .filter(firstOf)
+    .slice(0, 6);
+  return imagens.length >= 2 ? { component: 'Galeria', titulo: str(c.titulo, 60), imagens } : null;
 }
 
 function numeros(c, source) {
   const itens = (Array.isArray(c.itens) ? c.itens : [])
     .map((i) => ({ valor: str(i?.valor, 24), rotulo: str(i?.rotulo, 60) }))
     .filter((i) => i.valor && i.rotulo && digitsInSource(i.valor, source))
+    .filter(firstOf)
     .slice(0, 4);
   return itens.length >= 2 ? { component: 'Numeros', itens } : null;
 }
 
-const VALIDATORS = { FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela };
+const VALIDATORS = {
+  FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
+  FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria,
+};
 
 // Valida um bloco contra o catálogo. Com source, fatos da ficha e números também precisam estar na fonte.
 function block(c, source) {
   const validate = Object.hasOwn(VALIDATORS, c?.component) ? VALIDATORS[c.component] : null;
   const out = validate ? validate(c, source) : null;
   // "apos": parágrafo depois do qual o bloco aparece no meio do texto (como numa resposta de chat).
-  if (out && Number.isInteger(c.apos) && c.apos >= 0 && c.apos <= 30) out.apos = c.apos;
+  // Na v2 fica em "@metadata"; "apos" solto é da IA ou de superfície antiga.
+  const apos = c?.['@metadata']?.apos ?? c?.apos;
+  if (out && Number.isInteger(apos) && apos >= 0 && apos <= 30) out.apos = apos;
   return out;
+}
+
+// Bloco validado -> componente da spec (posição em @metadata).
+function toComponent(b, id) {
+  const { apos, ...props } = b;
+  return apos === undefined ? { id, ...props } : { id, ...props, '@metadata': { apos } };
 }
 
 // Recebe a lista de blocos (da IA ou do banco) e monta a superfície A2UI validada, ou null.
@@ -115,7 +212,7 @@ export function buildSurface(blocks, source = '') {
     createSurface: {
       surfaceId: 'materia',
       catalogId: CATALOG_ID,
-      components: [{ id: 'root', component: 'Column', children: ids }, ...unique.map((b, i) => ({ id: ids[i], ...b }))],
+      components: [{ id: 'root', component: 'Column', children: ids }, ...unique.map((b, i) => toComponent(b, ids[i]))],
     },
   };
 }
@@ -124,11 +221,14 @@ export function buildSurface(blocks, source = '') {
 // Aqui a checagem é de estrutura e catálogo; a checagem de fatos contra a fonte é feita ao gravar (buildSurface).
 export function surfaceBlocks(surface) {
   const s = surface?.createSurface;
-  if (surface?.version !== '1.0' || s?.catalogId !== CATALOG_ID || !Array.isArray(s.components)) return [];
+  const v1 = s?.catalogId === CATALOG_V1;
+  if (surface?.version !== '1.0' || !(v1 || s?.catalogId === CATALOG_ID) || !Array.isArray(s.components)) return [];
   const byId = new Map(s.components.map((c) => [c?.id, c]));
   const root = byId.get('root');
   if (root?.component !== 'Column' || !Array.isArray(root.children)) return [];
-  return root.children.map((id) => block(byId.get(id))).filter(Boolean).slice(0, MAX_BLOCKS);
+  // Superfície v1 só usa componentes da v1 (o catálogo dela não conhece os novos).
+  const allowed = (c) => c && (!v1 || V1_COMPONENTS.has(c.component));
+  return root.children.map((id) => byId.get(id)).filter(allowed).map((c) => block(c)).filter(Boolean).slice(0, MAX_BLOCKS);
 }
 
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64url');
@@ -167,7 +267,7 @@ export function youtubeIds(html = '') {
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return surfaceBlocks(surface)
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat()])
+    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo)), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto)])
     .filter(Boolean)
     .join(' ');
 }
