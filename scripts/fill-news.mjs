@@ -10,6 +10,7 @@
 //   MAX_PER_RUN      (opcional) padrão 3 notícias novas no total a cada execução (menos volume, matérias mais completas)
 //   AUTO_PUBLISH     (opcional) 1 = publica direto, sem passar pela aprovação do /admin
 //   REFAZER          (opcional) 1 = só refaz matérias antigas (capa genérica -> foto real, blocos A2UI nas publicadas); REFAZER_MAX, REFAZER_GAP_MS
+//   REFAZER_IDS      (opcional, com REFAZER=1 REFAZER_SO=blocos) ids separados por vírgula: refaz os blocos só desses posts
 //   AUTO_APPROVE     (opcional) 0 = desliga o agente de aprovação (scripts/approve-agent.mjs); APPROVE_MAX, APPROVE_MIN_CONF
 //   R2_* / IMG_PUBLIC_URL (opcionais) artes de reserva por categoria no R2, ver scripts/fallback-covers.mjs
 //
@@ -875,11 +876,18 @@ async function addBlocks(row) {
   console.log(`[blocos] adicionados em "${row.title}": ${names}`);
 }
 
+// REFAZER_IDS=250,251 (com REFAZER=1): refaz os blocos só desses posts, mesmo que já tenham blocos
+// (Trailer e Galeria ficam; o resto é planejado de novo). Pedido do Douglas, 13/12.
+const REFAZER_IDS = REFAZER ? String(process.env.REFAZER_IDS || '').split(',').map((s) => s.trim()).filter((s) => /^\d{1,12}$/.test(s)).slice(0, 50) : [];
+
 const needsBlocks = (row, tried) => !tried.has(row.id) && isPublicHttps(row.source_url || '')
-  && !splitContent(row.content).blocks.some((b) => b.component !== 'Trailer');
+  && (REFAZER_IDS.length > 0 || !splitContent(row.content).blocks.some((b) => b.component !== 'Trailer'));
 
 // Rascunhos (e, refazendo, também as publicadas: só ganham blocos, o texto não muda).
 function blockRows() {
+  if (REFAZER_IDS.length) {
+    return db.unsafe('select id, title, niche, content, source_url from posts where id::text = any($1::text[]) order by id', [REFAZER_IDS]);
+  }
   const statuses = [PENDING, REFAZER && 'published'].filter(Boolean);
   return db.unsafe(
     'select id, title, niche, content, source_url from posts where status::text = any($1) and niche = any($2) order by created_at desc limit $3',
