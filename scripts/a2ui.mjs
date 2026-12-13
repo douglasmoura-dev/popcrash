@@ -201,8 +201,11 @@ function toComponent(b, id) {
 
 // Recebe a lista de blocos (da IA ou do banco) e monta a superfície A2UI validada, ou null.
 // source: texto da notícia original; quando dado, fatos da ficha e números precisam estar nele.
+// Blocos válidos (catálogo + fatos da fonte), sem montar a superfície: usado pelo plano visual.
+export const validBlocks = (blocks, source = '') => (Array.isArray(blocks) ? blocks : []).map((b) => block(b, source)).filter(Boolean);
+
 export function buildSurface(blocks, source = '') {
-  const valid = (Array.isArray(blocks) ? blocks : []).map((b) => block(b, source)).filter(Boolean);
+  const valid = validBlocks(blocks, source);
   const seen = new Set();
   const unique = valid.filter((b) => (seen.has(b.component) ? false : seen.add(b.component))).slice(0, MAX_BLOCKS);
   if (!unique.length) return null;

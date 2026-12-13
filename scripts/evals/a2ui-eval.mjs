@@ -1,9 +1,14 @@
 // Eval A2UI (sem LLM): corpus anotado por nicho com blocos candidatos (como a IA mandaria, inclusive com fatos
 // inventados plantados) e o resultado esperado. Mede: acerto (componentes finais = anotação), validade (superfície
 // relê igual do banco), fatos inventados que passaram e duplicações. Metas da issue #54.
+// Acerto inclui posição quando o caso anota "posicao" (componente -> parágrafo).
 // Uso: node scripts/evals/a2ui-eval.mjs [--json]
 import { readFile } from 'node:fs/promises';
-import { buildSurface, withSurface, splitContent, surfaceBlocks } from '../a2ui.mjs';
+import { buildSurface, validBlocks, withSurface, splitContent, surfaceBlocks, CODE_ONLY } from '../a2ui.mjs';
+import { planBlocks } from '../visual-plan.mjs';
+
+// Mesmo caminho do fill-news: tira blocos só do código, valida contra a fonte e aplica o plano visual.
+export const planned = (c) => planBlocks(validBlocks(c.blocos.filter((b) => !CODE_ONLY.has(b?.component)), c.source), { niche: c.nicho, content: c.conteudo || '' });
 
 export const METAS = { acerto: 0.95, validade: 1, inventados: 0, duplicacoes: 0 };
 
@@ -13,7 +18,7 @@ const dupItems = (b) => {
   return lists.reduce((n, l) => n + (l.length - new Set(l.map((x) => flat(x))).size), 0);
 };
 
-export function runCase(c, plan = (x) => x.blocos) {
+export function runCase(c, plan = planned) {
   const surface = buildSurface(plan(c), c.source);
   const blocks = surface ? splitContent(withSurface('<p>x</p>', surface)).blocks : [];
   const got = blocks.map((b) => b.component);
@@ -21,7 +26,8 @@ export function runCase(c, plan = (x) => x.blocos) {
   const text = flat(blocks);
   const inventados = (c.proibidos || []).filter((p) => text.includes(p.toLowerCase())).length;
   const duplicacoes = got.length - new Set(got).size + blocks.reduce((n, b) => n + dupItems(b), 0);
-  const ok = flat([...got].sort()) === flat([...c.esperado].sort());
+  const posOk = Object.entries(c.posicao || {}).every(([comp, apos]) => blocks.find((b) => b.component === comp)?.apos === apos);
+  const ok = flat([...got].sort()) === flat([...c.esperado].sort()) && posOk;
   return { id: c.id, nicho: c.nicho, ok, valid, inventados, duplicacoes, got };
 }
 
