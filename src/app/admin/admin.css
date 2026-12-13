@@ -116,3 +116,18 @@
 .adm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .adm-table td { padding: 4px 0; border-bottom: 1px solid var(--line); }
 .adm-table td:last-child { text-align: right; font-weight: 700; }
+
+/* Diretor de arte (#149): seleção de fotos e prévias das direções. */
+.adm-art-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin: 8px 0 12px; }
+.adm-art-pick { position: relative; padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden; background: var(--surface-2); cursor: pointer; aspect-ratio: 16/9; }
+.adm-art-pick img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.adm-art-pick.is-picked { border-color: var(--orange, #FF6A00); }
+.adm-art-pick span { position: absolute; top: 4px; left: 4px; background: #FF6A00; color: #fff; font-weight: 700; font-size: 12px; border-radius: 4px; padding: 0 6px; }
+.adm-art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-top: 12px; }
+.adm-art-card { margin: 0; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: grid; gap: 8px; }
+.adm-art-card.is-rec { border-color: #FF6A00; }
+.adm-art-card img { width: 100%; aspect-ratio: 1200/630; object-fit: cover; border-radius: 4px; display: block; }
+.adm-art-card figcaption { display: grid; gap: 2px; font-size: 14px; }
+.adm-art-card em { color: #FFB000; font-style: normal; }
+.adm-warn-inline { color: #FFB000; }
+.adm-ok { color: #4cd17a; margin: 8px 0 0; }
