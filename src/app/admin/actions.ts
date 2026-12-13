@@ -14,6 +14,7 @@ import { firstRegistrationOpen } from '@/lib/admin-passkey';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { composeCropped, downloadImage, montageCredit, montageUrl } from '@/lib/cover-montage';
 import { r2Ready, uploadR2 } from '@/lib/r2';
+import { searchSourcePage, type PagedResult } from '@/lib/cover-search';
 import { editContent, editText, editorialChecks } from '../../../scripts/editorial.mjs';
 import { cleanHtml } from '@/lib/html';
 import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage, startImage } from '@/lib/ai-cover';
@@ -426,4 +427,10 @@ export async function editTextAction(form: FormData) {
   }
   refresh(id);
   redirect(erro ? `/admin/posts/${id}?erro_texto=${encodeURIComponent(erro.slice(0, 200))}#texto` : `/admin/posts/${id}#texto`);
+}
+
+// "Carregar mais" da busca de capa: próxima página de uma fonte.
+export async function moreCovers(term: string, source: string, page: number): Promise<PagedResult> {
+  await requireAdmin();
+  return searchSourcePage(String(term ?? ''), String(source ?? ''), Number(page));
 }

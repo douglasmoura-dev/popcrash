@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { pollAi, setComposite, setCover, setMontage, startAi } from '../../actions';
+import { moreCovers, pollAi, setComposite, setCover, setMontage, startAi } from '../../actions';
 
 type Slot = { u: string; c: string; l: string; s: string; x: number; y: number; z: number; file?: File; preview?: string };
-type Group = { source: string; error?: string; items: { cover_url: string; cover_credit: string; cover_license: string; cover_source_url?: string | null; label?: string }[] };
+type Item = { cover_url: string; cover_credit: string; cover_license: string; cover_source_url?: string | null; label?: string };
+type Group = { source: string; error?: string; items: Item[]; term?: string; base?: string; page?: number; hasMore?: boolean };
 
 const EMPTY: Slot = { u: '', c: '', l: '', s: '', x: 50, y: 50, z: 1 };
 const src = (p: Slot) => p.preview || (/^https:\/\//.test(p.u.trim()) ? p.u.trim() : '');
@@ -82,6 +83,47 @@ function AiCoverForm({ id }: { id: number }) {
       {msg && <p className={msg.startsWith('Erro') ? 'adm-error' : 'adm-hint'} role="status">{msg}</p>}
       <button className="adm-btn adm-approve" disabled={busy}>{busy ? 'Gerando…' : 'Gerar capa com IA'}</button>
     </form>
+  );
+}
+
+// Uma fonte da busca, com "Carregar mais" (próxima página de 8 na mesma fonte, sem recarregar a página).
+function SourceGroup({ g, open, slots, pick }: { g: Group; open: boolean; slots: Slot[]; pick: (i: number, c: Item) => void }) {
+  const [items, setItems] = useState(g.items);
+  const [page, setPage] = useState(g.page ?? 0);
+  const [hasMore, setHasMore] = useState(Boolean(g.hasMore));
+  const [loading, setLoading] = useState(false);
+  async function more() {
+    setLoading(true);
+    const r = await moreCovers(g.term ?? '', g.base ?? g.source, page + 1);
+    const known = new Set(items.map((x) => x.cover_url));
+    setItems([...items, ...r.items.filter((x) => !known.has(x.cover_url))]);
+    setPage(page + 1);
+    setHasMore(r.hasMore);
+    setLoading(false);
+  }
+  return (
+    <details className="adm-source adm-acc" open={open}>
+      <summary>{g.source} <small>{g.error ? `erro: ${g.error}` : `${items.length}${hasMore ? '+' : ''} resultado(s)`}</small></summary>
+      <div className="adm-grid">
+        {items.map((c) => {
+          const at = slots.findIndex((x) => x.u === c.cover_url);
+          return (
+            <div key={c.cover_url} className={`adm-option${at >= 0 ? ' is-picked' : ''}`}>
+              <img src={c.cover_url} alt={c.label ?? ''} loading="lazy" />
+              <p title={c.cover_credit}>{c.label || c.cover_credit}</p>
+              <div className="adm-actions adm-left">
+                {slots.map((_, i) => (
+                  <button key={i} type="button" className={`adm-btn${at === i ? ' adm-approve' : ''}`} onClick={() => pick(i, c)}>
+                    {slots.length === 1 ? 'Escolher' : `Imagem ${i + 1}`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {hasMore && <button type="button" className="adm-btn adm-more" disabled={loading} onClick={more}>{loading ? 'Carregando…' : 'Carregar mais'}</button>}
+    </details>
   );
 }
 
@@ -225,28 +267,8 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
 
       {/* Acordeão por fonte: abre só a primeira com resultado; vazias e com erro vão para o fim. */}
       {[...groups].sort((a, b) => Number(!a.items.length) - Number(!b.items.length)).map((g, gi) => (
-        <details key={g.source} className="adm-source adm-acc" open={gi === 0 && g.items.length > 0}>
-          <summary>{g.source} <small>{g.error ? `erro: ${g.error}` : `${g.items.length} resultado(s)`}</small></summary>
-          <div className="adm-grid">
-            {g.items.map((c) => {
-              const at = slots.findIndex((x) => x.u === c.cover_url);
-              return (
-                <div key={c.cover_url} className={`adm-option${at >= 0 ? ' is-picked' : ''}`}>
-                  <img src={c.cover_url} alt={c.label ?? ''} loading="lazy" />
-                  <p title={c.cover_credit}>{c.label || c.cover_credit}</p>
-                  <div className="adm-actions adm-left">
-                    {slots.map((_, i) => (
-                      <button key={i} type="button" className={`adm-btn${at === i ? ' adm-approve' : ''}`}
-                        onClick={() => edit(i, { ...EMPTY, u: c.cover_url, c: c.cover_credit, l: c.cover_license, s: c.cover_source_url ?? '' })}>
-                        {slots.length === 1 ? 'Escolher' : `Imagem ${i + 1}`}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </details>
+        <SourceGroup key={g.source} g={g} open={gi === 0 && g.items.length > 0} slots={slots}
+          pick={(i, c) => edit(i, { ...EMPTY, u: c.cover_url, c: c.cover_credit, l: c.cover_license, s: c.cover_source_url ?? '' })} />
       ))}
       </details>
     </section>

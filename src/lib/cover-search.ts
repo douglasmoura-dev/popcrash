@@ -13,6 +13,9 @@ import sharp from 'sharp';
 import { safeFetch } from './safe-url';
 
 const TIMEOUT = 8000;
+// Cada fonte traz até 24 candidatos; o /admin mostra 8 por página ("Carregar mais" busca a próxima).
+const MAX_PER_SOURCE = 24;
+export const PAGE_SIZE = 8;
 // Capa abaixo disso sai pequena e borrada no site: some da lista do /admin.
 export const MIN_COVER_WIDTH = Number(process.env.MIN_COVER_WIDTH || 1200);
 const UA = 'PopCrashBot/1.0 (https://popcrash.com.br)';
@@ -47,7 +50,7 @@ async function steam(q: string) {
   const data = await getJson(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&cc=br&l=portuguese`);
   return list(data, 'items')
     .filter((i) => Number.isInteger(i.id))
-    .slice(0, 6)
+    .slice(0, MAX_PER_SOURCE)
     // library_hero (1920px) em vez do header (460px, sai borrado como capa).
     .map((i) => promo(`https://cdn.cloudflare.steamstatic.com/steam/apps/${num(i, 'id')}/library_hero.jpg`, str(i, 'name'), 'Steam',
       `https://store.steampowered.com/app/${num(i, 'id')}/`));
@@ -55,11 +58,11 @@ async function steam(q: string) {
 
 const MS_CLIENT = '7F27B536-CF6B-4C65-8638-A0F8CBDFCA65';
 async function xbox(q: string) {
-  const data = await getJson(`https://www.microsoft.com/msstoreapiprod/api/autosuggest?market=pt-br&query=${encodeURIComponent(q)}&clientId=${MS_CLIENT}&sources=Iris-Products&counts=5`);
+  const data = await getJson(`https://www.microsoft.com/msstoreapiprod/api/autosuggest?market=pt-br&query=${encodeURIComponent(q)}&clientId=${MS_CLIENT}&sources=Iris-Products&counts=12`);
   const meta = (hit: Rec, k: string) => str(list(hit, 'Metas').find((m) => str(m, 'Key') === k), 'Value');
   const hits = list(list(data, 'ResultSets')[0], 'Suggests')
     .filter((x) => str(x, 'Source') === 'Jogo' || meta(x, 'ProductType') === 'Games')
-    .slice(0, 4);
+    .slice(0, 12);
   const out = await Promise.all(hits.map(async (hit) => {
     let url = https(meta(hit, 'Icon'));
     const id = meta(hit, 'BigCatalogId');
@@ -78,7 +81,7 @@ async function xbox(q: string) {
 }
 
 async function nintendo(q: string) {
-  const data = await getJson(`https://searching.nintendo-europe.com/pt/select?q=${encodeURIComponent(q)}&fq=type:GAME&rows=6&wt=json`);
+  const data = await getJson(`https://searching.nintendo-europe.com/pt/select?q=${encodeURIComponent(q)}&fq=type:GAME&rows=24&wt=json`);
   return list(obj(data, 'response'), 'docs')
     .map((g) => {
       const page = str(g, 'url');
@@ -99,28 +102,53 @@ function* walk(root: unknown, maxDepth = 40, maxNodes = 50000): Generator<Rec> {
     if (depth < maxDepth) for (const v of Object.values(node)) stack.push([v, depth + 1]);
   }
 }
-const PS_ROLES = ['MASTER', 'GAMEHUB_COVER_ART', 'BACKGROUND', 'SCREENSHOT'];
-async function playstation(q: string) {
+// PS Store não tem API pública: lê o __NEXT_DATA__ da página de busca. Prefere arte horizontal
+// (GAMEHUB_COVER_ART/BACKGROUND) e pede 1920 px ao CDN. Mídia pode vir por referência do Apollo (__ref).
+const PS_ROLES = ['GAMEHUB_COVER_ART', 'BACKGROUND', 'SCREENSHOT', 'MASTER'];
+const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+async function psPage(q: string): Promise<unknown> {
   const res = await fetch(`https://store.playstation.com/pt-br/search/${encodeURIComponent(q)}`, {
     cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT),
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PopCrashBot/1.0; +https://popcrash.com.br)', 'Accept-Language': 'pt-BR' },
+    headers: { 'User-Agent': BROWSER_UA, 'Accept-Language': 'pt-BR,pt;q=0.9', Accept: 'text/html' },
   });
   if (!res.ok) throw new Error(`store.playstation.com ${res.status}`);
   const json = (await res.text()).match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/)?.[1];
-  if (!json) return [];
+  if (!json) throw new Error('PS Store respondeu sem dados (bloqueio ou página mudou)');
+  return JSON.parse(json);
+}
+
+// Cache do Apollo: "Media:…", "Product:…" e "Concept:…" que a mídia pode referenciar por __ref.
+function psRefs(root: unknown): Map<string, Rec> {
+  const refs = new Map<string, Rec>();
+  for (const n of walk(root)) {
+    for (const [k, v] of Object.entries(n)) if (/^(Media|Product|Concept):/.test(k) && isRec(v)) refs.set(k, v);
+  }
+  return refs;
+}
+
+function psImage(n: Rec, refs: Map<string, Rec>): string {
+  const deref = (m: unknown) => (isRec(m) && typeof m.__ref === 'string' ? refs.get(m.__ref) : isRec(m) ? m : undefined);
+  const media = (Array.isArray(n.media) ? n.media : []).map(deref).filter((m): m is Rec => Boolean(m));
+  const raw = PS_ROLES.map((r) => str(media.find((m) => str(m, 'role') === r && str(m, 'url')), 'url')).find(Boolean) ?? '';
+  if (!isHttps(raw)) return '';
+  return /image\.api\.playstation\.com/.test(raw) && !raw.includes('?') ? `${raw}?w=1920` : raw;
+}
+
+async function playstation(q: string) {
+  const root = await psPage(q);
+  const refs = psRefs(root);
   const out: CoverOption[] = [];
   const seen = new Set<string>();
-  for (const n of walk(JSON.parse(json))) {
-    if (out.length >= 6) break;
+  for (const n of walk(root)) {
+    if (out.length >= MAX_PER_SOURCE) break;
     const name = str(n, 'name');
-    const media = list(n, 'media');
-    if (!name || !media.length) continue;
-    const url = PS_ROLES.map((r) => str(media.find((m) => str(m, 'role') === r && str(m, 'url')), 'url')).find(Boolean) ?? '';
-    if (!isHttps(url) || seen.has(url)) continue;
+    const url = name ? psImage(n, refs) : '';
+    if (!url || seen.has(url)) continue;
     seen.add(url);
     const id = str(n, 'id');
     out.push(promo(url, name, 'PlayStation Store', id ? `https://store.playstation.com/pt-br/product/${encodeURIComponent(id)}` : null));
   }
+  if (!out.length && refs.size === 0) throw new Error('PS Store: nenhum produto na página de busca');
   return out;
 }
 
@@ -142,7 +170,7 @@ async function tmdb(q: string) {
   const data = await getJson(url, init);
   return list(data, 'results')
     .filter((r) => (str(r, 'backdrop_path') || str(r, 'poster_path')) && ['movie', 'tv'].includes(str(r, 'media_type')))
-    .slice(0, 6)
+    .slice(0, MAX_PER_SOURCE)
     .map((m) => {
       const backdrop = str(m, 'backdrop_path');
       const kind = str(m, 'media_type') === 'tv' ? 'série' : 'filme';
@@ -156,7 +184,7 @@ async function tmdb(q: string) {
 async function pexels(q: string): Promise<CoverOption[]> {
   const key = process.env.PEXELS_API_KEY;
   if (!key) throw new Error('PEXELS_API_KEY não configurado');
-  const data = await getJson(`https://api.pexels.com/v1/search?${new URLSearchParams({ query: q, orientation: 'landscape', per_page: '8' })}`,
+  const data = await getJson(`https://api.pexels.com/v1/search?${new URLSearchParams({ query: q, orientation: 'landscape', per_page: String(MAX_PER_SOURCE) })}`,
     { headers: { Authorization: key } });
   return list(data, 'photos')
     .filter((p) => isHttps(str(obj(p, 'src'), 'large2x')))
@@ -172,7 +200,7 @@ async function pexels(q: string): Promise<CoverOption[]> {
 async function unsplash(q: string): Promise<CoverOption[]> {
   const key = process.env.UNSPLASH_ACCESS_KEY;
   if (!key) throw new Error('UNSPLASH_ACCESS_KEY não configurado');
-  const data = await getJson(`https://api.unsplash.com/search/photos?${new URLSearchParams({ query: q, orientation: 'landscape', per_page: '8' })}`,
+  const data = await getJson(`https://api.unsplash.com/search/photos?${new URLSearchParams({ query: q, orientation: 'landscape', per_page: String(MAX_PER_SOURCE) })}`,
     { headers: { Authorization: `Client-ID ${key}`, 'Accept-Version': 'v1' } });
   return list(data, 'results')
     .filter((p) => isHttps(str(obj(p, 'urls'), 'raw')))
@@ -185,7 +213,7 @@ async function unsplash(q: string): Promise<CoverOption[]> {
     }));
 }
 
-const ANILIST_QUERY = 'query($s:String){Page(perPage:6){media(search:$s){title{romaji english} bannerImage coverImage{extraLarge} siteUrl}}}';
+const ANILIST_QUERY = 'query($s:String){Page(perPage:24){media(search:$s){title{romaji english} bannerImage coverImage{extraLarge} siteUrl}}}';
 async function anilist(q: string) {
   const data = await getJson('https://graphql.anilist.co', {
     method: 'POST',
@@ -205,7 +233,7 @@ const OK_LICENSE = /^(cc0|pd|cc-by(-sa)?-\d)/i;
 async function commons(q: string) {
   const params = new URLSearchParams({
     action: 'query', format: 'json', generator: 'search',
-    gsrsearch: `${q} filetype:bitmap`, gsrnamespace: '6', gsrlimit: '15',
+    gsrsearch: `${q} filetype:bitmap`, gsrnamespace: '6', gsrlimit: '50',
     prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '1200',
   });
   const data = await getJson(`https://commons.wikimedia.org/w/api.php?${params}`, { headers: { 'User-Agent': UA } });
@@ -227,14 +255,14 @@ async function commons(q: string) {
       label: str(p, 'title').replace(/^File:/, ''),
     });
   }
-  return out.slice(0, 8);
+  return out.slice(0, MAX_PER_SOURCE);
 }
 
 async function openverse(q: string) {
-  const data = await getJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=12`);
+  const data = await getJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license_type=commercial&mature=false&page_size=50`);
   return list(data, 'results')
     .filter((r) => isHttps(str(r, 'url')) && num(r, 'width') >= MIN_COVER_WIDTH && num(r, 'width') >= num(r, 'height'))
-    .slice(0, 8)
+    .slice(0, MAX_PER_SOURCE)
     .map((img): CoverOption => {
       const lic = `${str(img, 'license').toUpperCase()} ${str(img, 'license_version')}`.trim();
       return {
@@ -285,13 +313,36 @@ async function bigOnly(items: CoverOption[]): Promise<CoverOption[]> {
   return items.filter((_, i) => widths[i] >= MIN_COVER_WIDTH);
 }
 
-export async function searchCovers(query: string): Promise<SourceResult[]> {
+export type PagedResult = SourceResult & { page: number; hasMore: boolean };
+
+async function pageOf(fn: (q: string) => Promise<CoverOption[]>, q: string, page: number) {
+  const all = await fn(q);
+  const slice = all.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  return { items: await bigOnly(slice), hasMore: all.length > (page + 1) * PAGE_SIZE };
+}
+
+export async function searchCovers(query: string): Promise<PagedResult[]> {
   const q = query.trim().slice(0, 120);
   if (!q) return [];
-  const results = await Promise.allSettled(SOURCES.map(async ([, fn]) => bigOnly(await fn(q))));
+  const results = await Promise.allSettled(SOURCES.map(([, fn]) => pageOf(fn, q, 0)));
   return results.map((r, i) => ({
     source: SOURCES[i][0],
-    items: r.status === 'fulfilled' ? r.value : [],
+    page: 0,
+    items: r.status === 'fulfilled' ? r.value.items : [],
+    hasMore: r.status === 'fulfilled' && r.value.hasMore,
     error: r.status === 'rejected' ? String((r.reason as Error)?.message || r.reason).slice(0, 120) : undefined,
   }));
+}
+
+// Próxima página de uma fonte só (botão "Carregar mais" do /admin).
+export async function searchSourcePage(query: string, source: string, page: number): Promise<PagedResult> {
+  const q = query.trim().slice(0, 120);
+  const entry = SOURCES.find(([name]) => name === source);
+  const p = Math.min(10, Math.max(0, Math.floor(page)));
+  if (!q || !entry) return { source, page: p, items: [], hasMore: false, error: 'fonte desconhecida' };
+  try {
+    return { source, page: p, ...(await pageOf(entry[1], q, p)) };
+  } catch (e) {
+    return { source, page: p, items: [], hasMore: false, error: String((e as Error)?.message || e).slice(0, 120) };
+  }
 }
