@@ -8,24 +8,33 @@ const SLUG = /^[a-z0-9-]{1,200}$/;
 const KEY = /^[a-z0-9]{1,8}$/;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// Só aceita voto vindo do próprio site (sem Origin, como em alguns navegadores com form, também passa).
+// Só aceita voto vindo do próprio site: Origin (ou, sem ele, Referer) tem que ser do mesmo host. Sem nenhum dos dois, recusa.
 function sameOrigin(req: NextRequest) {
-  const origin = req.headers.get('origin');
-  if (!origin) return true;
+  const from = req.headers.get('origin') || req.headers.get('referer');
+  if (!from) return false;
   try {
-    return new URL(origin).host === req.headers.get('host');
+    return new URL(from).host === req.headers.get('host');
   } catch {
     return false;
   }
+}
+
+async function readBody(req: NextRequest, isJson: boolean): Promise<Record<string, unknown>> {
+  if (isJson) {
+    const j: unknown = await req.json().catch(() => null);
+    return j && typeof j === 'object' ? (j as Record<string, unknown>) : {};
+  }
+  const f = await req.formData().catch(() => null);
+  return f ? Object.fromEntries(f.entries()) : {};
 }
 
 // POST JSON (com JS) devolve contagens; POST de formulário (sem JS) devolve uma página simples com o resultado.
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return NextResponse.json({ error: 'origem' }, { status: 403 });
   const isJson = (req.headers.get('content-type') || '').includes('application/json');
-  const body: any = isJson ? await req.json().catch(() => ({})) : Object.fromEntries((await req.formData().catch(() => new FormData())).entries());
-  const slug = String(body.slug || '');
-  const poll = String(body.poll || '');
+  const body = await readBody(req, isJson);
+  const slug = String(body.slug ?? '');
+  const poll = String(body.poll ?? '');
   const opcao = Number(body.opcao);
   if (!SLUG.test(slug) || !KEY.test(poll)) return NextResponse.json({ error: 'dados' }, { status: 400 });
   const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();

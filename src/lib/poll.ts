@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { db } from '@/lib/db';
 import { splitContent } from '../../scripts/a2ui.mjs';
 import { pollKey } from './poll-key';
 
 // Votos das enquetes (#53) numa tabela própria (poll_votes); posts não muda.
-// Um voto por pessoa por enquete: voter = hash de IP + navegador com sal (nada pessoal fica gravado).
+// Um voto por pessoa por enquete: voter = HMAC de IP + navegador com sal secreto (nada pessoal fica gravado).
 let ready: Promise<unknown> | null = null;
 function ensureTable() {
   ready ??= (async () => {
@@ -29,19 +29,31 @@ function ensureTable() {
   return ready;
 }
 
+// Sal secreto: POLL_SALT, ou derivado da DATABASE_URL (já é segredo do servidor). Nunca um valor fixo no código.
+const salt = () => process.env.POLL_SALT || createHash('sha256').update(['poll-salt', process.env.DATABASE_URL ?? ''].join('|')).digest('hex');
 export const voterHash = (ip: string, ua: string) =>
-  createHash('sha256').update(`${process.env.POLL_SALT || 'popcrash-enquete'}|${ip}|${ua}`).digest('base64url');
+  createHmac('sha256', salt()).update([ip, ua].join('|')).digest('base64url');
+
+type Bloco = { component?: string; pergunta?: string; opcoes?: string[] };
 
 // Enquete da matéria publicada com essa chave (o que vem do cliente nunca é confiável).
 async function findPoll(slug: string, poll: string) {
-  const [post] = await db`SELECT content FROM posts WHERE slug = ${slug} AND status = 'published'`;
+  const [post] = await db`
+    SELECT content FROM posts
+    WHERE slug = ${slug} AND status = 'published'
+  `;
   if (!post) return null;
-  const b = splitContent(post.content).blocks.find((x: any) => x.component === 'Enquete' && pollKey(x.pergunta) === poll);
-  return b ? { pergunta: b.pergunta as string, opcoes: b.opcoes as string[] } : null;
+  const blocks: Bloco[] = splitContent(post.content).blocks;
+  const b = blocks.find((x) => x.component === 'Enquete' && typeof x.pergunta === 'string' && pollKey(x.pergunta) === poll);
+  return b?.pergunta && b.opcoes ? { pergunta: b.pergunta, opcoes: b.opcoes } : null;
 }
 
 export async function results(slug: string, poll: string, opcoes: number) {
-  const rows = await db`SELECT opcao, count(*)::int AS n FROM poll_votes WHERE post_slug = ${slug} AND poll = ${poll} GROUP BY opcao`;
+  const rows = await db`
+    SELECT opcao, count(*)::int AS n FROM poll_votes
+    WHERE post_slug = ${slug} AND poll = ${poll}
+    GROUP BY opcao
+  `;
   const counts = Array.from({ length: opcoes }, () => 0);
   for (const r of rows) if (r.opcao < opcoes) counts[r.opcao] = r.n;
   return counts;
@@ -51,6 +63,10 @@ export async function vote(slug: string, poll: string, opcao: number, voter: str
   const p = await findPoll(slug, poll);
   if (!p || !Number.isInteger(opcao) || opcao < 0 || opcao >= p.opcoes.length) return null;
   await ensureTable();
-  await db`INSERT INTO poll_votes (post_slug, poll, opcao, voter) VALUES (${slug}, ${poll}, ${opcao}, ${voter}) ON CONFLICT DO NOTHING`;
+  await db`
+    INSERT INTO poll_votes (post_slug, poll, opcao, voter)
+    VALUES (${slug}, ${poll}, ${opcao}, ${voter})
+    ON CONFLICT DO NOTHING
+  `;
   return { ...p, counts: await results(slug, poll, p.opcoes.length) };
 }

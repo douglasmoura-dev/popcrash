@@ -145,12 +145,16 @@ export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: str
   const on = useHydrated();
   const [counts, setCounts] = useState<number[] | null>(null);
   const [erro, setErro] = useState(false);
+  const [busy, setBusy] = useState(false);
   const send = async (opcao: number) => {
+    if (busy) return;
+    setBusy(true);
     setErro(false);
     const res = await fetch('/api/enquete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, poll, opcao }) }).catch(() => null);
     const data = res?.ok ? await res.json().catch(() => null) : null;
     if (Array.isArray(data?.counts)) setCounts(data.counts);
     else setErro(true);
+    setBusy(false);
   };
   const pct = counts ? percentages(counts) : [];
   return (
@@ -175,7 +179,7 @@ export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: str
               {opcoes.map((o, i) => (
                 <li key={i}>
                   {on ? (
-                    <button type="button" disabled={!slug} onClick={() => send(i)}>{o}</button>
+                    <button type="button" disabled={!slug || busy} onClick={() => send(i)}>{o}</button>
                   ) : (
                     <label><input type="radio" name="opcao" value={i} required /> {o}</label>
                   )}
