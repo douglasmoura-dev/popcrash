@@ -1,6 +1,6 @@
 import { isValidElement, type ReactNode } from 'react';
 import { splitContent } from '../../scripts/a2ui.mjs';
-import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa } from './A2uiInteractive';
+import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
@@ -243,15 +243,21 @@ function Calendario({ b }: { b: Block }) {
       <h2 className="a2ui-title">{b.titulo}</h2>
       <ul>
         {b.itens.map((i: Block, k: number) => (
-          <li key={k}>
+          <li key={k} className={i.status === 'adiado' ? 'a2ui-adiado' : undefined}>
             <time>{i.data}</time>
             <strong>{i.nome}</strong>
+            {i.status === 'adiado' && <em className="a2ui-status">Adiado</em>}
+            {i.horario && i.fuso && <span>{i.horario} ({i.fuso})</span>}
             {i.onde && <span>{i.onde.join(', ')}</span>}
           </li>
         ))}
       </ul>
     </section>
   );
+}
+
+function Contagem({ b }: { b: Block }) {
+  return <ContagemInterativa titulo={b.titulo} nome={b.nome} data={b.data} iso={b.iso} horario={b.horario} fuso={b.fuso} />;
 }
 
 function Galeria({ b }: { b: Block }) {
@@ -296,7 +302,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
