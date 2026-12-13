@@ -1,0 +1,58 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { editBlocks, editContent, editorialChecks, provenance } from '../../scripts/editorial.mjs';
+import { buildSurface, splitContent, withSurface } from '../../scripts/a2ui.mjs';
+
+const FONTE = 'A Embracer demitiu 1.400 pessoas e a EA cortou 670 vagas.';
+const barras = { component: 'Barras', titulo: 'Demissões', itens: [{ rotulo: 'Embracer', valor: 1400 }, { rotulo: 'EA', valor: 670 }] };
+const destaques = { component: 'Destaques', titulo: 'Resumo', itens: ['um', 'dois'] };
+const texto = '<p>um</p><p>dois</p><p>três</p><p>quatro</p>';
+
+function materia(blocks: any[], source = FONTE) {
+  return withSurface(texto, buildSurface(blocks, source));
+}
+
+test('proveniência separa código, evidência e ilustração', () => {
+  assert.equal(provenance({ component: 'Trailer' }).kind, 'codigo');
+  assert.equal(provenance({ component: 'Barras', evidencias: ['x'] }).kind, 'evidencia');
+  assert.equal(provenance({ component: 'Destaques' }).kind, 'ilustracao');
+});
+
+test('subir/descer troca ordem e posição; remover tira o bloco', () => {
+  const bs = [{ component: 'A', apos: 1 }, { component: 'B', apos: 3 }];
+  const up = editBlocks(bs, { type: 'up', index: 1 });
+  assert.deepEqual(up.map((b: any) => [b.component, b.apos]), [['B', 1], ['A', 3]]);
+  assert.deepEqual(bs[0], { component: 'A', apos: 1 }, 'não muda a lista original');
+  assert.deepEqual(editBlocks(bs, { type: 'up', index: 0 }).map((b: any) => b.component), ['A', 'B']);
+  assert.deepEqual(editBlocks(bs, { type: 'remove', index: 0 }).map((b: any) => b.component), ['B']);
+  assert.equal(editBlocks(bs, { type: 'apos', index: 0, value: 99 }, { total: 4 })[0].apos, 4);
+  assert.throws(() => editBlocks(bs, { type: 'remove', index: 5 }));
+  assert.throws(() => editBlocks(bs, { type: 'x', index: 0 } as any));
+});
+
+test('editar o content mantém evidências e o texto', () => {
+  const content = materia([barras, destaques]);
+  const antes = splitContent(content).blocks;
+  assert.ok(antes[0].evidencias?.length, 'fixture tem evidência');
+  const depois = splitContent(editContent(content, { type: 'down', index: 0 }));
+  assert.deepEqual(depois.blocks.map((b: any) => b.component), ['Destaques', 'Barras']);
+  assert.deepEqual(depois.blocks[1].evidencias, antes[0].evidencias);
+  assert.equal(depois.html, texto);
+  const sem = splitContent(editContent(editContent(content, { type: 'remove', index: 0 }), { type: 'remove', index: 0 }));
+  assert.equal(sem.blocks.length, 0);
+  assert.equal(sem.html, texto);
+});
+
+test('checagem editorial bloqueia sem capa/crédito/fonte e avisa dado sem evidência', () => {
+  const ok = editorialChecks({ title: 't', excerpt: 'e', cover_url: 'https://x/a.jpg', cover_credit: 'Steam', source_url: 'https://f', content: materia([barras]) });
+  assert.deepEqual(ok, { ok: true, issues: [] });
+  const ruim = editorialChecks({ title: 't', cover_url: 'https://x/a.jpg', content: withSurface('<p>a</p>', buildSurface([barras])) });
+  assert.equal(ruim.ok, false);
+  const msgs = ruim.issues.map((i: any) => i.msg).join(' | ');
+  assert.match(msgs, /Capa sem crédito/);
+  assert.match(msgs, /Sem link da fonte/);
+  assert.match(msgs, /Barras\) afirma dados sem evidência/);
+  assert.match(msgs, /Texto curto/);
+  const creditoNoTexto = editorialChecks({ title: 't', excerpt: 'e', cover_url: 'https://x', source_url: 'https://f', content: `${texto}<p><em>Imagem: Fulano / Wikimedia Commons</em></p>` });
+  assert.equal(creditoNoTexto.ok, true);
+});
