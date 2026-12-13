@@ -17,8 +17,8 @@ const RE = new RegExp(`${SUBJ}\\s+${VERB}\\s+(?:de\\s+)?${VAL}${WHEN1}\\s+(?:par
 const toNum = (s) => Number(String(s).replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
 const STOP = new Set(['a', 'o', 'as', 'os', 'de', 'do', 'da', 'dos', 'das', 'que', 'e', 'em', 'no', 'na', 'com', 'por', 'um', 'uma', 'seu', 'sua']);
 // Assunto: as últimas palavras antes do verbo, sem artigos soltos nas pontas.
-function metricaOf(raw) {
-  const w = raw.trim().split(/\s+/).slice(-4);
+function metricaOf(raw, max = 4) {
+  const w = raw.trim().split(/\s+/).filter(Boolean).slice(-max);
   while (w.length && STOP.has(w[0].toLowerCase())) w.shift();
   return w.join(' ');
 }
@@ -51,13 +51,37 @@ export function variacaoCandidates(source = '') {
   return [...text.matchAll(RE)].map(candidata).filter(Boolean).slice(0, 3);
 }
 
+// #139: "4,7 milhões no episódio 1, 5,7 milhões no episódio 2 e 8,2 milhões no episódio 4" vira Serie (3+ pontos
+// na mesma frase, mesma unidade). Os rótulos são os períodos como a fonte escreve; o validador confere cada ponto.
+const PONTO = new RegExp(`${VAL}\\s+(?:no|na|nos|nas|em)\\s+([\\p{L}\\p{N}º ]{2,30}?)(?=\\s*(?:,|;|\\.|\\s+e\\s+|$))`, 'gu');
+function serieDaFrase(frase) {
+  const pts = [...frase.matchAll(PONTO)];
+  if (pts.length < 3) return null;
+  const unidade = unidadeOf(pts[0][1], pts[0][3]);
+  if (!pts.every((m) => unidadeOf(m[1], m[3]) === unidade)) return null;
+  let antes = frase.slice(0, pts[0].index);
+  for (let k = 0; k < 3; k++) antes = antes.replace(/\s+(foi|foram|fez|teve|somou|registrou|de|da|do)\s*$/i, '');
+  const metrica = metricaOf(antes, 6);
+  return {
+    component: 'Serie',
+    titulo: metrica ? metrica.charAt(0).toUpperCase() + metrica.slice(1) : '',
+    unidade,
+    pontos: pts.map((m) => ({ rotulo: m[4].trim(), valor: toNum(m[2]) })),
+  };
+}
+export function serieCandidates(source = '') {
+  const frases = String(source).replace(/\s+/g, ' ').replace(/(\d)\.(\d)/g, '$1\u0000$2').split(/(?<=[.!?])\s+/).map((f) => f.replace(/\u0000/g, '.'));
+  return frases.map(serieDaFrase).filter(Boolean).slice(0, 1);
+}
+
 /**
  * Fallbacks determinísticos do motor (assinatura comum): blocos candidatos a partir do texto, sem IA.
  * Quem chama valida (validBlocks com a fonte) e planeja (planBlocks); aqui só se propõe.
  * @param {{ source?: string, html?: string, title?: string, niche?: string }} input
  */
 export function fromText({ source = '', html = '' } = {}) {
-  return variacaoCandidates(source || String(html).replace(/<[^>]+>/g, ' '));
+  const text = source || String(html).replace(/<[^>]+>/g, ' ');
+  return [...variacaoCandidates(text), ...serieCandidates(text)];
 }
 
 // Blocos da IA + fallbacks do motor para o que a IA não montou (um de cada componente; a validação decide).

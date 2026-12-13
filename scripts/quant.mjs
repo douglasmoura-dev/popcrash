@@ -79,3 +79,18 @@ export function proporcoes(itens) {
   if (soma >= 99.5) return { itens };
   return { itens: [...itens, { rotulo: RESTO, valor: round1(100 - soma), calculado: true }] };
 }
+
+/**
+ * Tendência de uma série no tempo (#139, HistoricalMetric): variação do primeiro ao último ponto com valor,
+ * direção (alta, queda, estável ou oscila), pico e vale (índices) e quantas lacunas (pontos sem dado).
+ * @param {(number|null)[]} valores na ordem do tempo; null = lacuna
+ */
+export function tendencia(valores, unidade = '') {
+  const pts = valores.map((v, i) => ({ v, i })).filter((p) => typeof p.v === 'number' && Number.isFinite(p.v));
+  if (pts.length < 2) return null;
+  const passos = pts.slice(1).map((p, k) => p.v - pts[k].v);
+  const direcao = passos.every((d) => d === 0) ? 'estavel' : passos.every((d) => d >= 0) ? 'alta' : passos.every((d) => d <= 0) ? 'queda' : 'oscila';
+  const pico = pts.reduce((m, p) => (p.v > m.v ? p : m)).i;
+  const vale = pts.reduce((m, p) => (p.v < m.v ? p : m)).i;
+  return { direcao, variacao: variacao(pts[0].v, pts.at(-1).v, unidade), pico, vale, lacunas: valores.length - pts.length };
+}
