@@ -29,7 +29,7 @@ import { isPublicHttps, assertPublicHost } from './safe-url.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { weakCoverName } from './cover-filter.mjs';
 import { initVision, coverMatches, resetChecks, smallCandidates, visionFailed, visionOn, askVision, verdict as visionYes } from './cover-check.mjs';
-import { visualMode, engineOn, buildDeps, agentCover, recordCoverUse, shadowLine } from './visual/pipeline.mjs';
+import { visualMode, engineOn, buildDeps, agentCover, recordCoverUse, shadowLine, askEntities } from './visual/pipeline.mjs';
 import { loadClip } from './visual/clip.mjs';
 import { upscale, upscaleOn } from './upscale.mjs';
 import { createHash } from 'node:crypto';
@@ -743,8 +743,10 @@ const REFAZER_SO = ['capas', 'blocos'].includes(process.env.REFAZER_SO) ? proces
 // comprovado ou genérica) usando SÓ o agente visual (#145-#149). Sem imagem validada, a capa antiga fica.
 const CAPAS_IDS = REFAZER && REFAZER_SO === 'capas'
   ? String(process.env.REFAZER_IDS || '').split(',').map((x) => x.trim()).filter((x) => /^\d{1,12}$/.test(x)).slice(0, 80) : [];
-const agentOnlyCover = async (out, niche) => {
+const agentOnlyCover = async (post, niche) => {
   const deps = { ...(await visualDeps()), engine: engineOn() && fallbackLive() ? { prefix: 'capas' } : null };
+  // Matéria antiga não tem entidades_visuais: a IA tira do resumo (com tipo, para usar o adaptador de pessoas).
+  const out = post.entidades_visuais ? post : { ...post, entidades_visuais: await askEntities(askText, `${post.title}. ${post.excerpt || ''}`) };
   const agent = await agentCover(coverQueries(out), out, niche, deps, { compose: composeR2, credit: multiCredit });
   console.log(shadowLine(out.title, null, agent).replace('[visual] sombra', '[visual] troca'));
   return agent.cover;

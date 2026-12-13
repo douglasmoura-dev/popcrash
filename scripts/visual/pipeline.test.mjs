@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visualMode, kindFor, agentCover, shadowLine, buildDeps, coverRequest, coverTargets } from './pipeline.mjs';
+import { visualMode, kindFor, agentCover, shadowLine, buildDeps, coverRequest, coverTargets, parseEntities, askEntities } from './pipeline.mjs';
 import { candidate, verdict } from './contracts.mjs';
 
 const okV = async (c, r, { bytes }) => verdict({ identity: { pass: true, method: 'rule', score: 1 }, rights: { pass: true, method: 'rule' } }, { phash: bytes.toString('hex').padEnd(16, '0').slice(0, 16), width: 1920, height: 1080 });
@@ -98,4 +98,23 @@ test('coverTargets: sem repetir nome e no máximo 4 entidades extras', () => {
   const t = coverTargets(['Mario'], o, 'games');
   assert.deepEqual(t.main, [{ name: 'Mario', kind: 'character' }]);
   assert.equal(t.extra.length, 4);
+});
+
+test('orçamento por alvo: o 1º assunto gastar tudo não impede a busca do 2º', async () => {
+  const d = deps({});
+  d.adapters = [{ name: 'a', search: async (q, req, ctx) => {
+    if (q === 'Mario') for (let i = 0; i < 20; i++) ctx?.ledger?.add?.('externalCalls');
+    return q === 'Sonic' ? [cand('Sonic', 2)] : [];
+  } }];
+  const r = await agentCover(['Mario', 'Sonic'], out, 'games', d);
+  assert.equal(r.results.length, 2);
+  assert.equal(r.cover?.cover_url, 'https://cdn.x/2.jpg');
+});
+
+test('parseEntities lê "nome | tipo" e ignora o resto', async () => {
+  const txt = '<think>x</think>\n- Gracyanne Barbosa | person\n2. Belo | PERSON\nlixo sem tipo\nRede Globo | company\nBelo | person\nX | robot';
+  assert.deepEqual(parseEntities(txt), [
+    { nome: 'Gracyanne Barbosa', tipo: 'person' }, { nome: 'Belo', tipo: 'person' }, { nome: 'Rede Globo', tipo: 'company' },
+  ]);
+  assert.deepEqual(await askEntities(async () => { throw new Error('fora'); }, 'x'), []);
 });
