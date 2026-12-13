@@ -5,14 +5,25 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 const RESEND = 'https://api.resend.com';
 const TOKEN_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
-export type NewsletterEnv = { apiKey: string; segmentId: string; from: string; secret: string };
+// As chaves ficam presas em closures: o objeto de config não carrega nenhum segredo como campo.
+export type NewsletterEnv = {
+  segmentId: string;
+  from: string;
+  authHeader: () => string;
+  mac: (payload: string) => string;
+};
 
 export function newsletterEnv(env: Record<string, string | undefined> = process.env): NewsletterEnv | null {
   const { RESEND_API_KEY, RESEND_SEGMENT_ID, NEWSLETTER_FROM, NEWSLETTER_SECRET } = env;
   if (!RESEND_API_KEY || !RESEND_SEGMENT_ID || !NEWSLETTER_FROM || !NEWSLETTER_SECRET || NEWSLETTER_SECRET.length < 32) {
     return null;
   }
-  return { apiKey: RESEND_API_KEY, segmentId: RESEND_SEGMENT_ID, from: NEWSLETTER_FROM, secret: NEWSLETTER_SECRET };
+  return {
+    segmentId: RESEND_SEGMENT_ID,
+    from: NEWSLETTER_FROM,
+    authHeader: () => `Bearer ${RESEND_API_KEY}`,
+    mac: (payload) => createHmac('sha256', NEWSLETTER_SECRET).update(payload).digest('base64url'),
+  };
 }
 
 export function normalizeEmail(raw: unknown): string | null {
@@ -23,18 +34,20 @@ export function normalizeEmail(raw: unknown): string | null {
 }
 
 const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64url');
-const sign = (payload: string, secret: string) => createHmac('sha256', secret).update(payload).digest('base64url');
 
-export function makeToken(email: string, secret: string, now = Date.now()): string {
+export function makeToken(email: string, mac: NewsletterEnv['mac'], now = Date.now()): string {
   const payload = b64(`${email}|${now + TOKEN_TTL_MS}`);
-  return `${payload}.${sign(payload, secret)}`;
+  return `${payload}.${mac(payload)}`;
 }
 
-export function readToken(token: unknown, secret: string, now = Date.now()): string | null {
-  if (typeof token !== 'string' || token.length > 600) return null;
+// Maior token possível: e-mail de 254 + '|' + 13 dígitos = 268 bytes -> 358 em base64url, + '.' + 43 do HMAC = 402.
+const TOKEN_MAX = 512;
+
+export function readToken(token: unknown, sign: NewsletterEnv['mac'], now = Date.now()): string | null {
+  if (typeof token !== 'string' || token.length > TOKEN_MAX) return null;
   const [payload, mac, extra] = token.split('.');
   if (!payload || !mac || extra !== undefined) return null;
-  const want = Buffer.from(sign(payload, secret));
+  const want = Buffer.from(sign(payload));
   const got = Buffer.from(mac);
   if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
   const [email, exp] = Buffer.from(payload, 'base64url').toString('utf8').split('|');
@@ -73,14 +86,26 @@ ${items}
 </div>`;
 }
 
+export class ResendError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// Só "contato já existe" (409/422) cai na reativação; rede, 401/403 e 429 sobem como erro.
+export const isDuplicateContact = (err: unknown) =>
+  err instanceof ResendError && (err.status === 409 || err.status === 422);
+
 async function resend(env: NewsletterEnv, path: string, init: { method: string; body?: unknown }) {
   const res = await fetch(`${RESEND}${path}`, {
     method: init.method,
-    headers: { Authorization: `Bearer ${env.apiKey}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: env.authHeader(), 'Content-Type': 'application/json' },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) throw new Error(`Resend ${init.method} ${path.split('/')[1]}: HTTP ${res.status}`);
+  if (!res.ok) throw new ResendError(`Resend ${init.method} ${path.split('/')[1]}: HTTP ${res.status}`, res.status);
   return res.json().catch(() => ({}));
 }
 
@@ -94,7 +119,8 @@ export const sendConfirmation = (env: NewsletterEnv, email: string, link: string
 export async function subscribe(env: NewsletterEnv, email: string) {
   try {
     await resend(env, '/contacts', { method: 'POST', body: { email, unsubscribed: false, segments: [{ id: env.segmentId }] } });
-  } catch {
+  } catch (err) {
+    if (!isDuplicateContact(err)) throw err;
     const id = encodeURIComponent(email);
     await resend(env, `/contacts/${id}`, { method: 'PATCH', body: { unsubscribed: false } });
     await resend(env, `/contacts/${id}/segments/${encodeURIComponent(env.segmentId)}`, { method: 'POST' }).catch(() => undefined);

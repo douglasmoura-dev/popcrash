@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   if (String(form.get('site') ?? '') !== '') return back('enviado');
   const email = normalizeEmail(form.get('email'));
   if (!email) return back('email-invalido');
-  const link = `${SITE_URL}/api/newsletter/confirmar?t=${encodeURIComponent(makeToken(email, env.secret))}`;
+  const link = `${SITE_URL}/api/newsletter/confirmar?t=${encodeURIComponent(makeToken(email, env.mac))}`;
   try {
     await sendConfirmation(env, email, link);
   } catch (err) {

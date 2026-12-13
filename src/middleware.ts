@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { SESSION_COOKIE, validSession } from '@/lib/admin-auth';
 import { createLimiter } from '@/lib/rate-limit';
 
+// Limites best-effort, na memória de cada instância (sem Redis/KV de propósito): barram rajadas de uma
+// origem, não um ataque distribuído entre instâncias. Abuso pesado fica com o firewall da Vercel.
 // Busca pública: 30 consultas por minuto por IP (por instância).
 const searchLimiter = createLimiter(30, 60_000);
 // Inscrição na newsletter: 5 por minuto por IP (cada uma manda um e-mail).

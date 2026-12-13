@@ -9,7 +9,7 @@ const back = (status: string) => NextResponse.redirect(`${SITE_URL}/newsletter?s
 export async function GET(req: NextRequest) {
   const env = newsletterEnv();
   if (!env) return back('indisponivel');
-  const email = readToken(req.nextUrl.searchParams.get('t'), env.secret);
+  const email = readToken(req.nextUrl.searchParams.get('t'), env.mac);
   if (!email) return back('link-invalido');
   try {
     await subscribe(env, email);

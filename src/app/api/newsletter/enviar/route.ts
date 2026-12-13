@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 // Chamado pelo Cron da Vercel (vercel.json), que manda Authorization: Bearer $CRON_SECRET.
 function authorized(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
-  if (!secret || secret.length < 16) return false;
+  if (!secret || secret.length < 32) return false;
   const want = Buffer.from(`Bearer ${secret}`);
   const got = Buffer.from(req.headers.get('authorization') ?? '');
   return want.length === got.length && timingSafeEqual(want, got);
