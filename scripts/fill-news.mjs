@@ -12,7 +12,8 @@
 //   MAX_PER_RUN      (opcional) padrão 3 notícias novas no total a cada execução (menos volume, matérias mais completas)
 //   AUTO_PUBLISH     (opcional) 1 = publica direto, sem passar pela aprovação do /admin
 //   REFAZER          (opcional) 1 = só refaz matérias antigas (capa genérica -> foto real, blocos A2UI nas publicadas); REFAZER_MAX, REFAZER_GAP_MS
-//   REFAZER_IDS      (opcional, com REFAZER=1 REFAZER_SO=blocos) ids separados por vírgula: refaz os blocos só desses posts
+//   REFAZER_IDS      (opcional, com REFAZER=1 REFAZER_SO=blocos) ids separados por vírgula: refaz os blocos só desses posts;
+//                    com REFAZER_SO=capas troca a capa desses posts só pelo agente visual (mantém a antiga sem imagem validada)
 //   AUTO_APPROVE     (opcional) 0 = desliga o agente de aprovação (scripts/approve-agent.mjs); APPROVE_MAX, APPROVE_MIN_CONF
 //   R2_* / IMG_PUBLIC_URL (opcionais) artes de reserva por categoria no R2, ver scripts/fallback-covers.mjs
 //
@@ -802,7 +803,35 @@ const REFAZER_TRIED_FILE = join(tmpdir(), 'popcrash-refazer-capas.json');
 // REFAZER_SO=capas ou blocos roda só uma das partes (cada lote cabe no tempo da tarefa).
 const REFAZER_SO = ['capas', 'blocos'].includes(process.env.REFAZER_SO) ? process.env.REFAZER_SO : '';
 
+// REFAZER=1 REFAZER_SO=capas REFAZER_IDS=1,2,3: troca a capa desses posts (qualquer capa: quebrada, sem direito
+// comprovado ou genérica) usando SÓ o agente visual (#145-#149). Sem imagem validada, a capa antiga fica.
+const CAPAS_IDS = REFAZER && REFAZER_SO === 'capas'
+  ? String(process.env.REFAZER_IDS || '').split(',').map((x) => x.trim()).filter((x) => /^\d{1,12}$/.test(x)).slice(0, 80) : [];
+const agentOnlyCover = async (out, niche) => {
+  const deps = { ...(await visualDeps()), engine: engineOn() && fallbackLive() ? { prefix: 'capas' } : null };
+  const agent = await agentCover(coverQueries(out), out, niche, deps, { compose: composeR2, credit: multiCredit });
+  console.log(shadowLine(out.title, null, agent).replace('[visual] sombra', '[visual] troca'));
+  return agent.cover;
+};
+
+async function trocarCapasIds() {
+  const rows = await db.unsafe('select id, title, niche, excerpt, content, cover_url from posts where id::text = any($1::text[]) order by id', [CAPAS_IDS]);
+  let fixed = 0;
+  for (const [i, post] of rows.entries()) {
+    if (refazerSemTempo('a troca de capas')) break;
+    await pause();
+    console.log(`[refazer] ${secs()}s troca ${i + 1}/${rows.length}: post ${post.id} "${post.title}" (antes: ${post.cover_url})`);
+    const ok = await fixGenericCover(post, {
+      db, ask: askText, fallbackPrefix: FALLBACK_PREFIX, withCredit, columns: COLUMNS, realCover: agentOnlyCover,
+    }).catch((e) => { console.error(`[refazer] capa do post ${post.id}: ${errMsg(e)}`); return false; });
+    if (ok) fixed++;
+    else console.log(`[refazer] post ${post.id}: sem imagem validada, capa mantida`);
+  }
+  console.log(`[refazer] ${secs()}s troca por ids: ${fixed} de ${rows.length} capas trocadas pelo agente`);
+}
+
 async function refazerCapas() {
+  if (CAPAS_IDS.length) return trocarCapasIds();
   const tried = new Set(await readFile(REFAZER_TRIED_FILE, 'utf8').then(JSON.parse).catch(() => []));
   const all = await db.unsafe(
     'select id, title, niche, excerpt, content, cover_url from posts where cover_url like $1 order by created_at desc limit $2',

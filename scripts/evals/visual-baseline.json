@@ -1,0 +1,133 @@
+{
+ "materias": 110,
+ "adequacao_visual": {
+  "ok": 3,
+  "de": 110,
+  "pct": 2.7,
+  "nao_medido": 0
+ },
+ "imagens_incorretas": 60,
+ "imagens_incorretas_publicadas": 21,
+ "sem_direito": 22,
+ "sem_direito_publicadas": 17,
+ "abstencoes": {
+  "ok": 15,
+  "de": 110,
+  "pct": 13.6
+ },
+ "falhas": {
+  "ok": 0,
+  "de": 110,
+  "pct": 0
+ },
+ "fatos_sem_evidencia": 38,
+ "cache_hit": null,
+ "custo_medio_usd": null,
+ "chamadas_externas_media": null,
+ "visao_media": null,
+ "latencia_ms": null,
+ "motivos_sem_direito": {
+  "sem_pagina_origem": 17,
+  "fonte_desconhecida": 5
+ },
+ "fontes": {
+  "steam": 5,
+  "openverse": 12,
+  "anilist": 1,
+  "r2_fallback": 15,
+  "nintendo": 3,
+  "composed": 30,
+  "commons": 26,
+  "unsplash": 4,
+  "desconhecida": 5,
+  "tmdb": 5,
+  "pexels": 4
+ },
+ "estetica_humana": null,
+ "checks": {
+  "capa": {
+   "ok": 110,
+   "de": 110,
+   "nao_medido": 0,
+   "pct": 100
+  },
+  "capa_real": {
+   "ok": 95,
+   "de": 110,
+   "nao_medido": 0,
+   "pct": 86.4
+  },
+  "capa_abre": {
+   "ok": 91,
+   "de": 110,
+   "nao_medido": 0,
+   "pct": 82.7
+  },
+  "direito": {
+   "ok": 88,
+   "de": 110,
+   "nao_medido": 0,
+   "pct": 80
+  },
+  "credito": {
+   "ok": 95,
+   "de": 95,
+   "nao_medido": 15,
+   "pct": 100
+  },
+  "resolucao": {
+   "ok": 67,
+   "de": 91,
+   "nao_medido": 19,
+   "pct": 73.6
+  },
+  "proporcao": {
+   "ok": 66,
+   "de": 91,
+   "nao_medido": 19,
+   "pct": 72.5
+  },
+  "sem_duplicata": {
+   "ok": 103,
+   "de": 110,
+   "nao_medido": 0,
+   "pct": 93.6
+  },
+  "identidade": {
+   "ok": 34,
+   "de": 91,
+   "nao_medido": 19,
+   "pct": 37.4
+  },
+  "relevancia": {
+   "ok": 51,
+   "de": 91,
+   "nao_medido": 19,
+   "pct": 56
+  },
+  "cobertura_visual": {
+   "ok": 36,
+   "de": 93,
+   "nao_medido": 17,
+   "pct": 38.7
+  },
+  "composicao_a2ui": {
+   "ok": 23,
+   "de": 48,
+   "nao_medido": 62,
+   "pct": 47.9
+  },
+  "sem_visual_desnecessario": {
+   "ok": 12,
+   "de": 17,
+   "nao_medido": 93,
+   "pct": 70.6
+  }
+ },
+ "_rodada": {
+  "modo": "atual",
+  "em": "2026-12-13T21:02Z",
+  "commit": "15527d8",
+  "obs": "juiz de visão nvidia/nemotron-3.5-super-vl, sem calibração humana; REFAZER rodando em paralelo"
+ }
+}
