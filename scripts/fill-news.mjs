@@ -663,10 +663,12 @@ async function refazerCapas() {
   console.log(`[refazer] ${secs()}s capas genéricas: ${fixed} de ${rows.length} trocadas por foto real`);
 }
 // Uma execução de REFAZER por vez no banco todo: lock de sessão numa conexão reservada (chave fixa, só deste modo).
-// O lock cai sozinho quando a conexão fecha no fim (db.end) ou se o processo morrer.
+// O lock cai quando a conexão é liberada no fim ou se o processo morrer.
 const REFAZER_LOCK = '7310353637383902';
+let refazerConn = null;
 if (REFAZER) {
   const conn = await db.reserve();
+  refazerConn = conn;
   const [{ got }] = await conn.unsafe('select pg_try_advisory_lock($1::bigint) as got', [REFAZER_LOCK]);
   if (!got) {
     console.log('[refazer] outra execução em andamento: saindo');
@@ -804,7 +806,10 @@ async function backfillBlocks() {
 await backfillBlocks().catch((e) => console.error(`[blocos] backfill: ${errMsg(e)}`));
 if (REFAZER) {
   console.log(`[refazer] ${secs()}s capas e blocos concluídos; feed e aprovação pulados`);
-  await db.end();
+  // Conexão reservada sem release deixava o db.end() esperando para sempre (tarefa morria no timeout).
+  await refazerConn?.unsafe('select pg_advisory_unlock($1::bigint)', [REFAZER_LOCK]).catch(() => {});
+  refazerConn?.release();
+  await db.end({ timeout: 5 });
   process.exit(0);
 }
 
