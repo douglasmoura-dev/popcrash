@@ -6,8 +6,8 @@ import { canPublish, requestKey } from './contracts.mjs';
 
 export const VARIANT_WIDTHS = [480, 828, 1200, 1600];
 const SEARCH_TTL_DAYS = { hit: 30, abstain: 3 };
-// Duplicata visual: dHash a até 6 bits de distância (recorte/compressão diferente da mesma imagem).
-export const DUP_DISTANCE = 6;
+// Duplicata visual: pHash DCT de 64 bits (do validador #146) a até 10 bits, mesma regra do validador.
+export const DUP_DISTANCE = 10;
 
 export const nameKey = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -112,7 +112,7 @@ export async function upsertAsset(db, cand, verdict, { bytes, sha256, entities, 
      on conflict (sha256) do update set checked_at = now()
      returning *`,
     [sha256, verdict.phash, url, cand.url, cand.source, cand.sourcePage, cand.credit, cand.license, cand.rights,
-      verdict.width, verdict.height, 'image/jpeg', cand.framing || 'any', verdict.focal?.x ?? null, verdict.focal?.y ?? null,
+      verdict.width, verdict.height, verdict.mime || 'image/jpeg', cand.framing || 'any', verdict.focal?.x ?? null, verdict.focal?.y ?? null,
       JSON.stringify(vars), JSON.stringify(verdict)],
   );
   await linkEntities(db, row.id, entities);

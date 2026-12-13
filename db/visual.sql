@@ -3,7 +3,7 @@
 CREATE TABLE IF NOT EXISTS visual_assets (
   id            BIGSERIAL PRIMARY KEY,
   sha256        TEXT        NOT NULL UNIQUE,          -- bytes da imagem original
-  phash         TEXT        NOT NULL,                 -- dHash 64 bits em hex (duplicata visual)
+  phash         TEXT        NOT NULL,                 -- pHash DCT 64 bits em hex (duplicata: Hamming <= 10)
   url           TEXT        NOT NULL,                 -- endereço servido (R2 se pode guardar, senão original)
   original_url  TEXT        NOT NULL,
   source        TEXT        NOT NULL,
