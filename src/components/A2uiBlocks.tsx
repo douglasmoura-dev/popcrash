@@ -787,14 +787,17 @@ const isParagraph = (n: ReactNode) => isValidElement(n) && !['h2', 'h3'].include
 
 export function MateriaBody({ nodes, blocks, evidence = false, slug }: { nodes: ReactNode[]; blocks: Block[]; evidence?: boolean; slug?: string }) {
   const total = nodes.filter(isParagraph).length;
-  const at = blocks.map((b, i) => (Number.isInteger(b.apos) ? Math.min(b.apos, total) : Math.round(((i + 1) * total) / (blocks.length + 1))));
+  // Destaques ("Em resumo") vai para o topo, logo depois do 1º parágrafo, e antes dos outros blocos dali.
+  const at = blocks.map((b, i) => b.component === 'Destaques' ? Math.min(1, total) : (Number.isInteger(b.apos) ? Math.min(b.apos, total) : Math.round(((i + 1) * total) / (blocks.length + 1))));
   const out: ReactNode[] = [];
   let text: ReactNode[] = [];
   const flush = () => {
     if (text.length) out.push(<div className="prose" key={`t${out.length}`}>{text}</div>);
     text = [];
   };
-  const blocksAt = (n: number) => blocks.forEach((b, i) => {
+  const ordem = blocks.map((_, i) => i).sort((a, b) => Number(blocks[b].component === 'Destaques') - Number(blocks[a].component === 'Destaques'));
+  const blocksAt = (n: number) => ordem.forEach((i) => {
+    const b = blocks[i];
     if (at[i] !== n) return;
     flush();
     out.push(renderBlock(b, `b${i}`, evidence, slug));

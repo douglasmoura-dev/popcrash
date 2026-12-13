@@ -2,7 +2,7 @@ import { renderContent } from '@/lib/render';
 import { sectionId } from '@/lib/article-body';
 import type { TermLink } from '@/lib/tags';
 import { renderBlock } from './A2uiBlocks';
-import { layoutClasse, layoutSecao } from '@/lib/article-layout';
+import { layoutClasse, layoutSecao, resumoNoTopo } from '@/lib/article-layout';
 
 // Matéria generativa (#96): o documento inteiro em HTML semântico no servidor.
 // Cada seção é um <section> com papel narrativo (data-papel, usado pelos layouts da #94) e <h2> quando tem título.
@@ -57,7 +57,7 @@ export function ArticleDoc({ doc, links = [], slug }: { doc: Doc; links?: TermLi
   const used = new Set<string>();
   return (
     <div className={`materia-doc materia-${doc.intencao} ${layoutClasse(doc.intencao)}`} data-intencao={doc.intencao}>
-      {doc.secoes.map((s, i) => <SecaoDoc key={i} s={s} i={i} links={links} used={used} slug={slug} />)}
+      {resumoNoTopo(doc.secoes).map((s, i) => <SecaoDoc key={i} s={s} i={i} links={links} used={used} slug={slug} />)}
     </div>
   );
 }
