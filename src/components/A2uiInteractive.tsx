@@ -99,7 +99,12 @@ type Pergunta = { pergunta: string; opcoes: string[]; correta: number; explicaca
 export function QuizInterativo({ titulo, perguntas }: { titulo: string; perguntas: Pergunta[] }) {
   const on = useHydrated();
   const [resp, setResp] = useState<(number | undefined)[]>([]);
-  const pick = (q: number, o: number) => setResp((r) => (r[q] === undefined ? Object.assign([...r], { [q]: o }) : r));
+  const pick = (q: number, o: number) => setResp((r) => {
+    if (r[q] !== undefined) return r;
+    const next = [...r];
+    next[q] = o;
+    return next;
+  });
   const { acertos, respondidas } = quizScore(perguntas.map((p) => p.correta), resp);
   return (
     <section className="a2ui-block a2ui-quiz" aria-label={titulo}>

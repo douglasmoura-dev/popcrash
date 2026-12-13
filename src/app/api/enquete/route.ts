@@ -5,7 +5,7 @@ import { createLimiter } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
-// Até 10 votos por minuto por IP, por instância (mesmo limitador da busca). É só contra rajada:
+// Até 10 votos por minuto por IP, por instância (mesmo limitador da busca). Proteção extra e best-effort contra rajada:
 // o que garante um voto por pessoa é a chave da tabela (voter), não este contador.
 const limiter = createLimiter(10, 60_000);
 
@@ -46,7 +46,8 @@ export async function POST(req: NextRequest) {
   const poll = String(body.poll ?? '');
   const opcao = Number(body.opcao);
   if (!SLUG.test(slug) || !KEY.test(poll)) return NextResponse.json({ error: 'dados' }, { status: 400 });
-  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+  // IP vindo da Vercel (req.ip / x-real-ip são definidos pela borda dela, não pelo cliente).
+  const ip = req.ip || req.headers.get('x-real-ip') || '';
   if (!limiter.hit(ip || 'sem-ip')) return NextResponse.json({ error: 'limite' }, { status: 429 });
   const r = await vote(slug, poll, opcao, voterHash(ip, req.headers.get('user-agent') || ''));
   if (!r) return NextResponse.json({ error: 'enquete' }, { status: 404 });
