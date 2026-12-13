@@ -310,3 +310,39 @@ export function RecomendacoesInterativa({ titulo, base, itens }: { titulo: strin
     </section>
   );
 }
+
+// Guia (#87): passos no HTML (SSR); depois da hidratação, caixas marcam o progresso, salvo só neste navegador.
+type Passo = { nome: string; dica?: string; spoiler?: boolean };
+export function GuiaInterativo({ titulo, jogo, versao, plataforma, passos }: { titulo: string; jogo?: string; versao?: string; plataforma?: string; passos: Passo[] }) {
+  const on = useHydrated();
+  const key = `popcrash:guia:${passos.map((p) => p.nome).join('|').slice(0, 300)}`;
+  const [feitos, setFeitos] = useState<boolean[]>([]);
+  useEffect(() => {
+    try { const v = JSON.parse(localStorage.getItem(key) || '[]'); setFeitos(Array.isArray(v) ? v.map(Boolean) : []); } catch { setFeitos([]); }
+  }, [key]);
+  const toggle = (i: number) => {
+    const next = passos.map((_, k) => (k === i ? !feitos[k] : !!feitos[k]));
+    setFeitos(next);
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* modo privado: só na tela */ }
+  };
+  const total = passos.filter((_, k) => feitos[k]).length;
+  const meta = [jogo, versao && `versão ${versao}`, plataforma].filter(Boolean).join(' · ');
+  return (
+    <section className="a2ui-block a2ui-guia" aria-label={titulo}>
+      <h2 className="a2ui-title">{titulo}</h2>
+      {meta && <p className="a2ui-nota-fonte">{meta}</p>}
+      <ol>
+        {passos.map((p, k) => (
+          <li key={k} className={on && feitos[k] ? 'a2ui-visto' : undefined}>
+            {on && <input type="checkbox" checked={!!feitos[k]} onChange={() => toggle(k)} aria-label={`Marcar ${p.nome} como feito`} />}
+            <strong>{p.nome}</strong>
+            {p.dica && (p.spoiler
+              ? <details className="a2ui-spoiler"><summary>Mostrar dica (spoiler)</summary><p>{p.dica}</p></details>
+              : <p>{p.dica}</p>)}
+          </li>
+        ))}
+      </ol>
+      {on && <p aria-live="polite" className="a2ui-progresso">{total} de {passos.length} feitos</p>}
+    </section>
+  );
+}

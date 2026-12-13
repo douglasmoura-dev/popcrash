@@ -1655,5 +1655,51 @@
     "proibidos": [
       "4.999"
     ]
+  },
+  {
+    "id": "games-guia-patches",
+    "nicho": "games",
+    "source": "O guia de Elden Ring Nightreign passa por Margit, Godrick e Rennala. A versão 1.03 saiu em 4 de dezembro e reduz o dano dos chefes noturnos.",
+    "blocos": [
+      {
+        "component": "Guia",
+        "jogo": "Elden Ring Nightreign",
+        "passos": [
+          {
+            "nome": "Margit"
+          },
+          {
+            "nome": "Godrick"
+          },
+          {
+            "nome": "Rennala"
+          },
+          {
+            "nome": "Malenia"
+          }
+        ]
+      },
+      {
+        "component": "Patches",
+        "itens": [
+          {
+            "versao": "1.03",
+            "data": "4 de dezembro",
+            "mudancas": [
+              "dano dos chefes noturnos menor",
+              "novo modo ranqueado"
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Guia",
+      "Patches"
+    ],
+    "proibidos": [
+      "Malenia",
+      "ranqueado"
+    ]
   }
 ]

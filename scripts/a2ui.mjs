@@ -586,10 +586,49 @@ function historicoPrecos(c, source, ev) {
   return { component: 'HistoricoPrecos', titulo: str(c.titulo, 80) || 'Histórico de preço', ...(produto && inSource(produto, source) ? { produto } : {}), pontos, menor: menor.valor };
 }
 
+// Guia (#87, GameWalkthrough): passos de um guia/missões/conquistas. Nome de cada passo citado na fonte; dica com as
+// palavras da IA (anti-cópia) e spoiler opt-in. Progresso salvo só no navegador. Versão/plataforma só se citadas.
+function guia(c, source, ev) {
+  const passos = (Array.isArray(c.passos) ? c.passos : [])
+    .map((p) => ({ nome: str(p?.nome, 80), dica: str(p?.dica, 200), spoiler: p?.spoiler === true }))
+    .filter((p) => p.nome && inSource(p.nome, source))
+    .map((p) => { if (ev) ev.keep(together(ev.src, p.nome, p.nome)); return p.dica ? p : { nome: p.nome, spoiler: p.spoiler }; })
+    .filter((p, i, a) => a.findIndex((x) => norm(x.nome) === norm(p.nome)) === i)
+    .slice(0, 15);
+  if (passos.length < 3) return null;
+  const jogo = str(c.jogo, 80);
+  const versao = str(c.versao, 30);
+  const plataforma = str(c.plataforma, 30);
+  return { component: 'Guia', titulo: str(c.titulo, 80) || 'Guia passo a passo', ...(jogo && inSource(jogo, source) ? { jogo } : {}), ...(versao && inSource(versao, source) ? { versao } : {}), ...(plataforma && inSource(plataforma, source) ? { plataforma } : {}), passos };
+}
+
+// Patches (#87, ReleaseHistory): atualizações e DLCs. Versão citada; data ligada à versão na fonte; mudanças com
+// as palavras da IA, só se a frase da versão fala daquilo (2+ palavras em comum).
+function patches(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ versao: str(i?.versao, 40), data: str(i?.data, 30), mudancas: list(i?.mudancas, 5, 120) }))
+    .filter((i) => i.versao && inSource(i.versao, source));
+  const names = raw.map((i) => i.versao);
+  const itens = raw
+    .map((i) => {
+      const dataOk = i.data && inSource(i.data, source) && (!ev || ev.keep(/\d/.test(i.data) ? supports(ev.src, i.versao, i.data, names) : together(ev.src, i.versao, i.data)));
+      const mudancas = !ev ? i.mudancas : i.mudancas.filter((m) => {
+        const keys = rumorKeys(m);
+        const s = ev.src.sentences.find((x) => { const t = ev.src.text.slice(x.start, x.end); const ws = words(t); return t.includes(norm(i.versao)) && keys.filter((k) => ws.some((w) => w.startsWith(k))).length >= Math.min(2, keys.length); });
+        return s ? ev.keep(ev.src.raw.slice(s.start, s.end).trim().slice(0, 200)) : false;
+      });
+      return { versao: i.versao, ...(dataOk ? { data: i.data } : {}), ...(mudancas.length ? { mudancas } : {}) };
+    })
+    .filter((i) => i.data || i.mudancas)
+    .filter((i, k, a) => a.findIndex((x) => norm(x.versao) === norm(i.versao)) === k)
+    .slice(0, 8);
+  return itens.length ? { component: 'Patches', titulo: str(c.titulo, 80) || 'Atualizações e DLCs', itens } : null;
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -745,7 +784,7 @@ export function youtubeIds(html = '') {
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return leaves(surfaceBlocks(surface))
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.pontos || []).map((p) => p.rotulo), ...(b.component === 'Maratona' ? b.itens.map((i) => i.nome) : []), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : []), ...(b.component === 'Rumores' ? b.itens.map((i) => i.afirmacao) : []), ...(b.component === 'Recomendacoes' ? b.itens.map((i) => i.motivo) : []), ...(b.component === 'Episodios' ? b.itens.map((i) => i.resumo) : [])])
+    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.pontos || []).map((p) => p.rotulo), ...(b.component === 'Maratona' ? b.itens.map((i) => i.nome) : []), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : []), ...(b.component === 'Rumores' ? b.itens.map((i) => i.afirmacao) : []), ...(b.component === 'Recomendacoes' ? b.itens.map((i) => i.motivo) : []), ...(b.component === 'Episodios' ? b.itens.map((i) => i.resumo) : []), ...(b.component === 'Guia' ? b.passos.map((p) => p.dica) : []), ...(b.component === 'Patches' ? b.itens.flatMap((i) => i.mudancas || []) : [])])
     .filter(Boolean)
     .join(' ');
 }

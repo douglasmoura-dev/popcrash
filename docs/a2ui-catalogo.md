@@ -60,6 +60,8 @@ id de filho repetido ou em ciclo na superfície gravada (ignorado na leitura).
 | cronologia/ficha | episódios ou onde assistir série/anime | Episodios |
 | ordenar/resumir | indicados ou vencedores de prêmio | Premiacao |
 | quantificar/cronologia | preço do mesmo produto em datas diferentes | HistoricoPrecos (preço atual por loja: Precos) |
+| ordenar/interagir | guia com missões, chefes ou conquistas | Guia |
+| cronologia | atualizações, patches e DLCs | Patches |
 | apurar | rumor, vazamento, teoria de fãs ou desmentido | Rumores |
 
 ### Rumores (#85)
@@ -109,6 +111,13 @@ Preço de um produto em 2 a 12 datas. Cada ponto precisa de valor com moeda e da
 loja fora da fonte é removida). Todos os pontos na mesma moeda. O menor preço é calculado pelo código. O bloco diz que não são
 ofertas ativas. Comparação por loja/edição continua no bloco Precos (#78). Alertas de oferta (precisam de consentimento e envio)
 e montador de orçamento ficam para os próximos PRs. Não há links de afiliado nos blocos.
+
+### Guia e Patches (#87)
+
+Guia: 3 a 15 passos (missão, chefe, conquista) citados na fonte, dica opcional com as palavras da IA e spoiler opt-in em `<details>`.
+Com JS, caixas marcam o progresso, salvo só no navegador (localStorage). Jogo, versão e plataforma só se citados.
+Patches (ReleaseHistory): versão/DLC citada, data ligada à versão e mudanças que a frase da versão sustenta (2+ palavras em comum).
+Árvore de habilidades, calculadora de builds e árvore de missões ficam para os próximos PRs: precisam de dados por jogo e versão.
 
 ## Evals
 
