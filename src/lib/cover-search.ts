@@ -106,7 +106,7 @@ function* walk(root: unknown, maxDepth = 40, maxNodes = 50000): Generator<Rec> {
 // (GAMEHUB_COVER_ART/BACKGROUND) e pede 1920 px ao CDN. Mídia pode vir por referência do Apollo (__ref).
 const PS_ROLES = ['GAMEHUB_COVER_ART', 'BACKGROUND', 'SCREENSHOT', 'MASTER'];
 const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
-async function playstation(q: string) {
+async function psPage(q: string): Promise<unknown> {
   const res = await fetch(`https://store.playstation.com/pt-br/search/${encodeURIComponent(q)}`, {
     cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT),
     headers: { 'User-Agent': BROWSER_UA, 'Accept-Language': 'pt-BR,pt;q=0.9', Accept: 'text/html' },
@@ -114,21 +114,36 @@ async function playstation(q: string) {
   if (!res.ok) throw new Error(`store.playstation.com ${res.status}`);
   const json = (await res.text()).match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/)?.[1];
   if (!json) throw new Error('PS Store respondeu sem dados (bloqueio ou página mudou)');
-  const root = JSON.parse(json);
+  return JSON.parse(json);
+}
+
+// Cache do Apollo: "Media:…", "Product:…" e "Concept:…" que a mídia pode referenciar por __ref.
+function psRefs(root: unknown): Map<string, Rec> {
   const refs = new Map<string, Rec>();
-  for (const n of walk(root)) for (const [k, v] of Object.entries(n)) if (/^(Media|Product|Concept):/.test(k) && isRec(v)) refs.set(k, v);
-  const deref = (m: unknown): Rec | undefined => (isRec(m) && typeof m.__ref === 'string' ? refs.get(m.__ref) : isRec(m) ? m : undefined);
+  for (const n of walk(root)) {
+    for (const [k, v] of Object.entries(n)) if (/^(Media|Product|Concept):/.test(k) && isRec(v)) refs.set(k, v);
+  }
+  return refs;
+}
+
+function psImage(n: Rec, refs: Map<string, Rec>): string {
+  const deref = (m: unknown) => (isRec(m) && typeof m.__ref === 'string' ? refs.get(m.__ref) : isRec(m) ? m : undefined);
+  const media = (Array.isArray(n.media) ? n.media : []).map(deref).filter((m): m is Rec => Boolean(m));
+  const raw = PS_ROLES.map((r) => str(media.find((m) => str(m, 'role') === r && str(m, 'url')), 'url')).find(Boolean) ?? '';
+  if (!isHttps(raw)) return '';
+  return /image\.api\.playstation\.com/.test(raw) && !raw.includes('?') ? `${raw}?w=1920` : raw;
+}
+
+async function playstation(q: string) {
+  const root = await psPage(q);
+  const refs = psRefs(root);
   const out: CoverOption[] = [];
   const seen = new Set<string>();
   for (const n of walk(root)) {
     if (out.length >= MAX_PER_SOURCE) break;
     const name = str(n, 'name');
-    const media = (Array.isArray(n.media) ? n.media : []).map(deref).filter((m): m is Rec => Boolean(m));
-    if (!name || !media.length) continue;
-    const raw = PS_ROLES.map((r) => str(media.find((m) => str(m, 'role') === r && str(m, 'url')), 'url')).find(Boolean) ?? '';
-    if (!isHttps(raw)) continue;
-    const url = /image\.api\.playstation\.com/.test(raw) && !raw.includes('?') ? `${raw}?w=1920` : raw;
-    if (seen.has(url)) continue;
+    const url = name ? psImage(n, refs) : '';
+    if (!url || seen.has(url)) continue;
     seen.add(url);
     const id = str(n, 'id');
     out.push(promo(url, name, 'PlayStation Store', id ? `https://store.playstation.com/pt-br/product/${encodeURIComponent(id)}` : null));
