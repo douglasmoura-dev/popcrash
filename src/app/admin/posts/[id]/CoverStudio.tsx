@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { setAiCover, setComposite, setCover, setMontage } from '../../actions';
 
 type Slot = { u: string; c: string; l: string; s: string; x: number; y: number; z: number; file?: File; preview?: string };
@@ -21,6 +21,14 @@ async function shrink(file: File): Promise<File> {
   return blob ? new File([blob], 'capa.jpg', { type: 'image/jpeg' }) : file;
 }
 
+function dataUrlBlob(url: string): Blob {
+  const [head, b64] = url.split(',');
+  const bin = atob(b64 ?? '');
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: head.match(/data:([^;]+)/)?.[1] ?? 'image/jpeg' });
+}
+
 // Mesmo recorte do servidor (composeCropped): cover + foco em % + zoom a partir do foco.
 const cropStyle = (p: Slot) => ({ objectPosition: `${p.x}% ${p.y}%`, transform: `scale(${p.z})`, transformOrigin: `${p.x}% ${p.y}%` });
 
@@ -30,11 +38,29 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
   const [slots, setSlots] = useState<Slot[]>([{ ...EMPTY }, { ...EMPTY }]);
   const [busy, setBusy] = useState(false);
 
+  // As escolhas sobrevivem a uma nova busca (que recarrega a página): ficam no sessionStorage desta matéria.
+  // Arquivo enviado fica como data URL (já reduzido), e vira arquivo de novo na hora de salvar.
+  const key = `popcrash-capa-${id}`;
+  const loaded = useRef(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+      if (Array.isArray(saved) && saved.length >= 1 && saved.length <= 3) setSlots(saved.map((x) => ({ ...EMPTY, ...x })));
+    } catch { /* ignora */ }
+    loaded.current = true;
+  }, [key]);
+  useEffect(() => {
+    if (!loaded.current) return;
+    try {
+      sessionStorage.setItem(key, JSON.stringify(slots.map(({ file: _f, ...rest }) => rest)));
+    } catch { /* cheio: segue sem guardar */ }
+  }, [key, slots]);
+
   const edit = (i: number, patch: Partial<Slot>) => setSlots((s) => s.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const resize = (n: number) => setSlots((s) => Array.from({ length: n }, (_, i) => s[i] ?? { ...EMPTY }));
   const ready = slots.every((p) => src(p));
   const missingCredit = slots.some((p) => src(p) && !p.c.trim());
-  const cropped = slots.some((p) => p.file || p.x !== 50 || p.y !== 50 || p.z !== 1);
+  const cropped = slots.some((p) => p.file || p.preview || p.x !== 50 || p.y !== 50 || p.z !== 1);
 
   // O tipo do arquivo aqui é só ajuda visual; quem valida de verdade é o sharp no servidor (reprocessa os pixels).
   async function onFile(i: number, f?: File) {
@@ -46,13 +72,15 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
       alert('Não consegui abrir esse arquivo como imagem. Tente JPG, PNG ou WebP.');
       return;
     }
-    edit(i, { file: small, preview: URL.createObjectURL(small), u: '', c: slots[i].c || 'Arquivo enviado pela redação', s: '' });
+    const dataUrl = await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(small); });
+    edit(i, { file: small, preview: dataUrl, u: '', c: slots[i].c || 'Arquivo enviado pela redação', s: '' });
   }
 
   // O FormData é montado na hora: leva o arquivo já reduzido e escolhe a ação certa.
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
+    sessionStorage.removeItem(key);
     const fd = new FormData();
     fd.set('id', String(id));
     if (!r2 || !cropped) {
@@ -69,6 +97,7 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
     slots.forEach((p, i) => {
       Object.entries({ u: p.u, c: p.c, l: p.l, s: p.s, x: String(p.x), y: String(p.y), z: String(p.z) }).forEach(([k, v]) => fd.set(`${k}${i}`, v));
       if (p.file) fd.set(`f${i}`, p.file);
+      else if (p.preview) fd.set(`f${i}`, new File([dataUrlBlob(p.preview)], 'capa.jpg', { type: 'image/jpeg' }));
     });
     return setComposite(fd);
   }
@@ -113,7 +142,7 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
             {slots.map((p, i) => (
               <fieldset key={i} className="adm-slot">
                 <legend>Imagem {i + 1}</legend>
-                <input type="url" placeholder="https://… link da imagem" value={p.file ? '' : p.u} disabled={Boolean(p.file)}
+                <input type="url" placeholder="https://… link da imagem" value={p.preview ? '' : p.u} disabled={Boolean(p.preview)}
                   onChange={(e) => edit(i, { u: e.target.value, file: undefined, preview: undefined })} />
                 {r2 && (
                   <label className="adm-file">ou enviar do computador
