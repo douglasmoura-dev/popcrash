@@ -86,3 +86,21 @@ test('crédito no fim do texto vale mesmo com o documento gravado depois', async
   const r = editorialChecks({ title: 't', excerpt: 'e', cover_url: 'https://x', source_url: 'https://f', content: withDoc(legado, fromLegacy(legado)) });
   assert.equal(r.ok, true);
 });
+
+test('editar o texto mantém blocos, crédito e documento; texto vazio é recusado', async () => {
+  const { bodyForEdit, editText } = await import('../../scripts/editorial.mjs');
+  const { fromLegacy, withDoc, readDoc } = await import('../../scripts/article-doc.mjs');
+  const clean = (h: string) => h.replace(/<script[\s\S]*?<\/script>/gi, '');
+  const legado = `${materia([barras])}<p><em>Imagem: Fulano / Commons</em></p>`;
+  const content = withDoc(legado, fromLegacy(legado, { intencao: 'analise' }));
+  assert.equal(bodyForEdit(content), texto);
+  const out = editText(content, '<p>novo um</p><p>novo dois</p><script>x</script>', clean);
+  assert.deepEqual(splitContent(out).blocks.map((b: any) => b.component), ['Barras']);
+  assert.match(out, /<p>novo um<\/p><p>novo dois<\/p><p><em>Imagem: Fulano \/ Commons<\/em><\/p><!--pcdoc:/);
+  assert.doesNotMatch(out, /script/);
+  const d = readDoc(out) as any;
+  assert.equal(d.origem, 'documento');
+  assert.equal(d.doc.intencao, 'analise');
+  assert.throws(() => editText(content, '  ', clean), /vazio/);
+  assert.equal(editText(texto, '<p>a</p>', clean), '<p>a</p>');
+});

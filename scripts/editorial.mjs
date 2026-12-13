@@ -101,3 +101,23 @@ export function editorialChecks(post) {
   });
   return { ok: !issues.some((x) => x.level === 'bloqueia'), issues };
 }
+
+// Texto do corpo para o editor: sem a superfície A2UI, sem o documento e sem a linha de crédito do fim.
+export function bodyForEdit(content) {
+  const { html } = splitContent(stripDoc(content));
+  return html.replace(CREDIT_TAIL, '').trim();
+}
+
+// Troca o corpo mantendo superfície A2UI, crédito "Imagem:" do fim e (se havia) o documento, recomposto.
+// clean: sanitizador do site (cleanHtml), passado por quem chama. Corpo vazio é recusado.
+export function editText(content, body, clean) {
+  const novo = clean(String(body ?? '')).trim();
+  if (!paragraphs(novo).some((p) => p.trim())) throw new Error('o texto ficou vazio');
+  const base = stripDoc(content);
+  const { html } = splitContent(base);
+  const credito = html.match(CREDIT_TAIL)?.[0] ?? '';
+  const surface = base.slice(0, base.length - html.length);
+  const edited = `${surface}${novo}${credito}`;
+  const atual = readDoc(content);
+  return atual.origem === 'documento' ? withDoc(edited, fromLegacy(edited, { intencao: atual.doc.intencao })) : edited;
+}

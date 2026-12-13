@@ -13,7 +13,8 @@ import { checkCredentials } from '@/lib/admin-password';
 import { firstRegistrationOpen } from '@/lib/admin-passkey';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { montageCredit, montageUrl } from '@/lib/cover-montage';
-import { editContent, editorialChecks } from '../../../scripts/editorial.mjs';
+import { editContent, editText, editorialChecks } from '../../../scripts/editorial.mjs';
+import { cleanHtml } from '@/lib/html';
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
 async function requireAdmin() {
@@ -294,4 +295,34 @@ export async function editBlock(form: FormData) {
   }
   refresh(id);
   redirect(erro ? `/admin/posts/${id}?erro_bloco=${encodeURIComponent(erro.slice(0, 200))}#blocos` : `/admin/posts/${id}#blocos`);
+}
+
+// Edição do texto (#95): título, linha fina e corpo. Corpo passa pelo mesmo sanitizador do site;
+// blocos A2UI, crédito da capa e documento editorial são mantidos. Mesma trava otimista do editBlock.
+const plain = (s: string, max: number) => s.replace(/<[^>]*>/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+export async function editTextAction(form: FormData) {
+  await requireAdmin();
+  const id = postId(form);
+  const version = String(form.get('version') ?? '');
+  let erro = '';
+  try {
+    const { columns } = await postsSchema();
+    const title = plain(String(form.get('title') ?? ''), 200);
+    const excerpt = plain(String(form.get('excerpt') ?? ''), 400);
+    if (!title) throw new Error('título vazio');
+    const [post] = await db.unsafe('SELECT content, md5(content) AS v FROM posts WHERE id = $1', [id]);
+    if (!post) throw new Error('matéria não encontrada');
+    if (post.v !== version) throw new Error('a matéria mudou desde que a página abriu; confira e tente de novo');
+    const content = editText(String(post.content ?? ''), String(form.get('body') ?? '').slice(0, 100_000), cleanHtml);
+    // Duas consultas fixas e parametrizadas (com ou sem a coluna excerpt).
+    const res = columns.has('excerpt')
+      ? await db.unsafe('UPDATE posts SET content = $1, title = $2, excerpt = $3 WHERE id = $4 AND md5(content) = $5', [content, title, excerpt, id, version])
+      : await db.unsafe('UPDATE posts SET content = $1, title = $2 WHERE id = $3 AND md5(content) = $4', [content, title, id, version]);
+    if (!res.count) throw new Error('a matéria mudou desde que a página abriu; confira e tente de novo');
+    console.info(`[admin] post ${id}: texto editado`);
+  } catch (e) {
+    erro = e instanceof Error ? e.message : 'não deu para salvar o texto';
+  }
+  refresh(id);
+  redirect(erro ? `/admin/posts/${id}?erro_texto=${encodeURIComponent(erro.slice(0, 200))}#texto` : `/admin/posts/${id}#texto`);
 }

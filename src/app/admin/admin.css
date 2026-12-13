@@ -65,3 +65,4 @@
 .adm-prov-ilustracao { background: #c0392b18; color: inherit; }
 .adm-apos { display: flex; gap: 6px; align-items: center; }
 .adm-apos input { width: 64px; }
+.adm-text textarea, .adm-text input { width: 100%; font: inherit; } .adm-text label { display: grid; gap: 4px; }

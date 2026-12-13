@@ -10,8 +10,8 @@ import { ArticleCover } from '@/components/ArticleCover';
 import { formatDate, isoDate } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { searchCovers, type CoverOption } from '@/lib/cover-search';
-import { editBlock, setCover, setMontage, setStatus } from '../../actions';
-import { editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
+import { editBlock, editTextAction, setCover, setMontage, setStatus } from '../../actions';
+import { bodyForEdit, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
 import { paragraphs } from '../../../../../scripts/visual-plan.mjs';
 import '../../admin.css';
 
@@ -92,6 +92,26 @@ function Structure({ post }: { post: Post }) {
           <li key={i}><strong>{s.papel}</strong>{s.titulo ? ` — ${s.titulo}` : ''}: {s.blocos.join(', ')}</li>
         ))}
       </ol>
+    </details>
+  );
+}
+
+// Editor do texto: título, linha fina e corpo em HTML simples (p, h2, h3, listas, negrito, itálico, citação).
+function TextEditor({ id, post, erro }: { id: number; post: Post; erro?: string }) {
+  return (
+    <details className="adm-blocks" id="texto" open={Boolean(erro)}>
+      <summary><strong>Editar texto</strong></summary>
+      {erro && <p className="adm-error" role="alert">Não salvei o texto: {erro}</p>}
+      <form action={editTextAction} className="adm-fields adm-text">
+        <input type="hidden" name="id" value={id} />
+        <input type="hidden" name="version" value={String(post.content_version ?? '')} />
+        <label>Título <input name="title" defaultValue={String(post.title ?? '')} maxLength={200} required /></label>
+        <label>Linha fina <textarea name="excerpt" defaultValue={String(post.excerpt ?? '')} rows={2} maxLength={400} /></label>
+        <label>Corpo (HTML simples; blocos e crédito da capa são mantidos)
+          <textarea name="body" defaultValue={bodyForEdit(post.content)} rows={18} />
+        </label>
+        <button className="adm-btn adm-approve">Salvar texto</button>
+      </form>
     </details>
   );
 }
@@ -209,7 +229,7 @@ async function CoverPicker({ id, title, q, erro }: { id: number; title: string; 
   );
 }
 
-export default async function PreviewPage({ params, searchParams }: { params: { id: string }; searchParams: { q?: string; erro?: string; erro_bloco?: string; erro_status?: string } }) {
+export default async function PreviewPage({ params, searchParams }: { params: { id: string }; searchParams: { q?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string } }) {
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const [post] = await db.unsafe('SELECT *, status::text AS status, md5(content) AS content_version FROM posts WHERE id = $1', [id]);
@@ -225,6 +245,7 @@ export default async function PreviewPage({ params, searchParams }: { params: { 
       {searchParams.erro_status && <p className="adm-error" role="alert">{searchParams.erro_status.slice(0, 200)}</p>}
       <Checks post={post} />
       <Structure post={post} />
+      <TextEditor id={id} post={post} erro={searchParams.erro_texto?.slice(0, 200)} />
       <BlockEditor id={id} post={post} erro={searchParams.erro_bloco?.slice(0, 200)} />
       <Preview post={post} />
       <CoverPicker id={id} title={String(post.title)} q={(searchParams.q ?? '').trim()} erro={searchParams.erro?.slice(0, 200)} />
