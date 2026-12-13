@@ -18,6 +18,7 @@ import { searchSourcePage, type PagedResult } from '@/lib/cover-search';
 import { editContent, editText, editorialChecks } from '../../../scripts/editorial.mjs';
 import { cleanHtml } from '@/lib/html';
 import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage, startImage } from '@/lib/ai-cover';
+import { composeCover, previewAll, seedFor, COVER_DIRECTIONS } from '../../../scripts/visual/cover-engine.mjs';
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
 async function requireAdmin() {
@@ -359,6 +360,87 @@ export async function pollAi(postIdRaw: number, reqId: string): Promise<AiResult
     return await finishAi(id, await pollImage(String(reqId ?? '')));
   } catch (e) {
     return aiError(id, e);
+  }
+}
+
+// Diretor de arte (#149): o motor de capas compõe as direções editoriais a partir de 1 a 3 fotos com crédito
+// (ou da capa atual), o editor vê as prévias, pede outra variação de uma direção só e aprova uma. A prévia é
+// gerada na hora (não grava nada); aprovar compõe em 1200x630 com a mesma semente, sobe no R2 e troca a capa.
+export type ArtPick = { u: string; c: string; l: string; s: string };
+export type ArtCard = { direction: string; label: string; recommended?: boolean; img?: string; error?: string; round: number; warnings?: string[] };
+const FREE = /^(cc0|pd|public domain|domínio público|cc[- ]by(-sa)?[- ]?\d(\.\d)?)/i;
+const KINDS = new Set(['game', 'film', 'series', 'anime', 'person', 'character', 'company', 'product', 'event', 'concept']);
+const NICHE_KIND: Record<string, string> = { games: 'game', filmes: 'film', animes: 'anime', tech_ai: 'company' };
+
+async function artInput(id: number, rawPicks: unknown, rawKind: unknown) {
+  const [post] = await db.unsafe('SELECT * FROM posts WHERE id = $1', [id]);
+  if (!post) throw new Error('matéria não encontrada');
+  const s = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  let picks = (Array.isArray(rawPicks) ? rawPicks : []).slice(0, 3).map((p) => ({ u: s(p?.u, 2000), c: s(p?.c, 300), l: s(p?.l, 120), s: s(p?.s, 2000) })).filter((p) => p.u);
+  if (!picks.length) {
+    const cur = String(post.cover_url ?? '');
+    if (!cur) throw new Error('a matéria não tem capa; escolha 1 a 3 imagens');
+    if (cur.includes('/capa-montada') || cur.includes('/capas/')) throw new Error('a capa atual já é uma montagem; escolha as fotos originais na busca');
+    picks = [{ u: cur, c: String(post.cover_credit ?? ''), l: String(post.cover_license ?? ''), s: String(post.cover_source_url ?? '') }];
+  }
+  const assets = await Promise.all(picks.map(async (p, i) => {
+    if (!p.c) throw new Error(`falta o crédito da imagem ${i + 1}`);
+    const url = await assertImage(parseCoverUrl(p.u));
+    const ai = p.c === AI_CREDIT;
+    return {
+      buf: await downloadImage(url.toString()),
+      credit: p.c, license: p.l, sourcePage: /^https:\/\//.test(p.s) ? p.s : url.toString(),
+      // Direito decidido por código: IA, licença livre, ou arte de divulgação creditada pelo editor.
+      rights: ai ? 'ai_illustration' : FREE.test(p.l) ? 'licensed' : 'press_kit',
+    };
+  }));
+  const kind = typeof rawKind === 'string' && KINDS.has(rawKind) ? rawKind : NICHE_KIND[String(post.niche ?? '')] ?? '';
+  const meta = { title: String(post.title ?? ''), niche: String(post.niche ?? '') };
+  return { post: meta, picks, assets, entities: kind ? [{ kind }] : [] };
+}
+
+export async function previewArt(postIdRaw: number, picks: ArtPick[], kind: string, only?: string, round = 0): Promise<{ cards: ArtCard[] } | { error: string }> {
+  await requireAdmin();
+  const id = Number(postIdRaw);
+  if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
+  try {
+    const { post, assets, entities } = await artInput(id, picks, kind);
+    const dir = only && COVER_DIRECTIONS.includes(only) ? only : null;
+    const r = Math.max(0, Math.min(99, Math.trunc(Number(round) || 0)));
+    const list = await previewAll({ post, entities, assets, only: dir, seeds: dir ? { [dir]: r } : {} });
+    return {
+      cards: list.map((x: { direction: string; label: string; recommended?: boolean; preview?: Buffer; error?: string; round?: number; spec?: { warnings?: string[] } }) => ({
+        direction: x.direction, label: x.label, recommended: x.recommended, error: x.error, round: x.round ?? r,
+        img: x.preview ? `data:image/jpeg;base64,${x.preview.toString('base64')}` : undefined, warnings: x.spec?.warnings,
+      })),
+    };
+  } catch (e) {
+    return { error: (e instanceof Error ? e.message : 'não deu para gerar as prévias').slice(0, 200) };
+  }
+}
+
+export async function approveArt(postIdRaw: number, picks: ArtPick[], kind: string, direction: string, round: number): Promise<{ ok: true } | { error: string }> {
+  await requireAdmin();
+  const id = Number(postIdRaw);
+  if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
+  try {
+    if (!COVER_DIRECTIONS.includes(direction)) throw new Error('direção inválida');
+    if (!r2Ready()) throw new Error('aprovar capa do motor precisa do R2 configurado na Vercel');
+    const { post, picks: used, assets } = await artInput(id, picks, kind);
+    const r = Math.max(0, Math.min(99, Math.trunc(Number(round) || 0)));
+    const { main, spec } = await composeCover({ direction, assets, title: post.title, seed: seedFor(`${post.title}|${direction}|${r}`), sizes: ['main'] });
+    if (!main) throw new Error('o motor não gerou a capa');
+    const url = await uploadR2(`capas/${id}-${direction}-${spec.id}.jpg`, main, 'image/jpeg');
+    const ai = assets.some((a) => a.rights === 'ai_illustration');
+    const credit = montageCredit(used.map((p) => ({ cover_credit: p.c, cover_license: p.l, cover_source_url: /^https?:\/\//.test(p.s) ? p.s : null })));
+    await writeCover(id, ai && assets.length === 1
+      ? { url, credit: AI_CREDIT, license: AI_LICENSE, sourceUrl: null }
+      : { url, credit: credit.cover_credit.slice(0, 300), license: credit.cover_license.slice(0, 120), sourceUrl: credit.cover_source_url });
+    console.info(`[admin] post ${id}: capa do motor aprovada (${direction}, ${spec.id})`);
+    refresh(id);
+    return { ok: true };
+  } catch (e) {
+    return { error: (e instanceof Error ? e.message : 'não deu para aprovar a capa').slice(0, 200) };
   }
 }
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { moreCovers, pollAi, setComposite, setCover, setMontage, startAi } from '../../actions';
+import { ArtDirector } from './ArtDirector';
 
 type Slot = { u: string; c: string; l: string; s: string; x: number; y: number; z: number; file?: File; preview?: string };
 type Item = { cover_url: string; cover_credit: string; cover_license: string; cover_source_url?: string | null; label?: string };
@@ -209,6 +210,7 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
         <summary>Gerar ilustração com IA (a partir do texto)</summary>
         {aiReady ? <AiCoverForm id={id} /> : <p className="adm-hint">Falta configurar as chaves da NVIDIA e do R2 na Vercel.</p>}
       </details>
+      <ArtDirector id={id} r2={r2} options={groups.flatMap((g) => g.items).filter((c) => c.cover_credit)} />
 
       <details className="adm-acc" open>
         <summary>Montar capa: 1 imagem ou tela dividida, com recorte</summary>

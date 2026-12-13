@@ -151,3 +151,15 @@ saída do `page-eval.mjs`.
 um juiz de identidade) fica como "não medido", nunca como adequada. Meta sem juiz aparece como `NÃO MEDIDO`.
 
 O agente precisa exportar `research(request, deps)` e, de preferência, `defaultDeps({ db })` com adaptadores e validador.
+## 10. Motor de capas (#149) — estado
+
+`scripts/visual/cover-engine.mjs` (testes em `cover-engine.test.mjs`).
+
+- **Avaliação de tecnologia:** Sharp (libvips) + SVG em memória foi o escolhido: já está no projeto (Vercel e Coolify), roda em CPU em ~1 s por capa 1200x630, determinístico. Template HTML no servidor (Satori/`next/og`, Playwright) foi descartado: precisa de navegador ou não faz filtro de imagem (desfoque, cor, máscara). Remoção de fundo por ONNX (rembg/u2netp) ficou de fora por peso e custo de CPU: o motor só recorta **fundo liso** (produto em estúdio, arte oficial) por flood fill da cor da borda, que é grátis e não erra em foto comum (foto sem fundo liso não é recortada).
+- **Direções:** cinematic, tech, comparison, collage, minimal, character, product, ai_concept. `rankDirections`/`directionFor` escolhem por regra (quantidade de imagens, tipo da entidade, nicho, "x/vs" no título, fundo liso) e evitam repetir as duas últimas direções (`recent`).
+- **Ponto focal:** `asset.focal` do validador/biblioteca; sem ele, estratégia attention do libvips puxada 30% para o centro.
+- **Identidade:** paleta do brand kit, "explosão" laranja na comparativa, símbolo PC no canto, grão de filme e tratamento de cor por direção (tira o aspecto liso de render). Peças da marca embutidas em `brand-mark.mjs` (não depende de `public/` nem de fonte instalada).
+- **Direitos:** `composeCover` recusa imagem que não passa em `canPublish`. Qualquer imagem `ai_illustration` sai com o selo "ILUSTRAÇÃO GERADA POR IA" gravado; `ai_concept` só aceita ilustração de IA e nunca é escolhida para foto real.
+- **Saídas:** `main` 1200x630, `mobile` 1080x1350, `og` (com título em Barlow se `titleFont` apontar para um TTF; `woffToTtf` converte o WOFF do @fontsource), `preview` 600x315. Mesma semente = mesma capa em todos os tamanhos (`spec.id` estável para a chave no R2).
+- **/admin:** "Diretor de arte" na seção de capa (`ArtDirector.tsx`, ações `previewArt`/`approveArt`): prévias de todas as direções adequadas a partir da capa atual ou de até 3 imagens da busca, "Outra variação" refaz só uma direção, "Usar esta capa" compõe 1200x630, sobe em `capas/` no R2 e grava crédito somado das fotos.
+- **fill-news:** a troca de `coverFor` pelo `research` + `composeCover` fica no PR de integração da thread do agente visual (#145), atrás de `VISUAL_AGENT`.
