@@ -295,7 +295,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
       {b.titulo && <h3>{b.titulo}</h3>}
       <div className="a2ui-secao-filhos">
         {(b.filhos || []).map((f: Block, i: number) => {
-          const C = f.component === 'Secao' ? undefined : CATALOG[f.component];
+          const C = f.component === 'Secao' ? undefined : catalogo(f.component);
           return C ? <div className="a2ui-secao-item" key={i}><C b={f} slug={slug} /></div> : null;
         })}
       </div>
@@ -308,9 +308,12 @@ const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> =
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
+// Só componentes próprios do catálogo (nada de __proto__/constructor vindo do conteúdo gravado).
+const catalogo = (name: unknown) => (typeof name === 'string' && Object.hasOwn(CATALOG, name) ? CATALOG[name] : undefined);
+
 // No /admin, cada bloco mostra os trechos da fonte que o sustentam (evidências gravadas na geração).
 export const renderBlock = (b: Block, key: number | string, evidence = false, slug?: string) => {
-  const C = CATALOG[b.component];
+  const C = catalogo(b.component);
   if (!C) return null;
   return (
     <div className="a2ui" key={key}>

@@ -34,3 +34,9 @@ test('wordCount igual no documento e no legado, e entra no NewsArticle', () => {
 test('id de seção estável e sem acento', () => {
   assert.equal(sectionId('O que muda em Pharloom?', 1), 's2-o-que-muda-em-pharloom');
 });
+
+test('entradas malformadas caem no legado sem erro', () => {
+  for (const c of ['', '<!--pcdoc:-->', '<!--pcdoc:e30-->', '<p>x</p><!--pcdoc:bnVsbA-->', null as unknown as string, 42 as unknown as string]) {
+    assert.equal(articleBody(c, {}).kind, 'legado');
+  }
+});
