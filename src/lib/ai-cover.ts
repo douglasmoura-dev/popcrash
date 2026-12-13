@@ -53,7 +53,8 @@ const BODY: Record<string, (p: string) => object> = {
   'black-forest-labs/flux.1-schnell': (prompt) => ({ prompt, width: 1344, height: 768, steps: 4, seed: 0 }),
   'black-forest-labs/flux.1-dev': (prompt) => ({ prompt, width: 1344, height: 768, steps: 20, seed: 0 }),
 };
-const WAIT_S = 15;
+const WAIT_S = 15; // quanto a NVIDIA segura cada chamada antes de devolver 202
+const CALL_TIMEOUT_MS = (WAIT_S + 10) * 1000;
 const pollHeaders = () => ({ ...auth(), 'NVCF-POLL-SECONDS': String(WAIT_S) });
 export type Step = { img: { body: Buffer; type: string } } | { reqId: string };
 
@@ -77,7 +78,7 @@ export async function startImage(prompt: string): Promise<Step> {
     if (!body) continue; // modelo sem corpo conhecido não é chamado às cegas
     try {
       const res = await fetch(`https://ai.api.nvidia.com/v1/genai/${model}`, {
-        method: 'POST', headers: pollHeaders(), body: JSON.stringify(body(prompt)), signal: AbortSignal.timeout((WAIT_S + 10) * 1000),
+        method: 'POST', headers: pollHeaders(), body: JSON.stringify(body(prompt)), signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
       });
       if (res.status === 404 || res.status === 410 || res.status >= 500) { last = `NVIDIA imagem ${res.status}`; continue; }
       return await read(res);
@@ -91,7 +92,7 @@ export async function startImage(prompt: string): Promise<Step> {
 export async function pollImage(reqId: string): Promise<Step> {
   if (!/^[\w-]{8,80}$/.test(reqId)) throw new Error('pedido inválido');
   const res = await fetch(`https://api.nvcf.nvidia.com/v2/nvcf/pex/status/${reqId}`, {
-    headers: pollHeaders(), signal: AbortSignal.timeout((WAIT_S + 10) * 1000),
+    headers: pollHeaders(), signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
   });
   return read(res);
 }

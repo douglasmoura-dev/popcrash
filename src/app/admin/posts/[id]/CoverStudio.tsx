@@ -32,30 +32,44 @@ function dataUrlBlob(url: string): Blob {
 // Mesmo recorte do servidor (composeCropped): cover + foco em % + zoom a partir do foco.
 const cropStyle = (p: Slot) => ({ objectPosition: `${p.x}% ${p.y}%`, transform: `scale(${p.z})`, transformOrigin: `${p.x}% ${p.y}%` });
 
+const AI_MAX_WAIT_MS = 180_000;
+const AI_POLL_EVERY_MS = 2000;
+
+// Capa por IA: dispara e vai perguntando à NVIDIA (via servidor) até a imagem sair, por até 3 minutos.
+function AiCoverForm({ id }: { id: number }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  async function run(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    const t0 = Date.now();
+    const tick = () => setMsg(`Gerando… ${Math.round((Date.now() - t0) / 1000)} s`);
+    tick();
+    let r = await startAi(id, String(new FormData(e.currentTarget).get('hint') ?? ''));
+    while ('pending' in r && Date.now() - t0 < AI_MAX_WAIT_MS) {
+      tick();
+      await new Promise((ok) => setTimeout(ok, AI_POLL_EVERY_MS));
+      r = await pollAi(id, r.pending);
+    }
+    if ('done' in r) { setMsg('Pronto! Atualizando…'); location.reload(); return; }
+    setMsg(`Erro: ${'error' in r ? r.error : 'a IA não respondeu em 3 minutos; tente de novo'}`);
+    setBusy(false);
+  }
+  return (
+    <form onSubmit={run} className="adm-fields">
+      <input name="hint" maxLength={300} placeholder="Direção opcional (ex.: estádio lotado à noite, clima tenso)" />
+      <small className="adm-hint">A IA lê a matéria e desenha uma ilustração (sem pessoas reais, rostos, texto ou logos). Pode levar 1 a 2 minutos; deixe a página aberta. Substitui a capa atual, com crédito &quot;Ilustração gerada por IA&quot;.</small>
+      {msg && <p className={msg.startsWith('Erro') ? 'adm-error' : 'adm-hint'} role="status">{msg}</p>}
+      <button className="adm-btn adm-approve" disabled={busy}>{busy ? 'Gerando…' : 'Gerar capa com IA'}</button>
+    </form>
+  );
+}
+
 export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }: {
   id: number; aiReady: boolean; r2: boolean; current: { url: string; credit: string } | null; groups: Group[]; q: string; title: string; erro?: string;
 }) {
   const [slots, setSlots] = useState<Slot[]>([{ ...EMPTY }, { ...EMPTY }]);
   const [busy, setBusy] = useState(false);
-  const [aiMsg, setAiMsg] = useState('');
-
-  // Capa por IA: dispara e vai perguntando à NVIDIA (via servidor) até a imagem sair, por até 3 minutos.
-  async function genAi(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setBusy(true);
-    const t0 = Date.now();
-    const tick = () => setAiMsg(`Gerando… ${Math.round((Date.now() - t0) / 1000)} s`);
-    tick();
-    let r = await startAi(id, String(new FormData(e.currentTarget).get('hint') ?? ''));
-    while ('pending' in r && Date.now() - t0 < 180_000) {
-      tick();
-      await new Promise((ok) => setTimeout(ok, 2000));
-      r = await pollAi(id, r.pending);
-    }
-    if ('done' in r) { setAiMsg('Pronto! Atualizando…'); location.reload(); return; }
-    setAiMsg(`Erro: ${'error' in r ? r.error : 'a IA não respondeu em 3 minutos; tente de novo'}`);
-    setBusy(false);
-  }
 
   // As escolhas sobrevivem a uma nova busca (que recarrega a página): ficam no sessionStorage desta matéria.
   // Arquivo enviado fica como data URL (já reduzido), e vira arquivo de novo na hora de salvar.
@@ -132,14 +146,7 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
 
       <details className="adm-acc">
         <summary>Gerar ilustração com IA (a partir do texto)</summary>
-        {aiReady ? (
-          <form onSubmit={genAi} className="adm-fields">
-            <input name="hint" maxLength={300} placeholder="Direção opcional (ex.: estádio lotado à noite, clima tenso)" />
-            <small className="adm-hint">A IA lê a matéria e desenha uma ilustração (sem pessoas reais, rostos, texto ou logos). Pode levar 1 a 2 minutos; deixe a página aberta. Substitui a capa atual, com crédito &quot;Ilustração gerada por IA&quot;.</small>
-            {aiMsg && <p className={aiMsg.startsWith('Erro') ? 'adm-error' : 'adm-hint'} role="status">{aiMsg}</p>}
-            <button className="adm-btn adm-approve" disabled={busy}>{busy ? 'Gerando…' : 'Gerar capa com IA'}</button>
-          </form>
-        ) : <p className="adm-hint">Falta configurar as chaves da NVIDIA e do R2 na Vercel.</p>}
+        {aiReady ? <AiCoverForm id={id} /> : <p className="adm-hint">Falta configurar as chaves da NVIDIA e do R2 na Vercel.</p>}
       </details>
 
       <details className="adm-acc" open>
