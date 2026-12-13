@@ -143,6 +143,28 @@ function Rumores({ b }: { b: Block }) {
   );
 }
 
+// Requisitos (#86): tabela com um nível por coluna; só o que a fonte oficial publicou. Sem JS.
+const REQ_ROWS: [string, string][] = [['so', 'Sistema'], ['cpu', 'Processador'], ['gpu', 'Placa de vídeo'], ['ram', 'Memória RAM'], ['vram', 'VRAM'], ['armazenamento', 'Armazenamento'], ['resolucao', 'Resolução'], ['fps', 'FPS']];
+function Requisitos({ b }: { b: Block }) {
+  const rows = REQ_ROWS.filter(([k]) => b.niveis.some((l: Block) => l[k]));
+  return (
+    <section className="a2ui-block a2ui-requisitos" aria-label={b.titulo}>
+      <h2 className="a2ui-title">{b.titulo}{b.jogo ? ` · ${b.jogo}` : ''}</h2>
+      <div className="a2ui-scroll">
+        <table>
+          <thead><tr><td />{b.niveis.map((l: Block, i: number) => <th key={i} scope="col">{l.nome}</th>)}</tr></thead>
+          <tbody>
+            {rows.map(([k, label]) => (
+              <tr key={k}><th scope="row">{label}</th>{b.niveis.map((l: Block, i: number) => <td key={i}>{l[k] || '—'}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="a2ui-nota-fonte">Requisitos como divulgados na notícia. Desempenho real depende da configuração; FPS só quando a fonte informa.</p>
+    </section>
+  );
+}
+
 // Preços (#78): valor e moeda como a fonte publicou.
 function Precos({ b }: { b: Block }) {
   return (
@@ -359,7 +381,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 

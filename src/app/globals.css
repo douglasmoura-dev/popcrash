@@ -434,6 +434,12 @@ h1, h2, h3 { margin: 0; }
 .a2ui-rumor-desmentido { border-color: #FF4D4D; } .a2ui-rumor-desmentido .a2ui-rumor-status { background: #FF4D4D; color: #0E0E0E; }
 .a2ui-rumor-desmentido .a2ui-rumor-texto { text-decoration: line-through; text-decoration-thickness: 1px; }
 
+/* A2UI #86: Requisitos */
+.a2ui-requisitos table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.a2ui-requisitos th, .a2ui-requisitos td { padding: .45rem .5rem; border-bottom: 1px solid rgba(255,255,255,.1); text-align: left; vertical-align: top; }
+.a2ui-requisitos thead th { color: #FFB000; text-transform: uppercase; font-size: .8rem; letter-spacing: .04em; }
+.a2ui-requisitos tbody th { font-weight: 600; opacity: .85; white-space: nowrap; }
+
 /* A2UI #75: fotos do elenco e personagens */
 .a2ui-elenco-foto { margin: 0 0 .35rem; }
 .a2ui-elenco-foto img { display: block; width: 92px; height: 138px; object-fit: cover; border-radius: 6px; background: #1a1a1a; }

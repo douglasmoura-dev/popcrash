@@ -55,6 +55,7 @@ id de filho repetido ou em ciclo na superfície gravada (ignorado na leitura).
 | resumir | sempre que couber | Destaques |
 | mostrar | vídeo/imagens conferidos pelo código | Trailer, Galeria |
 | interagir | fatos bons para teste ou tema de opinião | Quiz, Enquete |
+| ficha/comparar | requisitos oficiais de PC | Requisitos |
 | apurar | rumor, vazamento, teoria de fãs ou desmentido | Rumores |
 
 ### Rumores (#85)
@@ -68,6 +69,14 @@ Exemplo válido: `{"component":"Rumores","itens":[{"afirmacao":"GTA 6 terá modo
 com a fonte "Segundo fontes próximas da Rockstar, GTA 6 teria um modo online separado.".
 
 Nada é forçado: sem dado na fonte, a matéria fica só com o texto.
+
+### Requisitos (#86)
+
+Requisitos de PC por nível (Mínimo, Recomendado, Ultra...). O nome do nível tem que estar na fonte, e cada valor
+(SO, CPU, GPU, RAM, VRAM, armazenamento, resolução, FPS) tem que estar no trecho desse nível: do nome dele até o próximo nível.
+Precisa de CPU ou GPU e de pelo menos 2 campos; a fonte tem que falar em requisitos. FPS só se a fonte diz (sem benchmark estimado).
+Comparação de edições usa os blocos que já existem (Tabela, Comparacao, Precos). Checador "meu PC roda?" e benchmarks interativos
+ficam para depois, porque precisam de base de desempenho verificável.
 
 ## Evals
 

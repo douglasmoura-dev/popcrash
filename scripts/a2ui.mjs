@@ -453,10 +453,39 @@ function rumores(c, source, ev) {
   return itens.length ? { component: 'Rumores', titulo: str(c.titulo, 80) || 'O que é fato e o que é rumor', itens } : null;
 }
 
+// Requisitos (#86, SystemRequirements): requisitos oficiais de PC por nível (mínimo, recomendado...).
+// Cada valor tem que estar no trecho da fonte daquele nível (entre o nome do nível e o próximo nível).
+// FPS e resolução só se a fonte diz; nada de benchmark estimado.
+const REQ_CAMPOS = ['so', 'cpu', 'gpu', 'ram', 'vram', 'armazenamento', 'resolucao', 'fps'];
+const NIVEL_OK = /^(minim|recomend|alt|ultra|medi|baix|maxim|ideal|4k|1080|1440)/;
+function nivelTrechos(text, nomes) {
+  const at = nomes.map((n) => ({ n, p: text.indexOf(norm(n)) })).filter((x) => x.p >= 0).sort((a, b) => a.p - b.p);
+  return Object.fromEntries(at.map((x, i) => [norm(x.n), text.slice(x.p, at[i + 1]?.p ?? x.p + 600)]));
+}
+function requisitos(c, source) {
+  const raw = (Array.isArray(c.niveis) ? c.niveis : []).slice(0, 4)
+    .map((l) => ({ nome: str(l?.nome, 30), ...Object.fromEntries(REQ_CAMPOS.map((k) => [k, str(l?.[k], 80)])) }))
+    .filter((l) => l.nome && NIVEL_OK.test(norm(l.nome)));
+  if (source && !/requisit|requirement|especifica/.test(norm(source))) return null;
+  const trechos = source ? nivelTrechos(norm(source), raw.map((l) => l.nome)) : null;
+  const niveis = raw
+    .map((l) => {
+      const t = trechos ? trechos[norm(l.nome)] : null;
+      if (trechos && !t) return null;
+      const ok = (v) => v && (!t || (t.includes(norm(v)) && (!/\d/.test(v) || digitsInSource(v, t))));
+      return Object.fromEntries([['nome', l.nome], ...REQ_CAMPOS.filter((k) => ok(l[k])).map((k) => [k, l[k]])]);
+    })
+    .filter((l) => l && (l.cpu || l.gpu) && Object.keys(l).length >= 3)
+    .filter((l, i, a) => a.findIndex((x) => norm(x.nome) === norm(l.nome)) === i);
+  if (!niveis.length) return null;
+  const jogo = str(c.jogo, 80);
+  return { component: 'Requisitos', titulo: str(c.titulo, 80) || 'Requisitos para PC', ...(jogo && inSource(jogo, source) ? { jogo } : {}), niveis };
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
