@@ -214,9 +214,21 @@ const CATALOG: Record<string, (p: { b: Block }) => JSX.Element> = {
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria,
 };
 
-const renderBlock = (b: Block, key: number | string) => {
+// No /admin, cada bloco mostra os trechos da fonte que o sustentam (evidências gravadas na geração).
+const renderBlock = (b: Block, key: number | string, evidence = false) => {
   const C = CATALOG[b.component];
-  return C ? <div className="a2ui" key={key}><C b={b} /></div> : null;
+  if (!C) return null;
+  return (
+    <div className="a2ui" key={key}>
+      <C b={b} />
+      {evidence && (
+        <details className="a2ui-evid">
+          <summary>{b.evidencias?.length ? `Evidências (${b.evidencias.length})` : 'Sem evidência gravada'}</summary>
+          <ul>{(b.evidencias || []).map((e: string, i: number) => <li key={i}>{e}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
 };
 
 // Texto com os blocos no meio, como numa resposta de chat: cada bloco entra depois do parágrafo "apos";
@@ -224,7 +236,7 @@ const renderBlock = (b: Block, key: number | string) => {
 // Conta parágrafos e listas; subtítulo não conta (bloco nunca fica entre o <h2> e o texto dele).
 const isParagraph = (n: ReactNode) => isValidElement(n) && !['h2', 'h3'].includes(n.type as string);
 
-export function MateriaBody({ nodes, blocks }: { nodes: ReactNode[]; blocks: Block[] }) {
+export function MateriaBody({ nodes, blocks, evidence = false }: { nodes: ReactNode[]; blocks: Block[]; evidence?: boolean }) {
   const total = nodes.filter(isParagraph).length;
   const at = blocks.map((b, i) => (Number.isInteger(b.apos) ? Math.min(b.apos, total) : Math.round(((i + 1) * total) / (blocks.length + 1))));
   const out: ReactNode[] = [];
@@ -236,7 +248,7 @@ export function MateriaBody({ nodes, blocks }: { nodes: ReactNode[]; blocks: Blo
   const blocksAt = (n: number) => blocks.forEach((b, i) => {
     if (at[i] !== n) return;
     flush();
-    out.push(renderBlock(b, `b${i}`));
+    out.push(renderBlock(b, `b${i}`, evidence));
   });
   blocksAt(0);
   let seen = 0;

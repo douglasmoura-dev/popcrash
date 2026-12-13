@@ -53,7 +53,7 @@ function Preview({ post }: { post: Post }) {
         </div>
       </header>
       {coverUrl ? <ArticleCover post={post} url={coverUrl} /> : <p className="adm-warn">Matéria sem capa.</p>}
-      <MateriaBody nodes={renderContent(body.html)} blocks={body.blocks} />
+      <MateriaBody nodes={renderContent(body.html)} blocks={body.blocks} evidence />
       {sourceUrl && (
         <p className="source">
           Fonte: <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{sourceUrl}</a>
