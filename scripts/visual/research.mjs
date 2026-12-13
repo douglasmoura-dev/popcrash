@@ -127,7 +127,7 @@ export async function research(request, deps) {
     const entities = [{ kind: request.entity.kind, name: request.entity.name, version: request.entity.version || '' },
       ...(request.entity.aliases || []).map((name) => ({ kind: request.entity.kind, name, version: request.entity.version || '' }))];
     if (!db) return { ...cand, url: cand.url, originalUrl: cand.url, phash: v.phash, width: v.width, height: v.height, focal: v.focal || null, entities, verdict: v };
-    const { asset } = await upsertAsset(db, { ...cand, framing: v.framing || request.framing }, v, { bytes, sha256: sha(bytes), entities, store });
+    const { asset } = await upsertAsset(db, { ...cand, framing: v.framing || request.framing }, v, { bytes, sha256: v.sha256 || sha(bytes), entities, store });
     if (store && asset.url !== cand.url) cost.add('bytesStored', bytes.length);
     return asset;
   }
