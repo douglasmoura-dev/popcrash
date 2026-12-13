@@ -10,7 +10,7 @@ import { AUTHOR, SITE_URL, authorLd, publisher } from '@/lib/seo';
 export const dynamic = 'force-dynamic';
 
 const DESCRIPTION =
-  'Quem escreve o PopCrash: a redação usa IA para apurar e redigir as notícias, com fonte citada, imagens com crédito e revisão antes de publicar.';
+  'Quem escreve o PopCrash: a redação usa IA para apurar e redigir as notícias, com fonte citada, imagens com crédito e checagem antes de publicar.';
 
 export function generateMetadata({ params }: { params: { slug: string } }): Metadata {
   if (params.slug !== AUTHOR.slug) return {};
@@ -49,8 +49,8 @@ export default async function AuthorPage({ params }: { params: { slug: string } 
           <h1>{AUTHOR.name}</h1>
           <p>
             O PopCrash cobre games, cultura pop e tecnologia todo dia. As matérias são apuradas e escritas com
-            ajuda de inteligência artificial a partir de fontes públicas, e cada uma passa por revisão humana
-            antes de ir ao ar.
+            ajuda de inteligência artificial a partir de fontes públicas. Antes de ir ao ar, cada uma passa por uma
+            checagem automática de fatos, imagem e crédito, e a redação revisa as matérias no painel.
           </p>
           <ul>
             <li>Toda matéria cita e linka a fonte original. Não copiamos texto de outros sites.</li>
