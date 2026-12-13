@@ -57,6 +57,7 @@ id de filho repetido ou em ciclo na superfície gravada (ignorado na leitura).
 | interagir | fatos bons para teste ou tema de opinião | Quiz, Enquete |
 | ficha/comparar | requisitos oficiais de PC | Requisitos |
 | recomendar | lista do que jogar/assistir ou títulos parecidos | Recomendacoes (notas da crítica: Notas) |
+| cronologia/ficha | episódios ou onde assistir série/anime | Episodios |
 | apurar | rumor, vazamento, teoria de fãs ou desmentido | Rumores |
 
 ### Rumores (#85)
@@ -85,6 +86,13 @@ Títulos citados na fonte (2 a 8), cada um com o motivo escrito pela IA (resulta
 Gênero, duração e plataformas só se aparecem na mesma frase do título. Cada título linka para a busca interna (`/busca?q=`).
 Sem JS a lista vem inteira; com JS, botões filtram por gênero ou plataforma. Notas atribuídas (ReviewAggregator) usam o bloco
 Notas (#78): só veículo citado e nota dele, o PopCrash não dá nota própria.
+
+### Episodios (#88)
+
+Guia de episódios (2 a 12, títulos citados) e onde assistir (serviço citado, região e data só se citadas). A data tem que ser
+do episódio certo na fonte. O resumo é da IA (anti-cópia) e, com `spoiler: true`, fica num `<details>` fechado: spoiler opt-in
+que funciona sem JS. Recap de temporada, arcos/fillers, mangá vs anime e ordem de leitura ficam para os próximos PRs
+(ordem de leitura/maratona já existe no bloco Maratona).
 
 ## Evals
 

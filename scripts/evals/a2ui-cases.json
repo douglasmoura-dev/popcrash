@@ -1540,5 +1540,49 @@
       "Hades",
       "PS5"
     ]
+  },
+  {
+    "id": "animes-episodios",
+    "nicho": "animes",
+    "source": "A segunda temporada de Frieren estreia na Crunchyroll no Brasil em 16 de janeiro. O episódio A Jornada Continua sai em 16 de janeiro e O Mago do Norte chega em 23 de janeiro.",
+    "blocos": [
+      {
+        "component": "Episodios",
+        "serie": "Frieren",
+        "onde": [
+          {
+            "servico": "Crunchyroll",
+            "regiao": "Brasil"
+          },
+          {
+            "servico": "Netflix"
+          }
+        ],
+        "itens": [
+          {
+            "numero": "1",
+            "titulo": "A Jornada Continua",
+            "data": "16 de janeiro"
+          },
+          {
+            "numero": "2",
+            "titulo": "O Mago do Norte",
+            "data": "23 de janeiro"
+          },
+          {
+            "numero": "3",
+            "titulo": "A Batalha Final",
+            "data": "30 de janeiro"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Episodios"
+    ],
+    "proibidos": [
+      "Netflix",
+      "A Batalha Final"
+    ]
   }
 ]
