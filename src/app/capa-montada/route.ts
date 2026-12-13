@@ -2,9 +2,8 @@ import { composeMontage, isSavedMontage, montageParts, montageUrl } from '@/lib/
 
 export const maxDuration = 30;
 
-// Capa pública de matéria (sem login nem cookie). O cache da CDN fica no vercel.json (headers de /capa-montada).
-// Só gera a montagem salva em alguma matéria; qualquer variação da URL é redirecionada para a forma canônica,
-// para cada capa ser gerada uma vez só e o resto vir do cache.
+// Capa montada no /admin, servida só até o fill-news (que tem o R2) gerar a imagem definitiva e trocar o cover_url,
+// na rodada seguinte. Só gera a montagem salva em alguma matéria; variação da URL vai para a forma canônica.
 export async function GET(req: Request) {
   const asked = new URL(req.url);
   const urls = montageParts(asked.searchParams);

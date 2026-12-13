@@ -570,6 +570,25 @@ async function backfillCovers() {
 }
 await backfillCovers().catch((e) => console.error(`[capas] backfill: ${errMsg(e)}`));
 
+// Capas montadas no /admin (a Vercel não tem o R2): gera a imagem definitiva aqui, sobe no R2 e troca o cover_url.
+// Crédito já foi salvo pelo /admin; só a URL muda. Até 10 por rodada.
+async function backfillMontages() {
+  if (!fallbackLive()) return;
+  const rows = await db.unsafe("select id, cover_url from posts where cover_url like '%/capa-montada?%' order by created_at desc limit 10");
+  for (const row of rows) {
+    try {
+      const urls = new URL(row.cover_url).searchParams.getAll('u');
+      if (urls.length < 2 || urls.length > 3) continue;
+      const { key, ...file } = await composeMulti(urls);
+      const url = await uploadPublic(key, file);
+      if (!url) continue;
+      await db.unsafe('update posts set cover_url = $1 where id = $2 and cover_url = $3', [url, row.id, row.cover_url]);
+      console.log(`[capas] capa montada no /admin salva no R2: post ${row.id}`);
+    } catch (e) { console.error(`[capas] capa montada do post ${row.id}: ${e.message}`); }
+  }
+}
+await backfillMontages().catch((e) => console.error(`[capas] montadas: ${errMsg(e)}`));
+
 // Notícia de trailer/teaser (qualquer nicho) leva o trailer oficial: vídeo do RSS ou da página da fonte.
 async function trailerFor(item, out) {
   if (!isTrailerNews(`${item.title} ${out?.title || ''}`)) return null;
