@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
 import { safeUrl } from '@/lib/html';
 import { renderContent } from '@/lib/render';
-import { A2uiBlocks, splitContent } from '@/components/A2uiBlocks';
+import { MateriaBody, splitContent } from '@/components/A2uiBlocks';
 import { NicheTag } from '@/components/PostCard';
 import { ArticleCover } from '@/components/ArticleCover';
 import { formatDate, isoDate } from '@/components/niches';
@@ -53,8 +53,7 @@ function Preview({ post }: { post: Post }) {
         </div>
       </header>
       {coverUrl ? <ArticleCover post={post} url={coverUrl} /> : <p className="adm-warn">Matéria sem capa.</p>}
-      <div className="prose">{renderContent(body.html)}</div>
-      <A2uiBlocks blocks={body.blocks} />
+      <MateriaBody nodes={renderContent(body.html)} blocks={body.blocks} />
       {sourceUrl && (
         <p className="source">
           Fonte: <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{sourceUrl}</a>
