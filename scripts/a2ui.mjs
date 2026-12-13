@@ -407,10 +407,56 @@ function precos(c, source, ev) {
   return itens.length >= 1 ? { component: 'Precos', titulo: str(c.titulo, 80) || 'Preços', itens } : null;
 }
 
+// Rumores (#85, RumorTracker): afirmações com o status que a FONTE dá (confirmado, rumor, especulação, desmentido).
+// A IA escreve a afirmação com suas palavras; o código acha a frase da fonte que a sustenta e decide o status
+// pelas palavras dessa frase (a IA não escolhe o status). Sem percentual de confiança. Fonte e data só se estão na frase.
+const RUMOR_STATUS = ['confirmado', 'rumor', 'especulacao', 'desmentido'];
+const RUMOR_CUES = [
+  ['desmentido', /\b(desment\w*|neg(ou|am|aram|a)\b|nao e verdade|e falso|boato falso)/],
+  ['rumor', /\b(nao (foi |foram |ha )?confirm\w*|sem confirmacao|rumor\w*|vazament\w*|vazad\w*|insider\w*|segundo fontes|fontes (proximas|anonimas)|supost\w*|teria[mn]?\b|leak\w*)/],
+  ['especulacao', /\b(teoria\w*|especula\w*|fas (acreditam|suspeitam|apostam)|pode(ria)? ser|possivelmente)/],
+  ['confirmado', /\b(confirm\w*|anunci\w*|oficializ\w*|oficialmente|revelou|divulgou)/],
+];
+const rumorKeys = (t) => [...new Set(words(t).filter((w) => w.length >= 4 && !QUIZ_STOP.has(w)).map((w) => w.slice(0, 5)))];
+// Frase da fonte que mais cobre as palavras da afirmação (pelo menos 2 e metade delas); números da afirmação nela.
+function rumorSentence(ev, afirmacao) {
+  const keys = rumorKeys(afirmacao);
+  if (keys.length < 2) return null;
+  let best = null;
+  for (const s of ev.src.sentences) {
+    const t = ev.src.text.slice(s.start, s.end);
+    const ws = words(t);
+    const hit = keys.filter((k) => ws.some((w) => w.startsWith(k))).length;
+    const nums = afirmacao.match(/\d+(?:[.,]\d+)*/g) || [];
+    if (hit >= 2 && hit * 2 >= keys.length && nums.every((n) => numberIn(n, t)) && (!best || hit > best.hit)) best = { s, t, hit };
+  }
+  return best;
+}
+const rumorStatusOf = (t) => RUMOR_CUES.find(([, re]) => re.test(t))?.[0] ?? '';
+function rumores(c, source, ev) {
+  const itens = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ afirmacao: str(i?.afirmacao, 160), status: str(i?.status, 12), fonte: str(i?.fonte, 60), data: str(i?.data, 30) }))
+    .filter((i) => i.afirmacao && !/%/.test(i.afirmacao))
+    .map((i) => {
+      if (!ev) return RUMOR_STATUS.includes(i.status) ? i : null;
+      const hit = rumorSentence(ev, i.afirmacao);
+      const status = hit && rumorStatusOf(hit.t);
+      if (!status) return null;
+      ev.keep(ev.src.raw.slice(hit.s.start, hit.s.end).trim().slice(0, 200));
+      const inHit = (v) => v && hit.t.includes(norm(v));
+      return { afirmacao: i.afirmacao, status, fonte: inHit(i.fonte) ? i.fonte : '', data: inHit(i.data) ? i.data : '' };
+    })
+    .filter(Boolean)
+    .map(({ fonte, data, ...i }) => ({ ...i, ...(fonte ? { fonte } : {}), ...(data ? { data } : {}) }))
+    .filter(firstOf)
+    .slice(0, 6);
+  return itens.length ? { component: 'Rumores', titulo: str(c.titulo, 80) || 'O que é fato e o que é rumor', itens } : null;
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
-  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona,
+  Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -566,7 +612,7 @@ export function youtubeIds(html = '') {
 // Texto dos blocos, para a checagem anti-cópia.
 export function surfaceText(surface) {
   return leaves(surfaceBlocks(surface))
-    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.pontos || []).map((p) => p.rotulo), ...(b.component === 'Maratona' ? b.itens.map((i) => i.nome) : []), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : [])])
+    .flatMap((b) => [b.titulo, b.nome, ...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo)), ...(b.pontos || []).map((p) => p.rotulo), ...(b.component === 'Maratona' ? b.itens.map((i) => i.nome) : []), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...(b.linhas || []).flat(), ...(b.eventos || []).map((e) => e.texto), ...(b.component === 'Personagens' ? b.itens.map((i) => i.descricao) : []), ...(b.perguntas || []).flatMap((q) => [q.pergunta, q.explicacao]), b.pergunta, ...(b.component === 'Enquete' ? b.opcoes : []), ...(b.component === 'Rumores' ? b.itens.map((i) => i.afirmacao) : [])])
     .filter(Boolean)
     .join(' ');
 }

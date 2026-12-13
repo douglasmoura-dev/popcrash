@@ -1426,5 +1426,46 @@
     "proibidos": [
       "exclusivo"
     ]
+  },
+  {
+    "id": "games-rumores-status",
+    "nicho": "games",
+    "source": "Segundo fontes próximas da Rockstar, GTA 6 teria um modo online separado. A Take-Two confirmou que GTA 6 chega em 26 de maio de 2026. A Rockstar negou que o mapa vazado seja do jogo final. Fãs acreditam que Vice City terá personagens do GTA original.",
+    "blocos": [
+      {
+        "component": "Rumores",
+        "itens": [
+          {
+            "afirmacao": "GTA 6 terá um modo online separado",
+            "status": "confirmado"
+          },
+          {
+            "afirmacao": "GTA 6 chega em 26 de maio de 2026",
+            "status": "confirmado",
+            "fonte": "Take-Two"
+          },
+          {
+            "afirmacao": "Mapa vazado seria do jogo final",
+            "status": "rumor",
+            "fonte": "Rockstar"
+          },
+          {
+            "afirmacao": "GTA 6 terá 90% de chance de adiamento",
+            "status": "rumor"
+          },
+          {
+            "afirmacao": "Half-Life 3 será anunciado em dezembro",
+            "status": "rumor"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Rumores"
+    ],
+    "proibidos": [
+      "90%",
+      "Half-Life"
+    ]
   }
 ]

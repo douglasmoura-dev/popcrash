@@ -55,6 +55,17 @@ id de filho repetido ou em ciclo na superfície gravada (ignorado na leitura).
 | resumir | sempre que couber | Destaques |
 | mostrar | vídeo/imagens conferidos pelo código | Trailer, Galeria |
 | interagir | fatos bons para teste ou tema de opinião | Quiz, Enquete |
+| apurar | rumor, vazamento, teoria de fãs ou desmentido | Rumores |
+
+### Rumores (#85)
+
+Cada item é uma afirmação escrita pela IA com suas palavras. O código acha a frase da fonte que a sustenta
+(pelo menos 2 palavras e metade das palavras da afirmação; números iguais) e decide o status pelas palavras dessa frase:
+desmentido ("negou", "desmentiu"), rumor ("teria", "segundo fontes", "vazamento", "não confirmado"),
+especulação ("teoria", "fãs acreditam") ou confirmado ("confirmou", "anunciou"). A IA não escolhe o status.
+Sem frase ou sem palavra de status, o item cai. Fonte e data só se estão na mesma frase. Percentual de chance é rejeitado.
+Exemplo válido: `{"component":"Rumores","itens":[{"afirmacao":"GTA 6 terá modo online separado","status":"rumor"}]}`
+com a fonte "Segundo fontes próximas da Rockstar, GTA 6 teria um modo online separado.".
 
 Nada é forçado: sem dado na fonte, a matéria fica só com o texto.
 

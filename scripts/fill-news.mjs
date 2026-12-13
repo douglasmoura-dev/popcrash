@@ -150,7 +150,7 @@ const noTags = (s = '', max = 6000) => s.replace(/[<>]/g, ' ').slice(0, max);
 // Instruções dos blocos A2UI (catálogo em scripts/a2ui.mjs). Usadas na reescrita e no backfill de rascunhos.
 const BLOCOS_GUIDE =
   'Em "blocos" ponha de 2 a 5 blocos visuais que entram no meio do texto, como numa resposta do ChatGPT, só com fatos e números que estão na notícia. Toda matéria deve ter blocos quando a notícia tiver dados para isso. ' +
-  'Notícia de um assunto só: ficha (FichaJogo ou FichaTitulo) com os dados citados, Numeros se houver 2 ou mais números, Cronologia se houver datas, Citacao se houver fala entre aspas, Elenco se houver pessoas, Notas se houver notas da crítica, Precos se houver preços, e Destaques no fim. ' +
+  'Notícia de um assunto só: ficha (FichaJogo ou FichaTitulo) com os dados citados, Numeros se houver 2 ou mais números, Cronologia se houver datas, Citacao se houver fala entre aspas, Elenco se houver pessoas, Notas se houver notas da crítica, Precos se houver preços, Rumores se a notícia trata de rumor, vazamento, teoria ou desmentido, e Destaques no fim. ' +
   'Notícia de mais de um assunto (várias empresas, jogos, filmes, produtos ou números): Barras para comparar um mesmo número entre os itens, Tabela para comparar os itens em colunas, Ranking para listas ordenadas, além de Numeros e Destaques. ' +
 'Cada bloco pode ter "apos": número do parágrafo do content depois do qual ele aparece (0 = antes do texto); espalhe os blocos pelo texto, perto do parágrafo que fala daquilo. Formatos: ' +
   '{"component":"Barras","titulo":"...","unidade":"ex.: demissões, milhões, %","itens":[{"rotulo":"item","valor":123}],"fonte":"quem mediu, se citado (ex.: Comscore)","periodo":"período, se citado"} (2 a 8 itens, valor numérico exatamente como na notícia); ' +
@@ -173,6 +173,7 @@ const BLOCOS_GUIDE =
   '{"component":"Ranking","titulo":"...","itens":[{"nome":"item","valor":"número como está na notícia, opcional"}]} (3 a 10 itens na ordem da notícia, como mais vendidos, bilheteria ou notas); ' +
   '{"component":"Notas","titulo":"Notas da crítica","itens":[{"veiculo":"site ou agregador citado","nota":"nota como está na notícia, ex.: 92 ou 9/10"}]} (só notas atribuídas a quem deu; nunca nota própria); ' +
   '{"component":"Precos","titulo":"...","itens":[{"rotulo":"edição, plataforma ou loja","valor":"preço com moeda como está na notícia, ex.: R$ 349,90"}]} (só preços citados); ' +
+  '{"component":"Rumores","titulo":"O que é fato e o que é rumor","itens":[{"afirmacao":"o que se diz, com suas palavras","status":"confirmado|rumor|especulacao|desmentido","fonte":"quem disse ou vazou, se citado","data":"se citada"}]} (1 a 6; só o que a notícia diz; o site confere o status na notícia; nunca percentual de chance); ' +
   '{"component":"Secao","titulo":"...","layout":"grid|lista","filhos":[2 ou 3 blocos dos formatos acima]} (opcional: agrupa blocos curtos que se completam, como ficha + números, lado a lado; nunca Secao dentro de Secao).';
 
 async function rewriteOnce(item, niche, maxTokens, strict = false) {
