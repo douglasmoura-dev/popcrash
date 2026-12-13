@@ -15,7 +15,17 @@ export { CATALOG_V1, CATALOG_ID, CODE_ONLY };
 const MARK = /^\s*<!--a2ui:([A-Za-z0-9_-]+)-->/;
 const MAX_BLOCKS = LIMITS.maxBlocks;
 
-const str = (v, max) => (typeof v === 'string' ? v.replace(/<[^>]*>/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+// Corta no fim de uma palavra com reticências (antes saía "(ferram"); parêntese aberto no corte sai junto.
+function clip(t, max) {
+  if (t.length <= max) return t;
+  let cut = t.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  if (space > max / 2) cut = cut.slice(0, space);
+  const open = cut.lastIndexOf('(');
+  if (open > cut.lastIndexOf(')') && open > max / 2) cut = cut.slice(0, open);
+  return `${cut.replace(/[\s,;:–-]+$/, '')}…`;
+}
+const str = (v, max) => (typeof v === 'string' ? clip(v.replace(/<[^>]*>/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(), max) : '');
 // Lista sem repetidos (a IA às vezes repete item).
 const uniq = (arr) => { const seen = new Set(); return arr.filter((x) => { const k = norm(JSON.stringify(x)); return seen.has(k) ? false : seen.add(k); }); };
 const firstOf = (x, i, a) => a.findIndex((y) => norm(JSON.stringify(y)) === norm(JSON.stringify(x))) === i;
@@ -307,7 +317,7 @@ function galeria(c) {
 
 function numeros(c, source, ev) {
   const itens = (Array.isArray(c.itens) ? c.itens : [])
-    .map((i) => ({ valor: str(i?.valor, 24), rotulo: str(i?.rotulo, 60) }))
+    .map((i) => ({ valor: str(i?.valor, 24), rotulo: str(i?.rotulo, 90) }))
     .filter((i) => i.valor && i.rotulo && digitsInSource(i.valor, source))
     // Número com a mesma unidade da fonte ("R$ 1 trilhão" não passa se a fonte fala em milhões).
     .filter((i) => !ev || ev.keep(numberWithUnit(ev.src, i.valor)))
@@ -736,6 +746,18 @@ function toComponent(b, id, children) {
 // Recebe a lista de blocos (da IA ou do banco) e monta a superfície A2UI validada, ou null.
 // source: texto da notícia original; quando dado, fatos da ficha e números precisam estar nele.
 // Blocos válidos (catálogo + fatos da fonte), sem montar a superfície: usado pelo plano visual.
+// Números só se também estão no texto da matéria: a página da fonte traz números de outros assuntos
+// (ex.: PIB de 2027 numa matéria sobre vídeo falso). Sem texto da matéria, fica como está.
+export function numerosDaMateria(blocks, materia = '') {
+  if (!materia) return blocks;
+  const texto = String(materia).replace(/<[^>]*>/g, ' ');
+  return blocks.flatMap((b) => {
+    if (b.component === 'Secao') return [{ ...b, filhos: numerosDaMateria(b.filhos, texto) }];
+    if (b.component !== 'Numeros') return [b];
+    const itens = b.itens.filter((i) => digitsInSource(i.valor, texto));
+    return itens.length >= 2 ? [{ ...b, itens }] : [];
+  });
+}
 export const validBlocks = (blocks, source = '') => (Array.isArray(blocks) ? blocks : []).map((b) => block(b, source)).filter(Boolean);
 
 // Orçamento da superfície: um bloco de cada componente, até maxBlocks folhas e maxItems itens no total.
