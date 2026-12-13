@@ -124,7 +124,7 @@ O veredito traz `phash` (pHash DCT), `dhash`, `sha256`, `width`, `height`, `mime
 
 Variáveis: `VISUAL_DUP_DISTANCE` (10), `VISUAL_MIN_SHARPNESS` (3), `VISUAL_MIN_ENTROPY` (3), `VISUAL_EXTRA_HOSTS` (`fonte:host,...`), `VISUAL_CLIP`, `VISUAL_CLIP_MODEL`. Limiares de nitidez/entropia foram calibrados com imagens sintéticas; calibrar com o corpus real no #150.
 
-## 8. Integração no fill-news (feito)
+## 10. Integração no fill-news (feito)
 
 `scripts/visual/pipeline.mjs` + `coverFor` no `fill-news.mjs`:
 - `VISUAL_AGENT=shadow`: o caminho atual escolhe a capa; o agente roda ao lado (aquece a biblioteca) e loga `[visual] sombra {titulo, atual, agente, igual, consultas, custo}`.
@@ -135,3 +135,31 @@ Variáveis: `VISUAL_DUP_DISTANCE` (10), `VISUAL_MIN_SHARPNESS` (3), `VISUAL_MIN_
 - `official` agrega várias lojas numa chamada do adaptador: `externalCalls` subconta essas buscas.
 - Abstenção só vai para o cache quando nenhuma fonte falhou (fonte fora do ar não bloqueia a entidade por dias).
 - Pessoas (atores) dependem do TMDB configurado; sem chave, o adaptador não acha retratos.
+
+## 9. Evals e observabilidade (#150)
+
+Corpus único com as evals entre modelos (motor free-first): `scripts/evals/corpus-100.json` guarda só o manifesto
+(ids, nicho, estrato `visual`/`sem_visual`), escolhido de forma estratificada e determinística por
+`selectCorpus` (`scripts/evals/corpus-shared.mjs`): 18 por nicho, 4 sem dados visuais em cada, até 110, sem oferta/cupom.
+O texto das matérias vem do banco na hora; o texto da fonte (terceiros) fica só em `scripts/evals/.cache/` (fora do git).
+
+```
+npm run eval:visual -- corpus          # monta o manifesto (no Coolify: copiar o #CORPUS_JSON do log para o repositório)
+npm run eval:visual -- atual           # linha de base: o que está gravado hoje
+npm run eval:visual -- agente          # o mesmo corpus pelo agente (#145) em sombra
+npm run eval:visual -- comparar a.json b.json
+npm run eval:capas-humano -- gerar atual.json agente.json   # ficha às cegas (HTML) para nota 1-5 e defeitos
+npm run eval:capas-humano -- resumir respostas.json          # humano-<rodada>.json -> EVAL_HUMANO
+```
+
+Medido por matéria (true/false/null; null = não medido, fora do denominador): capa abre, foto real (não arte genérica),
+direito comprovado (`rightsFor`/`canPublish`, com o motivo), crédito, resolução ≥1200, proporção, duplicata (URL ou
+dHash ≤6 bits; pHash ≤10 nos ativos do agente), identidade e relevância (visão NVIDIA grátis e/ou avaliação humana), cobertura visual dos elegíveis,
+composição A2UI (válida, sem duplicação, sem número fora do texto) e visual desnecessário. No agente: custo, chamadas
+externas, visão, cache hit, latência (p50/p95), falhas e abstenções (listadas à parte). SEO/CWV: `EVAL_PAGINAS` com a
+saída do `page-eval.mjs`.
+
+**Adequação só conta com evidência:** matéria sem as checagens essenciais medidas (abre, resolução, direito, duplicata e
+um juiz de identidade) fica como "não medido", nunca como adequada. Meta sem juiz aparece como `NÃO MEDIDO`.
+
+O agente precisa exportar `research(request, deps)` e, de preferência, `defaultDeps({ db })` com adaptadores e validador.

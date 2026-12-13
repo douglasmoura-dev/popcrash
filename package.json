@@ -7,7 +7,9 @@
         "start": "next start -p 3002",
         "test": "node --test src/lib/*.test.ts scripts/*.test.mjs scripts/visual/*.test.mjs",
         "eval:corpus": "node scripts/evals/corpus-eval.mjs",
-        "eval:artigos": "node scripts/evals/article-eval.mjs"
+        "eval:artigos": "node scripts/evals/article-eval.mjs",
+        "eval:visual": "node scripts/evals/visual-pipeline-eval.mjs",
+        "eval:capas-humano": "node scripts/evals/cover-review.mjs"
     },
     "dependencies": {
         "@fontsource/barlow-condensed": "^5.3.1",
