@@ -8,7 +8,7 @@
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
 import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
 import { parseFormula, idsOf, evalFormula } from './formula.mjs';
-import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE, niveis } from './quant.mjs';
+import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE, niveis, escalaNota, mediaPonderada } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
 import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount } from './a2ui-catalog.mjs';
 
@@ -483,13 +483,39 @@ function ranking(c, source, ev) {
 }
 
 // Notas (#78): notas atribuídas a veículos/agregadores citados na fonte (nunca nota própria inventada).
+// Notas (#78/#143): nota de cada veículo como a fonte escreve, com a escala e a posição nela (código). Agregadores
+// (Metacritic, OpenCritic...) são marcados como agregação externa, separados da crítica de um veículo; o PopCrash
+// não dá nota. Dimensões (gráficos, jogabilidade) só de um avaliador citado, cada nota na frase da dimensão; pesos só se
+// a fonte dá todos (em %), e então a média ponderada é calculada pelo código.
+const AGREGADORES = /^(metacritic|opencritic|rotten tomatoes|imdb|letterboxd|steam|myanimelist|anilist|google|cinemascore|tomatometro|metascore)/;
+const comEscala = (nota) => { const e = escalaNota(nota); return e ? { escala: e.escala, pct: e.pct } : {}; };
+function notaDimensao(d, source, ev, names) {
+  const x = { nome: str(d?.nome, 40), nota: str(typeof d?.nota === 'number' ? String(d.nota) : d?.nota, 12), peso: toNum(d?.peso) };
+  if (!x.nome || !/\d/.test(x.nota) || !inSource(x.nome, source) || !digitsInSource(x.nota, source) || !escalaNota(x.nota)) return null;
+  if (ev && !ev.keep(supports(ev.src, x.nome, x.nota, names))) return null;
+  const pesoOk = x.peso > 0 && x.peso <= 100 && (!ev || (numberWithUnit(ev.src, `${x.peso}%`) && supports(ev.src, x.nome, String(x.peso), names)));
+  return { nome: x.nome, nota: x.nota, ...comEscala(x.nota), ...(pesoOk ? { peso: x.peso } : {}) };
+}
 function notas(c, source, ev) {
   const raw = (Array.isArray(c.itens) ? c.itens : [])
     .map((i) => ({ veiculo: str(i?.veiculo, 40), nota: str(typeof i?.nota === 'number' ? String(i.nota) : i?.nota, 12) }))
     .filter((i) => i.veiculo && /\d/.test(i.nota) && inSource(i.veiculo, source) && digitsInSource(i.nota, source));
   const names = raw.map((i) => i.veiculo);
-  const itens = raw.filter((i) => !ev || ev.keep(supports(ev.src, i.veiculo, i.nota, names))).filter(firstOf).slice(0, 8);
-  return itens.length ? { component: 'Notas', titulo: str(c.titulo, 80), itens } : null;
+  const itens = raw.filter((i) => !ev || ev.keep(supports(ev.src, i.veiculo, i.nota, names))).filter(firstOf).slice(0, 8)
+    .map((i) => ({ ...i, ...comEscala(i.nota), tipo: AGREGADORES.test(norm(i.veiculo)) ? 'agregador' : 'veiculo' }));
+  const avaliador = str(c.avaliador, 40);
+  const rawDims = Array.isArray(c.dimensoes) ? c.dimensoes.slice(0, 8) : [];
+  const dimNames = rawDims.map((d) => str(d?.nome, 40)).filter(Boolean);
+  let dimensoes = avaliador && inSource(avaliador, source) ? rawDims.map((d) => notaDimensao(d, source, ev, dimNames)).filter(Boolean).filter((d, i, a) => a.findIndex((x) => norm(x.nome) === norm(d.nome)) === i) : [];
+  if (dimensoes.length < 2) dimensoes = [];
+  // Peso de uma dimensão sem peso das outras não vale: sem média inventada.
+  if (dimensoes.some((d) => !d.peso)) dimensoes = dimensoes.map(({ peso, ...d }) => d);
+  const media = dimensoes.length ? mediaPonderada(dimensoes) : null;
+  if (!itens.length && !dimensoes.length) return null;
+  return {
+    component: 'Notas', titulo: str(c.titulo, 80), itens,
+    ...(dimensoes.length ? { avaliador, dimensoes } : {}), ...(media !== null ? { media } : {}),
+  };
 }
 
 // Preços (#78): valor com moeda como está na fonte, ligado à edição/plataforma/loja do item.

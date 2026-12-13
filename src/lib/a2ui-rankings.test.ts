@@ -6,7 +6,7 @@ const src = 'A IGN deu 9 e o Metacritic marca 87. O jogo custa R$ 349,90 no PS5 
 
 test('#78 Notas: só veículo citado e nota dele', () => {
   const [b] = validBlocks([{ component: 'Notas', itens: [{ veiculo: 'IGN', nota: '9' }, { veiculo: 'IGN', nota: '87' }, { veiculo: 'Metacritic', nota: '9' }, { veiculo: 'PopCrash', nota: '10' }] }], src);
-  assert.deepEqual(b.itens, [{ veiculo: 'IGN', nota: '9' }]);
+  assert.deepEqual(b.itens, [{ veiculo: 'IGN', nota: '9', escala: 10, pct: 90, tipo: 'veiculo' }]);
 });
 
 test('#78 Preços: moeda obrigatória e valor do item certo', () => {
