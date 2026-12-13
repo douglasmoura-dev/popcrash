@@ -26,7 +26,7 @@ async function generate(item, model, mode) {
   const text = `${item.title} ${item.source_text}`;
   try {
     const { value } = await chat({
-      task: 'eval', version: `eval-${mode}`, run, json: true, maxTokens: 6000, temperature: 0.5, timeoutMs: 180_000, cache: true,
+      task: 'eval', version: `eval-${mode}`, run, json: true, maxTokens: 6000, temperature: 0.5, timeoutMs: 180_000, cache: false, // sem cache: a chave não separa modelos e um modelo herdaria a resposta do outro
       validate: parseOut,
       messages: [
         { role: 'system', content: redacaoSystem(false) + blocosGuide({ niche: item.niche, text, mode }) },
