@@ -246,7 +246,9 @@ async function rewriteJson(item, niche, strict) {
   try {
     return await rewriteOnce(item, niche, 4000, strict);
   } catch (e) {
-    console.error(`  reescrita falhou em toda a cadeia (${e.message}), tentando com mais tokens`);
+    // Mais tokens só ajuda quando algum modelo respondeu JSON inválido/cortado; 429, orçamento ou modelos fora, não.
+    if (!/saída inválida/.test(e.message)) throw e;
+    console.error(`  JSON inválido ou cortado (${e.message}), tentando com mais tokens`);
     return rewriteOnce(item, niche, 12000, strict);
   }
 }
