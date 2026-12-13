@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-import { sourceOf, scoreVisual, aggregateVisual, checkVisualTargets, visualRegressions, compareVisual, dhash, hamming } from '../evals/visual-pipeline-score.mjs';
+import { creditFromText, sourcePageFromUrl, sourceOf, scoreVisual, aggregateVisual, checkVisualTargets, visualRegressions, compareVisual, dhash, hamming } from '../evals/visual-pipeline-score.mjs';
 import { selectCorpus } from '../evals/corpus-shared.mjs';
 import { buildSheet, summarize, renderHtml } from '../evals/cover-review.mjs';
 
@@ -122,4 +122,22 @@ test('avaliação humana às cegas: ficha não revela a rodada e resumo separa p
   assert.equal(r1.porId['1'].nota, 5);
   assert.deepEqual(r1.porId['1'].flags, ['generica']);
   assert.equal(r1.resumo.boas_pct, 100);
+});
+
+test('crédito e licença no texto (banco sem colunas cover_*) e página de origem derivada do endereço', () => {
+  assert.deepEqual(creditFromText('<p>x</p><p><em>Imagem: Fulano, Beltrano / Wikimedia Commons, CC BY-SA 4.0</em></p>'),
+    { credit: 'Fulano, Beltrano / Wikimedia Commons', license: 'CC BY-SA 4.0' });
+  assert.deepEqual(creditFromText('<p><em>Imagem: Fulano / Flickr (Openverse), BY 2.0</em></p>').license, 'BY 2.0');
+  assert.deepEqual(creditFromText('<p><em>Imagem: Team Cherry (divulgação)</em></p>'), { credit: 'Team Cherry (divulgação)', license: '' });
+  assert.equal(sourcePageFromUrl('https://upload.wikimedia.org/wikipedia/commons/thumb/9/90/Nubank_App.jpg/1280px-Nubank_App.jpg'),
+    'https://commons.wikimedia.org/wiki/File:Nubank_App.jpg');
+  assert.equal(sourcePageFromUrl('https://upload.wikimedia.org/wikipedia/commons/a/a6/Netflix_Wii_Disc.jpg'), 'https://commons.wikimedia.org/wiki/File:Netflix_Wii_Disc.jpg');
+  assert.equal(sourcePageFromUrl('https://live.staticflickr.com/128/349761776_30ca09460b_b.jpg'), 'https://www.flickr.com/photo.php?id=349761776');
+  assert.equal(sourcePageFromUrl('https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1091500/header.jpg'), 'https://store.steampowered.com/app/1091500/');
+  assert.equal(sourcePageFromUrl('https://image.tmdb.org/t/p/original/x.jpg'), '');
+  const s = scoreVisual({ ...base, cover_url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/A.jpg/1280px-A.jpg',
+    html: '<p>x</p><p><em>Imagem: Fulano / Wikimedia Commons, CC BY 4.0</em></p>' });
+  assert.equal(s.source, 'commons');
+  assert.equal(s.checks.direito, true);
+  assert.equal(scoreVisual({ ...base, cover_url: 'https://images.rawpixel.com/a.jpg', cover_credit: 'X' }).motivo_direito, 'fonte_desconhecida');
 });
