@@ -122,6 +122,89 @@ async function cachePut(key, value, env) {
 
 export class OutputError extends Error {}
 
+// preferTier: escalada por qualidade (ex.: a reescrita grátis copiou a fonte). Modelos desse nível ou acima vêm
+// primeiro; se não houver nenhum (sem chave paga), segue com os outros em vez de falhar.
+function orderChain(base, preferTier) {
+  if (!preferTier) return base;
+  const rank = (t) => TIERS.indexOf(t);
+  const up = base.filter((m) => rank(m.tier) >= rank(preferTier));
+  return [...up, ...base.filter((m) => rank(m.tier) < rank(preferTier))];
+}
+
+const cacheKey = (o) => (o.cache === false ? null
+  : sha(JSON.stringify([o.task, o.version || 1, o.preferTier || '', o.messages, o.maxTokens])));
+
+// Resposta do cache que o validador atual ainda aceita (validador mudou = ignora o cache).
+async function fromCache(key, o, run, validate, env) {
+  const hit = key && await cacheGet(key, env);
+  if (!hit) return null;
+  try {
+    const value = validate(hit.text);
+    run.calls.push({ task: o.task, provider: hit.provider, model: hit.model, tier: hit.tier, ok: true, cached: true, tokens_in: 0, tokens_out: 0, usd: 0, ms: 0 });
+    return { value, text: hit.text, model: hit.model, provider: hit.provider, tier: hit.tier, cached: true };
+  } catch { return null; }
+}
+
+// 404/410/401/403: modelo fora para esta execução; 429: espera pelo Retry-After (padrão 60 s).
+function markHealth(m, res) {
+  if ([401, 403, 404, 410].includes(res.status)) health.set(m.model, { dead: true });
+  if (res.status !== 429) return;
+  const retryAfter = Number(res.headers?.get?.('retry-after'));
+  const ms = retryAfter > 0 ? Math.min(retryAfter * 1000, 120_000) : 60_000;
+  health.set(m.model, { until: Date.now() + ms });
+}
+
+async function callModel(m, o, env, doFetch) {
+  const p = PROVIDERS[m.provider];
+  const body = { model: m.model, messages: o.messages, max_tokens: o.maxTokens || 2000, temperature: o.temperature ?? 0 };
+  if (o.json && p.json) body.response_format = { type: 'json_object' };
+  const res = await doFetch(`${p.base}/chat/completions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env[p.key]}`, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(o.timeoutMs || 60_000 + Math.max(0, (o.maxTokens || 2000) - 2000) * 30),
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    markHealth(m, res);
+    await res.body?.cancel?.().catch(() => {});
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+// Tokens e custo da chamada (estimados por tamanho quando o provedor não devolve usage).
+function recordUsage(call, m, data, raw, promptChars) {
+  call.tokens_in = data.usage?.prompt_tokens ?? Math.ceil(promptChars / 4);
+  call.tokens_out = data.usage?.completion_tokens ?? roughTokens(raw);
+  call.usd = costOf(m, call.tokens_in, call.tokens_out);
+  call.finish = data.choices?.[0]?.finish_reason;
+}
+
+// Uma tentativa num modelo: chama, mede, valida. Lança erro para o laço tentar o próximo.
+async function attempt(m, o, ctx) {
+  const t0 = Date.now();
+  const call = { task: o.task, provider: m.provider, model: m.model, tier: m.tier, ok: false, tokens_in: 0, tokens_out: 0, usd: 0, ms: 0 };
+  ctx.run.calls.push(call);
+  try {
+    const data = await callModel(m, o, ctx.env, ctx.doFetch);
+    const raw = (data.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
+    recordUsage(call, m, data, raw, ctx.promptChars);
+    let value;
+    try {
+      value = ctx.validate(raw);
+    } catch (e) {
+      throw new OutputError(`saída inválida: ${String(e.message).slice(0, 120)} (finish ${call.finish})`);
+    }
+    call.ok = true;
+    return { value, text: raw, model: m.model, provider: m.provider, tier: m.tier, cached: false };
+  } catch (e) {
+    call.error = String(e.message || e).slice(0, 160);
+    throw e;
+  } finally {
+    call.ms = Date.now() - t0;
+  }
+}
+
 /**
  * Chama a cadeia até um modelo devolver uma resposta que o validador aceita.
  * @param {object} o
@@ -138,94 +221,35 @@ export class OutputError extends Error {}
  */
 export async function chat(o, deps = {}) {
   const env = deps.env || process.env;
-  const doFetch = deps.fetch || fetch;
-  const wait = deps.sleep || sleep;
-  // preferTier: escalada por qualidade (ex.: a reescrita grátis copiou a fonte). Modelos desse nível ou acima vêm
-  // primeiro; se não houver nenhum (sem chave paga), segue com os outros em vez de falhar.
-  const base = deps.chain || chainFromEnv(env);
-  const rank = (m) => TIERS.indexOf(m.tier);
-  const chain = o.preferTier
-    ? [...base.filter((m) => rank(m) >= rank({ tier: o.preferTier })), ...base.filter((m) => rank(m) < rank({ tier: o.preferTier }))]
-    : base;
-  const run = o.run || newRun();
-  const validate = o.validate || ((t) => t);
-  const maxUsd = Number(env.LLM_MAX_USD || 0.02);
-  const key = o.cache === false ? null : sha(JSON.stringify([o.task, o.version || 1, o.preferTier || '', o.messages, o.maxTokens]));
-
-  if (key) {
-    const hit = await cacheGet(key, env);
-    if (hit) {
-      try {
-        const value = validate(hit.text);
-        run.calls.push({ task: o.task, provider: hit.provider, model: hit.model, tier: hit.tier, ok: true, cached: true, tokens_in: 0, tokens_out: 0, usd: 0, ms: 0 });
-        return { value, text: hit.text, model: hit.model, provider: hit.provider, tier: hit.tier, cached: true };
-      } catch { /* cache de versão antiga do validador: ignora */ }
-    }
-  }
-
+  const ctx = {
+    env, doFetch: deps.fetch || fetch, run: o.run || newRun(), validate: o.validate || ((t) => t),
+    promptChars: o.messages.reduce((a, msg) => a + String(msg.content).length, 0),
+  };
+  const key = cacheKey(o);
+  const cached = await fromCache(key, o, ctx.run, ctx.validate, env);
+  if (cached) return cached;
+  const chain = orderChain(deps.chain || chainFromEnv(env), o.preferTier);
   if (!chain.length) throw new Error('nenhum modelo disponível (faltam chaves de API ou LLM_CHAIN vazio)');
-  const spent = () => run.calls.reduce((a, c) => a + (c.usd || 0), 0);
-  const promptChars = o.messages.reduce((a, m) => a + String(m.content).length, 0);
-  let lastErr;
-  for (const m of chain) {
-    if (isDown(m)) continue;
+  const maxUsd = Number(env.LLM_MAX_USD || 0.02);
+  const spent = () => ctx.run.calls.reduce((a, c) => a + (c.usd || 0), 0);
+  for (const m of chain.filter((x) => !isDown(x))) {
     // Não estoura o teto da matéria: estima o pior caso antes de chamar um modelo pago.
-    const worst = costOf(m, Math.ceil(promptChars / 4), o.maxTokens || 2000);
+    const worst = costOf(m, Math.ceil(ctx.promptChars / 4), o.maxTokens || 2000);
     if (worst > 0 && spent() + worst > maxUsd) {
-      run.note('orcamento', { model: m.model, estimado: worst });
+      ctx.run.note('orcamento', { model: m.model, estimado: worst });
       continue;
     }
-    const p = PROVIDERS[m.provider];
-    const t0 = Date.now();
-    const call = { task: o.task, provider: m.provider, model: m.model, tier: m.tier, ok: false, tokens_in: 0, tokens_out: 0, usd: 0, ms: 0 };
-    run.calls.push(call);
     try {
-      const body = { model: m.model, messages: o.messages, max_tokens: o.maxTokens || 2000, temperature: o.temperature ?? 0 };
-      if (o.json && p.json) body.response_format = { type: 'json_object' };
-      const res = await doFetch(`${p.base}/chat/completions`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${env[p.key]}`, 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(o.timeoutMs || 60_000 + Math.max(0, (o.maxTokens || 2000) - 2000) * 30),
-        body: JSON.stringify(body),
-      });
-      call.ms = Date.now() - t0;
-      if (!res.ok) {
-        const retryAfter = Number(res.headers?.get?.('retry-after'));
-        if (res.status === 404 || res.status === 410) health.set(m.model, { dead: true });
-        if (res.status === 429) {
-          const ms = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 120_000) : 60_000;
-          health.set(m.model, { until: Date.now() + ms });
-        }
-        if (res.status === 401 || res.status === 403) health.set(m.model, { dead: true });
-        await res.body?.cancel?.().catch(() => {});
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const data = await res.json();
-      const raw = (data.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
-      call.tokens_in = data.usage?.prompt_tokens ?? Math.ceil(promptChars / 4);
-      call.tokens_out = data.usage?.completion_tokens ?? roughTokens(raw);
-      call.usd = costOf(m, call.tokens_in, call.tokens_out);
-      call.finish = data.choices?.[0]?.finish_reason;
-      let value;
-      try {
-        value = validate(raw);
-      } catch (e) {
-        throw new OutputError(`saída inválida: ${String(e.message).slice(0, 120)} (finish ${call.finish})`);
-      }
-      call.ok = true;
-      if (key) await cachePut(key, { text: raw, provider: m.provider, model: m.model, tier: m.tier }, env);
-      return { value, text: raw, model: m.model, provider: m.provider, tier: m.tier, cached: false };
+      const out = await attempt(m, o, ctx);
+      if (key) await cachePut(key, { text: out.text, provider: m.provider, model: m.model, tier: m.tier }, env);
+      return out;
     } catch (e) {
-      call.ms ||= Date.now() - t0;
-      call.error = String(e.message || e).slice(0, 160);
-      lastErr = e;
-      // Timeout ou erro de rede: dá uma folga curta antes do próximo provedor.
-      if (!(e instanceof OutputError) && !/HTTP/.test(call.error)) await wait(500);
+      // Timeout ou erro de rede: folga curta antes do próximo provedor.
+      if (!(e instanceof OutputError) && !/HTTP/.test(e.message)) await (deps.sleep || sleep)(500);
     }
   }
-  const err = new Error(`todos os modelos falharam (${run.calls.filter((c) => c.task === o.task && !c.ok).map((c) => `${c.model}: ${c.error}`).slice(-4).join('; ')})`);
-  err.cause = lastErr;
-  throw err;
+  const fails = ctx.run.calls.filter((c) => c.task === o.task && !c.ok).map((c) => `${c.model}: ${c.error}`);
+  throw new Error(`todos os modelos falharam (${fails.slice(-4).join('; ') || 'nenhum modelo chamado'})`);
 }
 
 // Extrai o objeto JSON de uma resposta (modelos às vezes mandam texto antes/depois).

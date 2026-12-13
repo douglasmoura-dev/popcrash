@@ -975,10 +975,10 @@ async function saveTelemetry(postId, summary) {
   console.log(telemetryLine({ post_id: postId ?? null, ...summary }));
   if (!TELEMETRY_DB) return;
   try {
-    telemetryReady ||= db`create table if not exists llm_runs (
-      id bigserial primary key, post_id bigint, created_at timestamptz not null default now(), data jsonb not null)`;
+    telemetryReady ||= db.unsafe(`create table if not exists llm_runs (
+      id bigserial primary key, post_id bigint, created_at timestamptz not null default now(), data jsonb not null)`);
     await telemetryReady;
-    await db`insert into llm_runs (post_id, data) values (${postId ?? null}, ${db.json(summary)})`;
+    await db.unsafe('insert into llm_runs (post_id, data) values ($1, $2::jsonb)', [postId ?? null, JSON.stringify(summary)]);
   } catch (e) {
     console.error(`[telemetria] não gravou no banco: ${errMsg(e)}`);
   }
