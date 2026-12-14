@@ -260,15 +260,29 @@ function overBudget(m, o, ctx) {
   return true;
 }
 
+// Quanto falta para o primeiro modelo em espera (429) voltar; null se nenhum está só esperando.
+function cooldownLeft(chain, now = Date.now()) {
+  const waits = chain.map((m) => health.get(m.model)).filter((h) => h && !h.dead && h.until > now).map((h) => h.until - now);
+  return waits.length ? Math.min(...waits) : null;
+}
+
 async function tryChain(chain, o, ctx) {
-  for (const m of chain) {
-    if (isDown(m) || overBudget(m, o, ctx)) continue;
-    try {
-      return await attempt(m, o, ctx);
-    } catch (e) {
-      // Timeout ou erro de rede: folga curta antes do próximo provedor.
-      if (!(e instanceof OutputError) && !/HTTP/.test(e.message)) await ctx.wait(500);
+  for (let round = 0; round < 2; round++) {
+    let called = false;
+    for (const m of chain) {
+      if (isDown(m) || overBudget(m, o, ctx)) continue;
+      called = true;
+      try {
+        return await attempt(m, o, ctx);
+      } catch (e) {
+        // Timeout ou erro de rede: folga curta antes do próximo provedor.
+        if (!(e instanceof OutputError) && !/HTTP/.test(e.message)) await ctx.wait(500);
+      }
     }
+    // Todos em espera por 429 e nenhum chamado: espera o primeiro voltar (até 2 min) em vez de perder a matéria.
+    const left = called ? null : cooldownLeft(chain);
+    if (left == null) break;
+    await ctx.wait(Math.min(left, 120_000) + 50);
   }
   const fails = ctx.run.calls.filter((c) => c.task === o.task && !c.ok).map((c) => `${c.model}: ${c.error}`);
   throw new Error(`todos os modelos falharam (${fails.slice(-4).join('; ') || 'nenhum modelo chamado'})`);

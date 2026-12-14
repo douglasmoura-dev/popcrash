@@ -181,3 +181,24 @@ test('Nemotron vai sem raciocínio (senão gasta o max_tokens pensando); outros 
   assert.equal(bodies[1].chat_template_kwargs, undefined);
   assert.equal(bodies[2].chat_template_kwargs, undefined);
 });
+
+test('todos os modelos em espera (429): espera o primeiro voltar em vez de perder a matéria', async () => {
+  resetHealth();
+  const f = scripted({ 'free-a': [429, 'voltou'] });
+  await assert.rejects(chat({ task: 't', messages: msgs }, { env, chain: [free], fetch: f, sleep: async () => {} }));
+  const waits = [];
+  // O relógio não anda no teste: a espera "passa" limpando o estado de saúde.
+  const r = await chat({ task: 't', messages: msgs }, { env, chain: [free], fetch: f, sleep: async (ms) => { waits.push(ms); resetHealth(); } });
+  assert.equal(r.text, 'voltou');
+  assert.ok(waits[0] > 50_000 && waits[0] <= 120_050);
+});
+
+test('modelo morto (410) não faz esperar', async () => {
+  resetHealth();
+  const f = scripted({ 'free-a': [410] });
+  const waits = [];
+  const deps = { env, chain: [free], fetch: f, sleep: async (ms) => { waits.push(ms); } };
+  await assert.rejects(chat({ task: 't', messages: msgs }, deps));
+  await assert.rejects(chat({ task: 't', messages: msgs }, deps), /nenhum modelo chamado/);
+  assert.deepEqual(waits, []);
+});
