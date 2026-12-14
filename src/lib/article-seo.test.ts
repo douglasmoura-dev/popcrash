@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { articleLd, describe } from './article-seo.ts';
+import { articleLd, describe, modifiedAt } from './article-seo.ts';
 import { jsonLd } from './seo.ts';
 
 const post = {
@@ -32,4 +32,18 @@ test('headline longo é cortado em 110 e JSON-LD não fecha a tag script', () =>
   const [article] = articleLd(long, null)['@graph'] as Record<string, any>[];
   assert.ok(article.headline.length <= 110);
   assert.ok(!jsonLd(articleLd(long, null)).__html.includes('</script>'));
+});
+
+test('dateModified nunca fica antes de datePublished (aprovação regrava created_at)', () => {
+  const aprovado = { ...post, created_at: '2026-12-14T02:27:53Z', updated_at: '2026-12-14T00:16:43Z' };
+  const [article] = articleLd(aprovado, null)['@graph'] as Record<string, any>[];
+  assert.equal(article.dateModified, article.datePublished);
+  const editado = { ...post, updated_at: '2026-12-13T08:00:00Z' };
+  assert.equal(modifiedAt(editado), new Date('2026-12-13T08:00:00Z').toISOString());
+  assert.equal(modifiedAt({ ...post, updated_at: null }), new Date(post.created_at).toISOString());
+});
+
+test('URLs absolutas usam o host final (www), sem redirect', () => {
+  const [article] = articleLd(post, null)['@graph'] as Record<string, any>[];
+  assert.match(article.mainEntityOfPage, /^https:\/\/www\.popcrash\.com\.br\/posts\//);
 });
