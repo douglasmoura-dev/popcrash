@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { COMPONENTS, LIMITS, NICHES, PRIMITIVES, INTENTS, nicheComponents, catalogDocument, CATALOG_ID } from '../../scripts/a2ui-catalog.mjs';
+import { COMPONENTS, CONTAINERS, LIMITS, NICHES, PRIMITIVES, INTENTS, nicheComponents, catalogDocument, CATALOG_ID } from '../../scripts/a2ui-catalog.mjs';
 import { VALIDATED, buildSurface, surfaceBlocks, splitContent, withSurface, surfaceText, leaves } from '../../scripts/a2ui.mjs';
 import { NICHE_COMPONENTS, planBlocks } from '../../scripts/visual-plan.mjs';
 
@@ -10,7 +10,7 @@ const renderers = readFileSync(new URL('../components/A2uiBlocks.tsx', import.me
 
 test('registro, validadores e renderizadores andam juntos', () => {
   const names = Object.keys(COMPONENTS).sort();
-  assert.deepEqual([...VALIDATED, 'Secao'].sort(), names);
+  assert.deepEqual([...VALIDATED, ...CONTAINERS].sort(), names);
   assert.deepEqual([...renderers].sort(), names);
   for (const [k, c] of Object.entries(COMPONENTS)) {
     assert.ok(PRIMITIVES.includes(c.primitive), `${k} primitivo`);
@@ -30,7 +30,8 @@ test('nichos vêm do registro, sem componente só de código', () => {
 test('documento público do catálogo', () => {
   const doc = catalogDocument();
   assert.equal(doc.catalogId, CATALOG_ID);
-  assert.equal(doc.limits.maxDepth, 2);
+  assert.equal(doc.limits.maxDepth, 3);
+  assert.equal(doc.components.Abas.container.kind, 'navegacao');
   assert.ok(doc.components.Secao && doc.components.Barras.props.itens);
 });
 

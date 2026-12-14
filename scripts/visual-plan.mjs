@@ -3,7 +3,7 @@
 // sem redundância (mesmos dados em dois blocos), sem excesso, e posicionados perto do parágrafo que fala daquilo.
 // A validação de fatos contra a fonte continua em a2ui.mjs (buildSurface).
 
-import { NICHES, nicheComponents, valueOf, intentsOf } from './a2ui-catalog.mjs';
+import { NICHES, nicheComponents, valueOf, intentsOf, LIMITS, CONTAINERS, containerOf, isNav, leaves as leavesOf } from './a2ui-catalog.mjs';
 
 // Componentes por nicho, vindos do registro do catálogo (A2UI_NICHES escolhe quais nichos recebem blocos).
 export const NICHE_COMPONENTS = Object.fromEntries(NICHES.map((n) => [n, nicheComponents(n)]));
@@ -18,7 +18,7 @@ const nums = (v) => (String(v).match(/\d+(?:[.,]\d+)*/g) || []).map((n) => n.rep
 
 // Nomes que um bloco cita (para achar o parágrafo e detectar redundância).
 export function blockEntities(b) {
-  if (b.component === 'Secao') return (b.filhos || []).flatMap(blockEntities);
+  if (CONTAINERS.has(b.component)) return (b.filhos || []).flatMap(blockEntities);
   const out = [b.nome, b.esquerda?.rotulo, b.direita?.rotulo];
   for (const i of b.itens || []) out.push(typeof i === 'string' ? null : i.rotulo || i.nome || i.veiculo || i.metrica);
   out.push(b.autor);
@@ -26,7 +26,7 @@ export function blockEntities(b) {
   for (const p of b.pessoas || []) out.push(p.nome);
   return out.filter((x) => typeof x === 'string' && x.trim());
 }
-const blockNumbers = (b) => (b.component === 'Secao' ? new Set((b.filhos || []).flatMap((f) => [...blockNumbers(f)])) : new Set([
+const blockNumbers = (b) => (CONTAINERS.has(b.component) ? new Set((b.filhos || []).flatMap((f) => [...blockNumbers(f)])) : new Set([
   ...(b.pontos || []).flatMap((p) => nums(p.valor)),
   ...(b.itens || []).flatMap((i) => (typeof i === 'object' ? [...nums(i.valor), ...(i.antes === undefined ? [] : [...nums(i.antes), ...nums(i.depois)])] : [])),
   ...(b.linhas || []).flatMap((l) => l.slice(1).flatMap(nums)),
@@ -68,16 +68,37 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
   const allowed = new Set(NICHE_COMPONENTS[niche] || []);
   const paras = paragraphs(content);
   const candidates = (Array.isArray(blocks) ? blocks : [])
-    .map((b) => (b?.component === 'Secao' ? secaoFor(b, allowed) : b))
-    .filter((b) => b && allowed.has(b.component) || b?.component === 'Secao')
-    .filter((b) => !repeteTexto(b, paras))
-    .sort((a, b) => rank(a) - rank(b));
+    .map((b) => (CONTAINERS.has(b?.component) ? containerFor(b, allowed) : b))
+    .filter((b) => b && (allowed.has(b.component) || CONTAINERS.has(b.component)))
+    .filter((b) => !repeteTexto(b, paras));
+  const ordered = emAbas(candidates).sort((a, b) => rank(a) - rank(b));
   const max = orcamento(paras);
   const kept = [];
-  for (const b of candidates) if (fitsPlan(b, kept, max)) kept.push(b);
+  for (const b of ordered) if (fitsPlan(b, kept, max)) kept.push(b);
   // Destaques com impacto por público (#138) já é informação própria, não só complemento.
   if (leavesOf(kept).every((b) => EXTRA.has(b.component) && !b.impactos?.length)) return [];
   return ritmo(kept.map((b, i) => ({ ...b, apos: place(b, paras, i, kept.length) })), paras.length);
+}
+
+// Abas de informação (#197): 3 ou mais blocos de referência sobre a mesma obra (sinopse, elenco, onde assistir,
+// ficha...) soltos no texto viram um bloco Abas (um painel por bloco, na ordem abaixo), no lugar do primeiro deles.
+// Se a IA já mandou Abas, nada muda. Rótulo de cada aba vem do código (ABA_ROTULO).
+const ABAS = ['Sinopse', 'FichaTitulo', 'FichaJogo', 'Elenco', 'OndeAssistir', 'Episodios', 'Personagens', 'Requisitos', 'Notas'];
+const MIN_ABAS_AUTO = 3;
+function emAbas(blocks) {
+  if (blocks.some((b) => isNav(b.component))) return blocks;
+  const info = blocks.filter((b) => ABAS.includes(b.component))
+    .sort((a, b) => ABAS.indexOf(a.component) - ABAS.indexOf(b.component))
+    .filter((b, i, a) => a.findIndex((x) => x.component === b.component) === i)
+    .filter((b, i, a) => !(b.component === 'FichaJogo' && a.some((x) => x.component === 'FichaTitulo')))
+    .slice(0, LIMITS.maxTabs);
+  if (info.length < MIN_ABAS_AUTO) return blocks;
+  const ficha = info.find((b) => b.component === 'FichaTitulo' || b.component === 'FichaJogo');
+  const nome = ficha?.nome || info.find((b) => b.obra)?.obra || '';
+  const apos = info.map((b) => b.apos).filter(Number.isInteger);
+  const abas = { component: 'Abas', titulo: nome ? `Sobre ${nome}` : 'Saiba mais', filhos: info, ...(apos.length ? { apos: Math.min(...apos) } : {}) };
+  const first = Math.min(...info.map((b) => blocks.indexOf(b)));
+  return blocks.flatMap((b, i) => (i === first ? [abas] : info.includes(b) ? [] : [b]));
 }
 
 // Orçamento visual (#144): matéria curta pede poucos blocos. 1 bloco a cada 2 parágrafos, entre 2 e MAX_PLANNED.
@@ -86,11 +107,12 @@ export const orcamento = (paras) => (paras.length ? Math.min(MAX_PLANNED, Math.m
 
 // Bloco que só repete o texto (#144): metade ou mais dos itens de texto (com 25+ caracteres) estão escritos iguais
 // na matéria. Citacao é cópia de propósito (fala entre aspas) e números/tabelas são dado estruturado: ficam.
-const TEXTUAIS = new Set(['Destaques', 'Comparacao', 'Personagens', 'Recomendacoes', 'Objetos']);
+const TEXTUAIS = new Set(['Destaques', 'Comparacao', 'Personagens', 'Recomendacoes', 'Objetos', 'Sinopse']);
 function repeteTexto(b, paras) {
   if (!paras.length || !TEXTUAIS.has(b.component)) return false;
   const texto = paras.join(' ');
-  const itens = [...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.descricao || i.motivo || '')), ...(b.esquerda?.itens || []), ...(b.direita?.itens || [])]
+  const sinopse = typeof b.texto === 'string' ? b.texto.split(/(?<=[.!?…])\s+/) : [];
+  const itens = [...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.descricao || i.motivo || '')), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...sinopse]
     .map((t) => norm(t).replace(/[^\p{L}\p{N} ]/gu, '').trim()).filter((t) => t.length >= 25);
   const limpo = texto.replace(/[^\p{L}\p{N} ]/gu, '');
   return itens.length > 0 && itens.filter((t) => limpo.includes(t)).length * 2 >= itens.length;
@@ -111,19 +133,22 @@ function ritmo(planned, total) {
   });
 }
 
-const leavesOf = (blocks) => blocks.flatMap((b) => (b.component === 'Secao' ? b.filhos : [b]));
 const rank = (b) => Math.min(...leavesOf([b]).map((f) => valueOf(f.component)));
-// Secao: só filhos que o nicho usa; com menos de 2, vira o próprio filho (ou some).
-function secaoFor(b, allowed) {
-  const filhos = (Array.isArray(b.filhos) ? b.filhos : []).filter((f) => allowed.has(f?.component));
-  if (filhos.length >= 2) return { ...b, filhos };
+// Container: só filhos que o nicho usa (recursivo); com menos do mínimo, vira o próprio filho (ou some).
+function containerFor(b, allowed) {
+  const filhos = (Array.isArray(b.filhos) ? b.filhos : [])
+    .map((f) => (CONTAINERS.has(f?.component) ? containerFor(f, allowed) : f))
+    .filter((f) => f && (allowed.has(f.component) || CONTAINERS.has(f.component)));
+  if (filhos.length >= (containerOf(b.component)?.min ?? 2)) return { ...b, filhos };
   return filhos[0] ? { ...filhos[0], ...(Number.isInteger(b.apos) ? { apos: b.apos } : {}) } : null;
 }
 // Cabe no plano: limite de blocos, um de cada componente, até 2 por intenção e sem redundância.
+// Navegação (Abas) ocupa um lugar só no orçamento visual (um painel aparece por vez); as folhas contam no resto.
+const slots = (list) => list.reduce((n, x) => n + (isNav(x.component) ? 1 : leavesOf([x]).length), 0);
 function fitsPlan(b, kept, max = MAX_PLANNED) {
   const mine = leavesOf([b]);
   const have = leavesOf(kept);
-  if (have.length + mine.length > max) return false;
+  if (slots(kept) + slots([b]) > max) return false;
   if (mine.some((m) => have.some((k) => k.component === m.component))) return false;
   const intents = (list) => list.flatMap((x) => intentsOf(x.component));
   const used = intents(have);

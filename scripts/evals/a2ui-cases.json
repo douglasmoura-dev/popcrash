@@ -2420,5 +2420,110 @@
       "PopCrash",
       "história"
     ]
+  },
+  {
+    "id": "abas-filme",
+    "nicho": "filmes",
+    "source": "Duna: Parte Três estreia nos cinemas em 18 de dezembro de 2026 e chega depois à HBO Max. Dirigido por Denis Villeneuve, o filme tem Timothée Chalamet como Paul Atreides e Zendaya como Chani. A trama acompanha Paul Atreides anos depois da guerra santa, agora imperador do universo conhecido.",
+    "blocos": [
+      {
+        "component": "FichaTitulo",
+        "nome": "Duna: Parte Três",
+        "tipo": "filme",
+        "estreia": "18 de dezembro de 2026",
+        "direcao": "Denis Villeneuve"
+      },
+      {
+        "component": "Elenco",
+        "pessoas": [
+          {
+            "nome": "Timothée Chalamet",
+            "papel": "Paul Atreides"
+          },
+          {
+            "nome": "Zendaya",
+            "papel": "Chani"
+          },
+          {
+            "nome": "Florence Pugh",
+            "papel": "Irulan"
+          }
+        ]
+      },
+      {
+        "component": "Sinopse",
+        "obra": "Duna: Parte Três",
+        "texto": "Anos depois da guerra santa, Paul Atreides governa o universo conhecido como imperador. Paul morre no fim e Chani assume o trono."
+      },
+      {
+        "component": "OndeAssistir",
+        "itens": [
+          {
+            "servico": "cinemas",
+            "data": "18 de dezembro de 2026"
+          },
+          {
+            "servico": "HBO Max"
+          },
+          {
+            "servico": "Netflix"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Sinopse",
+      "FichaTitulo",
+      "Elenco",
+      "OndeAssistir"
+    ],
+    "proibidos": [
+      "Florence Pugh",
+      "Netflix",
+      "morre"
+    ]
+  },
+  {
+    "id": "abas-sinopse-inventada",
+    "nicho": "filmes",
+    "source": "Duna: Parte Três estreia nos cinemas em 18 de dezembro de 2026 e chega depois à HBO Max. Dirigido por Denis Villeneuve, o filme tem Timothée Chalamet como Paul Atreides e Zendaya como Chani. A trama acompanha Paul Atreides anos depois da guerra santa, agora imperador do universo conhecido.",
+    "blocos": [
+      {
+        "component": "Secao",
+        "layout": "abas",
+        "filhos": [
+          {
+            "component": "Sinopse",
+            "texto": "Um vilão novo ataca uma galáxia distante e destrói o império."
+          },
+          {
+            "component": "OndeAssistir",
+            "itens": [
+              {
+                "servico": "Disney+"
+              }
+            ]
+          },
+          {
+            "component": "Elenco",
+            "pessoas": [
+              {
+                "nome": "Timothée Chalamet"
+              },
+              {
+                "nome": "Zendaya"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Elenco"
+    ],
+    "proibidos": [
+      "vilão",
+      "Disney+"
+    ]
   }
 ]

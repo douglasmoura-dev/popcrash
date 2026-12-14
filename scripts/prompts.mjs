@@ -7,7 +7,7 @@
 import { COMPONENTS, IMAGEM_PROMPT } from './a2ui-catalog.mjs';
 
 // Versão dos prompts: muda a chave do cache de IA (scripts/llm.mjs) quando o prompt muda.
-export const PROMPT_VERSION = 'v2-2026-12-13';
+export const PROMPT_VERSION = 'v2-2026-12-14';
 
 export const GUIDE_INTRO = [
   'Em "blocos" ponha de 2 a 5 blocos visuais que entram no meio do texto, como numa resposta do ChatGPT, só com fatos e números que estão na notícia. Toda matéria deve ter blocos quando a notícia tiver dados para isso. ',
@@ -104,6 +104,8 @@ export const TRIGGERS = {
   TierList: (t) => /tier|ranking|melhores|piores|lista/.test(t),
   Objetos: (t) => /armadura|nave|arma|sabre|traje|veiculo|artefato|equipamento/.test(t),
   Cenas: (t) => /easter egg|referencia|\b\d{1,2}:\d{2}\b|cena|detalhe/.test(t),
+  Sinopse: (t) => /sinopse|trama|historia|enredo|premissa|acompanha|narra|gira em torno|protagoniz/.test(t),
+  OndeAssistir: (t) => /streaming|netflix|prime video|disney|max\b|hbo|apple tv|globoplay|crunchyroll|paramount|star\+|cinema|onde assistir/.test(t),
 };
 
 // Nichos vizinhos: a IA pode reclassificar a notícia (ex.: feed de cultura pop vira filmes).
