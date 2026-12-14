@@ -318,7 +318,7 @@ function personagens(c, source, ev) {
 const dateOk = (d, source) => d && (inSource(d, source) || digitsInSource(d, source));
 
 // Cronologia: eventos em ordem (2 a 8), cada um com data da fonte.
-// #206: data ISO (para <time datetime>) calculada pelo código; modo "narrativa" (leitura por rolagem) só com 4+ eventos,
+// #206: data ISO (para <time datetime>) calculada pelo código; modo "narrativa" (leitura por rolagem) só com 5+ eventos (mesmo limite do plano visual),
 // e quem decide é o plano visual (visual-plan.mjs), que liga ou desliga o modo pelo tamanho da matéria.
 const comIso = (data) => { const iso = parseDataBr(data); return iso ? { iso } : {}; };
 function cronologia(c, source) {
@@ -329,7 +329,7 @@ function cronologia(c, source) {
     .slice(0, 8)
     .map((e) => ({ ...e, ...comIso(e.data) }));
   if (eventos.length < 2) return null;
-  return { component: 'Cronologia', titulo: str(c.titulo, 60) || 'Linha do tempo', ...(c.modo === 'narrativa' && eventos.length >= 4 ? { modo: 'narrativa' } : {}), eventos };
+  return { component: 'Cronologia', titulo: str(c.titulo, 60) || 'Linha do tempo', ...(c.modo === 'narrativa' && eventos.length >= 5 ? { modo: 'narrativa' } : {}), eventos };
 }
 
 // Calendário de lançamentos/estreias: nome e data da fonte (2 a 10), plataformas opcionais.
@@ -1101,11 +1101,11 @@ function entradasAoVivo(raw, source, ev) {
     .filter((e, i, a) => a.findIndex((x) => norm(x.texto) === norm(e.texto)) === i)
     .slice(0, AO_VIVO_MAX);
 }
-// Entradas novas de uma cobertura já publicada (worker): mesma checagem, sem mínimo de 2. Com evidências.
+// Entradas novas de uma cobertura já publicada (worker): mesma checagem, sem mínimo de 2.
 export function entradasValidas(raw, source) {
   const ev = proofCtx(source);
-  if (!ev || !AO_VIVO.test(ev.src.text)) return { entradas: [], encerrado: false, evidencias: [] };
-  return { entradas: entradasAoVivo(semFonte({ entradas: raw }).entradas, source, ev), encerrado: ENCERRADO.test(ev.src.text), evidencias: ev.got };
+  if (!ev || !AO_VIVO.test(ev.src.text)) return { entradas: [], encerrado: false };
+  return { entradas: entradasAoVivo(semFonte({ entradas: raw }).entradas, source, ev), encerrado: ENCERRADO.test(ev.src.text) };
 }
 function aoVivo(c, source, ev) {
   if (ev && !AO_VIVO.test(ev.src.text)) return null;

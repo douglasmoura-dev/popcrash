@@ -62,7 +62,7 @@ test('AoVivo: carimbo do código, releitura igual e mescla sem repetir (mais nov
 test('AoVivo: rodada do worker grava só quando há novidade (sem rede, com dublês)', async () => {
   const content = withSurface('<p>x</p>', carimbarAoVivo(buildSurface([aoVivo], src)!, new Date()));
   const writes: any[] = [];
-  const db = { unsafe: async (sql: string, args?: any[]) => (sql.startsWith('select') ? [{ id: 1, slug: 'tga', title: 'TGA', niche: 'games', content, source_url: 'https://exemplo.com/tga' }] : writes.push(args)) };
+  const db = { unsafe: async (sql: string, args?: any[]) => (sql.startsWith('select') ? [{ id: 1, slug: 'tga', title: 'TGA', niche: 'games', content, source_url: 'https://exemplo.com/tga' }] : (writes.push(args), args?.[2] === content ? [{ id: 1 }] : [])) };
   const nova = { component: 'AoVivo', entradas: [{ hora: '22h18', texto: 'A Capcom exibiu o primeiro trailer de Resident Evil 10, previsto para 2027.' }, { texto: 'A Sony anunciou God of War 2 para PS6.' }] };
   const r = await atualizarAoVivo({ db, fetchText: async () => src, propor: async () => [nova], log: () => {} });
   assert.deepEqual(r, { materias: 1, novas: 1 });
@@ -108,7 +108,7 @@ test('Calendario e Cronologia: data ISO calculada pelo código para <time dateti
   const [cal] = validBlocks([{ component: 'Calendario', itens: [{ nome: 'Resident Evil 10', data: '26 de fevereiro de 2027', onde: ['PS5'] }, { nome: 'Zelda', data: '12 de maio de 2027' }] }], fonte);
   assert.deepEqual(cal.itens.map((i: any) => i.iso), ['2027-02-26', '2027-05-12']);
   const [cro] = validBlocks([{ component: 'Cronologia', modo: 'narrativa', eventos: [{ data: '26 de fevereiro de 2027', texto: 'RE10' }, { data: '12 de maio de 2027', texto: 'Zelda' }] }], fonte);
-  assert.equal(cro.modo, undefined, 'narrativa só com 4+ eventos');
+  assert.equal(cro.modo, undefined, 'narrativa só com 5+ eventos');
   assert.equal(cro.eventos[0].iso, '2027-02-26');
 });
 

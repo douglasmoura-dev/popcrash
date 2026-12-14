@@ -90,7 +90,10 @@ export async function atualizarAoVivo({ db, fetchText, propor, isCopy = () => fa
       const textoNovo = bloco.entradas.slice(0, novas).map((e) => e.texto).join(' ');
       if (novas && isCopy(textoNovo, source)) { log(`[ao-vivo] post ${row.id}: entradas novas copiam a fonte, ignoradas`); continue; }
       if (!novas && bloco.status === row.bloco.status) continue;
-      await db.unsafe('update posts set content = $1 where id = $2', [regravarAoVivo(row.content, bloco), row.id]);
+      // Trava otimista: só grava se o content ainda é o que foi lido. Se outra instância do worker (deploy em
+      // andamento, réplica) gravou antes, nada é sobrescrito e a próxima rodada mescla a partir do novo.
+      const gravou = await db.unsafe('update posts set content = $1 where id = $2 and content = $3 returning id', [regravarAoVivo(row.content, bloco), row.id, row.content]);
+      if (!gravou.length) { log(`[ao-vivo] post ${row.id}: mudou durante a rodada, fica para a próxima`); continue; }
       total += novas;
       log(`[ao-vivo] post ${row.id} "${row.title}": ${novas} nova(s), ${bloco.status}`);
     } catch (e) {
