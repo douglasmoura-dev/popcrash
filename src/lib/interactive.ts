@@ -84,3 +84,42 @@ export function decodeTiers(hash: string, n: number): string[] {
   const raw = m ? m[1].slice(0, n).split('') : [];
   return Array.from({ length: n }, (_, i) => (raw[i] && raw[i] !== '-' ? raw[i] : ''));
 }
+
+// Busca em listas (#205, SearchableList): sem acento e sem caixa, em qualquer campo de texto do item.
+export function buscaItens<T>(itens: T[], q: string, campos: (i: T) => (string | undefined)[]): T[] {
+  const term = fold(q.trim());
+  if (!term) return itens;
+  return itens.filter((i) => campos(i).some((c) => !!c && fold(c).includes(term)));
+}
+// Lista ganha busca quando tem itens suficientes (mesmo corte da tabela).
+export const BUSCA_MIN_ITENS = FILTER_MIN_ROWS;
+
+// Árvore de decisão (#205). Formato validado em scripts/a2ui.mjs: opção aponta para pergunta posterior ou resultado.
+export type DecOpcao = { rotulo: string; proxima?: string; resultado?: number };
+export type DecPergunta = { id: string; texto: string; opcoes: DecOpcao[] };
+export type DecResultado = { nome: string; motivo: string };
+export type DecPasso = { pergunta: string; resposta: string };
+
+// Regras transparentes: todos os caminhos (pergunta -> resposta) que levam a cada resultado.
+// Limite de caminhos por resultado para o HTML não crescer (4 perguntas x 3 opções no pior caso).
+export function decisaoCaminhos(perguntas: DecPergunta[], total: number, max = 4): DecPasso[][][] {
+  const out: DecPasso[][][] = Array.from({ length: total }, () => []);
+  const porId = new Map(perguntas.map((p) => [p.id, p]));
+  const anda = (p: DecPergunta | undefined, trilha: DecPasso[], prof: number) => {
+    if (!p || prof > perguntas.length) return;
+    for (const o of p.opcoes) {
+      const t = [...trilha, { pergunta: p.texto, resposta: o.rotulo }];
+      if (o.resultado !== undefined) { if (out[o.resultado] && out[o.resultado].length < max) out[o.resultado].push(t); }
+      else anda(porId.get(o.proxima ?? ''), t, prof + 1);
+    }
+  };
+  anda(perguntas[0], [], 0);
+  return out;
+}
+
+// Um passo do leitor na árvore: devolve a próxima pergunta (id) ou o resultado (índice).
+export function decisaoPasso(perguntas: DecPergunta[], id: string, opcao: number): { proxima?: string; resultado?: number } | null {
+  const o = perguntas.find((p) => p.id === id)?.opcoes[opcao];
+  if (!o) return null;
+  return o.resultado !== undefined ? { resultado: o.resultado } : perguntas.some((p) => p.id === o.proxima) ? { proxima: o.proxima } : null;
+}
