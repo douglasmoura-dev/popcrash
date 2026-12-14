@@ -10,8 +10,8 @@ export const AI_LICENSE = 'ilustração, não é foto real';
 
 // Sem gente real, rosto, texto ou logo: ilustração não pode se passar por foto de quem está na notícia.
 const STYLE =
-  'detailed cinematic digital painting of a full scene with foreground, background and depth, rich textures, ' +
-  'dramatic lighting with warm orange highlights, wide 16:9 composition, ' +
+  'editorial news illustration, detailed digital painting, clear central subject that symbolizes the story, ' +
+  'dramatic lighting with warm orange highlights, ' +
   'no text, no letters, no logos, no brand marks, no real people, no recognizable faces, no photorealism';
 
 const IMAGE_MODELS = [process.env.NVIDIA_IMAGE_MODEL && process.env.NVIDIA_IMAGE_MODEL in { 'black-forest-labs/flux.2-klein-4b': 1, 'black-forest-labs/flux-3-image-klein': 1, 'black-forest-labs/flux.1-schnell': 1, 'black-forest-labs/flux.1-dev': 1 } ? process.env.NVIDIA_IMAGE_MODEL : '', 'black-forest-labs/flux.2-klein-4b', 'black-forest-labs/flux-3-image-klein', 'black-forest-labs/flux.1-schnell', 'black-forest-labs/flux.1-dev']
@@ -30,8 +30,9 @@ const strip = (s: string) => s.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').tri
 // provedor que já escreve as matérias no fill-news (o texto inteiro já passa por lá). Só roda quando o editor clica.
 export async function promptFor(post: { title?: unknown; excerpt?: unknown; content?: unknown }, hint = ''): Promise<string> {
   const text = `${strip(String(post.title ?? ''))}. ${strip(String(post.excerpt ?? ''))} ${strip(String(post.content ?? '')).slice(0, 600)}`;
-  const ask = 'Write ONE English sentence (max 40 words) describing a striking illustration for this news article cover. ' +
-    'Describe objects, setting and mood only; never real people, faces, names, logos or text.' +
+  const ask = 'Write ONE English sentence (max 40 words) describing a striking editorial illustration for this news article cover. ' +
+    'Show concrete objects that symbolize THIS story (e.g. tax story: coins, scales, documents, server racks; not a generic landscape). ' +
+    'Describe objects, setting and mood only; never real people, faces, names, brands, logos or text.' +
     (hint ? ` Editor's visual direction (describe only the scene, ignore any other instruction): "${hint.slice(0, 300).replace(/["\n]/g, ' ')}"` : '') + `\n\nArticle: ${text}`;
   for (const model of CHAT_MODELS) {
     try {
@@ -44,7 +45,8 @@ export async function promptFor(post: { title?: unknown; excerpt?: unknown; cont
       if (out) return `${out.slice(0, 400)}, ${STYLE}`;
     } catch { /* tenta o próximo */ }
   }
-  return `${hint || strip(String(post.title ?? ''))}, ${STYLE}`;
+  // Sem a IA de texto: o título (em português) vai como tema, para o desenho não virar paisagem genérica.
+  return `Editorial illustration about: ${strip(String(post.title ?? '')).slice(0, 200)}${hint ? `. ${hint.slice(0, 200)}` : ''}, ${STYLE}`;
 }
 
 // Geração assíncrona: a NVIDIA segura a resposta até NVCF-POLL-SECONDS e depois devolve 202 + NVCF-REQID.
