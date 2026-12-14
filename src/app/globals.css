@@ -1382,3 +1382,13 @@ a.a2ui-cena-tempo { text-decoration: underline; text-underline-offset: 2px; }
 .a2ui-ilustracao figcaption { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; font-size: 13px; color: var(--muted); }
 .a2ui-ilustracao figcaption strong { color: var(--text-2); font-weight: 600; }
 .a2ui-ilustracao figcaption a { color: var(--text-2); text-decoration: underline; }
+
+/* UI First (14/12): Ranking com barras, unidade sempre dita; troféus da Premiação. */
+.a2ui-ranking-unidade { margin: -4px 0 10px; font-size: 13px; color: var(--muted); }
+.a2ui-ranking-barras li { flex-wrap: wrap; row-gap: 4px; }
+.a2ui-ranking-barra { flex: 1 0 100%; height: 6px; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; }
+.a2ui-ranking-barra > span { display: block; height: 100%; border-radius: inherit; background: var(--orange); }
+.a2ui-premiacao-placar { margin: 0 0 12px; color: var(--text-2); }
+.a2ui-trofeu { font-size: 18px; }
+.a2ui-trofeu-perdido { color: var(--muted); }
+.a2ui-trofeu-perdido .a2ui-trofeu { filter: grayscale(1); opacity: .5; }
