@@ -13,6 +13,10 @@ test('sourceOf reconhece fontes da capa', () => {
   assert.equal(sourceOf('https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1/header.jpg'), 'steam');
   assert.equal(sourceOf('https://img.popcrash.com.br/fallback/games/3.jpg'), 'r2_fallback');
   assert.equal(sourceOf('https://img.popcrash.com.br/duplas/a.jpg'), 'composed');
+  assert.equal(sourceOf('https://img.popcrash.com.br/capas/2816a3b9-character-4d1d.jpg'), 'composed');
+  assert.equal(sourceOf('https://img.popcrash.com.br/admin/83-1797217548601.jpg'), 'composed');
+  assert.equal(sourceOf('https://img.popcrash.com.br/capas/2816a3b9-ai_concept-4d1d.jpg'), 'ai');
+  assert.equal(sourceOf('https://evil.example.com/capas/a.jpg'), null);
   assert.equal(sourceOf('https://evil.example.com/a.jpg'), null);
   assert.equal(sourceOf('não é url'), null);
 });
