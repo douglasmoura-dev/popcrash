@@ -51,33 +51,50 @@ function* walk(v, depth = 0) {
 export function articleImages(content = '', { current } = {}) {
   const blocks = splitContent(content).blocks;
   const all = leaves(blocks);
+  const entity = fichaEntity(all);
+  const galeria = new Set(entity ? all.filter((b) => b.component === 'Galeria').flatMap((b) => b.imagens || []) : []);
+  const bag = collector(entity);
+  // Galeria primeiro (vem da ficha validada), depois as demais imagens na ordem da matéria e, por fim, a capa atual.
+  for (const i of galeria) bag.add(i, true);
+  for (const raw of walk(blocks)) if (!galeria.has(raw)) bag.add(resolved(raw), false);
+  bag.add(currentAsImage(current), false);
+  return { entity, candidates: bag.list };
+}
+
+function fichaEntity(all) {
   const ficha = all.find((b) => b.component in KIND_BY_FICHA && b.nome);
-  const entity = ficha ? { name: ficha.nome, kind: KIND_BY_FICHA[ficha.component] || TITULO_KIND[ficha.tipo] || 'film' } : null;
-  const galeria = new Set(all.filter((b) => b.component === 'Galeria').flatMap((b) => b.imagens || []));
+  if (!ficha) return null;
+  return { name: ficha.nome, kind: KIND_BY_FICHA[ficha.component] || TITULO_KIND[ficha.tipo] || 'film' };
+}
+
+// Imagem resolvida (host permitido, alt, crédito, licença); ilustração de IA não vira capa de foto.
+function resolved(raw) {
+  const i = imagemResolvida(raw);
+  return i && !i.ilustracao ? { ...i, pagina: i.pagina || raw.pagina } : null;
+}
+
+function currentAsImage(c) {
+  if (!c?.url || !c.credit || !c.sourcePage) return null;
+  return { url: c.url, alt: c.alt || 'capa atual da matéria', credito: c.credit, licenca: c.license || 'divulgação', pagina: c.sourcePage };
+}
+
+// Junta as candidatas sem repetir URL e só de fontes conhecidas.
+function collector(entity) {
   const seen = new Set();
-  const candidates = [];
+  const list = [];
   const add = (i, fromGaleria) => {
-    const source = sourceOfUrl(i.url);
+    const source = i && sourceOfUrl(i.url);
+    if (!source) return;
     const url = source === 'tmdb' ? bigger(i.url) : i.url;
-    if (!source || seen.has(url)) return;
+    if (seen.has(url)) return;
     seen.add(url);
     const alt = altSemNumero(i.alt);
-    candidates.push(candidate({
+    list.push(candidate({
       url, source, credit: i.credito, license: i.licenca, sourcePage: i.pagina || '',
-      title: fromGaleria && entity ? `${entity.name} — ${alt}` : alt, query: entity?.name || alt,
+      title: fromGaleria ? `${entity.name} — ${alt}` : alt, query: entity?.name || alt,
     }));
   };
-  // Galeria primeiro (vem da ficha validada), depois as demais imagens na ordem da matéria.
-  for (const i of galeria) if (entity) add(i, true);
-  for (const raw of walk(blocks)) {
-    if (galeria.has(raw) && entity) continue;
-    const i = imagemResolvida(raw);
-    if (i && !i.ilustracao) add({ ...i, pagina: i.pagina || raw.pagina }, false);
-  }
-  if (current?.url && current.credit && current.sourcePage) {
-    add({ url: current.url, alt: current.alt || 'capa atual da matéria', credito: current.credit, licenca: current.license || 'divulgação', pagina: current.sourcePage }, false);
-  }
-  return { entity, candidates };
+  return { add, list };
 }
 
 /** Adaptador que só devolve as imagens da matéria (vai antes dos adaptadores de busca). */
