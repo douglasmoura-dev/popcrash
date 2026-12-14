@@ -5,7 +5,8 @@ import path from 'node:path';
 const COVERS_DIR = process.env.COVERS_DIR || '/app/data/covers';
 const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
 
-export async function GET(_req: Request, { params }: { params: { file: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ file: string }> }) {
+  const params = await props.params;
   // Nome tem que ser UUID + extensão: sem barra, sem '..'.
   const m = params.file.match(/^[a-f0-9-]{36}\.(png|jpg|webp)$/);
   if (!m) return new Response('Not found', { status: 404 });

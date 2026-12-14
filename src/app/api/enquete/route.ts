@@ -46,8 +46,8 @@ export async function POST(req: NextRequest) {
   const poll = String(body.poll ?? '');
   const opcao = Number(body.opcao);
   if (!SLUG.test(slug) || !KEY.test(poll)) return NextResponse.json({ error: 'dados' }, { status: 400 });
-  // IP vindo da Vercel (req.ip / x-real-ip são definidos pela borda dela, não pelo cliente).
-  const ip = req.ip || req.headers.get('x-real-ip') || '';
+  // IP vindo da Vercel (x-real-ip é definido pela borda dela, não pelo cliente).
+  const ip = req.headers.get('x-real-ip') || '';
   if (!limiter.hit(ip || 'sem-ip')) return NextResponse.json({ error: 'limite' }, { status: 429 });
   const r = await vote(slug, poll, opcao, voterHash(ip, req.headers.get('user-agent') || ''));
   if (!r) return NextResponse.json({ error: 'enquete' }, { status: 404 });
@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
   const slug = req.nextUrl.searchParams.get('slug') ?? '';
   const poll = req.nextUrl.searchParams.get('poll') ?? '';
   if (!SLUG.test(slug) || !KEY.test(poll)) return NextResponse.json({ error: 'dados' }, { status: 400 });
-  const ip = req.ip || req.headers.get('x-real-ip') || '';
+  const ip = req.headers.get('x-real-ip') || '';
   if (!limiter.hit(ip || 'sem-ip')) return NextResponse.json({ error: 'limite' }, { status: 429 });
   const r = await pollResults(slug, poll);
   if (!r) return NextResponse.json({ error: 'enquete' }, { status: 404 });

@@ -186,7 +186,11 @@ async function CoverPicker({ id, post, q, erro }: { id: number; post: Post; q: s
   );
 }
 
-export default async function PreviewPage({ params, searchParams }: { params: { id: string }; searchParams: { q?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string } }) {
+export default async function PreviewPage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ q?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const [post] = await db.unsafe('SELECT *, status::text AS status, md5(content) AS content_version FROM posts WHERE id = $1', [id]);
