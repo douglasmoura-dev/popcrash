@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rankFeatured, topTopics, type TrendPost } from './featured.ts';
+import { appeal, rankFeatured, topTopics, type TrendPost } from './featured.ts';
 
 const NOW = Date.parse('2026-12-14T12:00:00Z');
 const h = (n: number) => new Date(NOW - n * 36e5).toISOString();
@@ -31,4 +31,23 @@ test('topTopics junta tags pelo slug e exige 2+ matérias', () => {
     post(4, 'w', ['Sony'], 1),
   ]);
   assert.deepEqual(t.map((x) => [x.slug, x.count]), [['nintendo', 2], ['pokemon', 2]]);
+});
+
+test('appeal: nome forte + gancho vence pauta de serviço', () => {
+  assert.ok(appeal({ title: 'GTA 6 ganha trailer e data de lançamento', tags: ['GTA 6'] }) >= 1.5);
+  assert.equal(appeal({ title: 'Patch 1.2 corrige bugs do jogo indie', tags: [] }), 0);
+});
+
+test('rankFeatured: matéria chamativa passa a mais recente sem apelo', () => {
+  const r = rankFeatured(
+    [post(1, 'Atualização do launcher corrige bug', [], 1), post(2, 'The Last of Us: HBO revela trailer da nova temporada', ['HBO'], 3)],
+    { now: NOW },
+  );
+  assert.equal(r[0].post.id, 2);
+});
+
+test('rankFeatured: sem capa cai para o fim', () => {
+  const p1 = { ...post(1, 'Nintendo anuncia Zelda', ['Nintendo'], 1), has_cover: false };
+  const p2 = post(2, 'Nintendo anuncia Mario', ['Nintendo'], 2);
+  assert.equal(rankFeatured([p1, p2], { now: NOW })[0].post.id, 2);
 });
