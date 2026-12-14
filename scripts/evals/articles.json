@@ -919,5 +919,310 @@
   "source": "A Câmara dos Deputados adiou mais uma vez a votação do marco legal da inteligência artificial. O relator pediu mais tempo para negociar os trechos sobre direitos autorais e uso de dados pessoais no treinamento de modelos. Empresas de tecnologia defendem regras mais flexíveis para pesquisa, enquanto artistas e veículos de imprensa querem pagamento pelo uso de suas obras. O texto que veio do Senado prevê remuneração, mas deixa os detalhes para um regulamento posterior. Outro ponto em discussão é a lista de usos considerados de alto risco, como reconhecimento facial em espaços públicos. Parte dos deputados quer proibir a prática, e outra parte defende liberar com autorização judicial. Não há nova data para a votação. Enquanto isso, órgãos como a autoridade de proteção de dados seguem aplicando as regras que já existem para casos que envolvem sistemas de inteligência artificial.",
   "ruim": true,
   "falha": "visual"
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97/#203); não é matéria publicada.",
+  "id": "tec-telas-celulares",
+  "niche": "tech_ai",
+  "needs": [
+   "numeros",
+   "multi"
+  ],
+  "title": "iPhone 17 Pro x Galaxy S26 Ultra: a tela de cada um em números",
+  "excerpt": "Comparamos diagonal, resolução, densidade de pixels e cores das telas dos dois topos de linha.",
+  "cover_alt": "iPhone 17 Pro e Galaxy S26 Ultra lado a lado",
+  "html": "<p>O iPhone 17 Pro e o Galaxy S26 Ultra chegam com telas bem diferentes no tamanho: 6,3 polegadas no aparelho da Apple e 6,9 polegadas no da Samsung.</p><p>Na resolução, o iPhone tem 2622 x 1206 pixels e o Galaxy tem 3120 x 1440. Com a diagonal, dá para saber quantos pixels cabem em cada polegada.</p><h2>Cores</h2><p>As duas fabricantes dizem que os painéis cobrem 100% do DCI-P3, o padrão de cor do cinema digital, maior que o sRGB usado na web.</p><p>Na memória, o iPhone 17 Pro tem 12 GB, e o sistema reserva 3 GB para os recursos de IA da Apple.</p><p>O Galaxy aposta no Snapdragon 8 Elite Gen 5 e numa bateria de 5000 mAh; o iPhone usa o chip A19 Pro.</p><p>Na prática, a diferença de densidade só aparece de muito perto: na distância normal de uso, os dois já passam do limite que o olho consegue separar.</p>",
+  "source": "O iPhone 17 Pro tem tela de 6,3 polegadas com resolução de 2622 x 1206 pixels. O Galaxy S26 Ultra traz tela de 6,9 polegadas e 3120 x 1440 pixels. A Samsung diz que o painel do Galaxy cobre 100% do DCI-P3, e a Apple diz que a tela do iPhone cobre 100% do DCI-P3 também. O iPhone 17 Pro tem 12 GB de memória, e o sistema reserva 3 GB para a Apple Intelligence. O Galaxy S26 Ultra tem bateria de 5000 mAh e processador Snapdragon 8 Elite Gen 5; o iPhone usa o chip A19 Pro.",
+  "blocks": [
+   {
+    "component": "Especificacoes",
+    "titulo": "Ficha técnica",
+    "produto": "Galaxy S26 Ultra",
+    "grupos": [
+     {
+      "nome": "Tela",
+      "itens": [
+       {
+        "rotulo": "Tamanho",
+        "valor": "6,9 polegadas"
+       },
+       {
+        "rotulo": "Resolução",
+        "valor": "3120 x 1440"
+       }
+      ]
+     },
+     {
+      "nome": "Desempenho",
+      "itens": [
+       {
+        "rotulo": "Processador",
+        "valor": "Snapdragon 8 Elite Gen 5"
+       },
+       {
+        "rotulo": "Bateria",
+        "valor": "5000 mAh"
+       }
+      ]
+     }
+    ],
+    "apos": 2
+   },
+   {
+    "component": "Telas",
+    "titulo": "Telas lado a lado",
+    "itens": [
+     {
+      "nome": "iPhone 17 Pro",
+      "polegadas": 6.3,
+      "largura": 2622,
+      "altura": 1206,
+      "ppi": 458,
+      "proporcao": "19,6:9",
+      "longoCm": 14.5,
+      "curtoCm": 6.7,
+      "megapixels": 3.2
+     },
+     {
+      "nome": "Galaxy S26 Ultra",
+      "polegadas": 6.9,
+      "largura": 3120,
+      "altura": 1440,
+      "ppi": 498,
+      "proporcao": "19,5:9",
+      "longoCm": 15.9,
+      "curtoCm": 7.3,
+      "megapixels": 4.5
+     }
+    ],
+    "evidencias": [
+     "O iPhone 17 Pro tem tela de 6,3 polegadas com resolução de 2622 x 1206 pixels.",
+     "O Galaxy S26 Ultra traz tela de 6,9 polegadas e 3120 x 1440 pixels."
+    ],
+    "apos": 1
+   },
+   {
+    "component": "Gamut",
+    "titulo": "Cores que a tela alcança",
+    "itens": [
+     {
+      "produto": "Galaxy",
+      "espaco": "DCI-P3",
+      "cobertura": 100
+     }
+    ],
+    "evidencias": [
+     "A Samsung diz que o painel do Galaxy cobre 100% do DCI-P3, e a Apple diz que a tela do iPhone cobre 100% do DCI-P3 também."
+    ],
+    "apos": 5
+   }
+  ]
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97/#203); não é matéria publicada.",
+  "id": "tec-api-modelo",
+  "niche": "tech_ai",
+  "needs": [
+   "numeros"
+  ],
+  "title": "Claude Opus 5.5 chega à API: preço, instalação e primeiro código",
+  "excerpt": "O modelo custa US$ 3 por milhão de tokens de entrada e aceita até 1 milhão de tokens de contexto.",
+  "cover_alt": "Tela de terminal com o comando de instalação do SDK",
+  "html": "<p>A Anthropic liberou o Claude Opus 5.5 na API com preço de US$ 3 por milhão de tokens de entrada, o mesmo patamar dos modelos anteriores da empresa.</p><p>A conta mensal depende só do volume que a aplicação manda ao modelo. Por isso, quem está planejando um produto precisa simular o gasto antes de colocar o serviço no ar, principalmente em tarefas com documentos longos.</p><h2>Como instalar</h2><p>O SDK oficial em Python sai com um único comando no terminal, e a chave de acesso fica guardada numa variável de ambiente, fora do código, como recomenda a própria documentação.</p><p>O exemplo publicado pela empresa cria o cliente, chama o modelo com um limite de saída e imprime a resposta. São poucas linhas, e cada uma tem uma função clara.</p><p>A janela de contexto chega a 1000000 tokens, o que permite mandar um livro inteiro ou um repositório grande numa só chamada, sem cortar o material em partes menores.</p>",
+  "source": "A Anthropic cobra US$ 3 por milhão de tokens de entrada no Claude Opus 5.5. Para usar, o desenvolvedor roda pip install anthropic e depois export ANTHROPIC_API_KEY=sua-chave no terminal. O terminal mostra Successfully installed anthropic. O exemplo oficial em Python é: import anthropic client = anthropic.Anthropic() msg = client.messages.create(model=\"claude-opus-5-5\", max_tokens=1024) print(msg.content) . A janela de contexto do modelo é de 1000000 tokens.",
+  "blocks": [
+   {
+    "component": "Codigo",
+    "titulo": "O primeiro código, linha a linha",
+    "modo": "passos",
+    "arquivos": [
+     {
+      "linguagem": "python",
+      "codigo": "import anthropic\nclient = anthropic.Anthropic()\nmsg = client.messages.create(model=\"claude-opus-5-5\", max_tokens=1024)\nprint(msg.content)"
+     }
+    ],
+    "passos": [
+     {
+      "linha": 1,
+      "texto": "Carrega a biblioteca oficial"
+     },
+     {
+      "linha": 2,
+      "texto": "Cria o cliente, que lê a chave da variável de ambiente"
+     },
+     {
+      "linha": 3,
+      "texto": "Pede a resposta ao modelo, com limite de 1024 tokens de saída"
+     },
+     {
+      "linha": 4,
+      "texto": "Mostra o texto da resposta"
+     }
+    ],
+    "apos": 1
+   },
+   {
+    "component": "Terminal",
+    "titulo": "No terminal",
+    "comandos": [
+     {
+      "tipo": "comando",
+      "texto": "pip install anthropic"
+     },
+     {
+      "tipo": "saida",
+      "texto": "Successfully installed anthropic"
+     },
+     {
+      "tipo": "comando",
+      "texto": "export ANTHROPIC_API_KEY=sua-chave"
+     }
+    ],
+    "apos": 3
+   },
+   {
+    "component": "Simulador",
+    "titulo": "Quanto custa por mês",
+    "constantes": [
+     {
+      "id": "preco",
+      "rotulo": "milhão de tokens de entrada",
+      "valor": 3,
+      "unidade": "US$"
+     }
+    ],
+    "entradas": [
+     {
+      "id": "milhoes",
+      "rotulo": "Milhões de tokens por mês",
+      "padrao": 10,
+      "min": 0,
+      "max": 500,
+      "passo": 5
+     }
+    ],
+    "formula": "milhoes * preco",
+    "resultado": {
+     "rotulo": "Custo por mês",
+     "unidade": "US$"
+    },
+    "premissas": [
+     "Só tokens de entrada, sem cache nem desconto em lote."
+    ],
+    "grafico": "milhoes",
+    "evidencias": [
+     "A Anthropic cobra US$ 3 por milhão de tokens de entrada no Claude Opus 5.5."
+    ],
+    "apos": 4
+   }
+  ]
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97/#203); não é matéria publicada.",
+  "id": "tec-ps6-gpu",
+  "niche": "games",
+  "needs": [
+   "numeros"
+  ],
+  "title": "PS6: de onde vêm os 21,3 TFLOPS e quanto sobra de memória",
+  "excerpt": "Sony detalha GPU com 4096 núcleos e 24 GB de memória; Digital Foundry mostra ajuste no PC.",
+  "cover_alt": "Ilustração de uma placa de vídeo",
+  "html": "<p>A Sony detalhou a GPU do PS6: são 4096 núcleos a 2,6 GHz, o que dá 21,3 TFLOPS pela conta divulgada pela própria empresa.</p><p>O número não é mágico. Ele vem de uma multiplicação simples entre núcleos, frequência e operações por ciclo, que mostramos abaixo com os valores oficiais para quem quiser conferir.</p><p>O console terá 24 GB de memória, e 4 GB ficam com o sistema operacional. O restante vai para os jogos, que ganham mais espaço para texturas e mundos abertos maiores.</p><h2>No PC</h2><p>Enquanto isso, a Digital Foundry mostrou como ligar o modo desempenho na versão de PC de um jogo recente mudando duas linhas no arquivo Engine.ini, sem instalar nada.</p><p>A troca ativa o upscaler e a geração de quadros, que vêm desligados de fábrica. O ganho depende da placa de vídeo, e a análise recomenda testar com calma antes de jogar online.</p>",
+  "source": "A GPU do PS6 tem 4096 núcleos a 2,6 GHz, segundo a Sony. Pela conta da empresa, são 21,3 TFLOPS. O console terá 24 GB de memória, dos quais 4 GB ficam reservados para o sistema. Para ativar o modo desempenho no PC, a Digital Foundry mostrou a mudança no arquivo Engine.ini: [SystemSettings] r.Upscaler=0 r.FrameGen=0 virou [SystemSettings] r.Upscaler=1 r.FrameGen=1 .",
+  "blocks": [
+   {
+    "component": "Memoria",
+    "titulo": "A memória do PS6",
+    "unidade": "GB",
+    "total": {
+     "rotulo": "memória do console",
+     "valor": 24
+    },
+    "partes": [
+     {
+      "rotulo": "reservados para o sistema",
+      "valor": 4,
+      "pct": 16.7
+     }
+    ],
+    "livre": 20,
+    "livrePct": 83.3,
+    "evidencias": [
+     "O console terá 24 GB de memória, dos quais 4 GB ficam reservados para o sistema."
+    ],
+    "apos": 1
+   },
+   {
+    "component": "Codigo",
+    "titulo": "O que muda no Engine.ini",
+    "modo": "diff",
+    "arquivos": [
+     {
+      "nome": "Antes",
+      "linguagem": "ini",
+      "codigo": "[SystemSettings]\nr.Upscaler=0\nr.FrameGen=0"
+     },
+     {
+      "nome": "Depois",
+      "linguagem": "ini",
+      "codigo": "[SystemSettings]\nr.Upscaler=1\nr.FrameGen=1"
+     }
+    ],
+    "diff": [
+     {
+      "tipo": "igual",
+      "texto": "[SystemSettings]"
+     },
+     {
+      "tipo": "del",
+      "texto": "r.Upscaler=0"
+     },
+     {
+      "tipo": "del",
+      "texto": "r.FrameGen=0"
+     },
+     {
+      "tipo": "add",
+      "texto": "r.Upscaler=1"
+     },
+     {
+      "tipo": "add",
+      "texto": "r.FrameGen=1"
+     }
+    ],
+    "apos": 3
+   },
+   {
+    "component": "Formula",
+    "titulo": "De onde vêm os 21,3 TFLOPS",
+    "expressao": "nucleos * ghz * 2 / 1000",
+    "variaveis": [
+     {
+      "id": "nucleos",
+      "rotulo": "núcleos da GPU",
+      "valor": 4096
+     },
+     {
+      "id": "ghz",
+      "rotulo": "GHz da GPU",
+      "valor": 2.6
+     }
+    ],
+    "resultado": {
+     "rotulo": "Desempenho",
+     "unidade": "TFLOPS",
+     "valor": 21.2992,
+     "calculado": true,
+     "confere": true
+    },
+    "evidencias": [
+     "A GPU do PS6 tem 4096 núcleos a 2,6 GHz, segundo a Sony."
+    ],
+    "apos": 4
+   }
+  ]
  }
 ]
