@@ -10,9 +10,12 @@
 //   node scripts/posts-admin.mjs audit             -> só leitura: host, RLS por tabela, policies, roles e grants (sem senha)
 //   node scripts/posts-admin.mjs gj-doc <id> ...|auto [n] -> grava o documento da matéria generativa (#93) nesses posts
 //                                                  (auto: n publicados recentes com blocos A2UI, padrão 4, máx 10)
+//   node scripts/posts-admin.mjs dupes [dias]      -> só leitura: publicadas com título quase igual (fica a mais antiga)
+//   node scripts/posts-admin.mjs unpublish <id> ... -> volta a rascunho (como o Despublicar do /admin; desfaz no /admin)
 //   node scripts/posts-admin.mjs gj-undo <id> ...  -> tira o documento (volta ao visual legado; o HTML nunca muda)
 import postgres from 'postgres';
 import { fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
+import { nearDuplicates } from './same-story.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
 const db = postgres(process.env.DATABASE_URL);
@@ -129,6 +132,23 @@ try {
       [hours],
     );
     console.log(JSON.stringify(rows, null, 1));
+  } else if (cmd === 'dupes') {
+    const days = Math.min(Math.max(Number(args[0]) || 7, 1), 90);
+    const rows = await db.unsafe(
+      "select id, title, source_url, created_at from posts where status::text = 'published' and created_at > now() - make_interval(days => $1)",
+      [days],
+    );
+    const pairs = nearDuplicates(rows);
+    for (const { keep, dupe } of pairs) console.log(`fica ${keep.id} | repetida ${dupe.id} | "${dupe.title}" | ${dupe.source_url}`);
+    console.log(`${pairs.length} repetida(s) em ${rows.length} publicada(s) nos últimos ${days} dia(s)`);
+  } else if (cmd === 'unpublish') {
+    const ids = args.filter((a) => /^[\w-]{1,64}$/.test(a));
+    if (ids.length === 0) throw new Error('informe os ids');
+    const rows = await db.unsafe(
+      "update posts set status = 'draft' where id::text = any($1::text[]) and status::text = 'published' returning id, title",
+      [ids],
+    );
+    console.log(`despublicados ${rows.length}:`, JSON.stringify(rows));
   } else if (cmd === 'delete') {
     const ids = args.filter((a) => /^[\w-]{1,64}$/.test(a));
     if (ids.length === 0) throw new Error('informe os ids');
