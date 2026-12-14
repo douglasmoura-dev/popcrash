@@ -44,3 +44,9 @@ test('capa oficial dos trailers vai para a galeria, na frente das cenas de um t�
   assert.equal(g.imagens[0].pagina, 'https://youtu.be/AAAAAAAAAAA');
   assert.equal(g.imagens[1].legenda, 'Fortnite');
 });
+
+test('2º assunto do título da matéria (sem negrito no texto) também procura trailer', async () => {
+  const { assuntosDoTitulo } = await import('../../scripts/trailer.mjs');
+  const html = '<p>O filme Vingadores: Doutor Destino chega ao Brasil antes. Depois, o vilão entra no Fortnite.</p>';
+  assert.deepEqual(assuntosDoTitulo('Vingadores: Doutor Destino estreia no Brasil antes de chegar ao Fortnite', html), ['Vingadores: Doutor Destino', 'Fortnite']);
+});
