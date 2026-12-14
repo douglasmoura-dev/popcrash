@@ -10,6 +10,8 @@ const searchLimiter = createLimiter(30, 60_000);
 const newsletterLimiter = createLimiter(5, 60_000);
 // API pública de posts (leitura): 60 por minuto por IP (por instância). O cache da CDN absorve o resto.
 const apiLimiter = createLimiter(60, 60_000);
+// Cobertura ao vivo (#206): a página consulta a cada 60 s; 20 por minuto por IP dá folga para várias abas.
+const aoVivoLimiter = createLimiter(20, 60_000);
 const clientIp = (req: NextRequest) =>
   req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
 
@@ -18,6 +20,10 @@ const PUBLIC = new Set(['/admin/login', '/admin/login/passkey']);
 export async function middleware(req: NextRequest) {
   if (req.nextUrl.pathname.startsWith('/api/posts') && req.method === 'GET') {
     if (apiLimiter.hit(clientIp(req))) return NextResponse.next();
+    return NextResponse.json({ error: 'muitas requisições' }, { status: 429, headers: { 'Retry-After': '60' } });
+  }
+  if (req.nextUrl.pathname.startsWith('/api/ao-vivo/')) {
+    if (aoVivoLimiter.hit(clientIp(req))) return NextResponse.next();
     return NextResponse.json({ error: 'muitas requisições' }, { status: 429, headers: { 'Retry-After': '60' } });
   }
   if (req.nextUrl.pathname === '/api/newsletter/inscrever') {
@@ -42,4 +48,4 @@ export async function middleware(req: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-export const config = { matcher: ['/api/posts', '/api/posts/:path*', '/admin', '/admin/:path*', '/busca', '/api/newsletter/inscrever'] };
+export const config = { matcher: ['/api/posts', '/api/posts/:path*', '/api/ao-vivo/:path*', '/admin', '/admin/:path*', '/busca', '/api/newsletter/inscrever'] };
