@@ -18,3 +18,27 @@ test('Epic: recusa host de fora, título diferente e resposta vazia', () => {
   assert.equal(epicPick(data([{ title: 'Hades', keyImages: [{ type: 'OfferImageWide', url: 'https://cdn1.epicgames.com/h.jpg' }] }]), 'Alan Wake 2'), null);
   assert.equal(epicPick({}, 'Alan Wake 2'), null);
 });
+
+test('Epic: endpoint fora do ar (404) é pulado e não é chamado de novo na rodada', async () => {
+  const { epicSearch } = await import('./official-art.mjs');
+  const calls = [];
+  const ok = data([{ title: 'Alan Wake 2', keyImages: [] }]);
+  const fetchJson = async (url) => {
+    calls.push(url);
+    if (url.includes('velho')) throw new Error('velho.epicgames.com 404');
+    return ok;
+  };
+  const eps = ['https://velho.epicgames.com/graphql', 'https://novo.epicgames.com/graphql'];
+  const dead = new Set();
+  assert.equal(await epicSearch('Alan Wake 2', fetchJson, eps, dead), ok);
+  assert.equal(await epicSearch('Hades', fetchJson, eps, dead), ok);
+  assert.deepEqual(calls, [eps[0], eps[1], eps[1]]);
+});
+
+test('Epic: todos fora do ar = null (fonte pulada), sem exceção', async () => {
+  const { epicSearch } = await import('./official-art.mjs');
+  const fetchJson = async (url) => { throw new Error(`${new URL(url).host} 404`); };
+  const dead = new Set();
+  assert.equal(await epicSearch('X', fetchJson, ['https://a.epicgames.com/graphql'], dead), null);
+  assert.equal(dead.size, 1);
+});

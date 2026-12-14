@@ -287,6 +287,8 @@ const DIRS = {
   async collage(ctx) {
     const list = ctx.assets.slice(0, 4);
     if (list.length < 2) return DIRS.minimal(ctx);
+    // Paisagem com 2-3 fotos: fusão numa arte só (pedido do Douglas, 14/12). Retrato e 4 fotos: moldura/grade.
+    if (ctx.W >= ctx.H && list.length <= 3) return collageBlend(ctx, list);
     return list.length === 2 ? collagePair(ctx, list) : collageGrid(ctx, list);
   },
 
@@ -351,6 +353,47 @@ const DIRS = {
     return [{ input: img }, { input: svg(W, H, `<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="${INK}" stop-opacity="0"/><stop offset="1" stop-color="${INK}" stop-opacity="0.6"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#b)"/>`) }];
   },
 };
+
+// Fusão: a foto principal (pessoa/personagem, se houver; senão a 1ª) no centro e as outras nas laterais, com as
+// bordas dissolvidas em degradê, como um cartaz só. Com 2 fotos: uma de fundo e a principal fundida de um lado.
+async function collageBlend({ W, H, side }, list) {
+  const ci = Math.max(0, list.findIndex((a) => a.kind === 'person' || a.kind === 'character'));
+  const main = list[ci];
+  const others = list.filter((_, i) => i !== ci);
+  const layers = [];
+  if (others.length >= 2) {
+    const hw = Math.ceil(W / 2);
+    layers.push({ input: await grade(await crop(others[0], hw, H, 1.05), 'collage').toBuffer(), left: 0, top: 0 });
+    layers.push({ input: await grade(await crop(others[1], W - hw, H, 1.05), 'collage').toBuffer(), left: hw, top: 0 });
+    const cw = Math.round(W * 0.56);
+    layers.push({ input: await feather(await grade(await crop(main, cw, H, 1.04), 'collage').toBuffer(), cw, H, 'both'), left: Math.round((W - cw) / 2), top: 0 });
+  } else {
+    // Fundo: a 2ª foto desfocada e escura; por cima, cada foto ocupa um lado e se dissolve no meio.
+    const bg = await sharp(await (await crop(others[0], Math.round(W / 4), Math.round(H / 4), 1.2)).toBuffer())
+      .blur(8).modulate({ brightness: 0.5 }).resize(W, H).toBuffer();
+    layers.push({ input: bg });
+    const cw = Math.round(W * 0.6), ow = Math.round(W * 0.55);
+    const mainLeft = side === 'left' ? W - cw : 0; // a principal fica do lado do sujeito
+    const otherLeft = mainLeft === 0 ? W - ow : 0;
+    layers.push({ input: await feather(await grade(await crop(others[0], ow, H, 1.04), 'collage').toBuffer(), ow, H, otherLeft === 0 ? 'right' : 'left'), left: otherLeft, top: 0 });
+    layers.push({ input: await feather(await grade(await crop(main, cw, H, 1.04), 'collage').toBuffer(), cw, H, mainLeft === 0 ? 'right' : 'left'), left: mainLeft, top: 0 });
+  }
+  layers.push({ input: svg(W, H, `<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0.6" stop-color="${INK}" stop-opacity="0"/><stop offset="1" stop-color="${INK}" stop-opacity="0.7"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#b)"/>`) });
+  return layers;
+}
+
+// Máscara em degradê horizontal: a imagem some nas bordas ('both', 'left' ou 'right') para fundir com o fundo.
+async function feather(buf, w, h, edges) {
+  const a = edges === 'right' ? 0 : 0.28, b = edges === 'left' ? 1 : 0.72;
+  const stops = [
+    `<stop offset="0" stop-color="#fff" stop-opacity="${edges === 'right' ? 1 : 0}"/>`,
+    `<stop offset="${a}" stop-color="#fff" stop-opacity="1"/>`,
+    `<stop offset="${b}" stop-color="#fff" stop-opacity="1"/>`,
+    `<stop offset="1" stop-color="#fff" stop-opacity="${edges === 'left' ? 1 : 0}"/>`,
+  ].join('');
+  const mask = svg(w, h, `<defs><linearGradient id="f" x1="0" y1="0" x2="1" y2="0">${stops}</linearGradient></defs><rect width="100%" height="100%" fill="url(#f)"/>`);
+  return sharp(buf).ensureAlpha().composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer();
+}
 
 // Colagem com 2: foto grande + foto menor emoldurada em laranja (foto dentro de foto).
 async function collagePair({ W, H, r, side }, list) {
@@ -452,7 +495,7 @@ async function figure({ W, H, a: full, side, tone, dir, reflect = false }) {
 export async function composeCover(input) {
   const direction = COVER_DIRECTIONS.includes(input.direction) ? input.direction : 'cinematic';
   const raw = checkRights((input.assets || []).slice(0, 4), direction);
-  const assets = await Promise.all(raw.map((a) => a.analyzed || analyze(a.buf, a)));
+  const assets = (await Promise.all(raw.map((a) => a.analyzed || analyze(a.buf, a)))).map((a, i) => ({ ...a, kind: raw[i].kind }));
   const seed = typeof input.seed === 'number' ? input.seed >>> 0 : seedFor(input.seed ?? `${input.title || ''}|${direction}`);
   // Respiro (onde ficaria o texto numa chamada) do lado oposto ao sujeito principal.
   const ctx = { direction, assets, seed, variant: seed % 2, side: assets[0].focal.x > 0.5 ? 'left' : 'right', ai: raw.some((a) => a.rights === 'ai_illustration') || direction === 'ai_concept' };

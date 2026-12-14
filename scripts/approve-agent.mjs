@@ -97,11 +97,17 @@ const SUBJECTS_PROMPT = (safe) =>
   'um por linha, como aparecem em lojas, catálogos ou na Wikipédia. Só os nomes. Se não houver, responda NENHUM.';
 
 // Capa genérica: busca foto real (1 a 3 assuntos). Devolve true se a matéria ficou com capa real.
-export async function fixGenericCover(post, { db, ask, fallbackPrefix, realCover, withCredit, columns }) {
+// orSemAssunto: sem assunto da IA, ainda tenta a capa (o agente usa as imagens da matéria e a capa atual).
+export async function fixGenericCover(post, { db, ask, fallbackPrefix, realCover, withCredit, columns, orSemAssunto = false }) {
   const subjects = parseSubjects(await ask(SUBJECTS_PROMPT(clean(`${post.title}. ${post.excerpt || ''}`, 400))));
-  if (subjects.length === 0) { console.log(`[capas] post ${post.id}: IA não listou assuntos para a busca`); return false; }
+  if (subjects.length === 0) {
+    console.log(`[capas] post ${post.id}: IA não listou assuntos para a busca${orSemAssunto ? '; tentando as imagens da matéria' : ''}`);
+    if (!orSemAssunto) return false;
+  }
+  const currentCover = post.cover_url && !isGenericCover(post.cover_url, fallbackPrefix)
+    ? { url: post.cover_url, credit: post.cover_credit, license: post.cover_license, sourcePage: post.cover_source_url } : null;
   const cover = await realCover(
-    { title: post.title, excerpt: post.excerpt, content: post.content, image_query: subjects[0], image_query_2: subjects[1], image_query_3: subjects[2] }, post.niche,
+    { title: post.title, excerpt: post.excerpt, content: post.content, image_query: subjects[0], image_query_2: subjects[1], image_query_3: subjects[2], currentCover }, post.niche,
   );
   if (!cover?.cover_url || isGenericCover(cover.cover_url, fallbackPrefix)) return false;
   const content = withCredit(String(post.content).replace(/<p><em>Imagem: [^<]*<\/em><\/p>\s*$/, ''), cover);
@@ -110,7 +116,7 @@ export async function fixGenericCover(post, { db, ask, fallbackPrefix, realCover
     if (columns.has(col)) await db.unsafe(sql, [cover[col] ?? null, post.id]);
   }
   post.content = content;
-  console.log(`[aprovação] capa genérica trocada (${subjects.join(' + ')}): "${post.title}"`);
+  console.log(`[aprovação] capa genérica trocada (${subjects.join(' + ') || 'imagens da matéria'}): "${post.title}"`);
   return true;
 }
 

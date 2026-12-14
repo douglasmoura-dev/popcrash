@@ -41,3 +41,39 @@ test('número da foto no alt ("(2)") não vira sequência: identidade pelo texto
   const { entity, candidates } = articleImages(c);
   for (const cand of candidates) assert.equal(identityByText(entity, cand), 'match');
 });
+
+test('sem ficha: imagens da matéria entram com o alt (identidade fica com o validador) e a capa atual com crédito também', () => {
+  const c = content([{ component: 'Galeria', titulo: 'Imagens', imagens: [img(1), img(2)] }]);
+  const current = { url: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Foto.jpg', credit: 'Fulano / Wikimedia Commons', license: 'CC BY-SA 4.0', sourcePage: 'https://commons.wikimedia.org/wiki/File:Foto.jpg' };
+  const { entity, candidates } = articleImages(c, { current });
+  assert.equal(entity, null);
+  assert.deepEqual(candidates.map((x) => x.source), ['tmdb', 'tmdb', 'commons']);
+  assert.equal(candidates[0].title, 'Cena de Avengers: Doomsday');
+  assert.equal(candidates[2].credit, current.credit);
+  // Capa montada no R2 não volta como candidata.
+  assert.equal(articleImages('<p>x</p>', { current: { ...current, url: 'https://img.popcrash.com.br/capas/x.jpg' } }).candidates.length, 0);
+});
+
+test('sem ficha: as imagens vão para o 1º assunto, que pode render até 3 fotos menos os outros assuntos', () => {
+  const c = content([{ component: 'Galeria', titulo: 'Imagens', imagens: [img(1), img(2)] }]);
+  const t = withArticleTarget({ main: [{ name: 'Avengers: Doomsday', kind: 'film' }, { name: 'Robert Downey Jr.', kind: 'person' }], extra: [] }, { content: c });
+  assert.equal(t.main[0].name, 'Avengers: Doomsday');
+  assert.equal(t.main[0].take, 2);
+  assert.equal(t.main.length, 2);
+  const so = withArticleTarget({ main: [], extra: [] }, { content: c, title: 'Avengers: Doomsday ganha trailer' });
+  assert.equal(so.main[0].name, 'Avengers: Doomsday ganha trailer');
+  assert.equal(so.main[0].take, 3);
+});
+
+test('agente: 3 imagens da matéria viram uma montagem só ("add tudo junto")', async () => {
+  const { agentCover } = await import('./pipeline.mjs');
+  const { verdict } = await import('./contracts.mjs');
+  const okV = async (cand, r, { bytes }) => verdict({ identity: { pass: true, method: 'rule', score: 1 }, rights: { pass: true, method: 'rule' } }, { phash: bytes.toString('hex').padEnd(16, '0').slice(0, 16), width: 1920, height: 1080 });
+  const c = content([ficha, { component: 'Galeria', titulo: 'Imagens', imagens: [img(1), img(2), img(3)] }]);
+  let urls = null;
+  const r = await agentCover([], { title: 'Avengers: Doomsday', content: c }, 'filmes', {
+    validate: okV, fetchImage: async (u) => Buffer.from(u.match(/(\d+)\.jpg/)[1].padStart(8, '0')), adapters: [{ name: 'vazio', search: async () => [] }],
+  }, { compose: async (u) => { urls = u; return 'https://img.popcrash.com.br/m/3.jpg'; }, credit: () => ({ cover_credit: 'TMDB' }) });
+  assert.equal(urls.length, 3);
+  assert.equal(r.cover.cover_url, 'https://img.popcrash.com.br/m/3.jpg');
+});
