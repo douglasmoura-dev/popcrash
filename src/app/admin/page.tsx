@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { safeUrl } from '@/lib/html';
 import { formatDate, nicheLabel } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
-import { logout, setStatus } from './actions';
+import { approvePost, logout, rejectPost, setStatus } from './actions';
 import { PasskeyButton } from './login/passkey/PasskeyClient';
 import './admin.css';
 
@@ -85,9 +85,9 @@ export default async function AdminPage(props: { searchParams: Promise<{ s?: str
                 <input type="hidden" name="id" value={p.id} />
                 <input type="hidden" name="back" value={back} />
                 <Link href={`/admin/posts/${p.id}`} className="adm-btn">Pré-visualizar</Link>
-                {tab !== 'publicadas' && <button name="action" value="approve" className="adm-btn adm-approve">Aprovar</button>}
+                {tab !== 'publicadas' && <button formAction={approvePost} className="adm-btn adm-approve">Aprovar</button>}
                 {tab !== 'reprovadas' && rejectedStatus(schema) && (
-                  <button name="action" value="reject" className="adm-btn adm-reject">Reprovar</button>
+                  <button formAction={rejectPost} className="adm-btn adm-reject">Reprovar</button>
                 )}
               </form>
             </li>
