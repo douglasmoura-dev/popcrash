@@ -3,7 +3,7 @@
 // sem redundância (mesmos dados em dois blocos), sem excesso, e posicionados perto do parágrafo que fala daquilo.
 // A validação de fatos contra a fonte continua em a2ui.mjs (buildSurface).
 
-import { NICHES, nicheComponents, valueOf, intentsOf, CONTAINERS, containerOf, isNav, leaves as leavesOf } from './a2ui-catalog.mjs';
+import { NICHES, nicheComponents, valueOf, intentsOf, CONTAINERS, containerOf, isNav, isLayout, leaves as leavesOf, escolherLayout, pesoDe, CARTOES } from './a2ui-catalog.mjs';
 
 // Componentes por nicho, vindos do registro do catálogo (A2UI_NICHES escolhe quais nichos recebem blocos).
 export const NICHE_COMPONENTS = Object.fromEntries(NICHES.map((n) => [n, nicheComponents(n)]));
@@ -77,7 +77,45 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
   for (const b of ordered) if (fitsPlan(b, kept, max)) kept.push(b);
   // Destaques com impacto por público (#138) já é informação própria, não só complemento.
   if (leavesOf(kept).every((b) => EXTRA.has(b.component) && !b.impactos?.length)) return [];
-  return ritmo(kept.map((b, i) => ({ ...b, apos: place(b, paras, i, kept.length) })), paras.length);
+  const placed = kept.map((b, i) => ({ ...b, apos: place(b, paras, i, kept.length) }));
+  return ritmo(comporSecoes(placed.map(relayout), paras.length), paras.length);
+}
+
+// #196: o motor decide o layout de toda Secao (a da IA também, inclusive dentro de Abas), pelos filhos.
+const relayout = (b) => (isLayout(b.component) ? escolherLayout(b) : isNav(b.component) ? { ...b, filhos: b.filhos.map(relayout) } : b);
+
+// #196: composição automática. Blocos soltos que caem no MESMO parágrafo (falam da mesma coisa) viram uma Secao com o
+// layout que o código escolhe, em vez de o ritmo (#144) empurrar um deles para baixo: ficha + números = split, gráfico + 2 cartões = bento, cartões = row,
+// 2 cartões com imagem = overlay. Não junta 2 largos (pilha não ganha nada), nem resumo/quiz/enquete/mídia.
+// Não muda o que foi selecionado (orçamento igual): só o arranjo; a Secao fica no parágrafo do primeiro bloco.
+const SOZINHOS = new Set(['Destaques', 'Quiz', 'Enquete', 'Trailer', 'Galeria', 'Simulador', 'TierList']);
+const MAX_GRUPO = 4;
+function comporSecoes(planned, total) {
+  if (!total) return planned; // sem texto (reconstrução, testes), posição não é pista editorial
+  const livre = (b) => !CONTAINERS.has(b.component) && !SOZINHOS.has(b.component) && Number.isInteger(b.apos);
+  const ordem = planned.map((b, i) => i).filter((i) => livre(planned[i])).sort((a, b) => planned[a].apos - planned[b].apos || a - b);
+  const grupos = [];
+  for (const i of ordem) {
+    const b = planned[i];
+    const g = grupos[grupos.length - 1];
+    const ult = g && planned[g[g.length - 1]];
+    const largos = g ? g.filter((j) => pesoDe(planned[j].component) === 'largo').length : 0;
+    const cabe = g && g.length < MAX_GRUPO && b.apos === ult.apos && !(largos && pesoDe(b.component) === 'largo');
+    if (cabe) g.push(i); else grupos.push([i]);
+  }
+  const secaoDe = new Map();
+  for (const g of grupos) {
+    if (g.length < 2) continue;
+    const filhos = g.map((i) => { const { apos, ...f } = planned[i]; return f; });
+    // Overlay: 2 cartões e um deles pediu imagem; a imagem sobe para a Secao (fica atrás dos cartões).
+    const comImagem = filhos.length === 2 && filhos.every((f) => CARTOES.has(f.component)) ? filhos.find((f) => f.imagem) : null;
+    const base = { component: 'Secao', titulo: '', filhos: comImagem ? filhos.map((f) => (f === comImagem ? (({ imagem, ...r }) => r)(f) : f)) : filhos, ...(comImagem ? { imagem: comImagem.imagem } : {}) };
+    const secao = escolherLayout(base);
+    if (secao.layout === 'stack' || secao.filhos.length < g.length) continue;
+    secaoDe.set(g[0], { ...secao, apos: planned[g[0]].apos });
+    for (const i of g.slice(1)) secaoDe.set(i, null);
+  }
+  return planned.flatMap((b, i) => (secaoDe.has(i) ? (secaoDe.get(i) ? [secaoDe.get(i)] : []) : [b]));
 }
 
 // Abas de informação (#197): 3 ou mais blocos de referência sobre a mesma obra (sinopse, elenco, onde assistir,
@@ -91,14 +129,23 @@ function emAbas(blocks) {
     .sort((a, b) => ABAS.indexOf(a.component) - ABAS.indexOf(b.component))
     .filter((b, i, a) => a.findIndex((x) => x.component === b.component) === i)
     .filter((b, i, a) => !(b.component === 'FichaJogo' && a.some((x) => x.component === 'FichaTitulo')))
-    .slice(0, containerOf('Abas').max);
+  ;
   if (info.length < MIN_ABAS_AUTO) return blocks;
-  const ficha = info.find((b) => b.component === 'FichaTitulo' || b.component === 'FichaJogo');
-  const nome = ficha?.nome || info.find((b) => b.obra)?.obra || '';
-  const apos = info.map((b) => b.apos).filter(Number.isInteger);
-  const abas = { component: 'Abas', titulo: nome ? `Sobre ${nome}` : 'Saiba mais', filhos: info, ...(apos.length ? { apos: Math.min(...apos) } : {}) };
-  const first = Math.min(...info.map((b) => blocks.indexOf(b)));
-  return blocks.flatMap((b, i) => (i === first ? [abas] : info.includes(b) ? [] : [b]));
+  // Mais blocos do que abas (#196): os compactos que sobram entram no painel da ficha como uma Secao (composição
+  // dentro da aba), no layout que o código escolhe; o que não cabe fica fora das abas, solto no texto.
+  const sobra = info.splice(containerOf('Abas').max);
+  const iFicha = info.findIndex((b) => b.component === 'FichaTitulo' || b.component === 'FichaJogo');
+  const junto = iFicha >= 0 ? sobra.filter((b) => pesoDe(b.component) !== 'largo').slice(0, 2) : [];
+  if (junto.length) info[iFicha] = escolherLayout({ component: 'Secao', titulo: '', filhos: [info[iFicha], ...junto] });
+  const fora = new Set(sobra.filter((b) => !junto.includes(b)));
+  const folhas = leavesOf(info);
+  const ficha = folhas.find((b) => b.component === 'FichaTitulo' || b.component === 'FichaJogo');
+  const nome = ficha?.nome || folhas.find((b) => b.obra)?.obra || '';
+  const apos = folhas.map((b) => b.apos).filter(Number.isInteger);
+  const painel = (b) => (isLayout(b.component) ? { ...b, filhos: b.filhos.map(({ apos: _, ...f }) => f) } : b);
+  const abas = { component: 'Abas', titulo: nome ? `Sobre ${nome}` : 'Saiba mais', filhos: info.map(painel), ...(apos.length ? { apos: Math.min(...apos) } : {}) };
+  const first = Math.min(...folhas.map((b) => blocks.indexOf(b)));
+  return blocks.flatMap((b, i) => (i === first ? [abas] : folhas.includes(b) && !fora.has(b) ? [] : [b]));
 }
 
 // Orçamento visual (#144): matéria curta pede poucos blocos. 1 bloco a cada 2 parágrafos, entre 2 e MAX_PLANNED.

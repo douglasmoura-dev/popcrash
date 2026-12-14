@@ -20,11 +20,17 @@ test('#144 orçamento visual pelo tamanho do texto', () => {
 });
 
 test('#144 ritmo: dois blocos nunca no mesmo parágrafo; o de mais valor fica no lugar', () => {
-  const out = planBlocks([{ ...barras, apos: 1 }, { ...ficha, apos: 1 }, { ...crono, apos: 1 }], { niche: 'games', content: p(8) });
-  assert.deepEqual(out.map((b: any) => [b.component, b.apos]), [['Barras', 1], ['FichaJogo', 2], ['Cronologia', 3]]);
+  const out = planBlocks([{ ...barras, apos: 1 }, { ...crono, apos: 1 }, { ...ficha, apos: 3 }], { niche: 'games', content: p(8) });
+  assert.deepEqual(out.map((b: any) => [b.component, b.apos]), [['Barras', 1], ['FichaJogo', 3], ['Cronologia', 2]]);
   // Texto curto demais: fica onde dá.
-  const curto = planBlocks([{ ...barras, apos: 1 }, { ...ficha, apos: 1 }], { niche: 'games', content: p(1) });
+  const curto = planBlocks([{ ...barras, apos: 1 }, { ...crono, apos: 1 }], { niche: 'games', content: p(1) });
   assert.deepEqual(curto.map((b: any) => b.apos), [1, 1]);
+});
+
+test('#196 blocos que se completam no mesmo parágrafo viram Secao (em vez de descer)', () => {
+  const out = planBlocks([{ ...barras, apos: 1 }, { ...ficha, apos: 1 }, { ...crono, apos: 1 }], { niche: 'games', content: p(8) });
+  assert.deepEqual(out.map((b: any) => [b.component, b.layout, b.apos]), [['Secao', 'split', 1], ['Cronologia', undefined, 2]]);
+  assert.deepEqual(out[0].filhos.map((f: any) => f.component), ['Barras', 'FichaJogo']);
 });
 
 test('#144 bloco que só repete o texto sai; Citacao e números ficam', () => {

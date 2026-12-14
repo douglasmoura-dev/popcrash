@@ -24,6 +24,8 @@ const dupItems = (b) => {
   return lists.reduce((n, l) => n + (l.length - new Set(l.map((x) => flat(x))).size), 0);
 };
 
+const forma = (b) => (!b.filhos ? b.component : b.layout ? `${b.component}:${b.layout}(${b.filhos.map(forma).join('+')})` : `${b.component}(${b.filhos.map(forma).join('|')})`);
+
 export function runCase(c, plan = planned) {
   const surface = buildSurface(plan(c), c.source);
   const blocks = surface ? splitContent(withSurface('<p>x</p>', surface)).blocks : [];
@@ -36,8 +38,12 @@ export function runCase(c, plan = planned) {
   const duplicacoes = got.length - new Set(got).size + all.reduce((n, b) => n + dupItems(b), 0);
   const top = (comp) => blocks.find((b) => leaves([b]).some((f) => f.component === comp));
   const posOk = Object.entries(c.posicao || {}).every(([comp, apos]) => top(comp)?.apos === apos);
-  const ok = flat([...got].sort()) === flat([...c.esperado].sort()) && posOk;
-  return { id: c.id, nicho: c.nicho, ok, valid, inventados, duplicacoes, got };
+  // Composição (#196/#197): "estrutura" anota os containers esperados, como Secao:bento(Barras+Numeros+Citacao) ou
+  // Abas(Sinopse|Secao:split(FichaTitulo+Notas)); semContainer exige blocos soltos (o motor não deve compor).
+  const formas = blocks.filter((b) => b.filhos).map(forma);
+  const estruturaOk = (c.estrutura || []).every((e) => formas.includes(e)) && (!c.semContainer || !formas.length);
+  const ok = flat([...got].sort()) === flat([...c.esperado].sort()) && posOk && estruturaOk;
+  return { id: c.id, nicho: c.nicho, ok, valid, inventados, duplicacoes, got: c.estrutura || c.semContainer ? [...got, ...formas] : got };
 }
 
 export async function runEval(plan) {

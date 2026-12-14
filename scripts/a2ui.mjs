@@ -10,7 +10,7 @@ import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenc
 import { parseFormula, idsOf, evalFormula } from './formula.mjs';
 import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE, niveis, escalaNota, mediaPonderada } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
-import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount, MEDIA_SLOT, abaRotulo, containerOf, podeConter, isNav, leaves, visibleLeaves } from './a2ui-catalog.mjs';
+import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount, MEDIA_SLOT, abaRotulo, containerOf, podeConter, isNav, leaves, visibleLeaves, LAYOUTS, QUEBRAS, ALINHAMENTOS, normLayout, ajustaLayout } from './a2ui-catalog.mjs';
 import { visualRequest, resolvedImage } from './visual/contracts.mjs';
 
 export { CATALOG_V1, CATALOG_ID, CODE_ONLY, leaves, visibleLeaves };
@@ -1008,7 +1008,22 @@ function container(c, source, depth) {
   if (filhos.length < (regra.min ?? 2)) return filhos.length === 1 ? filhos[0] : null;
   const titulo = str(c.titulo, 60);
   if (nav) return { component: c.component, titulo, filhos };
-  return { component: c.component, titulo, layout: regra.layouts?.includes(c.layout) ? c.layout : regra.layouts?.[0], filhos };
+  // A imagem entra só para a escolha do layout; quem decide se ela vale é withImagem (em block), que confere de novo.
+  const { imagem, ...secao } = layoutValido({ component: c.component, titulo, layout: normLayout(c.layout), filhos, proporcao: c.proporcao, quebra: c.quebra, alinhar: c.alinhar, imagem: c.imagem }, regra);
+  return secao;
+}
+
+// #196: layout da Secao. Layout desconhecido vira grid (compatível com #82); layout que não comporta o número de
+// filhos é trocado pelo que o código escolheria (escolherLayout). Proporção só no split; quebra e alinhamento da lista.
+function layoutValido(s, regra) {
+  const out = ajustaLayout({ ...s, layout: regra.layouts?.includes(s.layout) ? s.layout : regra.layouts?.[0] });
+  const { proporcao, quebra, alinhar, ...base } = out;
+  return {
+    ...base,
+    ...(out.layout === 'split' && LAYOUTS.split.proporcoes.includes(proporcao) ? { proporcao } : {}),
+    ...(Object.hasOwn(QUEBRAS, quebra) ? { quebra } : {}),
+    ...(ALINHAMENTOS.includes(alinhar) ? { alinhar } : {}),
+  };
 }
 
 // Valida um bloco contra o catálogo. Com source, fatos da ficha e números também precisam estar na fonte.
@@ -1035,7 +1050,11 @@ function semFonte(c, veiculoOk = c?.component === 'Notas') {
 
 function block(c, source, depth = 0) {
   c = semFonte(c);
-  if (CONTAINERS.has(c?.component)) return withPlacement(container(c, source, depth), c);
+  if (CONTAINERS.has(c?.component)) {
+    // Slot de imagem da própria Secao (#148): pedido na geração, resolvida na leitura. Overlay sem imagem troca de layout.
+    const out = withImagem(container(c, source, depth), c, source);
+    return withPlacement(out?.layout ? layoutValido(out, containerOf(out.component)) : out, c);
+  }
   const validate = Object.hasOwn(VALIDATORS, c?.component) ? VALIDATORS[c.component] : null;
   const ev = proofCtx(source);
   const out = validate ? validate(c, source, ev) : null;
@@ -1107,7 +1126,7 @@ export function numerosDaMateria(blocks, materia = '') {
   return blocks.flatMap((b) => {
     if (CONTAINERS.has(b.component)) {
       const filhos = numerosDaMateria(b.filhos, texto);
-      return filhos.length >= 2 ? [{ ...b, filhos }] : filhos.map((f) => ({ ...f, ...(b.apos === undefined ? {} : { apos: b.apos }) }));
+      return filhos.length >= 2 ? [b.layout ? ajustaLayout({ ...b, filhos }) : { ...b, filhos }] : filhos.map((f) => ({ ...f, ...(b.apos === undefined ? {} : { apos: b.apos }) }));
     }
     if (b.component === 'Variacao') {
       const itens = b.itens.filter((i) => numInSource(i.antes, texto) && numInSource(i.depois, texto));
@@ -1147,7 +1166,7 @@ function withinBudget(valid) {
     const head = semImagemDemais(b);
     const filhos = b.filhos.map((f, i) => walk(f, vis && (!isNav(b.component) || i === 0))).filter(Boolean);
     const min = containerOf(b.component).min ?? 2;
-    if (filhos.length >= min) return { ...head, filhos };
+    if (filhos.length >= min) return head.layout ? ajustaLayout({ ...head, filhos }) : { ...head, filhos };
     return filhos[0] ? { ...filhos[0], ...(b.apos === undefined ? {} : { apos: b.apos }) } : null;
   };
   return valid.map((b) => walk(b, true)).filter(Boolean);

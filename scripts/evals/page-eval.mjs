@@ -4,6 +4,9 @@
 // sem rolar, capa com 1200px, alt, og:image que abre e é imagem, peso da página, LCP, sem rolagem lateral,
 // trailer carregado quando há bloco de trailer, CLS ≤ 0,1. Sem JavaScript: h1, texto, canonical, indexável,
 // JSON-LD NewsArticle com paridade (headline = h1, imagem = og:image), blocos A2UI no HTML do servidor. Regressão visual: compara o screenshot com a base (EVAL_BASELINE).
+// Vitrine A2UI (#196-#200): EVAL_VITRINE=ids separados por vírgula ou prefixo terminado em * (ex.: layout-*) abre
+// /a2ui/vitrine/<id> (site local com A2UI_VITRINE=1) em desktop e celular, com screenshot e checagens de composição:
+// sem rolagem lateral, alt, CLS, blocos no HTML sem JS, Secao lado a lado no desktop e empilhada no celular.
 //   npm i -D playwright (ou global) e Chrome instalado.
 //   node scripts/evals/page-eval.mjs   (EVAL_SITE padrão https://www.popcrash.com.br; EVAL_N padrão 5;
 //        EVAL_SHOTS pasta dos screenshots; EVAL_BASELINE pasta base, criada no 1º uso; EVAL_OUT=arquivo.json)
@@ -20,6 +23,8 @@ const LCP_MAX = Number(process.env.EVAL_LCP_MS || 2500);
 const CLS_MAX = Number(process.env.EVAL_CLS || 0.1);
 const WEIGHT_MAX = Number(process.env.EVAL_WEIGHT_KB || 3000) * 1024;
 const DIFF_MAX = Number(process.env.EVAL_DIFF_MAX || 0.15);
+
+const VITRINE = (process.env.EVAL_VITRINE || '').split(',').map((s) => s.trim()).filter(Boolean);
 
 let chromium;
 try { ({ chromium } = await import('playwright')); } catch { throw new Error('instale o playwright: npm i -D playwright'); }
@@ -81,9 +86,85 @@ async function open(url, vp) {
   return { ctx, page, res, bytes: () => bytes, info };
 }
 
+// Vitrine A2UI: fixtures do eval de blocos renderizadas como matéria (o motor escolhe e compõe; sem IA na visita).
+if (VITRINE.length) {
+  const { vitrineIds, VITRINE_IMAGEM } = await import('./a2ui-vitrine.mjs');
+  const ids = [...new Set(VITRINE.flatMap((v) => (v.endsWith('*') ? vitrineIds(v.slice(0, -1)) : [v])))];
+  // Arte local no lugar da imagem de slot (o eval não depende de rede nem de imagem real).
+  const arte = await sharp({ create: { width: 1600, height: 900, channels: 3, background: '#2a1408' } })
+    .composite([{ input: Buffer.from('<svg width="1600" height="900"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#ff6a00"/><stop offset="1" stop-color="#3b0a45"/></linearGradient></defs><rect width="1600" height="900" fill="url(#g)"/><circle cx="1150" cy="300" r="220" fill="#ffd166" opacity=".55"/><text x="80" y="140" font-size="64" font-family="sans-serif" fill="#fff" opacity=".8">fixture</text></svg>'), top: 0, left: 0 }])
+    .jpeg({ quality: 80 }).toBuffer();
+  for (const id of ids) {
+    for (const [vpName, vp] of Object.entries(VIEWPORTS)) {
+      const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.isMobile, hasTouch: vp.hasTouch, deviceScaleFactor: 1 });
+      await ctx.route(VITRINE_IMAGEM.url, (r) => r.fulfill({ status: 200, contentType: 'image/jpeg', body: arte }));
+      await ctx.addInitScript(() => {
+        window.__cls = 0;
+        new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });
+      });
+      const page = await ctx.newPage();
+      const res = await page.goto(`${SITE}/a2ui/vitrine/${id}`, { waitUntil: 'load', timeout: 45000 }).catch(() => null);
+      await page.waitForTimeout(800);
+      const info = await page.evaluate(() => ({
+        cls: window.__cls,
+        overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        imgsSemAlt: [...document.images].filter((i) => !(i.getAttribute('alt') || '').trim() && i.getAttribute('aria-hidden') !== 'true').length,
+        // Por Secao: quantos filhos dividem a mesma linha (mesmo topo) e se algum filho vaza do container.
+        secoes: [...document.querySelectorAll('.a2ui-secao')].filter((s) => s.getBoundingClientRect().width > 0).map((s) => {
+          const itens = [...s.querySelectorAll(':scope > .a2ui-secao-filhos > .a2ui-secao-item, :scope > .a2ui-secao-palco > .a2ui-secao-filhos > .a2ui-secao-item')].map((i) => i.getBoundingClientRect());
+          const box = s.getBoundingClientRect();
+          return { layout: [...s.classList].find((c) => /^a2ui-secao-(grid|stack|row|split|bento|overlay)$/.test(c))?.slice(11) || '', lado: itens.length > 1 && Math.abs(itens[0].top - itens[1].top) < 2, vaza: itens.some((r) => r.right > box.right + 1 || r.left < box.left - 1) };
+        }),
+      }));
+      const shot = await page.screenshot({ fullPage: true });
+      await writeFile(join(SHOTS, `vitrine-${id}-${vpName}.png`), shot);
+      // Secao dentro de Abas (#196/#197): abre pelo teclado a aba que tem a composição e mede de novo.
+      const aba = await page.evaluate(() => {
+        const p = [...document.querySelectorAll('.a2ui-aba-painel')].find((x) => x.querySelector('.a2ui-secao'));
+        return p ? p.id.replace(/-p(\d+)$/, '-$1') : '';
+      });
+      let abaOk;
+      if (aba) {
+        await page.focus(`#${aba}`).catch(() => {});
+        await page.keyboard.press('Space');
+        await page.waitForTimeout(200);
+        const s = await page.evaluate(() => {
+          const sec = [...document.querySelectorAll('.a2ui-aba-painel .a2ui-secao')].find((x) => x.getBoundingClientRect().width > 0);
+          const it = sec ? [...sec.querySelectorAll('.a2ui-secao-item')].map((i) => i.getBoundingClientRect().top) : [];
+          return { visivel: Boolean(sec), lado: it.length > 1 && Math.abs(it[0] - it[1]) < 2 };
+        });
+        abaOk = s.visivel && (vpName === 'celular' ? !s.lado : s.lado);
+        await writeFile(join(SHOTS, `vitrine-${id}-${vpName}-aba.png`), await page.screenshot({ fullPage: true }));
+      }
+      const lado = info.secoes.filter((x) => x.layout !== 'stack');
+      record(`vitrine ${id} (${vpName})`, {
+        pagina_abre: Boolean(res?.ok()),
+        sem_rolagem_lateral: !info.overflow,
+        imagens_com_alt: info.imgsSemAlt === 0,
+        cls_ok: info.cls <= CLS_MAX,
+        ...(abaOk === undefined ? {} : { secao_na_aba_pelo_teclado: abaOk }),
+        ...(info.secoes.length ? { secao_sem_vazar: info.secoes.every((x) => !x.vaza) } : {}),
+        ...(lado.length ? { [vpName === 'celular' ? 'secao_empilha_no_celular' : 'secao_lado_a_lado_no_desktop']: vpName === 'celular' ? lado.every((x) => !x.lado) : lado.every((x) => x.lado) } : {}),
+      });
+      await ctx.close();
+    }
+    const ctx = await browser.newContext({ javaScriptEnabled: false });
+    const page = await ctx.newPage();
+    const res = await page.goto(`${SITE}/a2ui/vitrine/${id}`, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => null);
+    const ssr = await page.evaluate(() => ({
+      blocos: document.querySelectorAll('.a2ui-block').length,
+      vazios: [...document.querySelectorAll('.a2ui-block')].filter((b) => !(b.textContent || '').trim()).length,
+      paragrafos: document.querySelectorAll('.prose p').length,
+      robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') || '',
+    }));
+    record(`vitrine ${id} (sem JS)`, { sem_js_abre: Boolean(res?.ok()), a2ui_ssr: ssr.blocos > 0 && ssr.vazios === 0, sem_js_texto: ssr.paragrafos >= 2, vitrine_noindex: /noindex/i.test(ssr.robots) });
+    await ctx.close();
+  }
+}
+
 // Home
 let links = [];
-for (const [vpName, vp] of Object.entries(VIEWPORTS)) {
+if (!VITRINE.length) for (const [vpName, vp] of Object.entries(VIEWPORTS)) {
   const { ctx, page, info } = await open(`${SITE}/`, vp);
   const cards = await page.$$eval('a[href^="/posts/"]', (as) => as.slice(0, 12).map((a) => ({
     href: a.getAttribute('href'),
@@ -182,4 +263,4 @@ await browser.close();
 console.log(`\nPáginas: ${report.length} (${SITE})`);
 for (const [k, { ok, total }] of Object.entries(totals)) console.log(`  ${k.padEnd(24)} ${ok}/${total} (${Math.round(ok / total * 100)}%)`);
 if (process.env.EVAL_OUT) await writeFile(process.env.EVAL_OUT, JSON.stringify({ site: SITE, totals, report }, null, 1));
-if (['pagina_abre', 'capa_visivel_sem_rolar', 'og_image', 'sem_js_texto', 'jsonld_newsarticle', 'sem_js_indexavel'].some((k) => totals[k] && totals[k].ok < totals[k].total)) process.exitCode = 1;
+if (['pagina_abre', 'capa_visivel_sem_rolar', 'secao_sem_vazar', 'secao_na_aba_pelo_teclado', 'a2ui_ssr', 'secao_empilha_no_celular', 'secao_lado_a_lado_no_desktop', 'og_image', 'sem_js_texto', 'jsonld_newsarticle', 'sem_js_indexavel'].some((k) => totals[k] && totals[k].ok < totals[k].total)) process.exitCode = 1;

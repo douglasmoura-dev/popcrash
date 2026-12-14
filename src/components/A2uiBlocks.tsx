@@ -3,7 +3,7 @@ import { splitContent, rotuloPainel } from '../../scripts/a2ui.mjs';
 import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
 import { textoVariacao, fmt as fmtNum } from '../../scripts/quant.mjs';
-import { CONTAINERS } from '../../scripts/a2ui-catalog.mjs';
+import { CONTAINERS, LAYOUTS, normLayout } from '../../scripts/a2ui-catalog.mjs';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
 // Renderiza no servidor, com HTML semântico e só com o DS (classes .a2ui-*): bom para SEO.
@@ -791,17 +791,31 @@ function Abas({ b, slug }: { b: Block; slug?: string }) {
   );
 }
 
+// Secao (#82, #196): 2 a 4 blocos num layout (grid, stack, row, split, bento, overlay), escolhido pelo código.
+// Mobile primeiro: os filhos empilham e ficam lado a lado só quando o CONTAINER tem largura (container query),
+// então a mesma Secao funciona no corpo da matéria e dentro de uma aba. Ordem do DOM = ordem visual (slots).
+// Overlay: imagem atrás e blocos opacos por cima (contraste do bloco, não da foto); sem imagem, vira stack.
 function Secao({ b, slug }: { b: Block; slug?: string }) {
+  const pedido = normLayout(b.layout) || 'grid';
+  const layout = pedido === 'overlay' && !b.imagem?.url ? 'stack' : pedido;
+  const slots: string[] = (LAYOUTS as Record<string, { slots: string[] }>)[layout]?.slots || [];
+  const cls = [
+    'a2ui-secao', `a2ui-secao-${layout}`, `a2ui-secao-n${(b.filhos || []).length}`, layout === 'stack' && 'a2ui-secao-lista',
+    b.quebra && `a2ui-quebra-${b.quebra}`, b.alinhar && `a2ui-alinhar-${b.alinhar}`,
+    layout === 'split' && b.proporcao && `a2ui-prop-${String(b.proporcao).replace(':', '-')}`,
+  ].filter(Boolean).join(' ');
+  const filhos = (
+    <div className="a2ui-secao-filhos">
+      {(b.filhos || []).map((f: Block, i: number) => {
+        const C = CONTAINERS.has(f.component) ? undefined : catalogo(f.component);
+        return C ? <div className="a2ui-secao-item" data-slot={slots[i] || 'item'} key={i}>{comImagem(f, <C b={f} slug={slug} />)}</div> : null;
+      })}
+    </div>
+  );
   return (
-    <section className={`a2ui-secao a2ui-secao-${b.layout === 'lista' ? 'lista' : 'grid'}`} aria-label={b.titulo || undefined}>
+    <section className={cls} aria-label={b.titulo || undefined}>
       {b.titulo && <h3>{b.titulo}</h3>}
-      {b.imagem?.url && <Imagem i={b.imagem} />}
-      <div className="a2ui-secao-filhos">
-        {(b.filhos || []).map((f: Block, i: number) => {
-          const C = CONTAINERS.has(f.component) ? undefined : catalogo(f.component);
-          return C ? <div className="a2ui-secao-item" key={i}>{comImagem(f, <C b={f} slug={slug} />)}</div> : null;
-        })}
-      </div>
+      {layout === 'overlay' ? <div className="a2ui-secao-palco"><Imagem i={b.imagem} />{filhos}</div> : <>{b.imagem?.url && <Imagem i={b.imagem} />}{filhos}</>}
     </section>
   );
 }

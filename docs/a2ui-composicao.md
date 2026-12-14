@@ -31,9 +31,14 @@ Este documento é o contrato que todas as frentes seguem. Quem muda o contrato m
 | `maxBlocks` (folhas visíveis) | 6 | 6 | o que o leitor vê de uma vez continua igual (CWV, ritmo #144) |
 | `maxLeaves` (total) | 6 | 12 | painel fechado não pesa na vista; HTML continua no SSR |
 | `maxItems` | 60 | 120 total, 60 visíveis | idem |
-| filhos por container | 3 | do registro (`Secao` 3, `Abas` 4) | cada container diz o seu |
+| filhos por container | 3 | do registro (`Secao` até 4, mas o layout manda: bento 3-4, split/overlay 2, grid/stack/row 2-3; `Abas` 4) | cada container e cada layout dizem o seu |
 
 No plano visual (`visual-plan.mjs`), um container de navegação ocupa **1 lugar** do orçamento por parágrafos.
+
+Revisão #196 (14/12): `maxBlocks` 6 visíveis fica. Com layouts, 6 folhas já dão uma matéria rica (ex.: bento de 3 + split
+de 2 + 1 solto) e o orçamento por parágrafos (#144, até 5 lugares) segura o ritmo e o CWV; o que cresce é o arranjo, não a
+quantidade. Profundidade 3 basta: layout só contém folha, então "Secao dentro de Secao" não acrescenta nada que um bento não
+faça, e evita árvore que o leitor não percebe.
 
 ## 4. Regras para todo componente novo
 
@@ -100,3 +105,32 @@ Nada de JS da IA. A superfície declara dados; um runtime único do site interpr
 | #205 Descoberta e coleções | reusa Tabela, Guia, TierList, Recomendacoes, Enquete; filtros via runtime #208 | thread nova |
 | #204 Grafos e competições | reusa Personagens, Diagrama, Guia; SVG + alternativa textual | thread nova |
 | #203 Simulações e técnico | reusa Simulador, Diagrama; depende do runtime #208 | thread nova, depois do contrato #208 |
+
+## 9. Layouts da Secao (#196)
+
+Registro: `LAYOUTS` em `a2ui-catalog.mjs` (não são componentes; são valores de `layout` da Secao, em `container.layouts`).
+
+| Layout | Filhos | Slots (por posição) | Quando o motor usa |
+|---|---|---|---|
+| `grid` | 2-3 | item | legado (#82) e compactos que não são cartões |
+| `stack` | 2-3 | item | 2+ largos (o motor não compõe: pilha não ganha nada) |
+| `row` | 2-3 | item | só compactos (números, citação, ficha) |
+| `split` | 2 | principal, lateral | 1 largo + 1 compacto; `proporcao` 1:1, 2:1, 1:2, 3:2, 2:3 (padrão 2:1) |
+| `bento` | 3-4 | destaque, apoio... | 1 largo + 2 ou 3 compactos (largo no destaque) |
+| `overlay` | 2 | sobre, sobre | 2 cartões (`CARTOES`) + imagem resolvida da Secao; sem imagem ou com não cartão, o código troca o layout |
+
+- Peso: `LARGOS` / `pesoDe` no registro (também usado pelo layout da matéria #94). `CARTOES`: compactos bons em fileira e sobre imagem.
+- `escolherLayout(secao)`: o código decide layout, ordem dos slots, `proporcao`, `quebra` e `alinhar` pelos filhos. A IA pode mandar
+  `layout`, mas o plano visual recalcula (inclusive Secao dentro de Abas). `ajustaLayout`: Secao que perdeu filho (orçamento, números
+  fora da matéria, nicho) ou imagem troca de layout em vez de quebrar. `"lista"` (#82) é lido como `stack`.
+- Composição automática (`comporSecoes`, plano visual): blocos soltos que caem no **mesmo parágrafo** viram uma Secao (nunca 2 largos,
+  nunca Destaques/Quiz/Enquete/Trailer/Galeria/Simulador/TierList). Em Abas com mais blocos do que abas, os compactos que sobram entram
+  no painel da ficha como Secao. Seleção e orçamento não mudam: só o arranjo.
+- `quebra` (`estreita` 420, `media` 560, `larga` 720 px) é a largura do **container** (container query), não da tela: a mesma Secao
+  funciona no corpo e dentro de uma aba. Abaixo da quebra, empilha (mobile primeiro). DOM = ordem visual (leitor de tela e teclado).
+- Overlay sem posição absoluta: os blocos (opacos, contraste do próprio bloco) sobem sobre a base da imagem; no celular ficam abaixo dela.
+- Imagem da Secao: agora validada como as das folhas (pedido na geração, resolvida na leitura); antes caía na validação.
+- Evals: casos `layout-*` em `a2ui-cases.json` com `estrutura` (ex.: `Secao:bento(Barras+Numeros+Citacao)`, `Abas(...|Secao:row(...)|...)`)
+  e `semContainer`. Vitrine: `/a2ui/vitrine/<id>` (só `A2UI_VITRINE=1`, noindex) renderiza o caso como matéria; screenshots desktop e
+  celular com `EVAL_VITRINE='layout-*,vitrine-overlay' EVAL_SITE=http://localhost:3002 node scripts/evals/page-eval.mjs`. Outras frentes
+  podem usar a vitrine para os seus casos (basta `conteudo` no caso).

@@ -2525,5 +2525,268 @@
       "vilão",
       "Disney+"
     ]
+  },
+  {
+    "id": "layout-games-bento",
+    "titulo": "Hades II vende 1 milhão no PC (bento)",
+    "nicho": "games",
+    "source": "Hades II vendeu 1.000.000 de cópias no PC e 600.000 no Nintendo Switch na primeira semana, segundo a Supergiant. O jogo chega em 25 de setembro. \"É o maior lançamento da história do estúdio\", disse Amir Rao, diretor do estúdio. O game teve 300 mil jogadores simultâneos na Steam e 95% de avaliações positivas.",
+    "conteudo": "<p>Hades II é o novo jogo da Supergiant e chega em 25 de setembro.</p><p>O jogo vendeu 1.000.000 de cópias no PC e 600.000 no Nintendo Switch na primeira semana.</p><p>O game teve 300 mil jogadores simultâneos na Steam e 95% de avaliações positivas.</p><p>O estúdio comemorou o resultado do acesso antecipado.</p><p>Os fãs esperam novidades no lançamento completo.</p><p>Outro parágrafo de contexto sobre o jogo.</p><p>Mais contexto sobre a série.</p>",
+    "blocos": [
+      {
+        "component": "Barras",
+        "titulo": "Vendas na 1ª semana",
+        "unidade": "cópias",
+        "itens": [
+          {
+            "rotulo": "PC",
+            "valor": 1000000
+          },
+          {
+            "rotulo": "Nintendo Switch",
+            "valor": 600000
+          }
+        ],
+        "apos": 2
+      },
+      {
+        "component": "Numeros",
+        "itens": [
+          {
+            "valor": "300 mil",
+            "rotulo": "jogadores simultâneos"
+          },
+          {
+            "valor": "95%",
+            "rotulo": "avaliações positivas"
+          },
+          {
+            "valor": "5 milhões",
+            "rotulo": "jogadores no total"
+          }
+        ],
+        "apos": 2
+      },
+      {
+        "component": "Citacao",
+        "texto": "É o maior lançamento da história do estúdio",
+        "autor": "Amir Rao",
+        "cargo": "diretor do estúdio",
+        "apos": 2
+      }
+    ],
+    "esperado": [
+      "Barras",
+      "Numeros",
+      "Citacao"
+    ],
+    "estrutura": [
+      "Secao:bento(Barras+Numeros+Citacao)"
+    ],
+    "proibidos": [
+      "5 milhões"
+    ]
+  },
+  {
+    "id": "layout-games-split-da-ia",
+    "titulo": "Hades II: ficha e vendas (split)",
+    "nicho": "games",
+    "source": "Hades II vendeu 1.000.000 de cópias no PC e 600.000 no Nintendo Switch na primeira semana, segundo a Supergiant. O jogo chega em 25 de setembro. \"É o maior lançamento da história do estúdio\", disse Amir Rao, diretor do estúdio. O game teve 300 mil jogadores simultâneos na Steam e 95% de avaliações positivas.",
+    "conteudo": "<p>Hades II é o novo jogo da Supergiant e chega em 25 de setembro.</p><p>O jogo vendeu 1.000.000 de cópias no PC e 600.000 no Nintendo Switch na primeira semana.</p><p>O game teve 300 mil jogadores simultâneos na Steam e 95% de avaliações positivas.</p><p>O estúdio comemorou o resultado do acesso antecipado.</p><p>Os fãs esperam novidades no lançamento completo.</p><p>Outro parágrafo de contexto sobre o jogo.</p><p>Mais contexto sobre a série.</p>",
+    "blocos": [
+      {
+        "component": "Secao",
+        "titulo": "Hades II",
+        "layout": "grid",
+        "filhos": [
+          {
+            "component": "FichaJogo",
+            "nome": "Hades II",
+            "plataformas": [
+              "PC",
+              "Nintendo Switch"
+            ],
+            "lancamento": "25 de setembro",
+            "desenvolvedora": "Supergiant"
+          },
+          {
+            "component": "Barras",
+            "titulo": "Vendas na 1ª semana",
+            "unidade": "cópias",
+            "itens": [
+              {
+                "rotulo": "PC",
+                "valor": 1000000
+              },
+              {
+                "rotulo": "Nintendo Switch",
+                "valor": 600000
+              }
+            ]
+          }
+        ],
+        "apos": 1
+      }
+    ],
+    "esperado": [
+      "Barras",
+      "FichaJogo"
+    ],
+    "estrutura": [
+      "Secao:split(Barras+FichaJogo)"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "layout-tech-row",
+    "titulo": "GPT-6: números e fala (row)",
+    "nicho": "tech_ai",
+    "source": "A OpenAI lançou o GPT-6 nesta terça. Segundo a empresa, o modelo tem 2 milhões de tokens de contexto e custa 40% menos. \"É o modelo mais capaz que já fizemos\", disse Sam Altman, CEO da OpenAI.",
+    "conteudo": "<p>A OpenAI lançou o GPT-6 nesta terça.</p><p>O modelo tem 2 milhões de tokens de contexto e custa 40% menos, segundo a empresa.</p><p>Analistas veem disputa com o Google.</p><p>O preço cai para desenvolvedores.</p>",
+    "blocos": [
+      {
+        "component": "Numeros",
+        "itens": [
+          {
+            "valor": "2 milhões",
+            "rotulo": "tokens de contexto"
+          },
+          {
+            "valor": "40%",
+            "rotulo": "mais barato"
+          }
+        ],
+        "apos": 2
+      },
+      {
+        "component": "Citacao",
+        "texto": "É o modelo mais capaz que já fizemos",
+        "autor": "Sam Altman",
+        "cargo": "CEO da OpenAI",
+        "apos": 2
+      }
+    ],
+    "esperado": [
+      "Numeros",
+      "Citacao"
+    ],
+    "estrutura": [
+      "Secao:row(Numeros+Citacao)"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "layout-games-espalhados-nao-compoe",
+    "titulo": "Blocos em parágrafos diferentes ficam soltos",
+    "nicho": "games",
+    "source": "Hades II vendeu 1.000.000 de cópias no PC e 600.000 no Nintendo Switch na primeira semana, segundo a Supergiant. O jogo chega em 25 de setembro. \"É o maior lançamento da história do estúdio\", disse Amir Rao, diretor do estúdio. O game teve 300 mil jogadores simultâneos na Steam e 95% de avaliações positivas.",
+    "conteudo": "<p>Hades II é o novo jogo da Supergiant e chega em 25 de setembro.</p><p>O jogo vendeu 1.000.000 de cópias no PC e 600.000 no Nintendo Switch na primeira semana.</p><p>O game teve 300 mil jogadores simultâneos na Steam e 95% de avaliações positivas.</p><p>O estúdio comemorou o resultado do acesso antecipado.</p><p>Os fãs esperam novidades no lançamento completo.</p><p>Outro parágrafo de contexto sobre o jogo.</p><p>Mais contexto sobre a série.</p>",
+    "blocos": [
+      {
+        "component": "Barras",
+        "titulo": "Vendas na 1ª semana",
+        "unidade": "cópias",
+        "itens": [
+          {
+            "rotulo": "PC",
+            "valor": 1000000
+          },
+          {
+            "rotulo": "Nintendo Switch",
+            "valor": 600000
+          }
+        ],
+        "apos": 2
+      },
+      {
+        "component": "FichaJogo",
+        "nome": "Hades II",
+        "plataformas": [
+          "PC",
+          "Nintendo Switch"
+        ],
+        "lancamento": "25 de setembro",
+        "desenvolvedora": "Supergiant",
+        "apos": 1
+      }
+    ],
+    "esperado": [
+      "Barras",
+      "FichaJogo"
+    ],
+    "estrutura": [],
+    "semContainer": true,
+    "proibidos": []
+  },
+  {
+    "id": "layout-filmes-secao-na-aba",
+    "titulo": "Duna: Parte Três: Secao dentro das Abas",
+    "nicho": "filmes",
+    "source": "Duna: Parte Três estreia nos cinemas em 18 de dezembro de 2026 e chega depois à HBO Max. Dirigido por Denis Villeneuve, o filme tem Timothée Chalamet como Paul Atreides e Zendaya como Chani. A trama acompanha Paul Atreides anos depois da guerra santa, agora imperador do universo conhecido. O longa adapta o livro O Messias de Duna, de Frank Herbert. A Variety deu nota 9 ao filme e o Rotten Tomatoes registra 94% de aprovação.",
+    "conteudo": "<p>Parágrafo 1 sobre Duna: Parte Três e Denis Villeneuve.</p><p>Parágrafo 2 sobre Duna: Parte Três e Denis Villeneuve.</p><p>Parágrafo 3 sobre Duna: Parte Três e Denis Villeneuve.</p><p>Parágrafo 4 sobre Duna: Parte Três e Denis Villeneuve.</p><p>Parágrafo 5 sobre Duna: Parte Três e Denis Villeneuve.</p><p>Parágrafo 6 sobre Duna: Parte Três e Denis Villeneuve.</p><p>Parágrafo 7 sobre Duna: Parte Três e Denis Villeneuve.</p><p>Parágrafo 8 sobre Duna: Parte Três e Denis Villeneuve.</p><p>Parágrafo 9 sobre Duna: Parte Três e Denis Villeneuve.</p><p>Parágrafo 10 sobre Duna: Parte Três e Denis Villeneuve.</p>",
+    "blocos": [
+      {
+        "component": "Sinopse",
+        "obra": "Duna: Parte Três",
+        "texto": "Anos depois da guerra santa, Paul Atreides governa o universo conhecido como imperador. A história adapta O Messias de Duna, livro de Frank Herbert."
+      },
+      {
+        "component": "FichaTitulo",
+        "nome": "Duna: Parte Três",
+        "tipo": "filme",
+        "estreia": "18 de dezembro de 2026",
+        "direcao": "Denis Villeneuve"
+      },
+      {
+        "component": "Elenco",
+        "pessoas": [
+          {
+            "nome": "Timothée Chalamet",
+            "papel": "Paul Atreides"
+          },
+          {
+            "nome": "Zendaya",
+            "papel": "Chani"
+          }
+        ]
+      },
+      {
+        "component": "Notas",
+        "itens": [
+          {
+            "veiculo": "Variety",
+            "nota": "9"
+          },
+          {
+            "veiculo": "Rotten Tomatoes",
+            "nota": "94%"
+          }
+        ]
+      },
+      {
+        "component": "OndeAssistir",
+        "obra": "Duna: Parte Três",
+        "itens": [
+          {
+            "servico": "cinemas",
+            "data": "18 de dezembro de 2026"
+          },
+          {
+            "servico": "HBO Max"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Sinopse",
+      "FichaTitulo",
+      "Notas",
+      "Elenco",
+      "OndeAssistir"
+    ],
+    "estrutura": [
+      "Abas(Sinopse|Secao:row(FichaTitulo+Notas)|Elenco|OndeAssistir)"
+    ],
+    "proibidos": []
   }
 ]
