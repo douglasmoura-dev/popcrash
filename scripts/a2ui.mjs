@@ -1017,6 +1017,7 @@ function controle(c) {
   if (!base.rotulo || !base.var) return null;
   if (c.tipo === 'numero') return controleNumero(base, c);
   return c.tipo === 'opcao' ? controleOpcao(base, c) : null;
+}
 
 // ---- #206: narrativa editorial e cobertura ao vivo ----
 

@@ -11,9 +11,10 @@ import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
 const SLUG = /^[a-z0-9-]{1,200}$/;
 const CACHE = { 'cache-control': 'public, max-age=0, s-maxage=30, stale-while-revalidate=30' };
 
-export async function GET(_req: Request, { params }: { params: { slug: string } }) {
-  if (!SLUG.test(params.slug)) return NextResponse.json({ error: 'slug' }, { status: 400 });
-  const [post] = await db`SELECT content FROM posts WHERE slug = ${params.slug} AND status = 'published'`;
+export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  if (!SLUG.test(slug)) return NextResponse.json({ error: 'slug' }, { status: 400 });
+  const [post] = await db`SELECT content FROM posts WHERE slug = ${slug} AND status = 'published'`;
   const b = post ? leaves(splitContent(post.content).blocks).find((x: { component?: string }) => x.component === 'AoVivo') as { status: string; atualizado?: string; entradas: { hora?: string; texto: string; em?: string }[] } | undefined : null;
   if (!b) return NextResponse.json({ error: 'sem cobertura ao vivo' }, { status: 404, headers: CACHE });
   return NextResponse.json({ status: b.status, atualizado: b.atualizado ?? null, entradas: b.entradas }, { headers: CACHE });
