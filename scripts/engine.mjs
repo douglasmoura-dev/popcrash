@@ -6,6 +6,7 @@ import { CONTAINERS } from './a2ui-catalog.mjs';
 import { planBlocks } from './visual-plan.mjs';
 import { comFallback } from './quant-extract.mjs';
 import { stripPhotos } from './cast-photos.mjs';
+import { stripGeo } from './geo.mjs';
 import { stripSlugs } from './watch-links.mjs';
 
 const names = (list) => (Array.isArray(list) ? list : []).flatMap((b) => (CONTAINERS.has(b?.component) ? names(b.filhos) : [b?.component]))
@@ -19,7 +20,7 @@ export function planSurface(blocos, source, niche, content) {
   // Trailer e Galeria não vêm da IA: são postos pelo código (vídeo e imagens conferidos).
   const fromAi = (Array.isArray(blocos) ? blocos : []).filter((b) => b && !CODE_ONLY.has(b.component));
   const proposed = new Set(names(fromAi));
-  const blocks = numerosDaMateria(validBlocks(stripSlugs(stripPhotos(comFallback(fromAi, { source, html: content }))), source), content);
+  const blocks = numerosDaMateria(validBlocks(stripGeo(stripSlugs(stripPhotos(comFallback(fromAi, { source, html: content })))), source), content);
   const surface = buildSurface(planBlocks(blocks, { niche, content }), source);
   const componentes = surface ? names(splitContent(withSurface('', surface)).blocks) : [];
   return {
