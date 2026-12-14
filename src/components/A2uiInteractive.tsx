@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { sortRows, filterRows, recFilters, TIERS, encodeTiers, decodeTiers, filterRecs, type Rec, step, quizScore, FILTER_MIN_ROWS, type SortDir, buscaItens, BUSCA_MIN_ITENS, decisaoCaminhos, decisaoPasso, type DecPergunta, type DecResultado } from '../lib/interactive';
 import { percentages } from '../lib/poll-key';
 import { daysUntil } from '../../scripts/datas.mjs';
@@ -840,5 +840,70 @@ export function DecisaoInterativa({ titulo, perguntas, resultados }: { titulo: s
       </details>
       <Callout>Opções citadas na notícia; as perguntas e os motivos são um resumo do PopCrash. Suas respostas ficam só na tela.</Callout>
     </section>
+  );
+}
+
+// #199 Zoom: o SSR é um link para a imagem original (sem JS, abre a imagem). Com JS, abre um <dialog> com a imagem
+// grande, zoom 1x a 3x (botões, clique, teclado + e -) e arraste pela rolagem; Esc fecha (nativo do <dialog>).
+type Fig = { url: string; alt: string; width?: number; height?: number };
+// Defesa extra na renderização: só https (a URL já foi conferida na gravação e na leitura, com lista de hosts).
+const httpsOk = (u: string) => { try { return new URL(u).protocol === 'https:'; } catch { return false; } };
+export function ZoomFigura({ i, className = '', priority = false }: { i: Fig; className?: string; priority?: boolean }) {
+  const dlg = useRef<HTMLDialogElement>(null);
+  const [nivel, setNivel] = useState(1);
+  const abrir = (e: MouseEvent) => {
+    if (!dlg.current?.showModal || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    setNivel(1);
+    dlg.current.showModal();
+  };
+  const muda = (d: number) => setNivel((n) => Math.min(3, Math.max(1, n + d)));
+  const tecla = (e: KeyboardEvent<HTMLDialogElement>) => {
+    if (e.key === '+' || e.key === '=') muda(1);
+    if (e.key === '-') muda(-1);
+  };
+  const dims = i.width && i.height ? { width: i.width, height: i.height } : {};
+  if (!httpsOk(i.url)) return null;
+  return (
+    <>
+      <a href={i.url} className={`a2ui-zoom ${className}`.trim()} onClick={abrir} aria-label={`Ampliar imagem: ${i.alt}`} target="_blank" rel="noopener">
+        <img src={i.url} alt={i.alt} {...dims} loading={priority ? 'eager' : 'lazy'} decoding="async" />
+      </a>
+      <dialog ref={dlg} className="a2ui-zoom-dlg" aria-label={`Imagem ampliada: ${i.alt}`} onKeyDown={tecla}>
+        <div className="a2ui-zoom-barra">
+          <button type="button" onClick={() => muda(-1)} disabled={nivel <= 1} aria-label="Diminuir zoom">−</button>
+          <span aria-live="polite">{nivel}x</span>
+          <button type="button" onClick={() => muda(1)} disabled={nivel >= 3} aria-label="Aumentar zoom">+</button>
+          <button type="button" onClick={() => dlg.current?.close()} aria-label="Fechar">✕</button>
+        </div>
+        <div className="a2ui-zoom-area">
+          <img src={i.url} alt={i.alt} {...dims} loading="lazy" decoding="async" style={{ width: `${nivel * 100}%` }} onClick={() => setNivel((n) => (n >= 3 ? 1 : n + 1))} />
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+// #199 Slider de comparação: sem JS a ComparacaoImagens alterna por rádio (Antes/Depois). Com JS, este controle
+// (range nativo: teclado, leitor de tela, toque) sobrepõe as duas imagens na mesma caixa e mostra a nova a partir da
+// posição. Caixa com proporção fixa no SSR: ligar o slider não muda o tamanho (sem CLS).
+export function SliderComparacao({ antes, depois }: { antes: string; depois: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const on = useHydrated();
+  const mover = (v: number) => ref.current?.closest<HTMLElement>('.a2ui-camadas-box')?.style.setProperty('--pos', `${v}%`);
+  // Os rótulos (rádios do modo sem JS) continuam no lugar (sem CLS) e viram atalhos: Antes = tudo antes, Depois = tudo depois.
+  useEffect(() => {
+    const box = ref.current?.closest('.a2ui-camadas');
+    if (!box) return;
+    box.classList.add('a2ui-cmp-js');
+    const radios = [...box.querySelectorAll<HTMLInputElement>(':scope > .a2ui-aba-radio')];
+    const ir = (i: number) => () => { const v = i === 0 ? 100 : 0; if (ref.current) ref.current.value = String(v); mover(v); };
+    const fns = radios.map((r, i) => { const f = ir(i); r.addEventListener('change', f); return f; });
+    return () => { box.classList.remove('a2ui-cmp-js'); radios.forEach((r, i) => r.removeEventListener('change', fns[i])); };
+  }, []);
+  return (
+    <input ref={ref} type="range" min={0} max={100} defaultValue={50} className="a2ui-cmp-range" hidden={!on}
+      aria-label={`Comparar ${antes} e ${depois}: à esquerda, ${antes}; à direita, ${depois}`}
+      onInput={(e) => mover(Number((e.target as HTMLInputElement).value))} />
   );
 }

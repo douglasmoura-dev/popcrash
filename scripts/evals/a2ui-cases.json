@@ -4552,5 +4552,802 @@
     "proibidos": [
       "Fnatic"
     ]
+  },
+  {
+    "id": "midia-remake-completa",
+    "nicho": "games",
+    "source": "Resident Evil 4 Remake refaz o original de 2005 com gráficos novos. No remake, a vila ganhou neblina densa e iluminação dinâmica, enquanto o original tinha cenários mais claros. Leon tem jaqueta de couro e lanterna no ombro. A Capcom confirmou que o remake vendeu 3 milhões de cópias em dois dias.",
+    "conteudo": "<p>A Capcom refez um clássico de 2005.</p><p>O remake de Resident Evil 4 muda o visual da vila.</p><p>A neblina deixa tudo mais tenso.</p><h2>O novo Leon</h2><p>Leon também ganhou roupa nova.</p><p>A jaqueta de couro virou marca do personagem.</p><h2>Vendas</h2><p>As vendas começaram fortes.</p><p>A Capcom comemorou o resultado.</p>",
+    "posicao": {
+      "ComparacaoImagens": 2
+    },
+    "blocos": [
+      {
+        "component": "ComparacaoImagens",
+        "titulo": "A vila, antes e depois",
+        "camadas": [
+          {
+            "rotulo": "original de 2005",
+            "figura": {
+              "pedido": {
+                "entidade": "Resident Evil 4",
+                "tipo": "game",
+                "enquadramento": "scene",
+                "alt": "Imagem de Resident Evil 4",
+                "versao": "2005"
+              }
+            }
+          },
+          {
+            "rotulo": "remake",
+            "figura": {
+              "pedido": {
+                "entidade": "Resident Evil 4 Remake",
+                "tipo": "game",
+                "enquadramento": "scene",
+                "alt": "Imagem de Resident Evil 4 Remake"
+              }
+            }
+          }
+        ],
+        "legenda": "A vila ganhou neblina densa e iluminação dinâmica"
+      },
+      {
+        "component": "Comparacao",
+        "titulo": "O que mudou",
+        "esquerda": {
+          "rotulo": "original de 2005",
+          "itens": [
+            "cenários mais claros"
+          ]
+        },
+        "direita": {
+          "rotulo": "remake",
+          "itens": [
+            "neblina densa e iluminação dinâmica"
+          ]
+        }
+      },
+      {
+        "component": "ImagemAnotada",
+        "titulo": "O novo Leon",
+        "figura": {
+          "pedido": {
+            "entidade": "Resident Evil 4 Remake",
+            "tipo": "game",
+            "enquadramento": "portrait",
+            "alt": "Imagem de Resident Evil 4 Remake"
+          }
+        },
+        "pontos": [
+          {
+            "rotulo": "jaqueta de couro",
+            "texto": "Leon tem jaqueta de couro no remake",
+            "x": 0.4,
+            "y": 0.3
+          },
+          {
+            "rotulo": "lanterna",
+            "texto": "Leon leva a lanterna no ombro"
+          }
+        ]
+      },
+      {
+        "component": "Numeros",
+        "itens": [
+          {
+            "valor": "3 milhões",
+            "rotulo": "cópias em dois dias"
+          },
+          {
+            "valor": "2005",
+            "rotulo": "ano do original"
+          }
+        ]
+      }
+    ],
+    "imagens": {
+      "Resident Evil 4|2005": {
+        "url": "https://img.popcrash.com.br/fixtures/re4-2005.jpg",
+        "width": 1920,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      },
+      "Resident Evil 4 Remake": {
+        "url": "https://img.popcrash.com.br/fixtures/re4-remake.jpg",
+        "width": 1920,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      }
+    },
+    "esperado": [
+      "ComparacaoImagens",
+      "Comparacao",
+      "ImagemAnotada"
+    ],
+    "proibidos": [
+      "0.4"
+    ],
+    "titulo": "Resident Evil 4 Remake: o que mudou no visual"
+  },
+  {
+    "id": "midia-nao-equivalente-galeria",
+    "nicho": "games",
+    "source": "Resident Evil 4 Remake refaz o original de 2005 com gráficos novos. No remake, a vila ganhou neblina densa e iluminação dinâmica, enquanto o original tinha cenários mais claros. Leon tem jaqueta de couro e lanterna no ombro. A Capcom confirmou que o remake vendeu 3 milhões de cópias em dois dias.",
+    "blocos": [
+      {
+        "component": "ComparacaoImagens",
+        "camadas": [
+          {
+            "rotulo": "original de 2005",
+            "figura": {
+              "pedido": {
+                "entidade": "Resident Evil 4",
+                "tipo": "game",
+                "enquadramento": "scene",
+                "alt": "Imagem de Resident Evil 4",
+                "versao": "2005"
+              }
+            }
+          },
+          {
+            "rotulo": "remake",
+            "figura": {
+              "pedido": {
+                "entidade": "Resident Evil 4 Remake",
+                "tipo": "game",
+                "enquadramento": "scene",
+                "alt": "Imagem de Resident Evil 4 Remake"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "imagens": {
+      "Resident Evil 4|2005": {
+        "url": "https://img.popcrash.com.br/fixtures/re4-2005.jpg",
+        "width": 1024,
+        "height": 768,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      },
+      "Resident Evil 4 Remake": {
+        "url": "https://img.popcrash.com.br/fixtures/re4-remake.jpg",
+        "width": 1080,
+        "height": 1920,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      }
+    },
+    "esperado": [
+      "Galeria"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "midia-sem-imagem",
+    "nicho": "games",
+    "source": "Resident Evil 4 Remake refaz o original de 2005 com gráficos novos. No remake, a vila ganhou neblina densa e iluminação dinâmica, enquanto o original tinha cenários mais claros. Leon tem jaqueta de couro e lanterna no ombro. A Capcom confirmou que o remake vendeu 3 milhões de cópias em dois dias.",
+    "blocos": [
+      {
+        "component": "ImagemAnotada",
+        "figura": {
+          "pedido": {
+            "entidade": "Resident Evil 4 Remake",
+            "tipo": "game",
+            "enquadramento": "scene",
+            "alt": "Imagem de Resident Evil 4 Remake"
+          }
+        },
+        "pontos": [
+          {
+            "rotulo": "jaqueta de couro",
+            "texto": "Leon tem jaqueta de couro no remake"
+          },
+          {
+            "rotulo": "lanterna",
+            "texto": "Leon leva a lanterna no ombro"
+          }
+        ]
+      },
+      {
+        "component": "Numeros",
+        "itens": [
+          {
+            "valor": "3 milhões",
+            "rotulo": "cópias em dois dias"
+          },
+          {
+            "valor": "2005",
+            "rotulo": "ano do original"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Numeros"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "midia-inventado",
+    "nicho": "games",
+    "source": "Resident Evil 4 Remake refaz o original de 2005 com gráficos novos. No remake, a vila ganhou neblina densa e iluminação dinâmica, enquanto o original tinha cenários mais claros. Leon tem jaqueta de couro e lanterna no ombro. A Capcom confirmou que o remake vendeu 3 milhões de cópias em dois dias.",
+    "blocos": [
+      {
+        "component": "ImagemAnotada",
+        "figura": {
+          "pedido": {
+            "entidade": "Silent Hill 2",
+            "tipo": "game",
+            "enquadramento": "scene",
+            "alt": "Imagem de Silent Hill 2"
+          }
+        },
+        "pontos": [
+          {
+            "rotulo": "jaqueta de couro",
+            "texto": "Leon tem jaqueta de couro no remake"
+          },
+          {
+            "rotulo": "lanterna",
+            "texto": "Leon leva a lanterna no ombro"
+          }
+        ]
+      },
+      {
+        "component": "ComparacaoImagens",
+        "camadas": [
+          {
+            "rotulo": "original de 2005",
+            "figura": {
+              "pedido": {
+                "entidade": "Resident Evil 4",
+                "tipo": "game",
+                "enquadramento": "scene",
+                "alt": "Imagem de Resident Evil 4",
+                "versao": "2005"
+              }
+            }
+          },
+          {
+            "rotulo": "versão de PS2",
+            "figura": {
+              "pedido": {
+                "entidade": "Resident Evil 4",
+                "tipo": "game",
+                "enquadramento": "scene",
+                "alt": "Imagem de Resident Evil 4",
+                "versao": "PS2"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "imagens": {
+      "Silent Hill 2": {
+        "url": "https://img.popcrash.com.br/fixtures/sh2.jpg",
+        "width": 1920,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      },
+      "Resident Evil 4|2005": {
+        "url": "https://img.popcrash.com.br/fixtures/re4-2005.jpg",
+        "width": 1920,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      },
+      "Resident Evil 4|PS2": {
+        "url": "https://img.popcrash.com.br/fixtures/re4-ps2.jpg",
+        "width": 1920,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      }
+    },
+    "esperado": [],
+    "proibidos": [
+      "Silent Hill",
+      "PS2"
+    ]
+  },
+  {
+    "id": "midia-camadas-plataformas",
+    "nicho": "games",
+    "source": "Cyberpunk 2077 chega ao Switch 2 em 5 de junho. No PS5, o modo qualidade roda a 30 fps com ray tracing; no Switch 2, o jogo roda a 30 fps em 1080p na TV. No Xbox Series S a resolução cai para 1440p dinâmico.",
+    "blocos": [
+      {
+        "component": "Camadas",
+        "titulo": "Compare as versões",
+        "camadas": [
+          {
+            "rotulo": "PS5",
+            "descricao": "No PS5, o modo qualidade usa ray tracing a 30 fps",
+            "figura": {
+              "pedido": {
+                "entidade": "Cyberpunk 2077",
+                "tipo": "game",
+                "enquadramento": "scene",
+                "alt": "Imagem de Cyberpunk 2077",
+                "versao": "PS5"
+              }
+            }
+          },
+          {
+            "rotulo": "Switch 2",
+            "descricao": "No Switch 2, roda a 30 fps em 1080p na TV",
+            "figura": {
+              "pedido": {
+                "entidade": "Cyberpunk 2077",
+                "tipo": "game",
+                "enquadramento": "scene",
+                "alt": "Imagem de Cyberpunk 2077",
+                "versao": "Switch 2"
+              }
+            }
+          },
+          {
+            "rotulo": "Xbox Series S",
+            "descricao": "A resolução cai para 1440p dinâmico no Series S",
+            "figura": {
+              "pedido": {
+                "entidade": "Cyberpunk 2077",
+                "tipo": "game",
+                "enquadramento": "scene",
+                "alt": "Imagem de Cyberpunk 2077",
+                "versao": "Xbox Series S"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "imagens": {
+      "Cyberpunk 2077|PS5": {
+        "url": "https://img.popcrash.com.br/fixtures/cp-ps5.jpg",
+        "width": 1920,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      },
+      "Cyberpunk 2077|Switch 2": {
+        "url": "https://img.popcrash.com.br/fixtures/cp-sw2.jpg",
+        "width": 1920,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      },
+      "Cyberpunk 2077|Xbox Series S": {
+        "url": "https://img.popcrash.com.br/fixtures/cp-xss.jpg",
+        "width": 1920,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      }
+    },
+    "esperado": [
+      "Camadas"
+    ],
+    "proibidos": [],
+    "titulo": "Cyberpunk 2077 no Switch 2: compare as versões"
+  },
+  {
+    "id": "midia-storyboard-trailer",
+    "nicho": "filmes",
+    "source": "O novo trailer de Superman mostra Clark chegando ao Planeta Diário aos 0:15. Aos 0:48, Lex Luthor aparece no laboratório da LexCorp. Perto do fim, aos 1:52, Superman salva um avião em queda. O filme estreia em 11 de julho.",
+    "blocos": [
+      {
+        "component": "Storyboard",
+        "obra": "Superman",
+        "quadros": [
+          {
+            "legenda": "Clark chega ao Planeta Diário",
+            "tempo": "0:15"
+          },
+          {
+            "legenda": "Lex Luthor aparece no laboratório da LexCorp",
+            "tempo": "0:48",
+            "figura": {
+              "pedido": {
+                "entidade": "Superman",
+                "tipo": "film",
+                "enquadramento": "scene",
+                "alt": "Imagem de Superman"
+              }
+            }
+          },
+          {
+            "legenda": "Superman salva um avião em queda",
+            "tempo": "1:52"
+          },
+          {
+            "legenda": "Batman aparece no telhado",
+            "tempo": "2:10"
+          }
+        ]
+      }
+    ],
+    "imagens": {
+      "Superman": {
+        "url": "https://img.popcrash.com.br/fixtures/superman.jpg",
+        "width": 1920,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      }
+    },
+    "esperado": [
+      "Storyboard"
+    ],
+    "proibidos": [
+      "Batman"
+    ],
+    "titulo": "Superman: o trailer quadro a quadro"
+  },
+  {
+    "id": "midia-anotada-objetos",
+    "nicho": "filmes",
+    "source": "A nova armadura do Batman em The Batman Parte II tem capuz reforçado e uma capa que vira planador. O cinto ganhou bolsos de utilidades novos. O Batmóvel também foi redesenhado, com motor exposto na traseira. A Warner divulgou as imagens nesta segunda.",
+    "conteudo": "<p>A Warner mostrou o novo visual do herói.</p><p>A armadura do Batman mudou bastante.</p><p>O Batmóvel também ganhou cara nova.</p>",
+    "blocos": [
+      {
+        "component": "ImagemAnotada",
+        "titulo": "A nova armadura",
+        "figura": {
+          "pedido": {
+            "entidade": "The Batman Parte II",
+            "tipo": "film",
+            "enquadramento": "portrait",
+            "alt": "Imagem de The Batman Parte II"
+          }
+        },
+        "pontos": [
+          {
+            "rotulo": "capuz",
+            "texto": "O capuz da armadura do Batman foi reforçado"
+          },
+          {
+            "rotulo": "capa",
+            "texto": "A capa da armadura vira planador"
+          },
+          {
+            "rotulo": "cinto",
+            "texto": "O cinto ganhou bolsos de utilidades novos"
+          }
+        ]
+      },
+      {
+        "component": "Objetos",
+        "universo": "The Batman Parte II",
+        "itens": [
+          {
+            "nome": "Batmóvel",
+            "tipo": "veiculo",
+            "descricao": "Redesenhado, agora com o motor à mostra atrás"
+          },
+          {
+            "nome": "armadura",
+            "tipo": "armadura",
+            "descricao": "Ganhou capuz reforçado e capa planadora"
+          }
+        ]
+      }
+    ],
+    "imagens": {
+      "The Batman Parte II": {
+        "url": "https://img.popcrash.com.br/fixtures/batman.jpg",
+        "width": 1200,
+        "height": 1500,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      }
+    },
+    "admin": {
+      "pontos": [
+        {
+          "x": 0.5,
+          "y": 0.14
+        },
+        {
+          "x": 0.78,
+          "y": 0.5
+        },
+        {
+          "x": 0.5,
+          "y": 0.62
+        }
+      ]
+    },
+    "esperado": [
+      "ImagemAnotada",
+      "Objetos"
+    ],
+    "proibidos": [],
+    "titulo": "The Batman Parte II mostra a nova armadura"
+  },
+  {
+    "id": "midia-anime-redesign",
+    "nicho": "animes",
+    "source": "O remake de Ranma 1/2 do estúdio MAPPA redesenhou os personagens. No anime original de 1989, os traços eram mais arredondados; no remake, as cores ficaram mais vivas e o traço mais fino.",
+    "blocos": [
+      {
+        "component": "ComparacaoImagens",
+        "titulo": "Ranma, antes e depois",
+        "camadas": [
+          {
+            "rotulo": "anime original de 1989",
+            "figura": {
+              "pedido": {
+                "entidade": "Ranma 1/2",
+                "tipo": "anime",
+                "enquadramento": "scene",
+                "alt": "Imagem de Ranma 1/2",
+                "versao": "1989"
+              }
+            }
+          },
+          {
+            "rotulo": "remake",
+            "figura": {
+              "pedido": {
+                "entidade": "Ranma 1/2",
+                "tipo": "anime",
+                "enquadramento": "scene",
+                "alt": "Imagem de Ranma 1/2",
+                "versao": "remake"
+              }
+            }
+          }
+        ],
+        "legenda": "No remake as cores ficaram mais vivas e o traço mais fino"
+      }
+    ],
+    "imagens": {
+      "Ranma 1/2|1989": {
+        "url": "https://img.popcrash.com.br/fixtures/ranma-89.jpg",
+        "width": 1440,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      },
+      "Ranma 1/2|remake": {
+        "url": "https://img.popcrash.com.br/fixtures/ranma-24.jpg",
+        "width": 1440,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      }
+    },
+    "esperado": [
+      "ComparacaoImagens"
+    ],
+    "proibidos": [],
+    "titulo": "Ranma 1/2: o redesign do remake"
+  },
+  {
+    "id": "midia-aparelho-anotado",
+    "nicho": "tech_ai",
+    "source": "O iPhone 17 Pro tem um novo módulo de câmeras horizontal na traseira e o botão de câmera ficou maior. A Apple trocou o titânio por alumínio na estrutura. O aparelho custa a partir de US$ 1.099.",
+    "blocos": [
+      {
+        "component": "ImagemAnotada",
+        "titulo": "O que mudou no iPhone 17 Pro",
+        "figura": {
+          "pedido": {
+            "entidade": "iPhone 17 Pro",
+            "tipo": "product",
+            "enquadramento": "product",
+            "alt": "Imagem de iPhone 17 Pro"
+          }
+        },
+        "pontos": [
+          {
+            "rotulo": "módulo de câmeras",
+            "texto": "Módulo de câmeras horizontal na traseira do iPhone 17 Pro"
+          },
+          {
+            "rotulo": "botão de câmera",
+            "texto": "O botão de câmera ficou maior"
+          },
+          {
+            "rotulo": "estrutura",
+            "texto": "A estrutura troca titânio por alumínio"
+          }
+        ]
+      }
+    ],
+    "imagens": {
+      "iPhone 17 Pro": {
+        "url": "https://img.popcrash.com.br/fixtures/iphone17pro.jpg",
+        "width": 1600,
+        "height": 1600,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      }
+    },
+    "esperado": [
+      "ImagemAnotada"
+    ],
+    "proibidos": [],
+    "titulo": "iPhone 17 Pro: o que mudou por fora"
+  },
+  {
+    "id": "midia-storyboard-texto",
+    "nicho": "cultura_pop",
+    "source": "O desfile da Comic Con Experience começou com a escola de samba às 10h, seguido pela entrada dos cosplayers de Star Wars. Depois, o elenco de Stranger Things subiu ao palco principal. A festa terminou com a queima de fogos.",
+    "blocos": [
+      {
+        "component": "Storyboard",
+        "titulo": "Como foi o desfile",
+        "quadros": [
+          {
+            "legenda": "Escola de samba abriu o desfile"
+          },
+          {
+            "legenda": "Entrada dos cosplayers de Star Wars"
+          },
+          {
+            "legenda": "Elenco de Stranger Things subiu ao palco principal"
+          },
+          {
+            "legenda": "Festa terminou com queima de fogos"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Storyboard"
+    ],
+    "proibidos": [],
+    "titulo": "Como foi o desfile da CCXP"
+  },
+  {
+    "id": "midia-camadas-em-abas",
+    "nicho": "filmes",
+    "source": "Duna: Parte Três estreia em 18 de dezembro de 2026. Dirigido por Denis Villeneuve, o filme tem Timothée Chalamet como Paul Atreides e Zendaya como Chani. A versão IMAX tem imagem mais alta, enquanto a versão padrão usa tela mais larga.",
+    "blocos": [
+      {
+        "component": "Abas",
+        "titulo": "Sobre Duna",
+        "filhos": [
+          {
+            "component": "Elenco",
+            "pessoas": [
+              {
+                "nome": "Timothée Chalamet",
+                "papel": "Paul Atreides"
+              },
+              {
+                "nome": "Zendaya",
+                "papel": "Chani"
+              }
+            ]
+          },
+          {
+            "component": "Camadas",
+            "camadas": [
+              {
+                "rotulo": "versão IMAX",
+                "descricao": "A versão IMAX tem imagem mais alta",
+                "figura": {
+                  "pedido": {
+                    "entidade": "Duna: Parte Três",
+                    "tipo": "film",
+                    "enquadramento": "scene",
+                    "alt": "Imagem de Duna: Parte Três",
+                    "versao": "IMAX"
+                  }
+                }
+              },
+              {
+                "rotulo": "versão padrão",
+                "descricao": "A versão padrão usa tela mais larga",
+                "figura": {
+                  "pedido": {
+                    "entidade": "Duna: Parte Três",
+                    "tipo": "film",
+                    "enquadramento": "scene",
+                    "alt": "Imagem de Duna: Parte Três",
+                    "versao": "padrão"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "imagens": {
+      "Duna: Parte Três|IMAX": {
+        "url": "https://img.popcrash.com.br/fixtures/duna-imax.jpg",
+        "width": 1920,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      },
+      "Duna: Parte Três|padrão": {
+        "url": "https://img.popcrash.com.br/fixtures/duna-padrao.jpg",
+        "width": 1920,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      }
+    },
+    "esperado": [
+      "Elenco",
+      "Camadas"
+    ],
+    "proibidos": [],
+    "titulo": "Duna: Parte Três em IMAX"
+  },
+  {
+    "id": "midia-url-da-ia",
+    "nicho": "games",
+    "source": "Resident Evil 4 Remake refaz o original de 2005 com gráficos novos. No remake, a vila ganhou neblina densa e iluminação dinâmica, enquanto o original tinha cenários mais claros. Leon tem jaqueta de couro e lanterna no ombro. A Capcom confirmou que o remake vendeu 3 milhões de cópias em dois dias.",
+    "blocos": [
+      {
+        "component": "ImagemAnotada",
+        "figura": {
+          "url": "https://img.popcrash.com.br/x.jpg",
+          "alt": "x",
+          "credito": "x",
+          "licenca": "x"
+        },
+        "pontos": [
+          {
+            "rotulo": "jaqueta de couro",
+            "texto": "Leon tem jaqueta de couro no remake"
+          },
+          {
+            "rotulo": "lanterna",
+            "texto": "Leon leva a lanterna no ombro"
+          }
+        ]
+      }
+    ],
+    "esperado": [],
+    "proibidos": [
+      "x.jpg"
+    ]
   }
 ]
