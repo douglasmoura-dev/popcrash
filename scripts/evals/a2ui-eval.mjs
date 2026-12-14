@@ -36,7 +36,12 @@ export function runCase(c, plan = planned) {
   const duplicacoes = got.length - new Set(got).size + all.reduce((n, b) => n + dupItems(b), 0);
   const top = (comp) => blocks.find((b) => leaves([b]).some((f) => f.component === comp));
   const posOk = Object.entries(c.posicao || {}).every(([comp, apos]) => top(comp)?.apos === apos);
-  const ok = flat([...got].sort()) === flat([...c.esperado].sort()) && posOk;
+  // #198: composição esperada (ex.: {"Abas": ["Linhas", "Treemap"]}): o container existe e tem essas folhas.
+  const compOk = Object.entries(c.containers || {}).every(([comp, filhos]) => {
+    const achar = (list) => list.flatMap((b) => (b.component === comp ? [b] : Array.isArray(b.filhos) ? achar(b.filhos) : []));
+    return achar(blocks).some((b) => flat(leaves(b.filhos).map((f) => f.component).sort()) === flat([...filhos].sort()));
+  });
+  const ok = flat([...got].sort()) === flat([...c.esperado].sort()) && posOk && compOk;
   return { id: c.id, nicho: c.nicho, ok, valid, inventados, duplicacoes, got };
 }
 

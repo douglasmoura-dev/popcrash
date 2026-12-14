@@ -79,6 +79,15 @@ id de filho repetido ou em ciclo na superfície gravada (ignorado na leitura).
 | apurar | rumor, vazamento, teoria de fãs ou desmentido | Rumores |
 | quantificar/comparar | mesmo número em dois momentos ou versões (antes/depois, ano a ano, benchmark) | Variacao |
 | quantificar | percentuais de um mesmo total | Proporcao |
+| quantificar/cronologia | 2 a 4 itens com o mesmo número em vários períodos (área: acumulado de 1 ou 2) | Linhas |
+| comparar/avaliar | notas ou atributos de 1 a 3 itens nos mesmos critérios | Radar |
+| quantificar/comparar | grade linhas x colunas do mesmo número (região x mês, dia x horário) | MapaCalor |
+| quantificar | partes de um total em valor absoluto | Treemap (em dinheiro, partes de um preço: CustoDetalhado) |
+| comparar | duas medidas de 4 a 20 itens que a notícia relaciona | Dispersao |
+| quantificar/explicar | valor que vira outro somando e tirando partes | Cascata |
+| quantificar | faixas numéricas de um mesmo total (horas, estrelas, idade) | Histograma |
+| explicar | quanto vai de onde para onde | Fluxos |
+| ficha | produto à venda com preço datado / arquivo oficial com link na notícia | Produto / Download |
 
 ### Rumores (#85)
 
@@ -269,3 +278,35 @@ Os casos ficam em `scripts/evals/a2ui-cases.json`, incluindo composição válid
 O eval usa o mesmo caminho do fill-news, com os fallbacks do motor. Casos `quant-*` (#137): benchmark de GPU, tempo de IA,
 bilheteria, vendas em queda, audiência, pontos percentuais, distribuição, unidades diferentes, sem comparação (falso positivo)
 e rótulo/unidade inventados. Resultado em 13/12/2026: 57 casos, acerto 100%, validade 100%, 0 inventados, 0 duplicações.
+
+### Visualizações de dados (#198) e quantitativo/comércio (#207)
+
+Folhas `chart` com **SVG inline** (`role="img"` + resumo em `aria-label`) e os mesmos números em texto (tabela em
+`<details>`, lista ou a própria tabela no MapaCalor/CustoDetalhado). Sem JS e sem lib. Renderizadores em
+`src/components/a2ui/Graficos.tsx` e `Comercio.tsx`; cálculos em `scripts/quant-charts.mjs` (escala, níveis, treemap
+squarified, correlação de Pearson, cascata, faixas do histograma). Série diferenciada por cor, traço e marcador.
+
+| Componente | Regra de fato (validador) | Calculado pelo código |
+|---|---|---|
+| Linhas | valor ligado ao item e com o período na frase; sem prova = lacuna; série com < 2/3 dos pontos cai | tendência por série |
+| Radar | valor ligado ao item e com o critério na frase; critério sem valor em algum item cai | escala (citada, ou 5/10/100) |
+| MapaCalor | célula ligada à linha e com a coluna na frase; 60%+ das células com dado | 5 níveis de cor (valor sempre escrito) |
+| Treemap | partes ligadas ao rótulo; total só em frase com "total/ao todo/soma" | %, "Outros (não detalhado)" |
+| CustoDetalhado | como Treemap, com a moeda junto de cada número | %, parte não detalhada |
+| Dispersao | as duas medidas ligadas ao item | correlação (5+ pontos), com "não indica causa" |
+| Cascata | valores ligados ao rótulo; **sinal pela palavra junto do número** (caiu, custos x somou, receita) | acumulados e final; final citado tem que bater |
+| Histograma | faixas citadas e ligadas ao valor; % somando > 100 cai | ordem das faixas, moda, mediana |
+| Fluxos | origem, destino e valor na mesma frase; ciclo cai | níveis (colunas), diferença entrada/saída em texto |
+| Produto | preço com moeda, ligado ao produto e **sempre datado**; specs citadas | — (sem link: loja/afiliado só pelo código) |
+| Download | URL https copiada da fonte, sem credencial; só PDF/ZIP/EPUB/CSV/TXT/JSON/imagem/áudio/vídeo | tipo pela extensão, domínio escrito |
+
+**Seleção automática** (`scripts/chart-plan.mjs`, chamado por `comFallback`): a partir do que a IA mandou, o motor propõe a
+forma mais informativa com os mesmos números (Tabela itens x períodos → Linhas; Tabela de notas → Radar; Tabela 3x3+ →
+MapaCalor; Tabela de 2 medidas com "relação" na fonte → Dispersao; Barras de faixas → Histograma; Barras com total citado →
+Treemap ou CustoDetalhado). A candidata passa pela mesma validação; no plano, o gráfico de mais valor fica e o que repete os
+números sai (`semSubconjunto` + redundância). Com 3+ gráficos sem números repetidos, o plano monta **Abas "Os números"**
+(`emPainelDados`), que ocupa 1 lugar no orçamento. Gatilhos do prompt dinâmico em `TRIGGERS` (`prompts.mjs`).
+
+**Evals**: 16 casos novos em `a2ui-cases.json` (matérias completas, fatos inventados plantados, composição em Secao e Abas com
+`containers`). Screenshots desktop (1366px) e celular (390px) com `node scripts/evals/a2ui-shots.mjs` (render SSR real dos
+componentes, sem banco nem site no ar; confere rolagem lateral, SVG rotulado, números em texto e zero JS).

@@ -8,7 +8,7 @@ Este documento é o contrato que todas as frentes seguem. Quem muda o contrato m
 |---|---|---|---|
 | #196 Layout | Secao grid/lista (Row/Column), slot de imagem (#148) | Stack (= lista), alinhamento e proporção fixos no CSS | BentoGrid, SplitView, Overlay, slots nomeados, breakpoints por bloco |
 | #197 Navegação | **Abas (este PR)**, spoiler em `<details>` (Episodios, Guia) | Accordion/ExpandableSection (só spoiler), FilterChips (filtro do Recomendacoes), Stepper (Cronologia navegável) | Carousel, SegmentedControl, Drawer, Popover, Tooltip |
-| #198 Dados | Barras, Serie (linha), Variacao, Proporcao (anel), Tabela com análise, Notas por critério, HistoricoPrecos | Linhas múltiplas (Serie tem 1 série), Área | Radar, Heatmap, Treemap, Scatter, Waterfall, Histograma |
+| #198 Dados | Barras, Serie, Variacao, Proporcao, Tabela, Notas, HistoricoPrecos; **entregue (#198/#207)**: Linhas (multilinha/área), Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, Fluxos, CustoDetalhado, Produto, Download | — | — |
 | #199 Mídia | Galeria, Trailer, Cenas (minutagem), Objetos, slot de imagem resolvido (#148, #145-#147) | Zoom (só link para original) | AnnotatedImage, ImageComparisonSlider, LayerExplorer, Storyboard, pontos interativos |
 | #200 DS | Classes `.a2ui-*` em `globals.css`, Numeros (~StatCard), Notas (~Rating), Destaques (~Callout), status do Rumores (~Badge), foto do Elenco (~Avatar) | ProgressBar (progresso do Guia), LinkCard (Recomendacoes) | Chip, Divider, Icon, Skeleton, EmptyState, tokens nomeados (hoje cores soltas no CSS) |
 
@@ -107,7 +107,7 @@ Nada de JS da IA. A superfície declara dados; um runtime único do site interpr
 | #202 Mídia audiovisual | BeforeAfter/Hotspot = #199; player, capítulos, 360, 3D, quadrinhos = folhas de mídia | thread #199 |
 | #206 Narrativa e ao vivo | reusa Calendario, Cronologia, Citacao, spoiler `<details>`; LiveBlog precisa de atualização com cache | thread nova |
 | #205 Descoberta e coleções | reusa Tabela, Guia, TierList, Recomendacoes, Enquete; filtros via runtime #208 | thread nova |
-| #204 Grafos e competições | **feito**: Diagrama ganhou `hierarquia` (TreeView), `rede` (NetworkGraph, relações tipadas) e `habilidades` (SkillTree, build com pré-requisitos); Personagens com 3+ relações desenha o grafo; folhas novas Chaveamento (TournamentBracket) e Draft (DraftSimulator). Ver seção 10 | thread #204 |
+| #204 Grafos e competições | **feito**: Diagrama ganhou `hierarquia` (TreeView), `rede` (NetworkGraph, relações tipadas) e `habilidades` (SkillTree, build com pré-requisitos); Personagens com 3+ relações desenha o grafo; folhas novas Chaveamento (TournamentBracket) e Draft (DraftSimulator). Ver seção 11 | thread #204 |
 | #203 Simulações e técnico | reusa Simulador, Diagrama; depende do runtime #208 | thread nova, depois do contrato #208 |
 
 ## 9. #205 Descoberta e coleções (auditoria e entrega)
@@ -125,8 +125,16 @@ Nada de JS da IA. A superfície declara dados; um runtime único do site interpr
 Motor: gatilhos `Checklist`/`Decisao` e Objetos ampliado em `TRIGGERS`; formatos no registro e no guia; necessidades `escolha`, `preparo`
 e `colecao` em `a2ui-score.mjs`. Estado interno a cada ilha; quando o runtime #208 sair, Decisao publica `texto` (`escolher`) e
 Checklist publica `numero` (`alterar`).
+## 10. Entregue em #198/#207 (o que mudou em código compartilhado)
 
-## 10. Grafos e competições (#204)
+- `itemCount` conta também `series`, `faixas`, `eixos`, `fluxos`, `especificacoes`.
+- `toComponent`: `fonte` em texto (quem mediu, ex.: Comscore) fica nas props; só `fonte` URL vai em `@metadata` (antes o nome sumia na releitura).
+- Plano visual: `blockNumbers`/`blockEntities` enxergam séries, faixas, pontos, passos e fluxos; `semSubconjunto` tira gráfico cujos
+  números estão todos num gráfico maior; `emPainelDados` agrupa 3+ gráficos em Abas "Os números".
+- Fallback de Serie por texto (`serieCandidates`) só com rótulos de período (antes "na China", "em arte" viravam série no tempo).
+- `ABA_ROTULO`: rótulo de aba para os gráficos (Por item, No tempo, Evolução, Perfil, Mapa de calor, Divisão, Relação, Distribuição...).
+
+## 11. Grafos e competições (#204)
 
 - **Reuso, sem componente novo de grafo**: TreeView, NetworkGraph e SkillTree são tipos do `Diagrama`; a forma final é do
   código (`scripts/grafos.mjs`): hierarquia que não é árvore vira rede; habilidades com ciclo vira rede. NetworkGraph de

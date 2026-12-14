@@ -3,6 +3,7 @@
 // mesmo validador dos blocos da IA (valores na fonte e no texto da matéria, mesma unidade), e o cálculo é do código.
 
 import { chaveamentoCandidates } from './grafos.mjs';
+import { promocoes } from './chart-plan.mjs';
 
 const NUM = /\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?/.source;
 const CUR = /(?:R\$|US\$|\$|€|£)/.source;
@@ -56,9 +57,12 @@ export function variacaoCandidates(source = '') {
 // #139: "4,7 milhões no episódio 1, 5,7 milhões no episódio 2 e 8,2 milhões no episódio 4" vira Serie (3+ pontos
 // na mesma frase, mesma unidade). Os rótulos são os períodos como a fonte escreve; o validador confere cada ponto.
 const PONTO = new RegExp(`${VAL}\\s+(?:no|na|nos|nas|em)\\s+([\\p{L}\\p{N}º ]{2,30}?)(?=\\s*(?:,|;|\\.|\\s+e\\s+|$))`, 'gu');
+// Rótulo de período (tempo): sem isso a "série" seria de regiões ou critérios ("na China", "em arte"), que não é tempo.
+const PERIODO_ROT = /^((\d{1,2}º|primeir|segund|terceir|quart|quint|ultim)\w* )?(fim de semana|semana|mes|ano|dia|trimestre|semestre|temporada|episodio|ep\.?|rodada|mes \d+|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|segunda|terca|quarta|quinta|sexta|sabado|domingo)\b|^(19|20)\d{2}$|^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b/;
+const ehPeriodo = (r) => PERIODO_ROT.test(r.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim());
 function serieDaFrase(frase) {
   const pts = [...frase.matchAll(PONTO)];
-  if (pts.length < 3) return null;
+  if (pts.length < 3 || !pts.every((m) => ehPeriodo(m[4]))) return null;
   const unidade = unidadeOf(pts[0][1], pts[0][3]);
   if (!pts.every((m) => unidadeOf(m[1], m[3]) === unidade)) return null;
   let antes = frase.slice(0, pts[0].index);
@@ -108,6 +112,7 @@ export function fromText({ source = '', html = '' } = {}) {
 
 // Blocos da IA + fallbacks do motor. A IA vem primeiro: se o bloco dela passar na validação, o plano fica com ele
 // (um de cada componente); se ela não mandou ou mandou inválido, o do motor ocupa o lugar.
+// #198: depois da IA, as promoções de gráfico (mesmos números em forma mais informativa, chart-plan.mjs).
 export function comFallback(blocos, ctx = {}) {
-  return [...blocos, ...fromText(ctx)];
+  return [...blocos, ...promocoes(blocos, ctx.source || ''), ...fromText(ctx)];
 }
