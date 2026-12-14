@@ -165,7 +165,7 @@ function SearchTab({ q0, groups0, auto, onAdd, busy }: { q0: string; groups0: Gr
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Palavras-chave (vários assuntos: A + B)" />
         <button className="adm-btn" disabled={loading}>{loading ? 'Buscando…' : 'Buscar'}</button>
       </form>
-      {!withItems.length && <p className="adm-hint">Nada encontrado. Tente outras palavras.</p>}
+      {!withItems.length && <p className="adm-hint">{groups.find((g) => g.error)?.error ?? 'Nada encontrado. Tente outras palavras.'}</p>}
       {withItems.map((g) => (
         <div key={g.source} className="ce-group">
           <h4>{g.source}</h4>

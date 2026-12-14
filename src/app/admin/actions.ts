@@ -2,6 +2,7 @@
 
 import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
+import { rateWindow } from '@/lib/rate-window';
 import { lookup } from 'node:dns/promises';
 import { BlockList } from 'node:net';
 import { cookies, headers } from 'next/headers';
@@ -19,7 +20,7 @@ import { articleImages } from '../../../scripts/visual/article-images.mjs';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { composeCropped, downloadImage, montageCredit, montageUrl } from '@/lib/cover-montage';
 import { r2Ready, uploadR2 } from '@/lib/r2';
-import { searchCovers, searchSourcePage, type PagedResult } from '@/lib/cover-search';
+import { searchCovers, type PagedResult } from '@/lib/cover-search';
 import { coverKeywords } from '@/lib/cover-keywords';
 import { cleanPicks, currentPhoto, mergePicks, searchPicks } from '@/lib/fuse-picks';
 import { editContent, editText, editorialChecks } from '../../../scripts/editorial.mjs';
@@ -589,8 +590,13 @@ export async function editTextAction(form: FormData) {
 
 // Editor de capa (arrastar/zoom/degradê no navegador). A foto vem por aqui (mesma origem) para o canvas
 // poder exportar: host público conferido, reduzida a 1600 px e reprocessada pelo sharp.
+// Cada ação externa (download, busca, upload) tem teto por minuto: sessão roubada não vira gasto sem fim.
+const LIMIT = { load: rateWindow(60), search: rateWindow(30), save: rateWindow(10) };
+const SLOW = 'muitas ações seguidas; espere um minuto e tente de novo';
+
 export async function loadImage(raw: string): Promise<{ data: string } | { error: string }> {
   await requireAdmin();
+  if (!LIMIT.load()) return { error: SLOW };
   try {
     const url = await assertImage(parseCoverUrl(String(raw ?? '').slice(0, 2000)));
     const img = sharp(await downloadImage(url.toString())).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true });
@@ -609,6 +615,7 @@ const EDITOR_MAX = 1_500_000;
 // Aplica exatamente a arte que o editor mostrou: só pixels (sharp reprocessa), 1200x630, crédito de cada camada.
 export async function saveEditorCover(postIdRaw: number, dataUrl: string, credits: EditorCredit[]): Promise<{ ok: true } | { error: string }> {
   await requireAdmin();
+  if (!LIMIT.save()) return { error: SLOW };
   const id = Number(postIdRaw);
   if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
   try {
@@ -633,13 +640,10 @@ export async function saveEditorCover(postIdRaw: number, dataUrl: string, credit
 // Busca do editor sem recarregar a página (a arte em edição fica na tela). "A + B" busca cada assunto.
 export async function findCovers(raw: string): Promise<PagedResult[]> {
   await requireAdmin();
+  if (!LIMIT.search()) return [{ source: 'Busca', error: SLOW, items: [], page: 0, hasMore: false }];
   const terms = [...new Set(String(raw ?? '').slice(0, 200).split(/\s*[+;]\s*/).map((t) => t.trim()).filter(Boolean))].slice(0, 4);
   const all = await Promise.all(terms.map(async (t) => (await searchCovers(t)).map((r) => ({ ...r, source: terms.length > 1 ? `${t} · ${r.source}` : r.source }))));
   return all.flat();
 }
 
 // "Carregar mais" da busca de capa: próxima página de uma fonte.
-export async function moreCovers(term: string, source: string, page: number): Promise<PagedResult> {
-  await requireAdmin();
-  return searchSourcePage(String(term ?? ''), String(source ?? ''), Number(page));
-}
