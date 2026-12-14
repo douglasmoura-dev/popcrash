@@ -15,7 +15,7 @@ export function titulosDoTexto(html = '') {
   const vistos = new Set();
   return [...String(html).matchAll(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi)]
     .map((m) => m[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim())
-    .filter((t) => t.length >= 3 && t.length <= 80 && !/^\d/.test(t))
+    .filter((t) => t.length >= 3 && t.length <= 80 && /\p{L}/u.test(t))
     .filter((t) => !vistos.has(t.toLowerCase()) && vistos.add(t.toLowerCase()));
 }
 
@@ -25,7 +25,7 @@ async function galeriaDeTitulos(content, buscar) {
   const imagens = [];
   for (const t of titulos) {
     const im = await buscar(t).catch(() => null);
-    if (im && !imagens.some((x) => x.url === im.url)) imagens.push(im);
+    if (im && !imagens.some((x) => x.url === im.url || x.legenda === im.legenda)) imagens.push(im);
   }
   return imagens.length >= MIN ? { component: 'Galeria', titulo: 'Os títulos da matéria', imagens } : null;
 }
@@ -41,24 +41,34 @@ const PADRAO = { steam: steamScreenshots, tmdb: tmdbStills, titulo: tmdbImagemDo
  */
 export async function withGallery(surface, fetchers = PADRAO, { content = '', niche = '' } = {}) {
   const blocks = surfaceBlocks(surface);
-  const all = leaves(blocks);
   if (!blocks.length) return surface;
+  const all = leaves(blocks);
   const atual = all.find((b) => b.component === 'Galeria');
-  if (content && fetchers.titulo && (!niche || NICHOS_TITULOS.has(niche)) && (!atual || deUmTitulo(atual))) {
-    const multi = await galeriaDeTitulos(content, fetchers.titulo);
-    if (multi && multi.imagens.length > new Set((atual?.imagens || []).map((i) => i.credito)).size) {
-      const semGaleria = blocks.filter((b) => b.component !== 'Galeria');
-      return buildSurface([...semGaleria, { ...multi, ...(Number.isInteger(atual?.apos) ? { apos: atual.apos } : {}) }]) ?? surface;
-    }
-  }
-  if (atual) return surface;
+  const multi = await trocaPorTitulos(blocks, atual, fetchers, content, niche);
+  if (multi) return multi;
+  return atual ? surface : (await galeriaDaFicha(blocks, all, fetchers)) ?? surface;
+}
+
+// Vários títulos no texto: troca a galeria de um título só (ou nenhuma) pela de títulos, se tiver mais imagens.
+async function trocaPorTitulos(blocks, atual, fetchers, content, niche) {
+  const elegivel = content && fetchers.titulo && (!niche || NICHOS_TITULOS.has(niche)) && (!atual || deUmTitulo(atual));
+  if (!elegivel) return null;
+  const multi = await galeriaDeTitulos(content, fetchers.titulo);
+  const titulosAtuais = new Set((atual?.imagens || []).map((i) => i.credito)).size;
+  if (!multi || multi.imagens.length <= titulosAtuais) return null;
+  const apos = Number.isInteger(atual?.apos) ? { apos: atual.apos } : {};
+  return buildSurface([...blocks.filter((b) => b.component !== 'Galeria'), { ...multi, ...apos }]);
+}
+
+// Pela ficha: jogo = capturas da Steam; filme/série/anime = cenas do TMDB.
+async function galeriaDaFicha(blocks, all, fetchers) {
   const jogo = all.find((b) => b.component === 'FichaJogo');
-  const titulo = all.find((b) => b.component === 'FichaTitulo');
-  const imagens = jogo && fetchers.steam ? await fetchers.steam(jogo.nome).catch(() => [])
-    : titulo && fetchers.tmdb ? await fetchers.tmdb(titulo.nome).catch(() => []) : [];
-  if (imagens.length < MIN) return surface;
-  const nome = (jogo || titulo).nome;
-  return buildSurface([...blocks, { component: 'Galeria', titulo: `Imagens de ${nome}`, imagens }]) ?? surface;
+  const ficha = jogo || all.find((b) => b.component === 'FichaTitulo');
+  const buscar = jogo ? fetchers.steam : ficha && fetchers.tmdb;
+  if (!buscar) return null;
+  const imagens = await buscar(ficha.nome).catch(() => []);
+  if (imagens.length < MIN) return null;
+  return buildSurface([...blocks, { component: 'Galeria', titulo: `Imagens de ${ficha.nome}`, imagens }]);
 }
 
 // Imagens dos trailers oficiais (Douglas, 14/12): a capa de cada trailer entra na galeria, na frente das cenas de
