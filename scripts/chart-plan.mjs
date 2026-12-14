@@ -36,22 +36,22 @@ function numerica(t) {
   return ok && vals.flat().some((x) => x !== null) ? { itens: linhas.map((l) => String(l[0])), cab: colunas.slice(1).map(String), vals } : null;
 }
 
+const serieDe = (n) => n.itens.map((nome, i) => ({ nome, valores: n.vals[i] }));
+// Itens x períodos (2 a 4 itens, 3+ períodos): evolução.
+const linhasDe = (t, n) => (n.cab.length >= 3 && n.itens.length >= 2 && n.itens.length <= 4
+  ? [{ component: 'Linhas', titulo: t.titulo || '', unidade: t.unidade || '', rotulos: n.cab, series: serieDe(n) }] : []);
+// 1 a 3 itens com notas completas em 3+ critérios, numa fonte que fala de nota/avaliação: perfil.
+const radarDe = (t, n, fonte) => (NOTA.test(fonte) && n.cab.length >= 3 && n.itens.length <= 3 && n.vals.every((v) => v.every((x) => x !== null)) && Math.max(...n.vals.flat()) <= 100
+  ? [{ component: 'Radar', titulo: t.titulo || '', eixos: n.cab, series: serieDe(n) }] : []);
+// Grade 3x3 ou maior do mesmo número: mapa de calor.
+const calorDe = (t, n) => (n.itens.length >= 3 && n.cab.length >= 3
+  ? [{ component: 'MapaCalor', titulo: t.titulo || '', unidade: t.unidade || '', linhas: n.itens, colunas: n.cab, valores: n.vals }] : []);
 function deTabela(t, fonte) {
   const n = numerica(t);
   if (!n) return [];
-  const out = [];
-  const periodos = n.cab.every((c) => PERIODO.test(norm(c).trim()));
-  if (periodos && n.cab.length >= 3 && n.itens.length >= 2 && n.itens.length <= 4) {
-    out.push({ component: 'Linhas', titulo: t.titulo || '', unidade: t.unidade || '', rotulos: n.cab, series: n.itens.map((nome, i) => ({ nome, valores: n.vals[i] })) });
-  }
-  const completos = n.vals.every((v) => v.every((x) => x !== null));
-  if (!periodos && NOTA.test(fonte) && n.cab.length >= 3 && n.itens.length <= 3 && completos && Math.max(...n.vals.flat()) <= 100) {
-    out.push({ component: 'Radar', titulo: t.titulo || '', eixos: n.cab, series: n.itens.map((nome, i) => ({ nome, valores: n.vals[i] })) });
-  }
-  if (!periodos && n.itens.length >= 3 && n.cab.length >= 3 && !out.some((b) => b.component === 'Radar')) {
-    out.push({ component: 'MapaCalor', titulo: t.titulo || '', unidade: t.unidade || '', linhas: n.itens, colunas: n.cab, valores: n.vals });
-  }
-  return out;
+  if (n.cab.every((c) => PERIODO.test(norm(c).trim()))) return linhasDe(t, n);
+  const radar = radarDe(t, n, fonte);
+  return radar.length ? radar : calorDe(t, n);
 }
 // Dispersão: Tabela com exatamente 2 medidas (a Tabela de 3 colunas não passa em numerica()).
 function dispersaoDeTabela(t, fonte) {

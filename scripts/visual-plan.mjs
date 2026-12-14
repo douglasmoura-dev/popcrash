@@ -19,16 +19,13 @@ const norm = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLow
 const nums = (v) => (String(v).match(/\d+(?:[.,]\d+)*/g) || []).map((n) => n.replace(/[.,]/g, ''));
 
 // Nomes que um bloco cita (para achar o parágrafo e detectar redundância).
+const nomeDe = (x) => (x && typeof x === 'object' ? x.rotulo || x.nome || x.veiculo || x.metrica || x.de : null);
+// #198/#207: listas com nome por item (séries, faixas, pontos, passos, fluxos); Tabela tem o nome na 1ª célula, MapaCalor na própria linha.
+const LISTAS = ['itens', 'pessoas', 'series', 'faixas', 'pontos', 'passos', 'fluxos'];
 export function blockEntities(b) {
   if (CONTAINERS.has(b.component)) return (b.filhos || []).flatMap(blockEntities);
-  const out = [b.nome, b.esquerda?.rotulo, b.direita?.rotulo];
-  for (const i of b.itens || []) out.push(typeof i === 'string' ? null : i.rotulo || i.nome || i.veiculo || i.metrica);
-  out.push(b.autor);
-  for (const l of b.linhas || []) out.push(l?.[0]);
-  for (const p of b.pessoas || []) out.push(p.nome);
-  // #198/#207: séries, eixos de radar, linhas do mapa de calor, faixas, pontos, passos e fluxos.
-  for (const x of [...(b.series || []), ...(b.faixas || []), ...(b.pontos || []), ...(b.passos || []), ...(b.fluxos || [])]) out.push(x?.nome || x?.rotulo || x?.de);
-  if (b.component === 'MapaCalor') out.push(...(b.linhas || []));
+  const out = [b.nome, b.esquerda?.rotulo, b.direita?.rotulo, b.autor, ...LISTAS.flatMap((k) => (Array.isArray(b[k]) ? b[k].map(nomeDe) : []))];
+  for (const l of b.linhas || []) out.push(Array.isArray(l) ? l[0] : l);
   return out.filter((x) => typeof x === 'string' && x.trim());
 }
 const blockNumbers = (b) => (CONTAINERS.has(b.component) ? new Set((b.filhos || []).flatMap((f) => [...blockNumbers(f)])) : new Set([

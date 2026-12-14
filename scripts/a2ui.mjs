@@ -1221,14 +1221,8 @@ function sinalNaFrase(snip, v) {
   const pos = Math.min(dist(antes, POS, true), dist(depois, POS, false) + 10);
   return neg === pos ? 0 : neg < pos ? -1 : 1;
 }
-function cascataBloco(c, source, ev) {
-  const inicio = { rotulo: str(c.inicio?.rotulo, 40), valor: numero(c.inicio?.valor) };
-  if (!inicio.rotulo || !Number.isFinite(inicio.valor) || !inSource(inicio.rotulo, source)) return null;
-  const raw = (Array.isArray(c.passos) ? c.passos : []).map((p) => ({ rotulo: str(p?.rotulo, 40), valor: numero(p?.valor) }))
-    .filter((p) => p.rotulo && Number.isFinite(p.valor) && p.valor !== 0).filter((p, i, a) => a.findIndex((q) => norm(q.rotulo) === norm(p.rotulo)) === i).slice(0, 8);
-  if (raw.length < 2) return null;
-  const nomes = [inicio.rotulo, ...raw.map((p) => p.rotulo)];
-  if (!valorDe(ev, source, inicio.rotulo, '', inicio.valor, nomes)) return null;
+// Passos com o sinal decidido pela fonte; um passo sem prova derruba a cascata inteira (null).
+function cascataPassos(raw, source, ev, nomes) {
   const passos = [];
   for (const p of raw) {
     const abs = Math.abs(p.valor);
@@ -1239,10 +1233,27 @@ function cascataBloco(c, source, ev) {
     if (!sinal || !ev.keep(snip)) return null;
     passos.push({ rotulo: p.rotulo, valor: sinal * abs });
   }
+  return passos;
+}
+// Final citado: ligado ao rótulo dele (ou na frase com o rótulo); sem prova, a conta do código vale sozinha.
+function cascataFimCitado(c, source, ev, nomes, fimR) {
+  const v = numero(c.fim?.valor);
+  if (!Number.isFinite(v) || !numInSource(v, source)) return undefined;
+  if (!ev) return v;
+  return ev.keep(supports(ev.src, fimR, String(v), [...nomes, fimR]) || sameSentenceNumbers(ev.src, [String(v)], fimR)) ? v : undefined;
+}
+const passoRaw = (p) => ({ rotulo: str(p?.rotulo, 40), valor: numero(p?.valor) });
+function cascataBloco(c, source, ev) {
+  const inicio = passoRaw(c.inicio);
+  if (!inicio.rotulo || !Number.isFinite(inicio.valor) || !inSource(inicio.rotulo, source)) return null;
+  const raw = (Array.isArray(c.passos) ? c.passos : []).map(passoRaw)
+    .filter((p) => p.rotulo && Number.isFinite(p.valor) && p.valor !== 0).filter((p, i, a) => a.findIndex((q) => norm(q.rotulo) === norm(p.rotulo)) === i).slice(0, 8);
+  const nomes = [inicio.rotulo, ...raw.map((p) => p.rotulo)];
+  if (raw.length < 2 || !valorDe(ev, source, inicio.rotulo, '', inicio.valor, nomes)) return null;
+  const passos = cascataPassos(raw, source, ev, nomes);
+  if (!passos) return null;
   const fimR = str(c.fim?.rotulo, 40) || 'Resultado';
-  const fimCitado = numero(c.fim?.valor);
-  const citado = Number.isFinite(fimCitado) && numInSource(fimCitado, source) && (!ev || ev.keep(supports(ev.src, fimR, String(fimCitado), [...nomes, fimR]) || sameSentenceNumbers(ev.src, [String(fimCitado)], fimR)));
-  const conta = cascata(inicio.valor, passos.map((p) => p.valor), citado ? fimCitado : undefined);
+  const conta = cascata(inicio.valor, passos.map((p) => p.valor), cascataFimCitado(c, source, ev, nomes, fimR));
   if (!conta) return null;
   const todos = [inicio.valor, ...passos.map((p) => Math.abs(p.valor))];
   return { component: 'Cascata', titulo: str(c.titulo, 80), unidade: unidadeDe(c, ev, todos, 20), inicio, passos, fim: { rotulo: fimR, valor: conta.fim, ...(conta.confere ? { citado: true } : {}) }, ...fonteOf(c, source) };
@@ -1298,42 +1309,53 @@ function fluxos(c, source, ev) {
 // Produto (ProductCard): ficha de compra de um produto citado. Preço só com moeda e ligado ao produto na fonte, e
 // sempre datado (sem data citada, o preço cai: preço muda). Especificações citadas. Sem link: link de loja/afiliado
 // só pelo código e rotulado (ainda não há programa de afiliados). Nunca nota própria.
+const MOEDAS = ['R$', 'US$', '€', '£'];
+// Preço com moeda junto do número, ligado ao produto e com data citada; senão null (preço sem data não entra).
+function precoProduto(c, source, ev, nome) {
+  const moeda = MOEDAS.find((m) => m === str(c.moeda, 4));
+  const preco = numero(c.preco);
+  const data = str(c.data, 30);
+  if (!moeda || !(Number.isFinite(preco) && preco > 0) || !numInSource(preco, source) || !data || !dateOk(data, source)) return null;
+  if (ev && !(numberWithUnit(ev.src, `${moeda} ${preco}`) && ev.keep(supports(ev.src, nome, String(preco), [nome]) || sameSentenceNumbers(ev.src, [String(preco)], nome)))) return null;
+  const loja = str(c.loja, 40);
+  return { preco, moeda, data, ...(loja && inSource(loja, source) ? { loja } : {}) };
+}
+// Especificação citada (texto na fonte) ou com número ligado ao produto.
+const specOk = (s, nome, source, ev) => inSource(s, source)
+  || (/\d/.test(s) && digitsInSource(s, source) && (!ev || !!ev.keep(supports(ev.src, nome, s, [nome]) || sameSentenceNumbers(ev.src, [s], nome))));
 function produto(c, source, ev) {
   const nome = str(c.nome, 80);
   if (!nome || !inSource(nome, source)) return null;
-  const moeda = ['R$', 'US$', '€', '£'].find((m) => m === str(c.moeda, 4));
-  const preco = numero(c.preco);
-  const data = str(c.data, 30);
-  const precoOk = moeda && Number.isFinite(preco) && preco > 0 && numInSource(preco, source) && data && dateOk(data, source)
-    && (!ev || (numberWithUnit(ev.src, `${moeda} ${preco}`) && ev.keep(supports(ev.src, nome, String(preco), [nome]) || sameSentenceNumbers(ev.src, [String(preco)], nome))));
-  const loja = str(c.loja, 40);
-  const specs = list(c.especificacoes, 6, 80).filter((s) => inSource(s, source) || (/\d/.test(s) && digitsInSource(s, source) && (!ev || ev.keep(supports(ev.src, nome, s, [nome]) || sameSentenceNumbers(ev.src, [s], nome)))));
-  if (!precoOk && specs.length < 2) return null;
-  return {
-    component: 'Produto', titulo: str(c.titulo, 60), nome,
-    ...(precoOk ? { preco, moeda, data, ...(loja && inSource(loja, source) ? { loja } : {}) } : {}),
-    ...(specs.length ? { especificacoes: specs } : {}),
-  };
+  const preco = precoProduto(c, source, ev, nome);
+  const specs = list(c.especificacoes, 6, 80).filter((s) => specOk(s, nome, source, ev));
+  if (!preco && specs.length < 2) return null;
+  return { component: 'Produto', titulo: str(c.titulo, 60), nome, ...(preco || {}), ...(specs.length ? { especificacoes: specs } : {}) };
 }
 
 // Download (DownloadCard): arquivo oficial citado na fonte. URL https copiada da fonte (o endereço inteiro aparece
 // nela), sem usuário/senha; tipo pela extensão, só formatos de documento/mídia (executáveis e instaladores nunca);
 // tamanho só se citado. O link sai com o domínio escrito e rel="nofollow noopener noreferrer".
 const DOWNLOAD_TIPOS = { pdf: 'PDF', zip: 'ZIP', epub: 'EPUB', csv: 'CSV', txt: 'TXT', json: 'JSON', png: 'PNG', jpg: 'JPG', jpeg: 'JPG', mp3: 'MP3', mp4: 'MP4' };
-function download(c, source) {
+// URL https pública, sem credencial nem porta, citada inteira na fonte e com extensão permitida; senão null.
+function downloadUrl(raw, source) {
   let url;
-  try { url = new URL(String(c.url || '')); } catch { return null; }
+  try { url = new URL(String(raw || '')); } catch { return null; }
   if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
   const href = `${url.origin}${url.pathname}`;
   if (source && !norm(source).includes(norm(href).replace(/\/$/, ''))) return null;
   const ext = url.pathname.toLowerCase().match(/\.([a-z0-9]{2,5})$/)?.[1];
-  if (!ext || !Object.hasOwn(DOWNLOAD_TIPOS, ext)) return null;
-  const arquivo = str(c.arquivo, 80) || decodeURIComponent(url.pathname.split('/').pop() || '').slice(0, 80);
+  return ext && Object.hasOwn(DOWNLOAD_TIPOS, ext) ? { url, href, tipo: DOWNLOAD_TIPOS[ext] } : null;
+}
+const TAMANHO = /^\d+(?:[.,]\d+)?\s?(KB|MB|GB)$/i;
+function download(c, source) {
+  const u = downloadUrl(c.url, source);
+  if (!u) return null;
+  const arquivo = str(c.arquivo, 80) || decodeURIComponent(u.url.pathname.split('/').pop() || '').slice(0, 80);
   const tamanho = str(c.tamanho, 16);
-  const tamOk = /^\d+(?:[.,]\d+)?\s?(KB|MB|GB)$/i.test(tamanho) && (!source || inSource(tamanho, source) || digitsInSource(tamanho, source));
+  const tamOk = TAMANHO.test(tamanho) && (!source || inSource(tamanho, source) || digitsInSource(tamanho, source));
   const editor = str(c.editor, 50);
   return {
-    component: 'Download', titulo: str(c.titulo, 60), arquivo, url: href, host: url.hostname, tipo: DOWNLOAD_TIPOS[ext],
+    component: 'Download', titulo: str(c.titulo, 60), arquivo, url: u.href, host: u.url.hostname, tipo: u.tipo,
     ...(tamOk ? { tamanho } : {}), ...(editor && inSource(editor, source) ? { editor } : {}),
   };
 }

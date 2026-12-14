@@ -69,7 +69,8 @@ test('Treemap e CustoDetalhado: total maior que as partes ganha "Outros" calcula
   assert.equal(c.itens.at(-1).valor, 35);
   assert.equal(c.itens.at(-1).calculado, true);
   const t = one({ component: 'Treemap', total: 120, itens: [{ rotulo: 'impostos', valor: 120 }, { rotulo: 'loja digital', valor: 105 }, { rotulo: 'publicadora', valor: 90 }] }, src);
-  assert.equal(t.total, undefined, 'total menor que a soma = recortes diferentes');
+  assert.equal(t.total, undefined, 'total menor que a soma = recortes diferentes: o total cai, as partes ficam');
+  assert.equal(t.itens.length, 3, 'sem total não há "Outros" calculado');
   assert.equal(one({ component: 'CustoDetalhado', moeda: 'US$', itens: c.itens }, src), undefined, 'moeda diferente da fonte');
 });
 
@@ -80,7 +81,7 @@ test('Dispersao, MapaCalor, Histograma e Fluxos: só números da fonte', () => {
   assert.equal(d.correlacao.sentido, 'positiva');
   const calor = 'Na Europa, foram 300 mil no sábado e 320 mil no domingo. Na Ásia, foram 410 mil no sábado e 380 mil no domingo.';
   const m = one({ component: 'MapaCalor', linhas: ['Europa', 'Ásia'], colunas: ['sábado', 'domingo'], valores: [[300, 320], [410, 999]] }, calor);
-  assert.equal(m, undefined, 'menos de 60% das células com prova');
+  assert.equal(m, undefined, 'só 3 células com prova (mínimo 4)');
   const m2 = one({ component: 'MapaCalor', linhas: ['Europa', 'Ásia'], colunas: ['sábado', 'domingo'], valores: [[300, 320], [410, 380]] }, calor);
   assert.deepEqual(m2.calor, [[0, 0], [4, 3]]);
   const fl = 'Dos 30 milhões que saíram do Fortnite, 12 milhões foram para o Roblox e 8 milhões para o Minecraft. Do Roblox, 2 milhões voltaram ao Fortnite.';
