@@ -39,15 +39,15 @@ import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
 import { stampProvenance } from './editorial.mjs';
-import { withImages, buildSurface, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
+import { withImages, buildSurface, withSurface, surfaceText, youtubeIds, splitContent, surfaceBlocks, CODE_ONLY } from './a2ui.mjs';
 import { visualNiches } from './visual-plan.mjs';
 import { planSurface, planSurfaceComTexto } from './engine.mjs';
 import { withCastPhotos } from './cast-photos.mjs';
 import { withGeo } from './geo.mjs';
-import { withGallery } from './gallery.mjs';
+import { withGallery, comImagensDosTrailers, comIlustracoes } from './gallery.mjs';
 import { withWatchLinks, likePattern } from './watch-links.mjs';
 import { withEmbeds, embedIds } from './embeds.mjs';
-import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
+import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer, outrosTrailers, surfaceComOutrosTrailers, rotuloDoPrincipal, imagensDosTrailers } from './trailer.mjs';
 import slugify from 'slugify';
 // Matéria generativa: documento editorial (#93) e rollout por flag (GJ_MODE, #97). Ver docs/materia-generativa.md.
 import { applyFormat, INTENCOES } from './article-doc.mjs';
@@ -255,7 +255,8 @@ async function imagemDoBloco(req) {
   return (await findAssets(db, req, { limit: 1 }))[0] ?? null;
 }
 // #206: carimbo de hora (captura) nas entradas do AoVivo, feito pelo código ao gravar.
-const enrichSurface = async (surface) => carimbarAoVivo(await withWatchLinks(await withGallery(await withGeo(await withCastPhotos(await withImages(surface, imagemDoBloco)))), findPublishedSlug));
+// ctx { content, niche }: a galeria de vários títulos lê os nomes em negrito do texto da matéria.
+const enrichSurface = async (surface, ctx = {}) => carimbarAoVivo(await withWatchLinks(await withGallery(await withGeo(await withCastPhotos(await withImages(surface, imagemDoBloco))), undefined, ctx), findPublishedSlug));
 
 // IA sem blocos (ou com blocos inválidos) não deixa a matéria sem visual: o motor tenta o fallback determinístico.
 function surfaceFor(o, item) {
@@ -837,7 +838,10 @@ async function trailerFor(item, out) {
   if (!isTrailerNews(`${item.title} ${out?.title || ''}`)) return null;
   // fetchFeed já confere https e IP público a cada salto; a checagem aqui deixa isso explícito.
   const ids = item.videos?.length ? item.videos : isPublicHttps(item.link) ? await pageVideos(item.link, fetchFeed) : [];
-  return findTrailer(ids, [out?.image_query, titleSubject(item.title)]);
+  const video = await findTrailer(ids, [out?.image_query, titleSubject(item.title)]);
+  // Outros títulos da matéria (filme + jogo...): trailer oficial de cada um, no mesmo bloco (abas).
+  const outros = video ? await outrosTrailers(out?.content || '', video, ids).catch(() => []) : [];
+  return video && { ...video, rotulo: rotuloDoPrincipal(out?.content || '', video, titleSubject(item.title)), ...(outros.length ? { outros } : {}) };
 }
 
 // Matérias já gravadas cuja notícia é de trailer (título ou linha fina) e ainda não têm o bloco: busca o vídeo
@@ -925,14 +929,23 @@ async function blocksFor(row, source, strict = false) {
   // Trailer/Galeria já gravados ficam; sem eles, só os blocos planejados.
   return { planned: existing.length ? buildSurface([...existing, ...splitContentBlocks(planned)]) : planned, content };
 }
+// Capa oficial de cada trailer (thumbnail do YouTube) entra na galeria; depois cada imagem com título vai para
+// o meio do texto, junto do parágrafo do assunto dela (Ilustracao). Falha = fica como está.
+async function comTrailersNaGaleria(surface, content = '') {
+  const t = surfaceBlocks(surface).find((b) => b.component === 'Trailer');
+  const imagens = t ? await imagensDosTrailers([t, ...(t.outros || [])]).catch(() => []) : [];
+  const comTrailers = imagens.length ? comImagensDosTrailers(surface, imagens) : surface;
+  return comIlustracoes(comTrailers, content);
+}
 // Uma matéria: lê a fonte, planeja os blocos e grava. Lança erro se a fonte falhar (o chamador tenta de novo depois).
 async function addBlocks(row) {
   const res = await fetchFeed(row.source_url);
   if (!res.ok) throw new Error(`fonte HTTP ${res.status}`);
-  const source = pageText(await res.text());
+  const html = await res.text();
+  const source = pageText(html);
   const plan = async (strict) => {
     const { planned: p, content: c } = await blocksFor(row, source, strict);
-    return { planned: p, content: c, surface: p && await enrichSurface(p).catch(() => p) };
+    return { planned: p, content: c, surface: p && await enrichSurface(p, { content: c, niche: row.niche }).catch(() => p) };
   };
   let { planned, surface, content } = await plan(false);
   // Copiou a fonte: uma segunda tentativa pedindo palavras próprias. A trava continua valendo para ela.
@@ -943,6 +956,13 @@ async function addBlocks(row) {
     console.log(`[blocos] sem blocos para "${row.title}": ${motivo}`);
     return;
   }
+  // Trailer já gravado: os outros títulos da matéria ganham o trailer oficial deles no mesmo bloco (abas).
+  const t = surfaceBlocks(surface).find((b) => b.component === 'Trailer');
+  if (t && !t.outros?.length) {
+    const outros = await outrosTrailers(content, t, youtubeIds(html)).catch(() => []);
+    surface = surfaceComOutrosTrailers(surface, outros, rotuloDoPrincipal(content, t, titleSubject(row.title)));
+  }
+  surface = await comTrailersNaGaleria(surface, content);
   await db.unsafe('update posts set content = $1 where id = $2', [withSurface(content, surface), row.id]);
   const names = surface.createSurface.components.slice(1).map((c) => c.component).join(', ');
   console.log(`[blocos] adicionados em "${row.title}": ${names}`);
@@ -1093,7 +1113,8 @@ for (const feed of feedOrder) {
         if (out.surface) out.surface = await withEmbeds(out.surface, await embedHtml(item)).catch(() => out.surface);
         // Fotos do elenco vêm do TMDB pelo código (#75); sem foto confiável, fica só o nome.
         // Fotos, galeria e links são extras: se falharem, fica a superfície já validada.
-        if (out.surface) out.surface = await enrichSurface(out.surface).catch(() => out.surface);
+        if (out.surface) out.surface = await enrichSurface(out.surface, { content: out.content, niche }).catch(() => out.surface);
+        if (out.surface) out.surface = await comTrailersNaGaleria(out.surface, out.content);
         const cover = await coverFor(out, niche);
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');

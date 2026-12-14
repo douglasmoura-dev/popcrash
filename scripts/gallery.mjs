@@ -1,19 +1,113 @@
-// Galeria das matérias (#77): montada pelo código a partir da ficha já validada (a IA nunca escolhe imagem).
-// Jogo (FichaJogo): capturas da Steam. Filme/série/anime (FichaTitulo): cenas do TMDB. Sem 3+ imagens, sem galeria.
-import { steamScreenshots, tmdbStills } from './official-art.mjs';
-import { buildSurface, surfaceBlocks, leaves } from './a2ui.mjs';
+// Galeria das matérias (#77): montada pelo código (a IA nunca escolhe imagem).
+// Matéria de vários filmes/séries (Douglas, 14/12): uma imagem oficial do TMDB de cada título em negrito no texto,
+// com o nome na legenda; vale quando 3+ títulos batem no TMDB e substitui a galeria de um título só.
+// Senão, pela ficha: jogo (FichaJogo) = capturas da Steam; filme/série/anime (FichaTitulo) = cenas do TMDB.
+import { steamScreenshots, tmdbStills, tmdbImagemDoTitulo } from './official-art.mjs';
+import { buildSurface, surfaceBlocks, leaves, stripSurface } from './a2ui.mjs';
+import { paragraphs } from './visual-plan.mjs';
 
 const MIN = 3;
+const MAX_TITULOS = 8;
+const NICHOS_TITULOS = new Set(['filmes', 'animes', 'cultura_pop']);
 
-export async function withGallery(surface, fetchers = { steam: steamScreenshots, tmdb: tmdbStills }) {
+/** Títulos em negrito no texto da matéria, na ordem, sem repetir. */
+export function titulosDoTexto(html = '') {
+  const vistos = new Set();
+  return [...String(html).matchAll(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi)]
+    .map((m) => m[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim())
+    .filter((t) => t.length >= 3 && t.length <= 80 && /\p{L}/u.test(t))
+    .filter((t) => !vistos.has(t.toLowerCase()) && vistos.add(t.toLowerCase()));
+}
+
+async function galeriaDeTitulos(content, buscar) {
+  const titulos = titulosDoTexto(content).slice(0, MAX_TITULOS);
+  if (titulos.length < MIN) return null;
+  const imagens = [];
+  for (const t of titulos) {
+    const im = await buscar(t).catch(() => null);
+    if (im && !imagens.some((x) => x.url === im.url || x.legenda === im.legenda)) imagens.push(im);
+  }
+  return imagens.length >= MIN ? { component: 'Galeria', titulo: 'Os títulos da matéria', imagens } : null;
+}
+
+// Galeria já gravada com imagens de um título só (mesmo crédito).
+const deUmTitulo = (g) => new Set(g.imagens.map((i) => i.credito)).size === 1;
+
+const PADRAO = { steam: steamScreenshots, tmdb: tmdbStills, titulo: tmdbImagemDoTitulo };
+/**
+ * @param {any} surface
+ * @param {{ steam?: (n: string) => Promise<any[]>, tmdb?: (n: string) => Promise<any[]>, titulo?: (n: string) => Promise<any> }} [fetchers]
+ * @param {{ content?: string, niche?: string }} [ctx]
+ */
+export async function withGallery(surface, fetchers = PADRAO, { content = '', niche = '' } = {}) {
   const blocks = surfaceBlocks(surface);
+  if (!blocks.length) return surface;
   const all = leaves(blocks);
-  if (!blocks.length || all.some((b) => b.component === 'Galeria')) return surface;
+  const atual = all.find((b) => b.component === 'Galeria');
+  const multi = await trocaPorTitulos(blocks, atual, fetchers, content, niche);
+  if (multi) return multi;
+  return atual ? surface : (await galeriaDaFicha(blocks, all, fetchers)) ?? surface;
+}
+
+// Vários títulos no texto: troca a galeria de um título só (ou nenhuma) pela de títulos, se tiver mais imagens.
+async function trocaPorTitulos(blocks, atual, fetchers, content, niche) {
+  const elegivel = content && fetchers.titulo && (!niche || NICHOS_TITULOS.has(niche)) && (!atual || deUmTitulo(atual));
+  if (!elegivel) return null;
+  const multi = await galeriaDeTitulos(content, fetchers.titulo);
+  const titulosAtuais = new Set((atual?.imagens || []).map((i) => i.credito)).size;
+  if (!multi || multi.imagens.length <= titulosAtuais) return null;
+  const apos = Number.isInteger(atual?.apos) ? { apos: atual.apos } : {};
+  return buildSurface([...blocks.filter((b) => b.component !== 'Galeria'), { ...multi, ...apos }]);
+}
+
+// Pela ficha: jogo = capturas da Steam; filme/série/anime = cenas do TMDB.
+async function galeriaDaFicha(blocks, all, fetchers) {
   const jogo = all.find((b) => b.component === 'FichaJogo');
-  const titulo = all.find((b) => b.component === 'FichaTitulo');
-  const imagens = jogo ? await fetchers.steam(jogo.nome).catch(() => [])
-    : titulo ? await fetchers.tmdb(titulo.nome).catch(() => []) : [];
-  if (imagens.length < MIN) return surface;
-  const nome = (jogo || titulo).nome;
-  return buildSurface([...blocks, { component: 'Galeria', titulo: `Imagens de ${nome}`, imagens }]) ?? surface;
+  const ficha = jogo || all.find((b) => b.component === 'FichaTitulo');
+  const buscar = jogo ? fetchers.steam : ficha && fetchers.tmdb;
+  if (!buscar) return null;
+  const imagens = await buscar(ficha.nome).catch(() => []);
+  if (imagens.length < MIN) return null;
+  return buildSurface([...blocks, { component: 'Galeria', titulo: `Imagens de ${ficha.nome}`, imagens }]);
+}
+
+// Imagens dos trailers oficiais (Douglas, 14/12): a capa de cada trailer entra na galeria, na frente das cenas de
+// um título só (galeria de vários títulos do TMDB fica como está). Vira também opção de capa no /admin, que já
+// oferece as imagens da matéria. imagens = saída de imagensDosTrailers (trailer.mjs).
+export function comImagensDosTrailers(surface, imagens = []) {
+  const blocks = surfaceBlocks(surface);
+  if (!blocks.length || !imagens.length) return surface;
+  const atual = leaves(blocks).find((b) => b.component === 'Galeria');
+  if (atual && !deUmTitulo(atual)) return surface;
+  const todas = [...imagens, ...(atual?.imagens || [])].filter((im, i, a) => a.findIndex((x) => x.url === im.url) === i).slice(0, 8);
+  if (todas.length < 2) return surface;
+  const titulo = imagens.length >= 2 ? 'Imagens dos trailers' : atual?.titulo || 'Imagens';
+  const galeria = { component: 'Galeria', titulo, imagens: todas, ...(Number.isInteger(atual?.apos) ? { apos: atual.apos } : {}) };
+  return buildSurface([...blocks.filter((b) => b.component !== 'Galeria'), galeria]) ?? surface;
+}
+
+// Imagens no meio do texto (Douglas, 14/12: "imagens ilustrando a matéria, não só capa"): cada imagem da galeria
+// que tem legenda (título do assunto) vai para logo depois do 1º parágrafo que cita esse título, uma por parágrafo,
+// até 4. O que sobra continua na galeria; galeria com menos de 2 imagens some. Sem título no texto, nada muda.
+const semAcento = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export function comIlustracoes(surface, content = '') {
+  const blocks = surfaceBlocks(surface);
+  const galeria = blocks.find((b) => b.component === 'Galeria');
+  if (!galeria || blocks.some((b) => b.component === 'Ilustracao')) return surface;
+  const paras = paragraphs(stripSurface(content));
+  const usados = new Set();
+  const ilustracoes = [];
+  for (const im of galeria.imagens) {
+    if (ilustracoes.length >= 4 || !im.legenda || im.legenda.length < 3) continue;
+    const at = paras.findIndex((p) => p.includes(semAcento(im.legenda)));
+    if (at < 0 || usados.has(at)) continue;
+    usados.add(at);
+    ilustracoes.push({ component: 'Ilustracao', imagem: im, legenda: im.legenda, apos: at + 1 });
+  }
+  if (!ilustracoes.length) return surface;
+  const fora = new Set(ilustracoes.map((i) => i.imagem.url));
+  const resto = galeria.imagens.filter((im) => !fora.has(im.url));
+  const novos = blocks.filter((b) => b !== galeria);
+  if (resto.length >= 2) novos.push({ ...galeria, imagens: resto });
+  return buildSurface([...novos, ...ilustracoes]) ?? surface;
 }

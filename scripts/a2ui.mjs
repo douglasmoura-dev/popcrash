@@ -64,10 +64,19 @@ function fichaJogo(c, source) {
   return Object.keys(out).length > 2 ? out : null;
 }
 
+// outros (14/12): trailers oficiais dos outros títulos da matéria (achados pelo código, nunca pela IA); o site
+// mostra todos num bloco só, em abas com o nome de cada título (rotulo).
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 function trailer(c) {
   const videoId = str(c.videoId, 11);
-  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
-  return { component: 'Trailer', videoId, titulo: str(c.titulo, 100) || 'Trailer' };
+  if (!YT_ID.test(videoId)) return null;
+  const rotulo = str(c.rotulo, 40);
+  const outros = (Array.isArray(c.outros) ? c.outros : [])
+    .map((o) => ({ videoId: str(o?.videoId, 11), titulo: str(o?.titulo, 100) || 'Trailer', rotulo: str(o?.rotulo, 40), ...(str(o?.canal, 60) ? { canal: str(o?.canal, 60) } : {}) }))
+    .filter((o, i, a) => YT_ID.test(o.videoId) && o.rotulo && o.videoId !== videoId && a.findIndex((x) => x.videoId === o.videoId) === i)
+    .slice(0, 3);
+  const canal = str(c.canal, 60);
+  return { component: 'Trailer', videoId, titulo: str(c.titulo, 100) || 'Trailer', ...(rotulo ? { rotulo } : {}), ...(canal ? { canal } : {}), ...(outros.length ? { outros } : {}) };
 }
 
 const lado = (l) => ({ rotulo: str(l?.rotulo, 40), itens: list(l?.itens, 6, 120) });
@@ -378,7 +387,7 @@ function contagem(c, source, ev) {
 }
 
 // Galeria: só imagens com crédito e licença, em https de hosts conhecidos (montada pelo código, nunca pela IA).
-const IMAGE_HOSTS = /^(upload\.wikimedia\.org|thumb\.wikimedia\.org|img\.popcrash\.com\.br|image\.tmdb\.org|(shared|cdn)\.(akamai|cloudflare)\.steamstatic\.com|images\.pexels\.com|images\.unsplash\.com)$/;
+const IMAGE_HOSTS = /^(upload\.wikimedia\.org|thumb\.wikimedia\.org|img\.popcrash\.com\.br|image\.tmdb\.org|(shared|cdn)\.(akamai|cloudflare)\.steamstatic\.com|images\.pexels\.com|images\.unsplash\.com|i\.ytimg\.com)$/;
 const imageUrl = (u) => {
   try {
     const url = new URL(String(u));
@@ -390,7 +399,8 @@ const imageUrl = (u) => {
 };
 // Página de origem da imagem (crédito com link): só https da loja Steam ou do TMDB, caminho fixo e sem usuário,
 // query ou fragmento (link público, nada de dado da sessão).
-const PAGINA_PATH = { 'store.steampowered.com': /^\/app\/\d+\/$/, 'www.themoviedb.org': /^\/(movie|tv)\/\d+$/ };
+// youtu.be/<id>: página do trailer oficial (imagem de capa do vídeo, 14/12).
+const PAGINA_PATH = { 'store.steampowered.com': /^\/app\/\d+\/$/, 'www.themoviedb.org': /^\/(movie|tv)\/\d+$/, 'youtu.be': /^\/[A-Za-z0-9_-]{11}$/ };
 const paginaOk = (u) => {
   try {
     const url = new URL(String(u));
@@ -403,12 +413,23 @@ const paginaOk = (u) => {
 };
 function galeria(c) {
   const imagens = (Array.isArray(c.imagens) ? c.imagens : [])
-    .map((i) => ({ url: imageUrl(i?.url), alt: str(i?.alt, 120), credito: str(i?.credito, 120), licenca: str(i?.licenca, 40), pagina: paginaOk(i?.pagina) }))
+    .map((i) => ({ url: imageUrl(i?.url), alt: str(i?.alt, 120), credito: str(i?.credito, 120), licenca: str(i?.licenca, 40), pagina: paginaOk(i?.pagina), legenda: str(i?.legenda, 80) }))
     .filter((i) => i.url && i.alt && i.credito && i.licenca)
-    .map(({ pagina, ...i }) => (pagina ? { ...i, pagina } : i))
+    .map(({ pagina, legenda, ...i }) => ({ ...i, ...(pagina ? { pagina } : {}), ...(legenda ? { legenda } : {}) }))
     .filter(firstOf)
-    .slice(0, 6);
+    .slice(0, 8);
   return imagens.length >= 2 ? { component: 'Galeria', titulo: str(c.titulo, 60), imagens } : null;
+}
+
+// Ilustração: uma imagem do assunto no meio do texto (mesmas regras de host, crédito e licença da Galeria).
+function ilustracao(c) {
+  const i = c?.imagem;
+  const url = imageUrl(i?.url);
+  const imagem = { url, alt: str(i?.alt, 120), credito: str(i?.credito, 120), licenca: str(i?.licenca, 40) };
+  if (!url || !imagem.alt || !imagem.credito || !imagem.licenca) return null;
+  const pagina = paginaOk(i?.pagina);
+  const legenda = str(c.legenda ?? i?.legenda, 80);
+  return { component: 'Ilustracao', imagem: { ...imagem, ...(pagina ? { pagina } : {}) }, ...(legenda ? { legenda } : {}) };
 }
 
 function numeros(c, source, ev) {
@@ -1902,7 +1923,7 @@ function mapa(c, source, ev) {
 
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
-  FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
+  FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Ilustracao: ilustracao, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
   Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama, Sinopse: sinopse, OndeAssistir: ondeAssistir, Controle: controle, Chaveamento: chaveamento, Draft: draft,
   AoVivo: aoVivo, Spoiler: spoilerBloco, Perspectivas: perspectivas, Glossario: glossario,
@@ -2079,8 +2100,10 @@ export const validBlocks = (blocks, source = '') => (Array.isArray(blocks) ? blo
 // Container que perde filhos e fica com 1 vira o próprio filho (na posição dele); sem filhos, some.
 function withinBudget(valid) {
   const seen = new Set();
-  const n = { leaves: 0, items: 0, visible: 0, visibleItems: 0, imagens: 0, figuras: 0 };
+  const n = { leaves: 0, items: 0, visible: 0, visibleItems: 0, imagens: 0, figuras: 0, ilustracoes: 0 };
   const fits = (b, vis) => {
+    // Ilustração: várias por matéria (uma por assunto), só no nível de cima e fora da conta de blocos.
+    if (b.component === 'Ilustracao') return vis && n.ilustracoes < LIMITS.maxIlustracoes && ++n.ilustracoes > 0;
     const k = itemCount(b);
     const figs = figurasOf(b).length;
     if (seen.has(b.component) || n.leaves >= LIMITS.maxLeaves || n.items + k > LIMITS.maxItems || n.figuras + figs > LIMITS.maxFiguras) return false;
@@ -2093,7 +2116,7 @@ function withinBudget(valid) {
     return true;
   };
   const semImagemDemais = (b) => {
-    if (!b?.imagem) return b;
+    if (!b?.imagem || b.component === 'Ilustracao') return b;
     if (n.imagens < LIMITS.maxImages) { n.imagens++; return b; }
     const { imagem, ...rest } = b;
     return rest;

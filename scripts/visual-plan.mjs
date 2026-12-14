@@ -135,7 +135,7 @@ const relayout = (b) => (isLayout(b.component) ? escolherLayout(b) : isNav(b.com
 // layout que o código escolhe, em vez de o ritmo (#144) empurrar um deles para baixo: ficha + números = split, gráfico + 2 cartões = bento, cartões = row,
 // 2 cartões com imagem = overlay. Não junta 2 largos (pilha não ganha nada), nem resumo/quiz/enquete/mídia.
 // Não muda o que foi selecionado (orçamento igual): só o arranjo; a Secao fica no parágrafo do primeiro bloco.
-const SOZINHOS = new Set(['Destaques', 'Quiz', 'Enquete', 'Trailer', 'Galeria', 'Simulador', 'TierList', 'AoVivo', 'Spoiler']);
+const SOZINHOS = new Set(['Destaques', 'Quiz', 'Enquete', 'Trailer', 'Galeria', 'Ilustracao', 'Simulador', 'TierList', 'AoVivo', 'Spoiler']);
 const MAX_GRUPO = 4;
 const livre = (b) => !CONTAINERS.has(b.component) && !SOZINHOS.has(b.component) && Number.isInteger(b.apos);
 const largos = (g, planned) => g.filter((j) => pesoDe(planned[j].component) === 'largo').length;
