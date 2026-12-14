@@ -44,6 +44,32 @@ export function stampProvenance(surface, { url } = {}) {
 const MAX_APOS = 30;
 const clampApos = (n, total) => Math.max(0, Math.min(Number(n), Math.min(total, MAX_APOS)));
 
+// #199: coordenadas dos pontos da ImagemAnotada (a IA nunca escreve posição; só o editor no /admin).
+// value = JSON [{x,y}|null, ...] na ordem dos pontos, 0 a 1; null tira o marcador. Vale no bloco ou dentro de container.
+const coordOk = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+function lerCoords(value) {
+  let coords;
+  try { coords = JSON.parse(String(value)); } catch { throw new Error('coordenadas inválidas'); }
+  if (!Array.isArray(coords)) throw new Error('coordenadas inválidas');
+  return coords;
+}
+const pontoCom = (p, c) => {
+  const { x, y, ...resto } = p;
+  return coordOk(c?.x) && coordOk(c?.y) ? { ...resto, x: c.x, y: c.y } : resto;
+};
+function comPontos(list, i, value) {
+  const coords = lerCoords(value);
+  let achou = false;
+  const set = (b) => {
+    if (b?.component !== 'ImagemAnotada' || achou) return b;
+    achou = true;
+    return { ...b, pontos: b.pontos.map((p, k) => pontoCom(p, coords[k])) };
+  };
+  list[i] = CONTAINERS.has(list[i].component) ? mapLeaves([list[i]], set)[0] : set(list[i]);
+  if (!achou) throw new Error('o bloco não tem imagem anotada');
+  return list;
+}
+
 // Aplica uma operação do editor na lista de blocos. Devolve lista nova (não muda a original).
 // op: { type: 'up'|'down'|'remove', index } ou { type: 'apos', index, value } (parágrafo depois do qual entra).
 export function editBlocks(blocks, op, { total = MAX_APOS } = {}) {
@@ -65,23 +91,7 @@ export function editBlocks(blocks, op, { total = MAX_APOS } = {}) {
     list[i].apos = clampApos(v, total);
     return list;
   }
-  // #199: coordenadas dos pontos da ImagemAnotada (a IA nunca escreve posição; só o editor no /admin).
-  // value = JSON [{x,y}|null, ...] na ordem dos pontos, 0 a 1; null tira o marcador. Vale no bloco ou dentro de container.
-  if (op.type === 'pontos') {
-    let coords;
-    try { coords = JSON.parse(String(op.value)); } catch { throw new Error('coordenadas inválidas'); }
-    if (!Array.isArray(coords)) throw new Error('coordenadas inválidas');
-    const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
-    let achou = false;
-    const set = (b) => {
-      if (b?.component !== 'ImagemAnotada' || achou) return b;
-      achou = true;
-      return { ...b, pontos: b.pontos.map(({ x, y, ...p }, k) => (ok(coords[k]?.x) && ok(coords[k]?.y) ? { ...p, x: coords[k].x, y: coords[k].y } : p)) };
-    };
-    list[i] = CONTAINERS.has(list[i].component) ? mapLeaves([list[i]], set)[0] : set(list[i]);
-    if (!achou) throw new Error('o bloco não tem imagem anotada');
-    return list;
-  }
+  if (op.type === 'pontos') return comPontos(list, i, op.value);
   throw new Error('operação inválida');
 }
 

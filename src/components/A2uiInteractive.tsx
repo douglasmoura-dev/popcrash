@@ -846,6 +846,8 @@ export function DecisaoInterativa({ titulo, perguntas, resultados }: { titulo: s
 // #199 Zoom: o SSR é um link para a imagem original (sem JS, abre a imagem). Com JS, abre um <dialog> com a imagem
 // grande, zoom 1x a 3x (botões, clique, teclado + e -) e arraste pela rolagem; Esc fecha (nativo do <dialog>).
 type Fig = { url: string; alt: string; width?: number; height?: number };
+// Defesa extra na renderização: só https (a URL já foi conferida na gravação e na leitura, com lista de hosts).
+const httpsOk = (u: string) => { try { return new URL(u).protocol === 'https:'; } catch { return false; } };
 export function ZoomFigura({ i, className = '', priority = false }: { i: Fig; className?: string; priority?: boolean }) {
   const dlg = useRef<HTMLDialogElement>(null);
   const [nivel, setNivel] = useState(1);
@@ -861,6 +863,7 @@ export function ZoomFigura({ i, className = '', priority = false }: { i: Fig; cl
     if (e.key === '-') muda(-1);
   };
   const dims = i.width && i.height ? { width: i.width, height: i.height } : {};
+  if (!httpsOk(i.url)) return null;
   return (
     <>
       <a href={i.url} className={`a2ui-zoom ${className}`.trim()} onClick={abrir} aria-label={`Ampliar imagem: ${i.alt}`} target="_blank" rel="noopener">

@@ -1872,6 +1872,37 @@ export function requestDoPedido(pedido, context = {}) {
   return visualRequest({ entity: { name: pedido.entidade, kind: pedido.tipo, ...(pedido.versao ? { version: pedido.versao } : {}) }, purpose: 'inline', framing: pedido.enquadramento, context });
 }
 
+// Por componente com figura (#199): o que fazer com as imagens resolvidas. ctx = { fig, fora, trailer }.
+function camadasAplicadas(x, ctx) {
+  const lista = (x.camadas || []).map((k) => ({ ...k, figura: ctx.fig(k.figura) })).filter((k) => k.figura)
+    .filter((k, i, a) => a.findIndex((y) => y.figura.url === k.figura.url) === i);
+  if (lista.length >= 2 && equivalentes(lista.map((k) => k.figura))) return { ...x, camadas: lista };
+  // Fallback estático: imagens boas, mas não equivalentes, viram Galeria com o rótulo no alt.
+  const g = galeria({ titulo: x.titulo, imagens: lista.map((k) => ({ ...k.figura, alt: `${k.rotulo}: ${k.figura.alt}`.slice(0, 120) })) });
+  if (!g) { ctx.fora.add(x.id); return x; }
+  return { id: x.id, ...g, ...(x['@metadata'] ? { '@metadata': x['@metadata'] } : {}) };
+}
+const APLICAR = {
+  ImagemAnotada: (x, ctx) => {
+    const figura = ctx.fig(x.figura);
+    if (!figura) ctx.fora.add(x.id);
+    return figura ? { ...x, figura } : x;
+  },
+  Storyboard: (x, ctx) => {
+    const quadros = (x.quadros || []).map(({ figura, ...q }) => { const f = figura ? ctx.fig(figura) : null; return f ? { ...q, figura: f } : q; });
+    return { ...x, quadros, ...(ctx.trailer && quadros.some((q) => q.tempo) ? { videoId: ctx.trailer.videoId } : {}) };
+  },
+  ComparacaoImagens: camadasAplicadas,
+  Camadas: camadasAplicadas,
+};
+// Slot (#148): sem asset, o bloco fica sem imagem.
+function slotAplicado(c, resolve) {
+  if (!c.imagem?.pedido) return c;
+  const { imagem, ...rest } = c;
+  const img = resolve(c.imagem.pedido);
+  return img ? { ...rest, imagem: img } : rest;
+}
+
 /**
  * Aplica as imagens já resolvidas (síncrono; o eval usa direto com fixtures). achar(pedido) -> Asset | null.
  * Slot (#148): sem asset, o bloco fica sem imagem. Figura (#199): ImagemAnotada sem figura some; ComparacaoImagens e
@@ -1886,39 +1917,18 @@ export function aplicarImagens(surface, achar) {
     try { asset = achar(pedido); } catch { asset = null; }
     return imagemResolvida(resolvedImage(asset, pedido.alt || pedido.entidade));
   };
-  const trailer = comps.find((c) => c?.component === 'Trailer' && VIDEO_ID.test(String(c.videoId ?? '')));
-  const fora = new Set();
+  const ctx = {
+    fig: (f) => (f?.pedido ? resolve(f.pedido) : imagemResolvida(f)),
+    fora: new Set(),
+    trailer: comps.find((c) => c?.component === 'Trailer' && VIDEO_ID.test(String(c.videoId ?? ''))),
+  };
   const out = comps.map((c) => {
     if (!c || typeof c !== 'object') return c;
-    let x = c;
-    if (c.imagem?.pedido) {
-      const { imagem, ...rest } = c;
-      const img = resolve(c.imagem.pedido);
-      x = img ? { ...rest, imagem: img } : rest;
-    }
-    if (!FIGURA_BLOCKS.has(x.component)) return x;
-    const fig = (f) => (f?.pedido ? resolve(f.pedido) : imagemResolvida(f));
-    if (x.component === 'ImagemAnotada') {
-      const figura = fig(x.figura);
-      if (!figura) fora.add(x.id);
-      return figura ? { ...x, figura } : x;
-    }
-    if (x.component === 'Storyboard') {
-      const quadros = (x.quadros || []).map(({ figura, ...q }) => { const f = figura ? fig(figura) : null; return f ? { ...q, figura: f } : q; });
-      return { ...x, quadros, ...(trailer && quadros.some((q) => q.tempo) ? { videoId: trailer.videoId } : {}) };
-    }
-    const lista = (x.camadas || []).map((k) => ({ ...k, figura: fig(k.figura) })).filter((k) => k.figura)
-      .filter((k, i, a) => a.findIndex((y) => y.figura.url === k.figura.url) === i);
-    const min = 2;
-    if (lista.length >= min && equivalentes(lista.map((k) => k.figura))) return { ...x, camadas: lista };
-    // Fallback estático: imagens boas, mas não equivalentes, viram Galeria com o rótulo no alt.
-    const g = galeria({ titulo: x.titulo, imagens: lista.map((k) => ({ ...k.figura, alt: `${k.rotulo}: ${k.figura.alt}`.slice(0, 120) })) });
-    if (!g) { fora.add(x.id); return x; }
-    const { apos, ...meta } = x['@metadata'] || {};
-    return { id: x.id, ...g, ...(x['@metadata'] ? { '@metadata': { ...meta, ...(apos === undefined ? {} : { apos }) } } : {}) };
+    const x = slotAplicado(c, resolve);
+    return Object.hasOwn(APLICAR, x.component) ? APLICAR[x.component](x, ctx) : x;
   });
-  const limpos = out.filter((c) => !fora.has(c?.id))
-    .map((c) => (Array.isArray(c?.children) ? { ...c, children: c.children.filter((id) => !fora.has(id)) } : c));
+  const limpos = out.filter((c) => !ctx.fora.has(c?.id))
+    .map((c) => (Array.isArray(c?.children) ? { ...c, children: c.children.filter((id) => !ctx.fora.has(id)) } : c));
   return { ...surface, createSurface: { ...surface.createSurface, components: limpos } };
 }
 

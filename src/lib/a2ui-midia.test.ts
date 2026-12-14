@@ -51,6 +51,7 @@ test('#199 resolve figuras (biblioteca/agente) e lê de volta com crédito e dim
   // Mesmo pedido em dois blocos resolve uma vez; versão vai para o pedido visual; enquadramento igual nas camadas.
   assert.equal(pedidos.length, 2);
   assert.ok(pedidos.some((p) => p.entity.version === '2005'));
+  // A 2ª camada pediu keyart; o código força o enquadramento da 1ª (equivalência no pedido).
   assert.ok(pedidos.every((p) => p.framing === 'scene'));
   const blocks = splitContent(withSurface('<p>x</p>', r)).blocks;
   assert.deepEqual(blocks.map((b: any) => b.component), ['ImagemAnotada', 'ComparacaoImagens']);
