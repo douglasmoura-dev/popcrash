@@ -1,4 +1,4 @@
-// Renderizadores SSR dos blocos técnicos (#203; contrato em docs/a2ui-composicao.md seção 12). Tudo no HTML do servidor,
+// Renderizadores SSR dos blocos técnicos (#203; contrato em docs/a2ui-composicao.md seção 13). Tudo no HTML do servidor,
 // legível sem JS; interação só nas ilhas de A2uiTecnicoInterativo (passo a passo, reprodução do terminal, distância).
 // Código e comandos são texto (React escapa): nada roda. Números derivados (PPI, área, livre, resultado) vêm do código.
 import { FormulaMath } from './A2uiMath';
@@ -79,12 +79,21 @@ export function Codigo({ b }: { b: Block }) {
 export { Linhas as CodigoLinhas };
 
 // ---------- Terminal: sessão citada; reprodução opcional (respeita movimento reduzido) ----------
+// Defesa em profundidade: o validador já confere cada linha na fonte e tira caracteres de controle; aqui o render
+// aceita só string, tira controle/ANSI de novo e corta o tamanho. O React escapa o texto (nunca vira HTML).
+const CONTROLE = /[\u0000-\u0008\u000b-\u001f\u007f]|\u001b\[[0-9;]*[A-Za-z]/g;
+const linhaTerminal = (l: unknown) => {
+  const o = (l && typeof l === 'object' ? l : {}) as { tipo?: unknown; texto?: unknown };
+  const texto = typeof o.texto === 'string' ? o.texto.replace(CONTROLE, '').slice(0, 200) : '';
+  return { tipo: o.tipo === 'saida' ? 'saida' as const : 'comando' as const, texto };
+};
+
 export function Terminal({ b }: { b: Block }) {
-  const comandos: Block[] = Array.isArray(b.comandos) ? b.comandos : [];
+  const comandos = (Array.isArray(b.comandos) ? b.comandos : []).slice(0, 12).map(linhaTerminal).filter((l) => l.texto);
   return (
     <section className="a2ui-block a2ui-terminal" aria-label={b.titulo}>
       <h2 className="a2ui-title">{b.titulo}</h2>
-      <TerminalReplay comandos={comandos as { tipo: 'comando' | 'saida'; texto: string }[]} />
+      <TerminalReplay comandos={comandos} />
       <Callout>Simulação com os comandos citados na notícia: nada é executado no seu aparelho.</Callout>
     </section>
   );

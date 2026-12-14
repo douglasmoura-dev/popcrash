@@ -875,6 +875,11 @@ ins.a2ui-codigo-linha, del.a2ui-codigo-linha { text-decoration: none; }
   --calor-2: #9a4a0c;
   --calor-3: #e0620a;
   --chart-5-escuro: #7c2d12;
+  --orange-15: rgba(255, 106, 0, .15);
+  --scrim: rgba(0, 0, 0, .9);
+  --scrim-75: rgba(0, 0, 0, .75);
+  --scrim-70: rgba(0, 0, 0, .7);
+  --scrim-55: rgba(0, 0, 0, .55);
   --radius-sm: 4px;
   --radius: 8px;
   --radius-pill: 999px;
@@ -1116,3 +1121,67 @@ ins.a2ui-codigo-linha, del.a2ui-codigo-linha { text-decoration: none; }
 .a2ui-download-link { display: inline-block; padding: 10px 16px; background: var(--surface-2); border: 1px solid var(--orange); color: var(--text); font-weight: 700; min-height: 44px; }
 .a2ui-download-link:hover { background: var(--orange); color: var(--black); }
 .a2ui-download-link:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+/* #199 Mídia interativa: zoom, imagem anotada, camadas, comparação com slider e storyboard. Mobile primeiro. */
+.a2ui-zoom { display: block; cursor: zoom-in; }
+.a2ui-zoom:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.a2ui-zoom-dlg { padding: 0; border: 0; background: var(--black); color: var(--white); width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; }
+.a2ui-zoom-dlg::backdrop { background: var(--scrim); }
+.a2ui-zoom-barra { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; justify-content: flex-end; align-items: center; padding: 8px; background: var(--scrim-70); }
+.a2ui-zoom-barra button { min-width: 44px; min-height: 44px; background: var(--surface-2); color: var(--white); border: 1px solid var(--line); font-size: 20px; cursor: pointer; }
+.a2ui-zoom-barra button:disabled { opacity: .4; cursor: default; }
+.a2ui-zoom-barra button:focus-visible { outline: 2px solid var(--orange); }
+.a2ui-zoom-area { overflow: auto; height: calc(100vh - 60px); touch-action: pan-x pan-y pinch-zoom; display: grid; place-items: center; }
+.a2ui-zoom-dlg .a2ui-zoom-area img { display: block; max-width: none; height: auto; aspect-ratio: auto; max-height: none; object-fit: contain; cursor: zoom-in; }
+.a2ui-credito { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.a2ui-credito a { color: var(--text-2); text-decoration: underline; }
+
+.a2ui-anotada-img { position: relative; background: var(--surface-2); overflow: hidden; }
+.a2ui-anotada-img .a2ui-zoom, .a2ui-anotada-img .a2ui-zoom > img { width: 100%; height: 100%; }
+.a2ui-anotada-img .a2ui-zoom > img { object-fit: cover; display: block; }
+.a2ui-ponto { position: absolute; transform: translate(-50%, -50%); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--orange); color: var(--black); font-weight: 800; font-size: 15px; text-decoration: none; box-shadow: 0 0 0 3px var(--scrim-55); }
+.a2ui-ponto:hover, .a2ui-ponto:focus-visible { outline: 3px solid var(--white); outline-offset: 1px; }
+.a2ui-anotada-legenda { margin: 12px 0 0; padding-left: 1.6rem; display: grid; gap: 6px; }
+.a2ui-anotada-legenda li::marker { color: var(--orange); font-weight: 800; }
+.a2ui-anotada-legenda li:target { background: var(--orange-15); outline: 2px solid var(--orange); }
+
+.a2ui-camadas-rotulos { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .6rem; }
+.a2ui-camadas-rotulos label { padding: .45rem .8rem; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; font-weight: 700; border: 1px solid var(--line); opacity: .8; }
+.a2ui-camadas-box { position: relative; overflow: hidden; background: var(--surface-2); --pos: 50%; }
+.a2ui-camada { position: absolute; inset: 0; margin: 0; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.a2ui-camada .a2ui-zoom, .a2ui-camada .a2ui-zoom > img { width: 100%; height: 100%; }
+.a2ui-camada .a2ui-zoom > img { object-fit: cover; display: block; }
+.a2ui-camada-rotulo { position: absolute; left: 8px; top: 8px; padding: 2px 8px; background: var(--scrim-75); font-size: 12px; font-weight: 700; }
+.a2ui-camadas > .a2ui-aba-radio:nth-of-type(1):checked ~ .a2ui-camadas-box > .a2ui-camada:nth-child(1),
+.a2ui-camadas > .a2ui-aba-radio:nth-of-type(2):checked ~ .a2ui-camadas-box > .a2ui-camada:nth-child(2),
+.a2ui-camadas > .a2ui-aba-radio:nth-of-type(3):checked ~ .a2ui-camadas-box > .a2ui-camada:nth-child(3),
+.a2ui-camadas > .a2ui-aba-radio:nth-of-type(4):checked ~ .a2ui-camadas-box > .a2ui-camada:nth-child(4) { opacity: 1; z-index: 1; pointer-events: auto; }
+.a2ui-camadas > .a2ui-aba-radio:nth-of-type(1):checked ~ .a2ui-camadas-rotulos > label:nth-child(1),
+.a2ui-camadas > .a2ui-aba-radio:nth-of-type(2):checked ~ .a2ui-camadas-rotulos > label:nth-child(2),
+.a2ui-camadas > .a2ui-aba-radio:nth-of-type(3):checked ~ .a2ui-camadas-rotulos > label:nth-child(3),
+.a2ui-camadas > .a2ui-aba-radio:nth-of-type(4):checked ~ .a2ui-camadas-rotulos > label:nth-child(4) { opacity: 1; border-color: var(--orange); background: var(--orange-15); }
+.a2ui-camadas > .a2ui-aba-radio:nth-of-type(1):focus-visible ~ .a2ui-camadas-rotulos > label:nth-child(1),
+.a2ui-camadas > .a2ui-aba-radio:nth-of-type(2):focus-visible ~ .a2ui-camadas-rotulos > label:nth-child(2),
+.a2ui-camadas > .a2ui-aba-radio:nth-of-type(3):focus-visible ~ .a2ui-camadas-rotulos > label:nth-child(3),
+.a2ui-camadas > .a2ui-aba-radio:nth-of-type(4):focus-visible ~ .a2ui-camadas-rotulos > label:nth-child(4) { outline: 2px solid var(--orange); outline-offset: 2px; }
+/* Comparação com JS: as duas camadas visíveis; a 2ª aparece a partir da posição do slider (rótulos nos cantos). */
+.a2ui-cmp-js .a2ui-camada { opacity: 1; pointer-events: auto; }
+.a2ui-cmp-js .a2ui-camada:nth-child(2) { clip-path: inset(0 0 0 var(--pos)); z-index: 1; }
+.a2ui-cmp-js .a2ui-camada:nth-child(2) .a2ui-camada-rotulo { left: auto; right: 8px; }
+.a2ui-cmp-js .a2ui-camadas-box::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--pos); width: 3px; margin-left: -1px; background: var(--white); z-index: 2; pointer-events: none; }
+.a2ui-cmp-range { position: absolute; inset: auto 0 0 0; width: 100%; height: 44px; margin: 0; z-index: 3; accent-color: var(--orange); cursor: ew-resize; }
+.a2ui-camadas-desc { margin: 10px 0 0; display: grid; gap: 6px; }
+.a2ui-camadas-desc dt { font-weight: 700; }
+.a2ui-camadas-desc dd { margin: 0; color: var(--text-2); }
+.a2ui-camadas-legenda { margin: 10px 0 0; }
+
+.a2ui-quadros { list-style: none; margin: 0; padding: 0 0 6px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 78%); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; }
+.a2ui-quadro { scroll-snap-align: start; margin: 0; }
+.a2ui-quadro .a2ui-zoom > img, .a2ui-quadro-num { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: var(--surface-2); }
+.a2ui-quadro-num { display: grid; place-items: center; font-size: 28px; font-weight: 800; color: var(--muted); }
+.a2ui-quadro p { margin: 6px 0 0; font-size: 14px; }
+.a2ui-quadro .a2ui-cena-tempo { margin-right: 6px; }
+.a2ui-storyboard-texto .a2ui-quadros { grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; counter-reset: q; }
+.a2ui-storyboard-texto .a2ui-quadro { border-left: 3px solid var(--orange); padding-left: 10px; }
+@media (min-width: 720px) { .a2ui-quadros { grid-auto-columns: minmax(220px, 32%); } }
+@media print { .a2ui-camada { position: static; opacity: 1; } .a2ui-camadas-box { aspect-ratio: auto !important; } .a2ui-cmp-range { display: none; } }
+@media (prefers-reduced-motion: reduce) { .a2ui-camada { transition: none; } }
