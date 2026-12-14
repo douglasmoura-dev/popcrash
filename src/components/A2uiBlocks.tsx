@@ -1,6 +1,6 @@
 import { isValidElement, type JSX, type ReactNode } from 'react';
 import { splitContent, rotuloPainel, rotuloNoContainer, SPOILER_AVISO, ANGULOS } from '../../scripts/a2ui.mjs';
-import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, CalendarioInterativo, AoVivoInterativo, GlossarioInterativo, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo, ObjetosInterativo, ChecklistInterativo, DecisaoInterativa, HabilidadesInterativa, DraftInterativo } from './A2uiInteractive';
+import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, CalendarioInterativo, AoVivoInterativo, GlossarioInterativo, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo, ObjetosInterativo, ChecklistInterativo, DecisaoInterativa, HabilidadesInterativa, DraftInterativo, ZoomFigura, SliderComparacao, PlayerVideo, TempoLink, EmbedSobDemanda, ArrastePanorama } from './A2uiInteractive';
 import { GrafoSvg, rotuloRelacao } from './a2ui/grafo';
 import { arvore } from '../../scripts/grafos.mjs';
 import { pollKey } from '@/lib/poll-key';
@@ -49,11 +49,8 @@ function Trailer({ b }: { b: Block }) {
   const url = `https://www.youtube.com/watch?v=${b.videoId}`;
   return (
     <figure className="a2ui-block a2ui-trailer">
-      <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Assistir: ${b.titulo}`}>
-        <img src={`https://i.ytimg.com/vi/${b.videoId}/hqdefault.jpg`} alt={b.titulo} loading="lazy" width={480} height={360} />
-        <Icon nome="play" className="a2ui-play" />
-      </a>
-      <figcaption>{b.titulo} · YouTube</figcaption>
+      <PlayerVideo videoId={b.videoId} titulo={b.titulo} />
+      <figcaption>{b.titulo} · <a href={url} target="_blank" rel="noopener noreferrer">YouTube</a></figcaption>
     </figure>
   );
 }
@@ -348,7 +345,7 @@ function Cenas({ b }: { b: Block }) {
       <ol>
         {itens.map((c: Block, i: number) => (
           <li key={i}>
-            <time className="a2ui-cena-tempo">{c.tempo}</time>
+            {b.videoId ? <TempoLink videoId={b.videoId} tempo={c.tempo} /> : <time className="a2ui-cena-tempo">{c.tempo}</time>}
             <Badge tom={CENA_TOM[c.tipo] ?? 'sucesso'} variante={c.tipo === 'teoria' ? 'contorno' : 'solido'} className={`a2ui-cena-tipo a2ui-cena-${CENA_LABEL[c.tipo] ? c.tipo : 'detalhe'}`}>{CENA_LABEL[c.tipo] ?? 'Detalhe'}</Badge>
             <span>{c.descricao}</span>
           </li>
@@ -789,7 +786,7 @@ function Galeria({ b }: { b: Block }) {
       <div className="a2ui-grid">
         {b.imagens.map((im: Block, i: number) => (
           <figure key={i}>
-            <img src={im.url} alt={im.alt} loading="lazy" decoding="async" width={400} height={225} />
+            <ZoomFigura i={{ url: im.url, alt: im.alt, width: 400, height: 225 }} />
             <figcaption>
               {im.pagina ? <a href={im.pagina} rel="nofollow noopener" target="_blank">{im.credito}</a> : im.credito} · {im.licenca}
             </figcaption>
@@ -816,7 +813,7 @@ function Enquete({ b, slug }: { b: Block; slug?: string }) {
 function Imagem({ i }: { i: Block }) {
   return (
     <figure className="a2ui-imagem">
-      <img src={i.url} alt={i.alt} {...(i.width && i.height ? { width: i.width, height: i.height } : {})} loading="lazy" decoding="async" />
+      <ZoomFigura i={i as { url: string; alt: string; width?: number; height?: number }} />
       <figcaption>
         {i.ilustracao ? 'Ilustração gerada por IA · ' : ''}
         {i.pagina ? <a href={i.pagina} rel="noopener nofollow" target="_blank">{i.credito}</a> : i.credito} · {i.licenca}
@@ -846,6 +843,149 @@ function OndeAssistir({ b }: { b: Block }) {
         ))}
       </ul>
       <Callout>Disponibilidade como informada na notícia; pode mudar por região.</Callout>
+    </section>
+  );
+}
+
+// #199 Mídia interativa. Toda figura chega resolvida (host permitido, alt, crédito, licença, dimensões): HTML com
+// width/height (sem salto de layout), lazy, crédito com link. Zoom em todas (link para o original sem JS).
+const Credito = ({ i }: { i: Block }) => (
+  <>{i.ilustracao ? 'Ilustração gerada por IA · ' : ''}{i.pagina ? <a href={i.pagina} rel="noopener nofollow" target="_blank">{i.credito}</a> : i.credito} · {i.licenca}</>
+);
+const creditos = (figs: Block[]) => figs.filter((f, i, a) => a.findIndex((g) => g.credito === f.credito && g.licenca === f.licenca) === i);
+const proporcao = (f: Block) => (f?.width && f?.height ? `${f.width} / ${f.height}` : '16 / 9');
+
+// ImagemAnotada: a legenda numerada é o conteúdo (SSR, indexável, leitor de tela); o marcador sobre a imagem só aparece
+// com coordenada gravada pelo /admin e é um link para o item da legenda (sem JS, :target destaca).
+function ImagemAnotada({ b, slug }: { b: Block; slug?: string }) {
+  const id = `anot-${hash(`${slug || ''}|${b.figura?.url}|${JSON.stringify(b.pontos || [])}`)}`;
+  const pontos: Block[] = b.pontos || [];
+  return (
+    <figure className="a2ui-block a2ui-anotada" aria-labelledby={`${id}-t`}>
+      <h2 className="a2ui-title" id={`${id}-t`}>{b.titulo}</h2>
+      <div className="a2ui-anotada-img" style={{ aspectRatio: proporcao(b.figura) }}>
+        <ZoomFigura i={b.figura} />
+        {pontos.map((p, i) => (Number.isFinite(p.x) && Number.isFinite(p.y) ? (
+          <a key={i} className="a2ui-ponto" href={`#${id}-${i + 1}`} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }} aria-label={`Ponto ${i + 1}: ${p.rotulo}`}>{i + 1}</a>
+        ) : null))}
+      </div>
+      <ol className="a2ui-anotada-legenda">
+        {pontos.map((p, i) => <li key={i} id={`${id}-${i + 1}`}><strong>{p.rotulo}</strong> {p.texto}</li>)}
+      </ol>
+      <figcaption className="a2ui-credito"><Credito i={b.figura} /></figcaption>
+    </figure>
+  );
+}
+
+// Camadas (LayerExplorer) e ComparacaoImagens: mesma caixa com proporção fixa e camadas sobrepostas; rádio + CSS escolhe
+// a camada (sem JS). Na comparação, o slider (ilha) sobrepõe as duas. Rótulos de texto, descrição no HTML.
+function CaixaCamadas({ b, slug, slider }: { b: Block; slug?: string; slider: boolean }) {
+  const camadas: Block[] = b.camadas || [];
+  const nome = `cam-${hash(`${slug || ''}|${b.component}|${JSON.stringify(camadas.map((k) => k.figura?.url))}`)}`;
+  return (
+    <section className={`a2ui-block a2ui-camadas${slider ? ' a2ui-cmp' : ''}`} aria-label={b.titulo}>
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      {camadas.map((_, i) => (
+        <input key={i} type="radio" className="a2ui-aba-radio" name={nome} id={`${nome}-${i}`} defaultChecked={i === (slider ? 1 : 0)} aria-controls={`${nome}-c${i}`} />
+      ))}
+      <div className="a2ui-camadas-rotulos">
+        {camadas.map((k, i) => <label key={i} htmlFor={`${nome}-${i}`}>{k.rotulo}</label>)}
+      </div>
+      <div className="a2ui-camadas-box" style={{ aspectRatio: proporcao(camadas[0]?.figura) }}>
+        {camadas.map((k, i) => (
+          <figure key={i} className="a2ui-camada" id={`${nome}-c${i}`}>
+            <ZoomFigura i={k.figura} />
+            <figcaption className="a2ui-camada-rotulo">{k.rotulo}</figcaption>
+          </figure>
+        ))}
+        {slider && camadas.length === 2 && <SliderComparacao antes={camadas[0].rotulo} depois={camadas[1].rotulo} />}
+      </div>
+      {camadas.some((k) => k.descricao) && (
+        <dl className="a2ui-camadas-desc">
+          {camadas.filter((k) => k.descricao).map((k, i) => <div key={i}><dt>{k.rotulo}</dt><dd>{k.descricao}</dd></div>)}
+        </dl>
+      )}
+      {b.legenda && <p className="a2ui-camadas-legenda">{b.legenda}</p>}
+      <p className="a2ui-credito">{creditos(camadas.map((k) => k.figura)).map((f, i) => <span key={i}>{i ? ' · ' : ''}<Credito i={f} /></span>)}</p>
+    </section>
+  );
+}
+const Camadas = ({ b, slug }: { b: Block; slug?: string }) => <CaixaCamadas b={b} slug={slug} slider={false} />;
+const ComparacaoImagens = ({ b, slug }: { b: Block; slug?: string }) => <CaixaCamadas b={b} slug={slug} slider />;
+
+// Storyboard: lista ordenada (SSR) que vira faixa com rolagem horizontal; minutagem vira link para o momento no trailer.
+function Storyboard({ b }: { b: Block }) {
+  const quadros: Block[] = b.quadros || [];
+  const comFigura = quadros.some((q) => q.figura);
+  return (
+    <section className={`a2ui-block a2ui-storyboard${comFigura ? '' : ' a2ui-storyboard-texto'}`} aria-label={b.titulo}>
+      <h2 className="a2ui-title">{b.titulo}{b.obra ? ` · ${b.obra}` : ''}</h2>
+      <ol className="a2ui-quadros">
+        {quadros.map((q, i) => (
+          <li key={i} className="a2ui-quadro">
+            {comFigura && (q.figura ? <ZoomFigura i={q.figura} /> : <span className="a2ui-quadro-num" aria-hidden="true">{i + 1}</span>)}
+            <p>
+              {q.tempo && (b.videoId ? <TempoLink videoId={b.videoId} tempo={q.tempo} /> : <time className="a2ui-cena-tempo">{q.tempo}</time>)}
+              {q.legenda}
+            </p>
+          </li>
+        ))}
+      </ol>
+      {comFigura && <p className="a2ui-credito">{creditos(quadros.filter((q) => q.figura).map((q) => q.figura)).map((f, i) => <span key={i}>{i ? ' · ' : ''}<Credito i={f} /></span>)}</p>}
+    </section>
+  );
+}
+
+// #202 Panorama (360 equiretangular): faixa com altura fixa e rolagem lateral (teclado pelo foco); arraste com JS.
+function Panorama({ b }: { b: Block }) {
+  const f = b.figura;
+  return (
+    <figure className="a2ui-block a2ui-panorama">
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      <div className="a2ui-panorama-moldura">
+      <span className="a2ui-panorama-dica" aria-hidden="true">↔ Arraste ou role para os lados</span>
+      <div className="a2ui-panorama-vista" tabIndex={0} role="region" aria-label={`Panorama: ${f.alt}. Role para os lados para ver em volta.`}>
+        <img src={f.url} alt={f.alt} width={f.width} height={f.height} loading="lazy" decoding="async" draggable={false} />
+        <ArrastePanorama />
+      </div>
+      </div>
+      {b.legenda && <p className="a2ui-camadas-legenda">{b.legenda}</p>}
+      <figcaption className="a2ui-credito"><a href={f.url} target="_blank" rel="noopener">Imagem inteira</a> · <Credito i={f} /></figcaption>
+    </figure>
+  );
+}
+
+// #202 Quadrinhos: páginas na ordem, uma por vez (mesma caixa e rádio + CSS das camadas), zoom em cada página.
+function Quadrinhos({ b, slug }: { b: Block; slug?: string }) {
+  const camadas = (b.paginas || []).map((p: Block, i: number) => ({ rotulo: `Página ${i + 1}`, figura: p }));
+  return <CaixaCamadas b={{ ...b, titulo: `${b.titulo}${b.obra ? ` · ${b.obra}` : ''}`, camadas, component: 'Quadrinhos' }} slug={slug} slider={false} />;
+}
+
+// #202 Áudio (Spotify) e Modelo3D (Sketchfab): cartão no SSR com link oficial; player oficial só no clique.
+function Audio({ b }: { b: Block }) {
+  const link = `https://open.spotify.com/${b.tipo}/${b.midia}`;
+  return (
+    <section className="a2ui-block a2ui-audio" aria-label={`Áudio: ${b.titulo}`}>
+      <EmbedSobDemanda src={`https://open.spotify.com/embed/${b.tipo}/${b.midia}`} titulo={b.titulo} rotulo="Ouvir aqui" classe="a2ui-embed-audio">
+        {b.capa && <img src={b.capa} alt={`Capa: ${b.titulo}`} width={120} height={120} loading="lazy" decoding="async" />}
+        <div>
+          <p className="a2ui-kicker">Ouça</p>
+          <p className="a2ui-embed-titulo">{b.titulo}</p>
+          <p className="a2ui-credito">{b.autor ? `${b.autor} · ` : ''}<a href={link} target="_blank" rel="noopener noreferrer">Abrir no Spotify</a></p>
+        </div>
+      </EmbedSobDemanda>
+    </section>
+  );
+}
+function Modelo3D({ b }: { b: Block }) {
+  const link = `https://sketchfab.com/models/${b.midia}`;
+  return (
+    <section className="a2ui-block a2ui-modelo3d" aria-label={`Modelo 3D: ${b.titulo}`}>
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      <EmbedSobDemanda src={`https://sketchfab.com/models/${b.midia}/embed?autostart=1&ui_infos=0`} titulo={`Modelo 3D: ${b.titulo}`} rotulo="Girar em 3D" classe="a2ui-embed-3d">
+        {b.capa ? <img src={b.capa} alt={`Prévia do modelo 3D: ${b.titulo}`} width={1024} height={576} loading="lazy" decoding="async" /> : <span className="a2ui-quadro-num" aria-hidden="true">3D</span>}
+      </EmbedSobDemanda>
+      <p className="a2ui-credito">{b.autor ? `Modelo de ${b.autor} · ` : ''}<a href={link} target="_blank" rel="noopener noreferrer">Abrir no Sketchfab</a></p>
     </section>
   );
 }
@@ -992,7 +1132,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Checklist, Decisao, Chaveamento, Draft, AoVivo, Spoiler, Perspectivas, Glossario,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Checklist, Decisao, Chaveamento, Draft, ImagemAnotada, ComparacaoImagens, Camadas, Storyboard, Panorama, Quadrinhos, Audio, Modelo3D, AoVivo, Spoiler, Perspectivas, Glossario,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
   Linhas, Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, CustoDetalhado, Fluxos, Produto, Download,
 };

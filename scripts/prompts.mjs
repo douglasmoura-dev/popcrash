@@ -127,6 +127,14 @@ export const TRIGGERS = {
   Fluxos: (t) => nums(t) >= 2 && /migr|fluxo|transfer|vieram d|foram para|sairam d|destino|origem|canal|repass/.test(t),
   Produto: (t) => /r\$|us\$|€/.test(t) && /preco|custa|a venda|pre-venda|lancado por|sai por|vendido por/.test(t),
   Download: (t) => /https:\/\/\S+\.(pdf|zip|epub|csv|png|jpe?g|mp3|mp4)\b/.test(t),
+  // #199 mídia: só quando a notícia fala do visual (detalhes, versões, antes e depois, sequência).
+  ImagemAnotada: (t) => /detalhe|visual|design|redesenh|traje|roupa|jaqueta|figurino|cenario|uniforme|armadura|mapa|interface|\bhud\b|controle|console|aparelho|capacete|logo|aparencia|revelad/.test(t),
+  ComparacaoImagens: (t) => /antes e depois|remake|remaster|remasteriz|graficos|visual (novo|antigo|renovado)|redesign|versao original|comparativo|melhorias visuais|downgrade/.test(t),
+  Camadas: (t) => /versoes|edicoes|variantes|skins|modo (desempenho|qualidade|grafico)|dia e noite|ps5|ps4|switch 2|xbox series|plataformas/.test(t),
+  Storyboard: (t) => /trailer|teaser|cena|sequencia|quadro a quadro|evolucao|ao longo d|passo a passo|\b\d{1,2}:\d{2}\b/.test(t),
+  // #202
+  Panorama: (t) => /360|panoram|estadio|arena|parque|cenario|mapa aberto|cidade|ilha|vista/.test(t),
+  Quadrinhos: (t) => /\bhq\b|quadrinho|manga\b|mangá|gibi|graphic novel|previa/.test(t),
   OndeAssistir: (t) => /streaming|netflix|prime video|disney|max\b|hbo|apple tv|globoplay|crunchyroll|paramount|star\+|cinema|onde assistir/.test(t),
 };
 

@@ -30,6 +30,8 @@ export function blockEntities(b) {
   if (CONTAINERS.has(b.component)) return (b.filhos || []).flatMap(blockEntities);
   const out = [b.nome, b.esquerda?.rotulo, b.direita?.rotulo, b.autor, ...LISTAS.flatMap((k) => (Array.isArray(b[k]) ? b[k].map(nomeDe) : []))];
   for (const l of b.linhas || []) out.push(Array.isArray(l) ? l[0] : l);
+  for (const k of b.camadas || []) out.push(k.rotulo, k.figura?.pedido?.entidade);
+  out.push(b.figura?.pedido?.entidade, b.universo, b.obra);
   return out.filter((x) => typeof x === 'string' && x.trim());
 }
 const blockNumbers = (b) => (CONTAINERS.has(b.component) ? new Set((b.filhos || []).flatMap((f) => [...blockNumbers(f)])) : new Set([
@@ -88,7 +90,7 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
     .map((b) => (CONTAINERS.has(b?.component) ? containerFor(b, allowed) : b))
     .filter((b) => b && (allowed.has(b.component) || CONTAINERS.has(b.component)))
     .filter((b) => !repeteTexto(b, paras));
-  const ordered = emAbasCompeticao(emPainelDados(emAbas(semSubconjunto(candidates)))).sort((a, b) => rank(a) - rank(b));
+  const ordered = comMidia(emAbasCompeticao(emPainelDados(emAbas(semSubconjunto(candidates))))).sort((a, b) => rank(a) - rank(b));
   const max = orcamento(paras);
   const kept = [];
   for (const b of ordered) if (fitsPlan(b, kept, max)) kept.push(b);
@@ -157,6 +159,29 @@ function filtroAuto(kept) {
     return { component: 'Secao', titulo: '', layout: 'lista', filhos: [controle, { ...b, ligacoes: { filtro: FILTRO_VAR } }], ...(Number.isInteger(b.apos) ? { apos: b.apos } : {}) };
   });
 }
+// Composição de mídia (#199): a imagem e o dado que a explica andam juntos. ComparacaoImagens/Camadas com uma comparação
+// em texto (Comparacao, Tabela, Variacao) das mesmas coisas, e ImagemAnotada com Objetos do mesmo universo, viram uma
+// Secao em pilha (imagem em cima, dado embaixo), no lugar do primeiro. Só com entidade em comum; o resto fica solto.
+const PARES_MIDIA = [
+  { midia: ['ComparacaoImagens', 'Camadas'], dado: ['Comparacao', 'Tabela', 'Variacao'] },
+  { midia: ['ImagemAnotada'], dado: ['Objetos', 'Personagens'] },
+];
+const entidadesDe = (b) => new Set(blockEntities(b).map(norm).filter((e) => e.length > 2));
+function comMidia(blocks) {
+  let out = blocks;
+  for (const par of PARES_MIDIA) {
+    const m = out.find((b) => par.midia.includes(b.component));
+    if (!m) continue;
+    const em = entidadesDe(m);
+    const d = out.find((b) => par.dado.includes(b.component) && [...entidadesDe(b)].some((e) => [...em].some((x) => x.includes(e) || e.includes(x))));
+    if (!d) continue;
+    const apos = [m.apos, d.apos].filter(Number.isInteger);
+    const secao = { component: 'Secao', titulo: m.titulo, layout: 'lista', filhos: [m, d], ...(apos.length ? { apos: Math.min(...apos) } : {}) };
+    const first = Math.min(out.indexOf(m), out.indexOf(d));
+    out = out.flatMap((b, i) => (i === first ? [secao] : b === m || b === d ? [] : [b]));
+  }
+  return out;
+}
 
 // Competição (#204): Chaveamento e Draft soltos na mesma matéria viram Abas ("o torneio" e "o jogo"), no lugar do
 // primeiro deles: um lugar do orçamento em vez de dois, e o leitor alterna entre o caminho até a final e o draft.
@@ -202,12 +227,13 @@ export const orcamento = (paras) => (paras.length ? Math.min(MAX_PLANNED, Math.m
 
 // Bloco que só repete o texto (#144): metade ou mais dos itens de texto (com 25+ caracteres) estão escritos iguais
 // na matéria. Citacao é cópia de propósito (fala entre aspas) e números/tabelas são dado estruturado: ficam.
-const TEXTUAIS = new Set(['Destaques', 'Comparacao', 'Personagens', 'Recomendacoes', 'Objetos', 'Sinopse', 'Spoiler', 'Perspectivas', 'Glossario']);
+const TEXTUAIS = new Set(['Destaques', 'Comparacao', 'Personagens', 'Recomendacoes', 'Objetos', 'Sinopse', 'ImagemAnotada', 'Storyboard', 'Spoiler', 'Perspectivas', 'Glossario']);
 function repeteTexto(b, paras) {
   if (!paras.length || !TEXTUAIS.has(b.component)) return false;
   const texto = paras.join(' ');
   const sinopse = typeof b.texto === 'string' ? b.texto.split(/(?<=[.!?…])\s+/) : [];
-  const itens = [...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.descricao || i.motivo || '')), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...sinopse, ...(b.angulos || []).map((a) => a.texto), ...(b.termos || []).map((t) => t.definicao)]
+  const midia = [...(b.component === 'ImagemAnotada' ? b.pontos.map((p) => p.texto) : []), ...(b.quadros || []).map((q) => q.legenda)];
+  const itens = [...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.descricao || i.motivo || '')), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...sinopse, ...midia, ...(b.angulos || []).map((a) => a.texto), ...(b.termos || []).map((t) => t.definicao)]
     .map((t) => norm(t).replace(/[^\p{L}\p{N} ]/gu, '').trim()).filter((t) => t.length >= 25);
   const limpo = texto.replace(/[^\p{L}\p{N} ]/gu, '');
   return itens.length > 0 && itens.filter((t) => limpo.includes(t)).length * 2 >= itens.length;

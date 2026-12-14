@@ -12,7 +12,7 @@ import { parseFormula, idsOf, evalFormula } from './formula.mjs';
 import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE, niveis, escalaNota, mediaPonderada } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
 import { escalaRadar, niveisCalor, correlacao, cascata, histograma } from './quant-charts.mjs';
-import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount, MEDIA_SLOT, abaRotulo, containerOf, podeConter, isNav, leaves, visibleLeaves, painelVisivel } from './a2ui-catalog.mjs';
+import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount, MEDIA_SLOT, FIGURA_BLOCKS, figurasOf, abaRotulo, containerOf, podeConter, isNav, leaves, visibleLeaves, painelVisivel } from './a2ui-catalog.mjs';
 import { visualRequest, resolvedImage } from './visual/contracts.mjs';
 import { comEstado, ligaEstado, VAR_ID } from './a2ui-state.mjs';
 
@@ -870,7 +870,9 @@ function cenas(c, source, ev) {
     .filter((i, k, a) => a.findIndex((x) => x.tempo === i.tempo) === k)
     .slice(0, 10);
   const obra = str(c.obra, 80);
-  return itens.length >= 2 ? { component: 'Cenas', titulo: str(c.titulo, 80) || 'Cena a cena', ...(obra && inSource(obra, source) ? { obra } : {}), itens } : null;
+  // #202: videoId só do código (Trailer da mesma superfície): a minutagem vira capítulo do player.
+  const videoId = !source && VIDEO_ID.test(String(c.videoId ?? '')) ? c.videoId : '';
+  return itens.length >= 2 ? { component: 'Cenas', titulo: str(c.titulo, 80) || 'Cena a cena', ...(obra && inSource(obra, source) ? { obra } : {}), ...(videoId ? { videoId } : {}), itens } : null;
 }
 
 // Variacao (#137, PercentageDelta/BeforeAfterMetric): mesma métrica em dois momentos ou duas versões.
@@ -1173,6 +1175,103 @@ function controle(c) {
   if (!base.rotulo || !base.var) return null;
   if (c.tipo === 'numero') return controleNumero(base, c);
   return c.tipo === 'opcao' ? controleOpcao(base, c) : null;
+}
+// #199 mídia interativa. A figura (imagem essencial) segue o caminho do slot #148: com fonte (bloco da IA), só pedido
+// conferido (entidade citada, versão citada, enquadramento da lista); sem fonte (leitura do que o código gravou), só
+// imagem resolvida com host permitido, alt, crédito e licença. Sem figura válida, o bloco não existe.
+function figuraDe(f, source) {
+  if (!f || typeof f !== 'object') return null;
+  if (source) {
+    const pedido = pedidoImagem(f.pedido, source);
+    if (!pedido) return null;
+    const versao = str(f.pedido?.versao, 40);
+    return { pedido: { ...pedido, ...(versao && inSource(versao, source) ? { versao } : {}) } };
+  }
+  return imagemResolvida(f);
+}
+// Texto da IA sustentado por uma frase da fonte (mesmo critério da Sinopse/Rumores); com `nome`, a frase tem que citá-lo.
+// Devolve a frase (normalizada) que sustenta, true sem fonte, ou false.
+function apoiado(ev, texto, nome = '') {
+  if (!ev) return true;
+  const keys = rumorKeys(texto);
+  const alvo = nome ? norm(nome) : '';
+  let best = null;
+  for (const s of ev.src.sentences) {
+    const t = ev.src.text.slice(s.start, s.end);
+    if (alvo && !t.includes(alvo)) continue;
+    const ws = words(t);
+    const hit = keys.filter((k) => ws.some((w) => w.startsWith(k))).length;
+    const nums = texto.match(/\d+(?:[.,]\d+)*/g) || [];
+    if (hit >= Math.min(2, keys.length) && hit * 2 >= keys.length && nums.every((n) => numberIn(n, t)) && (!best || hit > best.hit)) best = { s, t, hit };
+  }
+  return best && ev.keep(ev.src.raw.slice(best.s.start, best.s.end).trim().slice(0, 200)) ? best.t : false;
+}
+// Coordenada normalizada (0 a 1, 4 casas). Só na leitura: na gravação (com fonte) a coordenada da IA é descartada.
+const coord = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1 ? Math.round(v * 1e4) / 1e4 : null);
+const PONTO_MAX = 6;
+function imagemAnotada(c, source, ev) {
+  const figura = figuraDe(c.figura, source);
+  if (!figura) return null;
+  const pontos = (Array.isArray(c.pontos) ? c.pontos : [])
+    .map((p) => ({ rotulo: str(p?.rotulo, 60), texto: str(p?.texto, 200), x: source ? null : coord(p?.x), y: source ? null : coord(p?.y) }))
+    .filter((p) => p.rotulo && p.texto && inSource(p.rotulo, source) && apoiado(ev, p.texto, p.rotulo))
+    .filter((p, i, a) => a.findIndex((q) => norm(q.rotulo) === norm(p.rotulo)) === i)
+    .slice(0, PONTO_MAX)
+    .map(({ x, y, ...p }) => (x !== null && y !== null ? { ...p, x, y } : p));
+  return pontos.length >= 2 ? { component: 'ImagemAnotada', titulo: str(c.titulo, 80) || 'Detalhes da imagem', figura, pontos } : null;
+}
+// Imagens equivalentes (#199): proporção a até 8% da primeira camada. Sem dimensões, não dá para garantir: não passa.
+const RATIO_TOL = 0.08;
+const ratioOf = (f) => (f?.width > 0 && f?.height > 0 ? f.width / f.height : 0);
+export const equivalentes = (figs) => {
+  const r0 = ratioOf(figs[0]);
+  return r0 > 0 && figs.every((f) => ratioOf(f) > 0 && Math.abs(ratioOf(f) - r0) / r0 <= RATIO_TOL)
+    && new Set(figs.map((f) => f.url)).size === figs.length;
+};
+// Camadas da mesma coisa: rótulo citado; com fonte, todas pedem o enquadramento da primeira (equivalência no pedido).
+function camadasDe(c, source, ev, max) {
+  const raw = (Array.isArray(c.camadas) ? c.camadas : [])
+    .map((k) => ({ rotulo: str(k?.rotulo, 40), descricao: str(k?.descricao, 160), figura: figuraDe(k?.figura, source) }))
+    .filter((k) => k.rotulo && k.figura && inSource(k.rotulo, source))
+    .filter((k, i, a) => a.findIndex((x) => norm(x.rotulo) === norm(k.rotulo)) === i)
+    .slice(0, max);
+  const enq = raw[0]?.figura.pedido?.enquadramento;
+  return raw.map((k) => ({
+    rotulo: k.rotulo,
+    ...(k.descricao && apoiado(ev, k.descricao) ? { descricao: k.descricao } : {}),
+    figura: k.figura.pedido ? { pedido: { ...k.figura.pedido, enquadramento: enq } } : k.figura,
+  }));
+}
+function comparacaoImagens(c, source, ev) {
+  const camadas = camadasDe(c, source, ev, 2);
+  if (camadas.length < 2 || (!source && !equivalentes(camadas.map((k) => k.figura)))) return null;
+  const legenda = str(c.legenda, 200);
+  return { component: 'ComparacaoImagens', titulo: str(c.titulo, 80) || 'Antes e depois', camadas: camadas.map(({ descricao, ...k }) => k), ...(legenda && apoiado(ev, legenda) ? { legenda } : {}) };
+}
+function camadas(c, source, ev) {
+  const lista = camadasDe(c, source, ev, 4);
+  if (lista.length < 2 || (!source && !equivalentes(lista.map((k) => k.figura)))) return null;
+  return { component: 'Camadas', titulo: str(c.titulo, 80) || 'Compare as versões', camadas: lista };
+}
+// Storyboard: legenda com as palavras da IA sustentada pela fonte; minutagem só se está na frase que a sustenta.
+// videoId só do código (Trailer da mesma superfície), nunca da IA.
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+function storyboard(c, source, ev) {
+  const quadros = (Array.isArray(c.quadros) ? c.quadros : [])
+    .map((q) => ({ legenda: str(q?.legenda, 160), tempo: str(q?.tempo, 8), figura: figuraDe(q?.figura, source) }))
+    .map((q) => ({ ...q, frase: q.legenda ? apoiado(ev, q.legenda) : false }))
+    .filter((q) => q.frase)
+    .filter((q, i, a) => a.findIndex((x) => norm(x.legenda) === norm(q.legenda)) === i)
+    .slice(0, 8)
+    .map((q) => ({
+      legenda: q.legenda,
+      ...(TEMPO.test(q.tempo) && inSource(q.tempo, source) && (q.frase === true || q.frase.includes(q.tempo)) ? { tempo: q.tempo } : {}),
+      ...(q.figura ? { figura: q.figura } : {}),
+    }));
+  if (quadros.length < 3) return null;
+  const obra = str(c.obra, 80);
+  const videoId = !source && VIDEO_ID.test(String(c.videoId ?? '')) && quadros.some((q) => q.tempo) ? c.videoId : '';
+  return { component: 'Storyboard', titulo: str(c.titulo, 80) || 'Quadro a quadro', ...(obra && inSource(obra, source) ? { obra } : {}), ...(videoId ? { videoId } : {}), quadros };
 }
 
 // ---- #206: narrativa editorial e cobertura ao vivo ----
@@ -1538,6 +1637,49 @@ function download(c, source) {
     ...(tamOk ? { tamanho } : {}), ...(editor && inSource(editor, source) ? { editor } : {}),
   };
 }
+// #202 Panorama: foto 360/equiretangular (proporção 1,9:1 ou mais), conferida na leitura pelas dimensões.
+const PANORAMA_MIN = 1.9;
+const panoramico = (f) => ratioOf(f) >= PANORAMA_MIN;
+function panorama(c, source, ev) {
+  const figura = figuraDe(c.figura, source);
+  if (!figura || (!source && !panoramico(figura))) return null;
+  const legenda = str(c.legenda, 200);
+  return { component: 'Panorama', titulo: str(c.titulo, 80) || 'Veja em volta', figura: figura.pedido ? { pedido: { ...figura.pedido, enquadramento: 'wide' } } : figura, ...(legenda && apoiado(ev, legenda) ? { legenda } : {}) };
+}
+// #202 Quadrinhos: a IA pede N páginas da obra citada; o código grava as páginas que a biblioteca devolver com licença,
+// equivalentes (mesma proporção) e distintas, na ordem. Sem 2 páginas, o bloco cai.
+const PAGINAS_MAX = 6;
+function quadrinhos(c, source) {
+  const obra = str(c.obra, 80);
+  if (source) {
+    const figura = figuraDe(c.figura, source);
+    if (!figura || !obra || !inSource(obra, source)) return null;
+    const n = Number.isInteger(c.figura?.pedido?.quantidade) ? Math.min(PAGINAS_MAX, Math.max(2, c.figura.pedido.quantidade)) : 4;
+    return { component: 'Quadrinhos', titulo: str(c.titulo, 80) || 'Leia a prévia', obra, figura: { pedido: { ...figura.pedido, quantidade: n } } };
+  }
+  const paginas = paginasEquivalentes((Array.isArray(c.paginas) ? c.paginas : []).map(imagemResolvida).filter(Boolean));
+  return paginas.length >= 2 ? { component: 'Quadrinhos', titulo: str(c.titulo, 80) || 'Leia a prévia', ...(obra ? { obra } : {}), paginas } : null;
+}
+const paginasEquivalentes = (imgs) => imgs
+  .filter((f, i, a) => a.findIndex((g) => g.url === f.url) === i)
+  .filter((f, _, a) => equivalentes([a[0], f]) || f === a[0])
+  .slice(0, PAGINAS_MAX);
+// #202 Áudio (Spotify) e modelo 3D (Sketchfab): só o código grava (link citado na fonte + oEmbed oficial na geração).
+const SPOTIFY_TIPOS = new Set(['episode', 'track', 'show', 'album', 'playlist']);
+const capaDe = (u, host) => { try { const x = new URL(String(u)); return x.protocol === 'https:' && x.hostname === host && !x.username && !x.password ? `${x.origin}${x.pathname}` : ''; } catch { return ''; } };
+// O id da mídia fica em `midia` (o `id` é do componente na superfície A2UI).
+function audio(c) {
+  const id = String(c.midia ?? '');
+  if (c.provedor !== 'spotify' || !SPOTIFY_TIPOS.has(c.tipo) || !/^[A-Za-z0-9]{22}$/.test(id)) return null;
+  const capa = capaDe(c.capa, 'i.scdn.co');
+  return { component: 'Audio', provedor: 'spotify', tipo: c.tipo, midia: id, titulo: str(c.titulo, 120) || 'Ouça no Spotify', ...(str(c.autor, 80) ? { autor: str(c.autor, 80) } : {}), ...(capa ? { capa } : {}) };
+}
+function modelo3D(c) {
+  const id = String(c.midia ?? '');
+  if (c.provedor !== 'sketchfab' || !/^[0-9a-f]{32}$/.test(id)) return null;
+  const capa = capaDe(c.capa, 'media.sketchfab.com');
+  return { component: 'Modelo3D', provedor: 'sketchfab', midia: id, titulo: str(c.titulo, 120) || 'Modelo 3D', ...(str(c.autor, 80) ? { autor: str(c.autor, 80) } : {}), ...(capa ? { capa } : {}) };
+}
 
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
@@ -1548,6 +1690,8 @@ const VALIDATORS = {
   Checklist: checklist, Decisao: decisao,
   Linhas: linhas, Radar: radar, MapaCalor: mapaCalor, Treemap: treemapBloco, Dispersao: dispersao, Cascata: cascataBloco, Histograma: histogramaBloco,
   CustoDetalhado: custoDetalhado, Fluxos: fluxos, Produto: produto, Download: download,
+  ImagemAnotada: imagemAnotada, ComparacaoImagens: comparacaoImagens, Camadas: camadas, Storyboard: storyboard,
+  Panorama: panorama, Quadrinhos: quadrinhos, Audio: audio, Modelo3D: modelo3D,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -1586,7 +1730,7 @@ const VEICULOS_CS = /\b(IGN|Reuters|Bloomberg)\b/;
 const META = /\b(publica[çc][ãa]o|divulga[çc][ãa]o|lan[çc]amento)\s+d[aoe]s?\s+(mat[ée]ria|reportagem|not[íi]cia|artigo|texto|post)\b|\b(mat[ée]ria|reportagem|artigo)\s+(publicad|do site|do portal|do jornal)/i;
 // Notas (#78/#143) é crítica agregada: ali o veículo avaliador é o dado, então só a publicação da matéria cai.
 export const citaFonte = (t, veiculoOk = false) => typeof t === 'string' && (META.test(t) || (!veiculoOk && (VEICULOS.test(t) || VEICULOS_CS.test(t))));
-const INTOCAVEIS = new Set(['imagem', 'evidencias', '@metadata', 'id', 'url', 'src', 'slug', 'videoId', 'children', 'component', 'filhos', 'var', 'ligacoes']);
+const INTOCAVEIS = new Set(['imagem', 'evidencias', '@metadata', 'id', 'url', 'src', 'slug', 'videoId', 'children', 'component', 'filhos', 'var', 'ligacoes', 'figura', 'paginas', 'capa']);
 const textoDe = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ? Object.entries(v).filter(([k]) => !INTOCAVEIS.has(k)).map(([, x]) => textoDe(x)).join(' ') : '');
 function semFonte(c, veiculoOk = c?.component === 'Notas') {
   if (!c || typeof c !== 'object' || Array.isArray(c)) return c;
@@ -1695,12 +1839,14 @@ export const validBlocks = (blocks, source = '') => (Array.isArray(blocks) ? blo
 // Container que perde filhos e fica com 1 vira o próprio filho (na posição dele); sem filhos, some.
 function withinBudget(valid) {
   const seen = new Set();
-  const n = { leaves: 0, items: 0, visible: 0, visibleItems: 0, imagens: 0 };
+  const n = { leaves: 0, items: 0, visible: 0, visibleItems: 0, imagens: 0, figuras: 0 };
   const fits = (b, vis) => {
     const k = itemCount(b);
-    if (seen.has(b.component) || n.leaves >= LIMITS.maxLeaves || n.items + k > LIMITS.maxItems) return false;
+    const figs = figurasOf(b).length;
+    if (seen.has(b.component) || n.leaves >= LIMITS.maxLeaves || n.items + k > LIMITS.maxItems || n.figuras + figs > LIMITS.maxFiguras) return false;
     if (vis && (n.visible >= MAX_BLOCKS || n.visibleItems + k > LIMITS.maxItemsVisible)) return false;
     seen.add(b.component);
+    n.figuras += figs;
     n.leaves++;
     n.items += k;
     if (vis) { n.visible++; n.visibleItems += k; }
@@ -1834,6 +1980,11 @@ const TEXTO_DO_BLOCO = {
   Glossario: (b) => b.termos.map((t) => t.definicao),
   Checklist: (b) => b.itens.map((i) => i.detalhe),
   Decisao: (b) => [...b.perguntas.flatMap((p) => [p.texto, ...p.opcoes.map((o) => o.rotulo)]), ...b.resultados.map((r) => r.motivo)],
+  ImagemAnotada: (b) => b.pontos.map((p) => p.texto),
+  ComparacaoImagens: (b) => [b.legenda],
+  Camadas: (b) => b.camadas.map((k) => k.descricao),
+  Storyboard: (b) => b.quadros.map((q) => q.legenda),
+  Panorama: (b) => [b.legenda],
   Simulador: (b) => [...b.premissas, ...b.entradas.map((e) => e.rotulo), ...b.constantes.map((k) => k.rotulo), b.resultado.rotulo],
   Dispersao: (b) => [b.x.rotulo, b.y.rotulo],
   Histograma: (b) => [b.base],
@@ -1856,27 +2007,108 @@ export function surfaceText(surface) {
   return leaves(surfaceBlocks(surface)).flatMap(textoDoBloco).filter(Boolean).join(' ');
 }
 
+// Chave de um pedido (entidade + versão + tipo + enquadramento): o mesmo pedido em dois blocos resolve uma vez só.
+const chavePedido = (p) => norm([p.entidade, p.versao || '', p.tipo, p.enquadramento, p.quantidade || 1].join('|'));
+// Pedidos de imagem de um componente gravado: slot (#148) e figuras (#199).
+const pedidosDo = (c) => [c?.imagem?.pedido, ...figurasOf(c).map((f) => f?.pedido)].filter(Boolean);
+export const pedidosDaSuperficie = (surface) => (surface?.createSurface?.components || []).flatMap(pedidosDo);
+export function requestDoPedido(pedido, context = {}) {
+  return visualRequest({ entity: { name: pedido.entidade, kind: pedido.tipo, ...(pedido.versao ? { version: pedido.versao } : {}) }, purpose: pedido.quantidade ? 'gallery' : 'inline', framing: pedido.enquadramento, count: pedido.quantidade || 1, context });
+}
+
+// Por componente com figura (#199): o que fazer com as imagens resolvidas. ctx = { fig, fora, trailer }.
+function camadasAplicadas(x, ctx) {
+  const lista = (x.camadas || []).map((k) => ({ ...k, figura: ctx.fig(k.figura) })).filter((k) => k.figura)
+    .filter((k, i, a) => a.findIndex((y) => y.figura.url === k.figura.url) === i);
+  if (lista.length >= 2 && equivalentes(lista.map((k) => k.figura))) return { ...x, camadas: lista };
+  // Fallback estático: imagens boas, mas não equivalentes, viram Galeria com o rótulo no alt.
+  const g = galeria({ titulo: x.titulo, imagens: lista.map((k) => ({ ...k.figura, alt: `${k.rotulo}: ${k.figura.alt}`.slice(0, 120) })) });
+  if (!g) { ctx.fora.add(x.id); return x; }
+  return { id: x.id, ...g, ...(x['@metadata'] ? { '@metadata': x['@metadata'] } : {}) };
+}
+const APLICAR = {
+  ImagemAnotada: (x, ctx) => {
+    const figura = ctx.fig(x.figura);
+    if (!figura) ctx.fora.add(x.id);
+    return figura ? { ...x, figura } : x;
+  },
+  Storyboard: (x, ctx) => {
+    const quadros = (x.quadros || []).map(({ figura, ...q }) => { const f = figura ? ctx.fig(figura) : null; return f ? { ...q, figura: f } : q; });
+    return { ...x, quadros, ...(ctx.trailer && quadros.some((q) => q.tempo) ? { videoId: ctx.trailer.videoId } : {}) };
+  },
+  ComparacaoImagens: camadasAplicadas,
+  Camadas: camadasAplicadas,
+  // #202: capítulos (minutagem abre o Trailer da matéria), panorama 1,9:1+ e páginas de quadrinhos.
+  Cenas: (x, ctx) => (ctx.trailer ? { ...x, videoId: ctx.trailer.videoId } : x),
+  Panorama: (x, ctx) => {
+    const figura = ctx.fig(x.figura);
+    if (!figura || !panoramico(figura)) { ctx.fora.add(x.id); return x; }
+    return { ...x, figura };
+  },
+  Quadrinhos: (x, ctx) => {
+    const { figura, ...rest } = x;
+    const achados = figura?.pedido ? ctx.achados(figura.pedido) : [];
+    const paginas = paginasEquivalentes(achados.map((a, k) => imagemResolvida(resolvedImage(a, `${x.obra}: página ${k + 1}`))).filter(Boolean));
+    if (paginas.length < 2) { ctx.fora.add(x.id); return x; }
+    return { ...rest, paginas };
+  },
+};
+// Slot (#148): sem asset, o bloco fica sem imagem.
+function slotAplicado(c, resolve) {
+  if (!c.imagem?.pedido) return c;
+  const { imagem, ...rest } = c;
+  const img = resolve(c.imagem.pedido);
+  return img ? { ...rest, imagem: img } : rest;
+}
+
 /**
- * #148: resolve os pedidos de imagem da superfície antes de gravar. resolver(VisualRequest) -> Asset | null (biblioteca
- * #147 ou agente #145). Pedido sem asset publicável some (o bloco fica sem imagem). Nada disso roda na visita.
+ * Aplica as imagens já resolvidas (síncrono; o eval usa direto com fixtures). achar(pedido) -> Asset | null.
+ * Slot (#148): sem asset, o bloco fica sem imagem. Figura (#199): ImagemAnotada sem figura some; ComparacaoImagens e
+ * Camadas ficam só com camadas resolvidas e distintas e, se as imagens não forem equivalentes (proporção), viram Galeria
+ * (fallback estático); Storyboard perde só a figura do quadro. Storyboard com minutagem ganha o videoId do Trailer.
  */
-export async function withImages(surface, resolver, context = {}) {
+export function aplicarImagens(surface, achar) {
   const comps = surface?.createSurface?.components;
   if (!Array.isArray(comps)) return surface;
-  const out = [];
-  for (const c of comps) {
-    const pedido = c?.imagem?.pedido;
-    if (!pedido) { out.push(c); continue; }
-    const { imagem, ...rest } = c;
+  const resolve = (pedido) => {
+    let asset = null;
+    try { asset = achar(pedido); } catch { asset = null; }
+    return imagemResolvida(resolvedImage(asset, pedido.alt || pedido.entidade));
+  };
+  const ctx = {
+    fig: (f) => (f?.pedido ? resolve(f.pedido) : imagemResolvida(f)),
+    fora: new Set(),
+    // Pedido de várias imagens (Quadrinhos): o resolver devolve uma lista.
+    achados: (p) => { try { return [achar(p)].flat().filter(Boolean); } catch { return []; } },
+    trailer: comps.find((c) => c?.component === 'Trailer' && VIDEO_ID.test(String(c.videoId ?? ''))),
+  };
+  const out = comps.map((c) => {
+    if (!c || typeof c !== 'object') return c;
+    const x = slotAplicado(c, resolve);
+    return Object.hasOwn(APLICAR, x.component) ? APLICAR[x.component](x, ctx) : x;
+  });
+  const limpos = out.filter((c) => !ctx.fora.has(c?.id))
+    .map((c) => (Array.isArray(c?.children) ? { ...c, children: c.children.filter((id) => !ctx.fora.has(id)) } : c));
+  return { ...surface, createSurface: { ...surface.createSurface, components: limpos } };
+}
+
+/**
+ * #148/#199: resolve os pedidos de imagem da superfície antes de gravar. resolver(VisualRequest) -> Asset | null (biblioteca
+ * #147 ou agente #145). Pedido sem asset publicável some (o bloco fica sem imagem ou cai). Nada disso roda na visita.
+ */
+export async function withImages(surface, resolver, context = {}) {
+  if (!Array.isArray(surface?.createSurface?.components)) return surface;
+  const achados = new Map();
+  for (const pedido of pedidosDaSuperficie(surface)) {
+    const k = chavePedido(pedido);
+    if (achados.has(k)) continue;
     let asset = null;
     try {
-      const req = visualRequest({ entity: { name: pedido.entidade, kind: pedido.tipo }, purpose: 'inline', framing: pedido.enquadramento, context });
-      asset = resolver ? await resolver(req) : null;
+      asset = resolver ? await resolver(requestDoPedido(pedido, context)) : null;
     } catch {
       asset = null;
     }
-    const img = imagemResolvida(resolvedImage(asset, pedido.alt || pedido.entidade));
-    out.push(img ? { ...rest, imagem: img } : rest);
+    achados.set(k, asset);
   }
-  return { ...surface, createSurface: { ...surface.createSurface, components: out } };
+  return aplicarImagens(surface, (p) => achados.get(chavePedido(p)) ?? null);
 }
