@@ -6,6 +6,7 @@ import { daysUntil } from '../../scripts/datas.mjs';
 import { parseFormula, evalFormula } from '../../scripts/formula.mjs';
 import { useVar, useSetVar, EstadoCtxVals } from './A2uiEstado';
 import { normEstado } from '../../scripts/a2ui-state.mjs';
+import { Callout, Chip, EmptyState, LinkCard, Skeleton } from './a2ui/ui';
 
 // Ilhas interativas dos blocos A2UI (#53). O primeiro render (servidor e cliente) é igual ao bloco estático:
 // todo o conteúdo no HTML, indexável e legível sem JS. Os controles só aparecem depois da hidratação.
@@ -100,7 +101,7 @@ export function TabelaInterativa({ titulo, colunas, linhas: todas, analise = {},
         </table>
       </div>
       {on && q && <p className="a2ui-filtro-info" aria-live="polite">{rows.length} de {linhas.length} linhas</p>}
-      {temIguais && <p className="a2ui-nota-fonte">Iguais em todos: {colunas.filter((_, j) => iguais[j]).join(', ')}. Maior/menor e variações calculados pelo PopCrash.</p>}
+      {temIguais && <Callout>Iguais em todos: {colunas.filter((_, j) => iguais[j]).join(', ')}. Maior/menor e variações calculados pelo PopCrash.</Callout>}
     </figure>
   );
 }
@@ -208,7 +209,7 @@ function EnqueteResultado({ opcoes, counts }: { opcoes: string[]; counts: number
           </li>
         ))}
       </ul>
-      <p className="a2ui-nota-fonte">{total === 1 ? '1 voto' : `${total.toLocaleString('pt-BR')} votos`}</p>
+      <Callout>{total === 1 ? '1 voto' : `${total.toLocaleString('pt-BR')} votos`}</Callout>
     </>
   );
 }
@@ -262,8 +263,12 @@ export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: str
           <legend className="a2ui-title">{pergunta}</legend>
           <input type="hidden" name="slug" value={slug ?? ''} />
           <input type="hidden" name="poll" value={poll} />
-          {counts && !voted && <p aria-live="polite">Ainda sem votos. Seja o primeiro!</p>}
-          {voted ? <EnqueteResultado opcoes={opcoes} counts={counts!} /> : <EnqueteOpcoes opcoes={opcoes} on={on} disabled={!slug || busy} send={send} />}
+          {counts && !voted && <EmptyState aoVivo>Ainda sem votos. Seja o primeiro!</EmptyState>}
+          {voted
+            ? <EnqueteResultado opcoes={opcoes} counts={counts!} />
+            // Resultado chegando (assíncrono): esqueleto no lugar das opções, com rótulo para leitor de tela.
+            : busy && !counts ? <Skeleton linhas={opcoes.length} rotulo="Carregando resultado da enquete" />
+            : <EnqueteOpcoes opcoes={opcoes} on={on} disabled={!slug || busy} send={send} />}
           {on && slug && !voted && <button type="button" className="a2ui-enquete-ver" onClick={peek} disabled={busy}>{counts ? 'Atualizar' : 'Ver resultado'}</button>}
           {!on && slug && <button type="submit" className="a2ui-enquete-votar">Votar</button>}
           {erro && <p role="alert">Não deu para carregar a enquete agora.</p>}
@@ -308,7 +313,7 @@ export function MaratonaInterativa({ titulo, ordem, itens }: { titulo: string; o
   return (
     <section className="a2ui-block a2ui-maratona" aria-label={titulo}>
       <h2 className="a2ui-title">{titulo}</h2>
-      <p className="a2ui-nota-fonte">{ordem === 'cronologica' ? 'Ordem cronológica da história' : 'Ordem de lançamento'}</p>
+      <Callout>{ordem === 'cronologica' ? 'Ordem cronológica da história' : 'Ordem de lançamento'}</Callout>
       <ol>
         {itens.map((it, k) => (
           <li key={k} className={on && vistos[k] ? 'a2ui-visto' : undefined}>
@@ -337,23 +342,18 @@ export function RecomendacoesInterativa({ titulo, base, itens }: { titulo: strin
       {on && opcoes.length >= 2 && (
         <div className="a2ui-rec-filtros" role="group" aria-label="Filtrar recomendações">
           {['', ...opcoes].map((o) => (
-            <button key={o || 'todos'} type="button" aria-pressed={filtro === o} onClick={() => setFiltro(o)}>{o || 'Todos'}</button>
+            <Chip key={o || 'todos'} ativo={filtro === o} onClick={() => setFiltro(o)}>{o || 'Todos'}</Chip>
           ))}
         </div>
       )}
       <ul>
         {shown.map((r) => (
-          <li key={r.nome}>
-            <a href={`/busca?q=${encodeURIComponent(r.nome)}`}><strong>{r.nome}</strong></a>
-            <span>{r.motivo}</span>
-            {(r.genero || r.duracao || r.plataformas?.length) && (
-              <small>{[r.genero, r.duracao, r.plataformas?.join(', ')].filter(Boolean).join(' · ')}</small>
-            )}
-          </li>
+          <LinkCard key={r.nome} href={`/busca?q=${encodeURIComponent(r.nome)}`} titulo={r.nome} descricao={r.motivo}
+            meta={[r.genero, r.duracao, r.plataformas?.join(', ')].filter(Boolean).join(' · ') || undefined} />
         ))}
       </ul>
       {on && filtro && <p className="a2ui-filtro-info" aria-live="polite">{shown.length} de {itens.length}</p>}
-      <p className="a2ui-nota-fonte">Títulos citados na notícia; o motivo é um resumo do PopCrash. Clique para ver matérias sobre cada um.</p>
+      <Callout>Títulos citados na notícia; o motivo é um resumo do PopCrash. Clique para ver matérias sobre cada um.</Callout>
     </section>
   );
 }
@@ -377,7 +377,7 @@ export function GuiaInterativo({ titulo, jogo, versao, plataforma, passos }: { t
   return (
     <section className="a2ui-block a2ui-guia" aria-label={titulo}>
       <h2 className="a2ui-title">{titulo}</h2>
-      {meta && <p className="a2ui-nota-fonte">{meta}</p>}
+      {meta && <Callout>{meta}</Callout>}
       <ol>
         {passos.map((p, k) => (
           <li key={k} className={on && feitos[k] ? 'a2ui-visto' : undefined}>
@@ -422,13 +422,13 @@ export function TierListInterativa({ titulo, itens }: { titulo: string; itens: s
               <li key={n}>
                 <span>{n}</span>
                 <span role="group" aria-label={`Tier de ${n}`}>
-                  {TIERS.map((t) => <button key={t} type="button" aria-pressed={escolha[i] === t} onClick={() => set(i, escolha[i] === t ? '' : t)}>{t}</button>)}
+                  {TIERS.map((t) => <Chip key={t} className="a2ui-chip-tier" ativo={escolha[i] === t} onClick={() => set(i, escolha[i] === t ? '' : t)}>{t}</Chip>)}
                 </span>
               </li>
             ))}
           </ul>
           {vazia
-            ? <p className="a2ui-nota-fonte">Escolha um tier para cada item.</p>
+            ? <EmptyState>Escolha um tier para cada item.</EmptyState>
             : (
               <div className="a2ui-tier-grid">
                 {TIERS.map((t) => (
@@ -439,7 +439,7 @@ export function TierListInterativa({ titulo, itens }: { titulo: string; itens: s
           {!vazia && <button type="button" className="a2ui-tier-share" onClick={share}>{copiado ? 'Link copiado' : 'Copiar link da minha lista'}</button>}
         </>
       )}
-      <p className="a2ui-nota-fonte">Sua lista fica só no seu navegador e no link que você compartilhar. Itens citados na notícia.</p>
+      <Callout>Sua lista fica só no seu navegador e no link que você compartilhar. Itens citados na notícia.</Callout>
     </section>
   );
 }
@@ -488,9 +488,9 @@ export function SimuladorInterativo({ titulo, constantes, entradas, formula, res
         ))}
       </div>
       <p className="a2ui-sim-resultado" aria-live="polite">{resultado.rotulo}: <strong>{fmtSim(valor, resultado.unidade)}</strong></p>
-      <p className="a2ui-nota-fonte">
+      <Callout>
         Valores da notícia{fonte ? ` (fonte: ${fonte})` : ''}; os campos são premissas suas. Conta feita no seu navegador, nada é enviado.
-      </p>
+      </Callout>
       {premissas.length > 0 && <ul className="a2ui-sim-premissas">{premissas.map((p, i) => <li key={i}>{p}</li>)}</ul>}
     </section>
   );
