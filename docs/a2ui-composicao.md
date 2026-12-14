@@ -173,7 +173,7 @@ Checklist publica `numero` (`alterar`).
   `/a2ui/fixtures/[id]` (só com `A2UI_FIXTURES=1`) e `scripts/evals/a2ui-midia-shots.mjs` (screenshots desktop/celular, SSR, CLS,
   alt/dimensões, rádio, slider e zoom).
 
-## 11. Mídia audiovisual (#202, implementado)
+## 12. Mídia audiovisual (#202, implementado)
 
 | Pedido na issue | Onde ficou |
 |---|---|
