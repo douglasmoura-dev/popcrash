@@ -41,7 +41,7 @@ import { aiCliches, tooAi } from './ai-style.mjs';
 import { stampProvenance } from './editorial.mjs';
 import { withImages, buildSurface, withSurface, surfaceText, youtubeIds, splitContent, CODE_ONLY } from './a2ui.mjs';
 import { visualNiches } from './visual-plan.mjs';
-import { planSurface, plannedSurface } from './engine.mjs';
+import { planSurface, planSurfaceComTexto } from './engine.mjs';
 import { withCastPhotos } from './cast-photos.mjs';
 import { withGeo } from './geo.mjs';
 import { withGallery } from './gallery.mjs';
@@ -917,11 +917,12 @@ async function blocksFor(row, source, strict = false) {
       },
     ],
   });
-  const planned = plannedSurface(blocos, `${row.title} ${source}`, row.niche, row.content);
+  // Requisitos de PC em lista viram bloco: o content sai sem as listas (só se o bloco passou na validação).
+  const { surface: planned, content } = planSurfaceComTexto(blocos, `${row.title} ${source}`, row.niche, row.content);
   blocksLog.push(`propostos: ${blocos.map((b) => b?.component).filter(Boolean).join(', ') || 'nenhum'}`);
   const existing = splitContent(row.content).blocks.filter((b) => CODE_ONLY.has(b.component));
   // Trailer/Galeria já gravados ficam; sem eles, só os blocos planejados.
-  return existing.length ? buildSurface([...existing, ...splitContentBlocks(planned)]) : planned;
+  return { planned: existing.length ? buildSurface([...existing, ...splitContentBlocks(planned)]) : planned, content };
 }
 // Uma matéria: lê a fonte, planeja os blocos e grava. Lança erro se a fonte falhar (o chamador tenta de novo depois).
 async function addBlocks(row) {
@@ -929,19 +930,19 @@ async function addBlocks(row) {
   if (!res.ok) throw new Error(`fonte HTTP ${res.status}`);
   const source = pageText(await res.text());
   const plan = async (strict) => {
-    const p = await blocksFor(row, source, strict);
-    return { planned: p, surface: p && await enrichSurface(p).catch(() => p) };
+    const { planned: p, content: c } = await blocksFor(row, source, strict);
+    return { planned: p, content: c, surface: p && await enrichSurface(p).catch(() => p) };
   };
-  let { planned, surface } = await plan(false);
+  let { planned, surface, content } = await plan(false);
   // Copiou a fonte: uma segunda tentativa pedindo palavras próprias. A trava continua valendo para ela.
-  if (surface && isCopy(surfaceText(surface), source)) ({ planned, surface } = await plan(true));
+  if (surface && isCopy(surfaceText(surface), source)) ({ planned, surface, content } = await plan(true));
   // Motivo no log: sem ele não dá para saber se a IA não propôs nada, se a validação recusou ou se foi o anti-cópia.
   if (!surface || isCopy(surfaceText(surface), source)) {
     const motivo = !planned ? `IA não propôs blocos válidos (${blocksLog.at(-1) || 'sem detalhe'})` : 'texto dos blocos copia a fonte';
     console.log(`[blocos] sem blocos para "${row.title}": ${motivo}`);
     return;
   }
-  await db.unsafe('update posts set content = $1 where id = $2', [withSurface(row.content, surface), row.id]);
+  await db.unsafe('update posts set content = $1 where id = $2', [withSurface(content, surface), row.id]);
   const names = surface.createSurface.components.slice(1).map((c) => c.component).join(', ');
   console.log(`[blocos] adicionados em "${row.title}": ${names}`);
 }

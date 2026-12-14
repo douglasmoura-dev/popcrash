@@ -8,6 +8,7 @@ import { comFallback } from './quant-extract.mjs';
 import { stripPhotos } from './cast-photos.mjs';
 import { stripGeo } from './geo.mjs';
 import { stripSlugs } from './watch-links.mjs';
+import { requisitosDoTexto } from './requisitos.mjs';
 
 const names = (list) => (Array.isArray(list) ? list : []).flatMap((b) => (CONTAINERS.has(b?.component) ? names(b.filhos) : [b?.component]))
   .filter((c) => typeof c === 'string');
@@ -34,3 +35,18 @@ export function planSurface(blocos, source, niche, content) {
 
 /** Compatível com o fill-news antigo: só a superfície. */
 export const plannedSurface = (blocos, source, niche, content) => planSurface(blocos, source, niche, content).surface;
+
+/**
+ * Plano + content final. Requisitos de PC escritos como listas viram o bloco Requisitos no lugar delas (pedido
+ * do Douglas, 14/12): o content volta sem as listas só se o bloco passou na validação; senão fica como estava.
+ * @returns {{ surface: object|null, content: string }}
+ */
+export function planSurfaceComTexto(blocos, source, niche, content = '') {
+  const req = requisitosDoTexto(content);
+  if (req) {
+    const outros = (Array.isArray(blocos) ? blocos : []).filter((b) => b?.component !== 'Requisitos');
+    const p = planSurface([...outros, req.bloco], source, niche, req.html);
+    if (p.componentes.includes('Requisitos')) return { surface: p.surface, content: req.html };
+  }
+  return { surface: planSurface(blocos, source, niche, content).surface, content };
+}
