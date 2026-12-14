@@ -11,6 +11,7 @@ import {
 } from '@/lib/admin-auth';
 import { checkCredentials } from '@/lib/admin-password';
 import { firstRegistrationOpen } from '@/lib/admin-passkey';
+import { verifyTurnstile } from '@/lib/turnstile';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { composeCropped, downloadImage, montageCredit, montageUrl } from '@/lib/cover-montage';
 import { r2Ready, uploadR2 } from '@/lib/r2';
@@ -54,6 +55,7 @@ export async function login(_: string | null, form: FormData): Promise<string | 
   // Com passkey cadastrada, usuário e senha não servem para nada: login só pela passkey.
   if (!(await firstRegistrationOpen())) return 'Não foi possível entrar.';
   const ip = await clientIp();
+  if (!(await verifyTurnstile(form.get('captcha'), ip))) return 'Confirme que você não é um robô.';
   const wait = loginBlockedFor(ip);
   if (wait > 0) return `Muitas tentativas. Tente de novo em ${Math.ceil(wait / 1000)} s.`;
   const result = await guardedCheck(user, password);
