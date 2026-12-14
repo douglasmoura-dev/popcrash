@@ -9,7 +9,7 @@
 export const CATALOG_V1 = 'https://popcrash.com.br/a2ui/catalog/v1';
 export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v2';
 // v2 continua o id: a árvore nova (Abas, profundidade 3) é aditiva; superfície antiga relê igual.
-export const CATALOG_VERSION = '3.2.0';
+export const CATALOG_VERSION = '3.3.0';
 
 // Primitivos do design system (classes .a2ui-* em globals.css).
 export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media', 'diagram', 'code'];
@@ -78,8 +78,9 @@ export const COMPONENTS = {
     prompt: '{"component":"Destaques","titulo":"Em resumo","itens":["2 a 5 frases curtas com os pontos principais, com suas palavras"],"impactos":[{"publico":"quem é afetado, como a notícia diz (ex.: assinantes do Game Pass)","muda":"o que muda para esse público, com suas palavras","limitacao":"restrição citada (só, exceto, a partir de), se houver"}]} (impactos opcionais, 2 a 4, só consequências que a notícia diz; não repita os itens)' },
   Quiz: { primitive: 'form', intents: ['interagir'], niches: ALL, origem: 'ia', interactive: true, value: 11,
     props: { titulo: 'string', perguntas: 'object[]{pergunta,opcoes:string[],correta:number,explicacao}' } },
+  // #205 (PollBattle): com exatamente 2 opções o código marca formato "duelo" (frente a frente); votos reais em poll_votes.
   Enquete: { primitive: 'form', intents: ['interagir'], niches: ALL, origem: 'ia', interactive: true, value: 12,
-    props: { pergunta: 'string', opcoes: 'string[]' } },
+    props: { pergunta: 'string', opcoes: 'string[]', formato: 'lista|duelo (só código)' } },
   Ranking: { primitive: 'chart', intents: ['ordenar'], niches: ALL, origem: 'ia', interactive: false, value: 2.5,
     props: { titulo: 'string', itens: 'object[]{nome,valor?}' } },
   // #143: escala, tipo (agregador/veículo), dimensões de um avaliador citado e média só com pesos da fonte (código).
@@ -117,8 +118,18 @@ export const COMPONENTS = {
   TierList: { primitive: 'selector', intents: ['interagir'], niches: ALL, origem: 'ia', interactive: true, value: 12.5,
     props: { titulo: 'string', itens: 'string[]' } },
   // #83: objetos de um universo (armaduras, naves, equipamentos); dono e aparição só na mesma frase da fonte.
-  Objetos: { primitive: 'grid', intents: ['ficha', 'pessoas'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 7.5,
-    props: { titulo: 'string', universo: 'string', itens: 'object[]{nome,tipo?,descricao,dono?,aparece?}' } },
+  // #205 (CollectibleTracker): com "colecao", o leitor marca o que tem (progresso só no navegador), busca e filtra por tipo.
+  Objetos: { primitive: 'grid', intents: ['ficha', 'pessoas'], niches: ['games', ...MIDIA], origem: 'ia', interactive: true, value: 7.5,
+    props: { titulo: 'string', universo: 'string', colecao: 'boolean', itens: 'object[]{nome,tipo?,descricao,dono?,aparece?}' }, },
+  // #205 (Checklist): coisas a fazer ou ter, citadas na notícia, em qualquer nicho; progresso e reset só no navegador.
+  Checklist: { primitive: 'form', intents: ['interagir', 'ordenar'], niches: ALL, origem: 'ia', interactive: true, value: 6.3,
+    props: { titulo: 'string', contexto: 'string', itens: 'object[]{nome,detalhe?}' },
+    prompt: '{"component":"Checklist","titulo":"Antes de jogar","contexto":"jogo, evento ou produto citado","itens":[{"nome":"tarefa, item ou requisito como a notícia diz","detalhe":"por que importa, com suas palavras"}]} (3 a 12 itens que a notícia manda fazer, levar, instalar ou conferir; passo de missão de jogo vai no Guia)' },
+  // #205 (DecisionTree): perguntas com opções levam a uma resposta citada na notícia. Regras visíveis (caminho de cada
+  // resposta) e árvore sem ciclo garantida pelo código: opção só aponta para pergunta posterior ou para um resultado.
+  Decisao: { primitive: 'selector', intents: ['recomendar', 'interagir'], niches: ALL, origem: 'ia', interactive: true, value: 6.1,
+    props: { titulo: 'string', perguntas: 'object[]{id,texto,opcoes:object[]{rotulo,proxima?:id,resultado?:number}}', resultados: 'object[]{nome,motivo}' },
+    prompt: '{"component":"Decisao","titulo":"Qual edição escolher?","perguntas":[{"id":"p1","texto":"pergunta curta ao leitor","opcoes":[{"rotulo":"Sim","proxima":"p2"},{"rotulo":"Não","resultado":0}]},{"id":"p2","texto":"...","opcoes":[{"rotulo":"...","resultado":1},{"rotulo":"...","resultado":2}]}],"resultados":[{"nome":"edição, plano, versão ou obra citada","motivo":"por que serve para quem respondeu assim, com suas palavras"}]} (quando a notícia apresenta 2 a 6 opções que o leitor escolhe: edições, planos, versões, consoles ou por onde começar; 1 a 4 perguntas na ordem em que o leitor responde: opção leva a uma pergunta que vem DEPOIS na lista ou a um resultado (pergunta fora de ordem é descartada); nunca preço ou conteúdo que a notícia não diga)' },
   // #84: momentos de trailer/episódio com minutagem citada; tipo rotula o que é detalhe confirmado e o que é leitura/teoria.
   Cenas: { primitive: 'timeline', intents: ['mostrar', 'cronologia'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 6.8,
     props: { titulo: 'string', obra: 'string', itens: 'object[]{tempo,descricao,tipo:detalhe|easter-egg|referencia|teoria}' } },
@@ -147,13 +158,29 @@ export const COMPONENTS = {
   OndeAssistir: { primitive: 'card', intents: ['ficha'], niches: MIDIA, origem: 'ia', interactive: false, value: 4.3,
     props: { titulo: 'string', obra: 'string', itens: 'object[]{servico,regiao?,data?}' },
     prompt: '{"component":"OndeAssistir","obra":"título citado","itens":[{"servico":"streaming, cinema ou canal citado","regiao":"se citada","data":"desde quando, se citada"}]} (1 a 6, só o que a notícia diz)' },
+  // #197: acordeão (<details>, todos fechados; SSR com o conteúdo no HTML). Rótulo: título do bloco ou o do código.
+  // O motor guarda nele os blocos que não couberam no orçamento visual ("Mais detalhes").
+  Acordeao: { primitive: 'selector', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
+    container: { kind: 'navegacao', min: 2, max: 5, contem: ['folha', 'layout'], visivel: 'nenhum', rotulo: 'titulo' },
+    props: { titulo: 'string', filhos: 'blocks (2 a 5 painéis fechados)' },
+    prompt: '{"component":"Acordeao","titulo":"...","filhos":[2 a 5 blocos de apoio que o leitor abre se quiser]} (para detalhes secundários; o essencial fica fora)' },
+  // #197: carrossel (rolagem horizontal com scroll-snap, sem JS; todos os painéis no HTML, links 1..N).
+  Carrossel: { primitive: 'gallery', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
+    container: { kind: 'navegacao', min: 2, max: 6, contem: ['folha'], visivel: 'primeiro', rotulo: 'titulo' },
+    props: { titulo: 'string', filhos: 'blocks (2 a 6 cartões, um de cada componente)' },
+    prompt: '{"component":"Carrossel","titulo":"...","filhos":[2 a 6 blocos curtos de tipos diferentes, como Numeros, Citacao e Ranking]} (cartões vistos um por vez; um de cada componente)' },
+  // #197: passos (Stepper): painéis numerados em ordem, rádios + CSS como as Abas, com "Próximo" em cada painel.
+  Passos: { primitive: 'timeline', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
+    container: { kind: 'navegacao', min: 2, max: 8, contem: ['folha', 'layout'], visivel: 'primeiro', rotulo: 'titulo' },
+    props: { titulo: 'string', filhos: 'blocks (2 a 8 etapas em ordem)' },
+    prompt: '{"component":"Passos","titulo":"...","filhos":[2 a 8 blocos em ordem, um por etapa, cada um com "titulo" da etapa]} (quando a notícia explica algo em etapas: como assistir, como jogar, como funciona)' },
   // #208: controle do leitor (número ou opção) que publica uma variável lida por outros blocos (filtro da Tabela,
   // entrada do Simulador, aba das Abas). Sem leitor válido, some. Valores são premissas ou rótulos já conferidos.
   Controle: { primitive: 'form', intents: ['interagir'], niches: ALL, origem: 'ia', interactive: true, value: 6.3,
     estado: { publica: { tipoDe: 'tipo', inicialDe: 'inicial', opcoesDe: 'opcoes' }, emite: ['alterar'], soPublica: true },
     props: { rotulo: 'string', var: 'string (id)', tipo: 'numero|opcao', inicial: 'number|string', min: 'number', max: 'number', passo: 'number', unidade: 'string', opcoes: 'string[] (2 a 6)' },
     prompt: '{"component":"Controle","rotulo":"o que o leitor escolhe","var":"id_curto","tipo":"numero|opcao","inicial":10,"min":0,"max":100,"opcoes":["só no tipo opcao: 2 a 6 valores que aparecem numa coluna da Tabela ou nomes das Abas"]} (no máximo 1; só quando outro bloco lê o valor: na Tabela "ligacoes":{"filtro":"id_curto"}, no Simulador "ligacoes":{"<id da entrada>":"id_curto"}, nas Abas "ligacoes":{"aba":"id_curto"})' },
-  // #203 (contrato: docs/a2ui-composicao.md seção 9). Código e terminal são texto citado na fonte: nada é executado.
+  // #203 (contrato: docs/a2ui-composicao.md seção 11). Código e terminal são texto citado na fonte: nada é executado.
   // Diff, PPI, proporção, área de gamut, memória livre e resultado de fórmula são calculados pelo código.
   Codigo: { primitive: 'code', intents: ['explicar', 'mostrar'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: true, value: 5.6,
     props: { titulo: 'string', modo: 'bloco|abas|diff|passos', arquivos: 'object[]{nome?,linguagem?,codigo} (1 a 4; diff = antes e depois)', passos: 'object[]{linha:number,texto}', diff: 'object[]{tipo:igual|add|del,texto} (só código)' },
@@ -180,6 +207,43 @@ export const COMPONENTS = {
   Especificacoes: { primitive: 'grid', intents: ['ficha'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: false, value: 4,
     props: { titulo: 'string', produto: 'string', grupos: 'object[]{nome,itens:object[]{rotulo,valor}}' },
     prompt: '{"component":"Especificacoes","titulo":"Ficha técnica","produto":"aparelho, placa ou modelo citado","grupos":[{"nome":"Tela|Processador|Memória|Bateria|Câmeras|Conectividade ...","itens":[{"rotulo":"atributo","valor":"valor como está na notícia"}]}]} (2 a 6 grupos, só especificações citadas; para requisitos de jogo use Requisitos)' },
+  // #198 Visualizações de dados (folhas 'chart'): SVG inline + tabela acessível com os mesmos dados, SSR, sem lib.
+  // Valor menor que o do bloco que cada uma aprofunda (Serie, Barras, Variacao, Tabela): com os mesmos números, o plano
+  // fica com a forma mais informativa e tira a outra (redundância). Cálculos em quant-charts.mjs.
+  Linhas: { primitive: 'chart', intents: ['quantificar', 'cronologia'], niches: ALL, origem: 'ia', interactive: false, value: 0.4,
+    props: { titulo: 'string', unidade: 'string', forma: 'linha|area', rotulos: 'string[] (períodos)', series: 'object[]{nome,valores:(number|null)[],tendencia (só código)}', fonte: 'string', periodo: 'string' },
+    prompt: '{"component":"Linhas","titulo":"...","unidade":"ex.: milhões de unidades","forma":"linha|area","rotulos":["2023","2024","2025"],"series":[{"nome":"item citado (PS5)","valores":[20,25,null]},{"nome":"outro item (Switch)","valores":[15,14,12]}]} (2 a 4 itens com o mesmo número nos mesmos 3 a 12 períodos, como vendas de consoles por ano ou audiência de séries por semana; null quando a notícia não dá o valor; "area" só para total acumulado ou volume de 1 ou 2 itens)' },
+  Radar: { primitive: 'chart', intents: ['comparar', 'avaliar'], niches: ALL, origem: 'ia', interactive: false, value: 1.7,
+    props: { titulo: 'string', eixos: 'string[] (3 a 8 atributos)', series: 'object[]{nome,valores:number[]}', escala: 'number (citada ou inferida pelo código)', escalaInferida: 'boolean (só código)' },
+    prompt: '{"component":"Radar","titulo":"...","escala":10,"eixos":["gráficos","jogabilidade","história"],"series":[{"nome":"jogo, produto ou personagem citado","valores":[9,8,7]}]} (1 a 3 itens com notas ou atributos nos mesmos 3 a 8 critérios, todos na mesma escala e citados na notícia, como notas por critério de dois jogos ou atributos de personagens; escala só se a notícia disser, ex.: de 0 a 10)' },
+  MapaCalor: { primitive: 'chart', intents: ['quantificar', 'comparar'], niches: ALL, origem: 'ia', interactive: false, value: 1.8,
+    props: { titulo: 'string', unidade: 'string', linhas: 'string[]', colunas: 'string[]', valores: '(number|null)[][]', calor: 'number[][] (níveis 0-4, só código)', min: 'number', max: 'number' },
+    prompt: '{"component":"MapaCalor","titulo":"...","unidade":"...","linhas":["região, plataforma ou item"],"colunas":["mês, dia, faixa ou categoria"],"valores":[[12,15,null],[8,9,11]]} (2 a 10 linhas x 2 a 8 colunas do mesmo número, como vendas por região e mês ou jogadores por dia e horário; null quando a notícia não dá)' },
+  Treemap: { primitive: 'chart', intents: ['quantificar'], niches: ALL, origem: 'ia', interactive: false, value: 0.95,
+    props: { titulo: 'string', unidade: 'string', total: 'number (citado)', itens: 'object[]{rotulo,valor:number,calculado?}', fonte: 'string', periodo: 'string' },
+    prompt: '{"component":"Treemap","titulo":"...","unidade":"ex.: milhões de dólares","total":100,"itens":[{"rotulo":"parte citada","valor":40}]} (3 a 12 partes em valor absoluto de um mesmo total, como receita por divisão ou orçamento por área; total só se a notícia disser o total; percentuais vão na Proporcao)' },
+  Dispersao: { primitive: 'chart', intents: ['comparar', 'quantificar'], niches: ALL, origem: 'ia', interactive: false, value: 1.9,
+    props: { titulo: 'string', x: 'object{rotulo,unidade}', y: 'object{rotulo,unidade}', pontos: 'object[]{rotulo,x:number,y:number}', correlacao: 'object{r,forca,sentido} (só código)' },
+    prompt: '{"component":"Dispersao","titulo":"...","x":{"rotulo":"medida 1 (ex.: preço)","unidade":"R$"},"y":{"rotulo":"medida 2 (ex.: nota)","unidade":""},"pontos":[{"rotulo":"item citado","x":299,"y":88}]} (4 a 20 itens com as duas medidas citadas, quando a notícia relaciona uma coisa com outra, como preço e nota ou horas e vendas; o site calcula a correlação)' },
+  Cascata: { primitive: 'chart', intents: ['quantificar', 'explicar'], niches: ALL, origem: 'ia', interactive: false, value: 0.7,
+    props: { titulo: 'string', unidade: 'string', inicio: 'object{rotulo,valor}', passos: 'object[]{rotulo,valor:number (sinal do código)}', fim: 'object{rotulo,valor (só código),citado?}', fonte: 'string', periodo: 'string' },
+    prompt: '{"component":"Cascata","titulo":"...","unidade":"...","inicio":{"rotulo":"ponto de partida citado","valor":100},"passos":[{"rotulo":"o que somou ou tirou","valor":-20}],"fim":{"rotulo":"resultado","valor":80}} (2 a 8 passos que levam de um valor a outro, como receita menos custos até o lucro ou jogadores que entraram e saíram; o site confere o sinal e a conta; fim.valor só se a notícia disser)' },
+  Histograma: { primitive: 'chart', intents: ['quantificar'], niches: ALL, origem: 'ia', interactive: false, value: 0.9,
+    props: { titulo: 'string', unidade: 'string', base: 'string', faixas: 'object[]{rotulo,valor:number}', total: 'number (só código)', moda: 'number (só código)', mediana: 'number (só código)' },
+    prompt: '{"component":"Histograma","titulo":"...","unidade":"jogadores ou %","base":"do que é a distribuição, ex.: avaliações na Steam","faixas":[{"rotulo":"0 a 10 horas","valor":35}]} (3 a 12 faixas numéricas de um mesmo total, como horas jogadas, notas de 1 a 5 estrelas ou idade do público; o site ordena as faixas)' },
+  // #207 Quantitativo e comércio. Radar e Waterfall (Cascata) acima; aqui custo detalhado, fluxos (Sankey) e cartões.
+  CustoDetalhado: { primitive: 'chart', intents: ['quantificar', 'explicar'], niches: ALL, origem: 'ia', interactive: false, value: 0.85,
+    props: { titulo: 'string', moeda: 'R$|US$|€|£', total: 'number (citado)', data: 'string (data do preço, se citada)', itens: 'object[]{rotulo,valor:number,calculado?}', fonte: 'string' },
+    prompt: '{"component":"CustoDetalhado","titulo":"Para onde vai o preço","moeda":"R$","total":350,"data":"data do preço, se citada","itens":[{"rotulo":"impostos","valor":120}]} (3 a 12 partes em dinheiro de um preço ou custo, como impostos, taxa da loja e margem; valores com a moeda na notícia; o site calcula os percentuais e o que falta)' },
+  Fluxos: { primitive: 'chart', intents: ['explicar', 'quantificar'], niches: ALL, origem: 'ia', interactive: false, value: 1.6,
+    props: { titulo: 'string', unidade: 'string', fluxos: 'object[]{de,para,valor:number}', niveis: 'object[]{nome,nivel} (só código)', fonte: 'string' },
+    prompt: '{"component":"Fluxos","titulo":"...","unidade":"ex.: milhões de jogadores","fluxos":[{"de":"origem citada","para":"destino citado","valor":12}]} (2 a 12 fluxos com origem, destino e valor na mesma frase da notícia, como jogadores que migraram de uma plataforma para outra ou receita que vai de um canal a um destino; sem ida e volta)' },
+  Produto: { primitive: 'card', intents: ['ficha'], niches: ['games', 'tech_ai', 'cultura_pop'], origem: 'ia', interactive: false, value: 4.4,
+    props: { titulo: 'string', nome: 'string', preco: 'number', moeda: 'R$|US$|€|£', data: 'string (data do preço, obrigatória)', loja: 'string', especificacoes: 'string[]' },
+    prompt: '{"component":"Produto","nome":"produto citado","preco":4999,"moeda":"R$","data":"data do preço como está na notícia","loja":"loja citada, se houver","especificacoes":["até 6 especificações citadas, ex.: 16 GB de RAM"]} (no máximo 1, quando a notícia é sobre um produto à venda; preço só com data citada; nunca link, nota própria ou preço estimado)' },
+  Download: { primitive: 'card', intents: ['ficha'], niches: ['games', 'tech_ai'], origem: 'ia', interactive: false, value: 8.5,
+    props: { titulo: 'string', arquivo: 'string', url: 'string (https, copiada da notícia)', host: 'string (só código)', tipo: 'string (só código, pela extensão)', tamanho: 'string', editor: 'string' },
+    prompt: '{"component":"Download","titulo":"Baixe o arquivo oficial","arquivo":"nome do arquivo","url":"endereço https completo do arquivo, copiado da notícia","tamanho":"ex.: 12 MB, se citado","editor":"quem publicou, se citado"} (no máximo 1, só quando a notícia traz o link de um arquivo oficial: PDF, ZIP, imagem, áudio; nunca instalador ou executável)' },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,
@@ -192,7 +256,7 @@ export const COMPONENTS = {
   // #197: abas de informação. Cada aba é um bloco ou uma Secao (composição completa); rótulo decidido pelo código.
   // SSR com rádios + CSS (sem JS): todo o conteúdo vai no HTML, abas inativas incluídas.
   Abas: { primitive: 'selector', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
-    container: { kind: 'navegacao', min: 2, max: 4, contem: ['folha', 'layout'] },
+    container: { kind: 'navegacao', min: 2, max: 4, contem: ['folha', 'layout'], visivel: 'primeiro', rotulo: 'codigo' },
     estado: { liga: { aba: 'opcao' } },
     props: { titulo: 'string', filhos: 'blocks (2 a 4 painéis: bloco ou Secao)' },
     prompt: '{"component":"Abas","titulo":"Sobre <obra>","filhos":[2 a 4 blocos de referência sobre a mesma obra, como Sinopse, Elenco, OndeAssistir, FichaTitulo ou FichaJogo, Episodios, Requisitos, Notas; um painel pode ser uma Secao]} (quando a notícia é sobre um filme, série, anime ou jogo e tem dado para 2 ou mais abas; o site põe o nome de cada aba; nunca Abas dentro de Abas)' },
@@ -216,7 +280,9 @@ export const LEAVES = Object.keys(COMPONENTS).filter((k) => !CONTAINERS.has(k));
 // Árvore de blocos validados (containers guardam os filhos em `filhos`).
 export const leaves = (blocks) => (Array.isArray(blocks) ? blocks : []).flatMap((b) => (b && CONTAINERS.has(b.component) ? leaves(b.filhos) : b ? [b] : []));
 // Folhas que o leitor vê sem clicar: em navegação, só o 1º painel.
-export const visibleLeaves = (blocks) => (Array.isArray(blocks) ? blocks : []).flatMap((b) => (!b ? [] : isNav(b.component) ? visibleLeaves((b.filhos || []).slice(0, 1)) : CONTAINERS.has(b.component) ? visibleLeaves(b.filhos) : [b]));
+// Painel i de um container aparece sem clicar? Layout: sempre; navegação: conforme `visivel` (primeiro, nenhum).
+export const painelVisivel = (name, i) => (isNav(name) ? (containerOf(name).visivel ?? 'primeiro') === 'primeiro' && i === 0 : true);
+export const visibleLeaves = (blocks) => (Array.isArray(blocks) ? blocks : []).flatMap((b) => (!b ? [] : CONTAINERS.has(b.component) ? visibleLeaves((b.filhos || []).filter((_, i) => painelVisivel(b.component, i))) : [b]));
 // Aplica fn em cada folha, mantendo a árvore (ex.: tirar foto/slug que a IA mandou dentro de uma Secao ou aba).
 export const mapLeaves = (blocks, fn) => (Array.isArray(blocks) ? blocks : []).map((b) => (b && CONTAINERS.has(b.component) && Array.isArray(b.filhos) ? { ...b, filhos: mapLeaves(b.filhos, fn) } : fn(b)));
 
@@ -227,6 +293,15 @@ export const ABA_ROTULO = {
   Cronologia: 'Cronologia', Calendario: 'Datas', Patches: 'Atualizações', Premiacao: 'Prêmios', Objetos: 'Universo',
   Numeros: 'Números', Destaques: 'Resumo', Recomendacoes: 'Parecidos', Maratona: 'Ordem', Citacao: 'Citação', Rumores: 'Rumores',
   Codigo: 'Código', Terminal: 'Terminal', Formula: 'Conta', Telas: 'Tela', Gamut: 'Cores', Memoria: 'Memória', Tokens: 'Tokens', Especificacoes: 'Especificações',
+  // #197: todo bloco tem rótulo de painel (acordeão e passos podem receber qualquer bloco).
+  Barras: 'Gráfico', Serie: 'Evolução', Tabela: 'Tabela', Comparacao: 'Comparação', Ranking: 'Ranking', Variacao: 'Variação',
+  Proporcao: 'Proporção', Simulador: 'Simulador', Diagrama: 'Como funciona', Guia: 'Guia', TierList: 'Tier list', Cenas: 'Cenas',
+  HistoricoPrecos: 'Histórico de preço', Contagem: 'Contagem', Quiz: 'Teste', Enquete: 'Enquete', Galeria: 'Imagens', Trailer: 'Trailer',
+  Checklist: 'Checklist', Decisao: 'Qual escolher',
+  // #198: painéis de dados (gráficos em Abas, ver chart-plan.mjs).
+  Barras: 'Por item', Serie: 'No tempo', Variacao: 'Antes e depois', Proporcao: 'Fatias', Tabela: 'Tabela', Ranking: 'Ranking',
+  Linhas: 'Evolução', Radar: 'Perfil', MapaCalor: 'Mapa de calor', Treemap: 'Divisão', Dispersao: 'Relação', Cascata: 'Da origem ao resultado', Histograma: 'Distribuição',
+  CustoDetalhado: 'Custos', Fluxos: 'Fluxos', Produto: 'Produto',
 };
 export const abaRotulo = (component) => (Object.hasOwn(ABA_ROTULO, component) ? ABA_ROTULO[component] : '');
 
@@ -240,7 +315,7 @@ export const intentsOf = (name) => COMPONENTS[name]?.intents ?? [];
 
 // Quantos itens um bloco consome do orçamento.
 export const itemCount = (b) =>
-  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'grupos', 'arquivos', 'variaveis', 'comandos']
+  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'resultados', 'series', 'faixas', 'eixos', 'fluxos', 'especificacoes', 'grupos', 'arquivos', 'variaveis', 'comandos']
     .reduce((n, k) => n + (Array.isArray(b?.[k]) ? b[k].length : 0), 0);
 
 // Descrição pública do catálogo (servida em /a2ui/catalog/v2): versão, limites, primitivos e props.

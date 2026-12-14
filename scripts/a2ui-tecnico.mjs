@@ -1,4 +1,4 @@
-// Conteúdo técnico e simulações (#203). Contrato: docs/a2ui-composicao.md, seção 9.
+// Conteúdo técnico e simulações (#203). Contrato: docs/a2ui-composicao.md, seção 11.
 // Só cálculos determinísticos e constantes de padrão público: o que a IA manda vira dado, nunca código. Nenhum comando ou
 // trecho de código é executado (Codigo e Terminal são texto); contas só aqui ou em formula.mjs. Roda na geração e no
 // SSR; o cliente repete as mesmas contas com a escolha do leitor (sem IA por visita, sem rede).

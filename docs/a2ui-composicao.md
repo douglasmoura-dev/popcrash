@@ -8,7 +8,7 @@ Este documento é o contrato que todas as frentes seguem. Quem muda o contrato m
 |---|---|---|---|
 | #196 Layout | Secao grid/lista (Row/Column), slot de imagem (#148) | Stack (= lista), alinhamento e proporção fixos no CSS | BentoGrid, SplitView, Overlay, slots nomeados, breakpoints por bloco |
 | #197 Navegação | **Abas (este PR)**, spoiler em `<details>` (Episodios, Guia) | Accordion/ExpandableSection (só spoiler), FilterChips (filtro do Recomendacoes), Stepper (Cronologia navegável) | Carousel, SegmentedControl, Drawer, Popover, Tooltip |
-| #198 Dados | Barras, Serie (linha), Variacao, Proporcao (anel), Tabela com análise, Notas por critério, HistoricoPrecos | Linhas múltiplas (Serie tem 1 série), Área | Radar, Heatmap, Treemap, Scatter, Waterfall, Histograma |
+| #198 Dados | Barras, Serie, Variacao, Proporcao, Tabela, Notas, HistoricoPrecos; **entregue (#198/#207)**: Linhas (multilinha/área), Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, Fluxos, CustoDetalhado, Produto, Download | — | — |
 | #199 Mídia | Galeria, Trailer, Cenas (minutagem), Objetos, slot de imagem resolvido (#148, #145-#147) | Zoom (só link para original) | AnnotatedImage, ImageComparisonSlider, LayerExplorer, Storyboard, pontos interativos |
 | #200 DS | Classes `.a2ui-*` em `globals.css`, Numeros (~StatCard), Notas (~Rating), Destaques (~Callout), status do Rumores (~Badge), foto do Elenco (~Avatar) | ProgressBar (progresso do Guia), LinkCard (Recomendacoes) | Chip, Divider, Icon, Skeleton, EmptyState, tokens nomeados (hoje cores soltas no CSS) |
 
@@ -16,7 +16,9 @@ Este documento é o contrato que todas as frentes seguem. Quem muda o contrato m
 
 - Registro: `scripts/a2ui-catalog.mjs`. Container = componente com `container: { kind, min, max, contem, layouts? }`.
   - `kind: 'layout'` (tudo visível): `Secao`. Layout novo (#196) entra em `container.layouts` da Secao, **não** vira componente novo.
-  - `kind: 'navegacao'` (um painel por vez): `Abas`. Accordion, Carousel, Stepper etc. (#197) entram como containers de navegação.
+  - `kind: 'navegacao'` (um painel por vez): `Abas` (4), `Acordeao` (5, tudo fechado, `<details>`), `Carrossel` (6, só folhas, scroll-snap) e `Passos` (8, rádios numerados com "Próximo").
+    `container.visivel` diz o que conta como visível (`primeiro` ou `nenhum`, via `painelVisivel`); `container.rotulo` diz de onde vem o rótulo do painel (`codigo` = `ABA_ROTULO`, `titulo` = título do filho, com fallback no código; `rotuloNoContainer`). Rótulo repetido cai.
+    SegmentedControl e FilterChips = `Controle` (#208); Popover/Tooltip ficam no #206; Drawer não entra (sem JS não tem ganho sobre o acordeão).
   - `contem`: `folha`, `layout`. Regra fixa: layout só contém folha; navegação contém folha ou layout; navegação nunca aninha.
 - Helpers: `leaves`, `visibleLeaves`, `mapLeaves`, `podeConter`, `containerOf`, `isNav` (registro) e `rotuloPainel` (a2ui.mjs).
   Nada de `component === 'Secao'` novo no código: use `CONTAINERS.has(...)` / `isNav(...)`.
@@ -34,6 +36,7 @@ Este documento é o contrato que todas as frentes seguem. Quem muda o contrato m
 | filhos por container | 3 | do registro (`Secao` 3, `Abas` 4) | cada container diz o seu |
 
 No plano visual (`visual-plan.mjs`), um container de navegação ocupa **1 lugar** do orçamento por parágrafos.
+Blocos que só estouraram o orçamento (não repetidos nem redundantes; até 4, mínimo 2, sem Destaques/Quiz/Enquete) vão para um `Acordeao` "Mais detalhes" no fim da matéria, em vez de sumir.
 
 ## 4. Regras para todo componente novo
 
@@ -51,6 +54,10 @@ No plano visual (`visual-plan.mjs`), um container de navegação ocupa **1 lugar
    mostrar o motor escolhendo o componente sozinho.
 7. Evals: casos em `scripts/evals/a2ui-cases.json` (metas: ≥95% acerto, 100% validade, 0 inventados, 0 duplicação),
    teste de composição (o componente dentro de Secao e de Abas) e screenshots desktop e mobile com `scripts/evals/page-eval.mjs`.
+8. Design System (#200): markup repetido usa as primitivas de `src/components/a2ui/ui.tsx` (Badge, Avatar, Chip,
+   ProgressBar, Rating, Callout, Divider, Icon, EmptyState, StatCard, LinkCard; Skeleton só para conteúdo assíncrono).
+   Cada primitiva gera o mesmo elemento HTML de antes; o estilo comum fica em `.a2ui-<primitiva>`. Cor, raio, foco e alvo
+   de toque só por token (`:root` da seção #200 em `globals.css`); `src/lib/a2ui-ds.test.ts` falha com cor solta.
 
 ## 5. Arquivos compartilhados (evitar conflito)
 
@@ -106,7 +113,31 @@ Nada de JS da IA. A superfície declara dados; um runtime único do site interpr
 | #204 Grafos e competições | reusa Personagens, Diagrama, Guia; SVG + alternativa textual | thread nova |
 | #203 Simulações e técnico | reusa Simulador, Diagrama; depende do runtime #208 | thread nova, depois do contrato #208 |
 
-## 9. Simulações e conteúdo técnico (#203)
+## 9. #205 Descoberta e coleções (auditoria e entrega)
+
+| Capacidade | Antes | Agora |
+|---|---|---|
+| SortableTable | Tabela já ordena e filtra (ilha) | + "Restaurar tabela" e estado vazio no filtro |
+| SearchableList | só a Tabela tinha filtro | `CampoBusca` (primitiva) em Tabela, Recomendacoes, Objetos e Checklist (6+ itens), com estado vazio e "Limpar filtros" |
+| Checklist | Guia (só games) com progresso | folha **Checklist** (todos os nichos); progresso local compartilhado (`useProgressoLocal`) por Maratona, Guia, Checklist e coleção; "Desmarcar tudo" |
+| TierListBuilder | TierList com #hash | + "Limpar lista" |
+| DecisionTree | ausente | folha **Decisao**: perguntas → resultado citado; sem ciclo por construção (opção só aponta para pergunta posterior); SSR com 1ª pergunta e regras (caminho de cada resposta) em `<details>` |
+| CollectibleTracker | Objetos sem interação | Objetos com `colecao` (IA pede, código exige 3+ itens): "Tenho", progresso local, busca e filtro por tipo, "Zerar coleção" |
+| PollBattle | Enquete com votos reais (poll_votes, limite por IP, Origin) | 2 opções → `formato: "duelo"` decidido pelo código, mesma API |
+
+Motor: gatilhos `Checklist`/`Decisao` e Objetos ampliado em `TRIGGERS`; formatos no registro e no guia; necessidades `escolha`, `preparo`
+e `colecao` em `a2ui-score.mjs`. Estado interno a cada ilha; quando o runtime #208 sair, Decisao publica `texto` (`escolher`) e
+Checklist publica `numero` (`alterar`).
+## 10. Entregue em #198/#207 (o que mudou em código compartilhado)
+
+- `itemCount` conta também `series`, `faixas`, `eixos`, `fluxos`, `especificacoes`.
+- `toComponent`: `fonte` em texto (quem mediu, ex.: Comscore) fica nas props; só `fonte` URL vai em `@metadata` (antes o nome sumia na releitura).
+- Plano visual: `blockNumbers`/`blockEntities` enxergam séries, faixas, pontos, passos e fluxos; `semSubconjunto` tira gráfico cujos
+  números estão todos num gráfico maior; `emPainelDados` agrupa 3+ gráficos em Abas "Os números".
+- Fallback de Serie por texto (`serieCandidates`) só com rótulos de período (antes "na China", "em arte" viravam série no tempo).
+- `ABA_ROTULO`: rótulo de aba para os gráficos (Por item, No tempo, Evolução, Perfil, Mapa de calor, Divisão, Relação, Distribuição...).
+
+## 11. Simulações e conteúdo técnico (#203)
 
 Auditoria: **existe** Simulador (#141) e Diagrama (#142); **parcial** Requisitos/FichaJogo (specs), Proporcao (uso de memória),
 Abas (abas de código); **ausente** o resto. Para não duplicar, cada capacidade da issue virou folha nova só quando o dado é

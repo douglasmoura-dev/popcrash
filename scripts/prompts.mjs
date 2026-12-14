@@ -11,10 +11,11 @@ export const PROMPT_VERSION = 'v3-2026-12-14';
 
 export const GUIDE_INTRO = [
   'Em "blocos" ponha de 2 a 5 blocos visuais que entram no meio do texto, como numa resposta do ChatGPT, só com fatos e números que estão na notícia. Toda matéria deve ter blocos quando a notícia tiver dados para isso. ',
-  'Notícia de um assunto só: ficha (FichaJogo ou FichaTitulo) com os dados citados, Numeros se houver 2 ou mais números, Cronologia se houver datas, Citacao se houver fala entre aspas, Elenco se houver pessoas, Notas se houver notas da crítica, Precos se houver preços, Rumores se a notícia trata de rumor, vazamento, teoria ou desmentido, Requisitos se a notícia lista requisitos de PC, Recomendacoes se a notícia indica títulos parecidos ou uma lista do que jogar/assistir, Episodios se a notícia lista episódios ou onde assistir uma série/anime, Premiacao se a notícia traz indicados ou vencedores de prêmio, HistoricoPrecos se a notícia traz o preço do mesmo produto em datas diferentes, Guia se a notícia é um guia com missões, chefes ou conquistas, Patches se a notícia fala de atualizações ou DLCs, Cenas se a notícia analisa um trailer ou episódio com minutagens, Objetos se a notícia apresenta armaduras, naves, armas ou equipamentos de um universo, TierList se a notícia lista 3 ou mais jogos, filmes ou personagens que o leitor gostaria de ranquear, e Destaques no fim (com impactos quando a notícia diz o que muda para jogadores, assinantes, espectadores ou desenvolvedores). ',
+  'Notícia de um assunto só: ficha (FichaJogo ou FichaTitulo) com os dados citados, Numeros se houver 2 ou mais números, Cronologia se houver datas, Citacao se houver fala entre aspas, Elenco se houver pessoas, Notas se houver notas da crítica, Precos se houver preços, Rumores se a notícia trata de rumor, vazamento, teoria ou desmentido, Requisitos se a notícia lista requisitos de PC, Recomendacoes se a notícia indica títulos parecidos ou uma lista do que jogar/assistir, Episodios se a notícia lista episódios ou onde assistir uma série/anime, Premiacao se a notícia traz indicados ou vencedores de prêmio, HistoricoPrecos se a notícia traz o preço do mesmo produto em datas diferentes, Guia se a notícia é um guia com missões, chefes ou conquistas, Patches se a notícia fala de atualizações ou DLCs, Cenas se a notícia analisa um trailer ou episódio com minutagens, Objetos se a notícia apresenta armaduras, naves, armas ou equipamentos de um universo, Checklist se a notícia diz o que fazer, levar, instalar ou conferir antes de algo, Decisao se a notícia apresenta edições, planos, versões ou caminhos que o leitor escolhe (perguntas que levam a uma opção citada), TierList se a notícia lista 3 ou mais jogos, filmes ou personagens que o leitor gostaria de ranquear, e Destaques no fim (com impactos quando a notícia diz o que muda para jogadores, assinantes, espectadores ou desenvolvedores). ',
   'Notícia de mais de um assunto (várias empresas, jogos, filmes, produtos ou números): Barras para comparar um mesmo número entre os itens, Tabela para comparar os itens em colunas, Ranking para listas ordenadas, além de Numeros e Destaques. ',
   'Em qualquer nicho: Variacao quando um mesmo número muda entre dois momentos ou versões (antes e depois, ano a ano, geração a geração, benchmark), e Proporcao quando a notícia dá percentuais de um mesmo total, e Simulador quando dá um preço, consumo ou taxa por unidade (API de IA, energia, assinatura), e Diagrama quando a notícia explica um processo, pipeline ou arquitetura com partes ligadas. ',
   'Em tecnologia (e hardware de games): Especificacoes para a ficha técnica de um aparelho, Telas quando a notícia dá diagonal e resolução da tela, Gamut quando dá cobertura de espaço de cor (sRGB, DCI-P3), Memoria quando dá a memória total e quanto cada parte usa, Formula quando dá todos os valores de uma conta que explica um número, Tokens em notícia de modelo de IA que fala de tokens, e Codigo ou Terminal só quando a notícia mostra código ou comandos (copiados como estão; nunca escreva código). ',
+  'Gráficos de dados (escolha pela forma dos números, não para enfeitar): Linhas para 2 a 4 itens com o mesmo número em vários períodos, Radar para notas ou atributos de 1 a 3 itens nos mesmos critérios, MapaCalor para uma grade linhas x colunas do mesmo número, Treemap para partes de um total em valor absoluto, CustoDetalhado para as partes em dinheiro de um preço ou custo, Dispersao quando a notícia relaciona duas medidas de vários itens, Cascata quando um valor vira outro somando e tirando partes, Histograma para faixas numéricas de um mesmo total, Fluxos para quanto vai de onde para onde; Produto para um produto à venda com preço datado e Download para um arquivo oficial com link na notícia. ',
   'Cada bloco pode ter "apos": número do parágrafo do content depois do qual ele aparece (0 = antes do texto); espalhe os blocos pelo texto, perto do parágrafo que fala daquilo. Formatos: ',
 ].join('');
 
@@ -50,7 +51,7 @@ export const FORMATS = {
   Guia: '{"component":"Guia","titulo":"...","jogo":"jogo citado","versao":"se citada","plataforma":"se citada","passos":[{"nome":"missão, chefe, conquista ou etapa citada","dica":"com suas palavras, opcional","spoiler":false}]} (3 a 15 passos na ordem da notícia; spoiler true se a dica revela a história)',
   Patches: '{"component":"Patches","titulo":"Atualizações e DLCs","itens":[{"versao":"versão, patch ou DLC citado","data":"se citada","mudancas":["o que muda, com suas palavras"]}]} (1 a 8, só o que a notícia diz)',
   TierList: '{"component":"TierList","titulo":"Monte sua tier list","itens":["3 a 12 nomes citados na notícia"]} (no máximo 1; o leitor é quem ranqueia)',
-  Objetos: '{"component":"Objetos","titulo":"...","universo":"franquia citada","itens":[{"nome":"objeto citado","tipo":"armadura|nave|arma|veiculo|equipamento|artefato|lugar|traje","descricao":"o que é, com suas palavras","dono":"personagem, se citado junto","aparece":"filme, série ou jogo, se citado junto"}]} (2 a 8)',
+  Objetos: '{"component":"Objetos","titulo":"...","universo":"franquia citada","itens":[{"nome":"objeto citado","tipo":"armadura|nave|arma|veiculo|equipamento|artefato|lugar|traje","descricao":"o que é, com suas palavras","dono":"personagem, se citado junto","aparece":"filme, série ou jogo, se citado junto"}],"colecao":false} (2 a 8; colecao true e tipo colecionavel|figura|carta|skin quando a notícia lista itens que o fã coleciona, como amiibos, figures, cartas, skins ou edições, e aí até 12)',
   Cenas: '{"component":"Cenas","titulo":"Cena a cena","obra":"trailer ou episódio citado","itens":[{"tempo":"minutagem como está na notícia, ex.: 1:23","descricao":"o que aparece, com suas palavras","tipo":"detalhe|easter-egg|referencia|teoria"}]} (2 a 10; só minutagens da notícia)',
   Secao: '{"component":"Secao","titulo":"...","layout":"grid|lista","filhos":[2 ou 3 blocos dos formatos acima]} (opcional: agrupa blocos curtos que se completam, como ficha + números, lado a lado; nunca Secao dentro de Secao)',
 };
@@ -103,7 +104,9 @@ export const TRIGGERS = {
   Guia: (t) => /guia|como (vencer|derrotar|completar|desbloquear)|missao|chefe|conquista|trofeu|detonado/.test(t),
   Patches: (t) => /patch|atualizac|update|dlc|expansao|versao \d/.test(t),
   TierList: (t) => /tier|ranking|melhores|piores|lista/.test(t),
-  Objetos: (t) => /armadura|nave|arma|sabre|traje|veiculo|artefato|equipamento/.test(t),
+  Objetos: (t) => /armadura|nave|arma|sabre|traje|veiculo|artefato|equipamento|colecion|amiibo|funko|figure|estatueta|cartas?\b|skins?\b/.test(t),
+  Checklist: (t) => /checklist|antes de (jogar|comprar|assistir|baixar|instalar|atualizar|viajar|ir)|o que (levar|fazer|instalar|conferir)|como se preparar|prepare-se|nao esqueca|lista de (tarefas|itens|requisitos)|tenha em maos/.test(t),
+  Decisao: (t) => /qual (versao|edicao|plano|console|modelo|escolher|comprar|assinar)|vale a pena|por onde comecar|compensa|edicao (deluxe|padrao|standard|definitiva|completa|de colecionador)|deluxe|ultimate|plano (basico|padrao|premium)/.test(t),
   Cenas: (t) => /easter egg|referencia|\b\d{1,2}:\d{2}\b|cena|detalhe/.test(t),
   Sinopse: (t) => /sinopse|trama|historia|enredo|premissa|acompanha|narra|gira em torno|protagoniz/.test(t),
   Codigo: (t) => /\bcodigo\b|trecho de|funcao|script|\bsdk\b|biblioteca|github|python|javascript|typescript|\brust\b|\bjson\b|\bdef |import |=>|\{ ?\}/.test(t),
@@ -114,6 +117,18 @@ export const TRIGGERS = {
   Memoria: (t) => /\d ?(gb|mb|tb)\b/.test(t) && /memoria|\bram\b|vram|reserva|ocupa|livre|disponive/.test(t),
   Tokens: (t) => /\btokens?\b/.test(t) && /modelo|\bia\b|llm|contexto|tokeniz/.test(t),
   Especificacoes: (t) => /especificac|ficha tecnica|processador|\bchip\b|bateria|mah\b|camera|armazenamento|\bram\b/.test(t),
+  // #198/#207: gráficos pela forma dos dados.
+  Linhas: (t) => nums(t) >= 6 && (datas(t) >= 2 || /semana|mes|trimestre|episodio|temporada/.test(t)),
+  Radar: (t) => nums(t) >= 3 && /\bnota|pontua|avalia|criterio|atribut|score/.test(t),
+  MapaCalor: (t) => nums(t) >= 6 && /por (regiao|mes|dia|hora|horario|plataforma|semana|pais|estado)|horario de pico|cada (regiao|mes|dia)/.test(t),
+  Treemap: (t) => nums(t) >= 4 && /total|ao todo|divid|fatia|participacao|parte d|composi/.test(t),
+  CustoDetalhado: (t) => /r\$|us\$|€/.test(t) && /imposto|taxa|tribut|margem|custo|frete|repasse|fica com|vai para|compos/.test(t),
+  Dispersao: (t) => nums(t) >= 8 && /relac|correla|quanto mais|custo-beneficio|custo beneficio|proporcional|em funcao/.test(t),
+  Cascata: (t) => nums(t) >= 3 && /lucro|prejuizo|receita|saldo|resultado|menos|descont|ganhou|perdeu|entraram|sairam|liquid/.test(t),
+  Histograma: (t) => nums(t) >= 3 && /faixa|distribui|estrelas?\b|horas jogadas|idade|entre \d+ e \d+|de \d+ a \d+|ate \d+|acima de \d+/.test(t),
+  Fluxos: (t) => nums(t) >= 2 && /migr|fluxo|transfer|vieram d|foram para|sairam d|destino|origem|canal|repass/.test(t),
+  Produto: (t) => /r\$|us\$|€/.test(t) && /preco|custa|a venda|pre-venda|lancado por|sai por|vendido por/.test(t),
+  Download: (t) => /https:\/\/\S+\.(pdf|zip|epub|csv|png|jpe?g|mp3|mp4)\b/.test(t),
   OndeAssistir: (t) => /streaming|netflix|prime video|disney|max\b|hbo|apple tv|globoplay|crunchyroll|paramount|star\+|cinema|onde assistir/.test(t),
 };
 

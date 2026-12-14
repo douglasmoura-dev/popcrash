@@ -3,6 +3,9 @@
 //   numeros  -> 3+ números no texto: espera Numeros, Barras ou Tabela
 //   trailer  -> notícia de trailer/teaser: espera Trailer
 //   multi    -> título cita 2-3 nomes: espera Comparacao, Tabela, Barras ou Destaques
+//   escolha  -> (anotação, #205) edições/planos/versões para o leitor escolher: espera Decisao, Comparacao ou Tabela
+//   preparo  -> (anotação, #205) o que fazer/levar/instalar antes: espera Checklist ou Guia
+//   colecao  -> (anotação, #205) itens que o fã coleciona: espera Objetos (coleção) ou TierList
 import { buildSurface, surfaceBlocks } from '../a2ui.mjs';
 import { isTrailerNews } from '../trailer.mjs';
 import { isMultiSubject, numberInText, blockNumbers } from './visual.mjs';
@@ -12,8 +15,12 @@ export const EXPECTED = {
   numeros: ['Numeros', 'Barras', 'Tabela', 'Simulador', 'Formula', 'Telas', 'Memoria', 'Gamut', 'Especificacoes'],
   trailer: ['Trailer'],
   multi: ['Comparacao', 'Tabela', 'Barras', 'Destaques', 'Telas'],
+  escolha: ['Decisao', 'Comparacao', 'Tabela'],
+  preparo: ['Checklist', 'Guia'],
+  colecao: ['Objetos', 'TierList'],
 };
 
+const norm205 = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const plain = (html = '') => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const numbersIn = (text) => new Set((plain(text).match(/\d+(?:[.,]\d+)?/g) || []).filter((n) => n.replace(/\D/g, '').length >= 1));
 
@@ -22,6 +29,11 @@ export function detectNeeds({ title = '', excerpt = '', html = '' }) {
   if (numbersIn(html).size >= 3) needs.push('numeros');
   if (isTrailerNews(`${title} ${excerpt}`)) needs.push('trailer');
   if (isMultiSubject(title)) needs.push('multi');
+  // #205: escolha, preparo e coleção pelo título e resumo (o leitor decide, se prepara ou coleciona).
+  const chamada = norm205(`${title} ${excerpt}`);
+  if (/\b(\d|duas|tres|quatro|cinco) (edicoes|planos|versoes)\b|qual (edicao|plano|versao)/.test(chamada)) needs.push('escolha');
+  if (/\bexige\b|antes de (jogar|entrar|instalar|baixar|assistir)|como se preparar|checklist/.test(chamada)) needs.push('preparo');
+  if (/amiibo|colecionaveis|para colecionar|funko|\bfigures?\b/.test(chamada)) needs.push('colecao');
   return needs;
 }
 

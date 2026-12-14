@@ -1,7 +1,8 @@
-// Renderizadores SSR dos blocos técnicos (#203; contrato em docs/a2ui-composicao.md seção 9). Tudo no HTML do servidor,
+// Renderizadores SSR dos blocos técnicos (#203; contrato em docs/a2ui-composicao.md seção 11). Tudo no HTML do servidor,
 // legível sem JS; interação só nas ilhas de A2uiTecnicoInterativo (passo a passo, reprodução do terminal, distância).
 // Código e comandos são texto (React escapa): nada roda. Números derivados (PPI, área, livre, resultado) vêm do código.
 import { FormulaMath } from './A2uiMath';
+import { Callout } from './a2ui/ui';
 import { CodigoPassos, TerminalReplay, TelasDistancia } from './A2uiTecnicoInterativo';
 import { ESPACOS, LOCUS, areaRelativa } from '../../scripts/a2ui-tecnico.mjs';
 
@@ -24,7 +25,7 @@ const rotuloArq = (a: Block, i: number) => a.nome || a.linguagem || `Trecho ${i 
 export function Codigo({ b }: { b: Block }) {
   const arquivos: Block[] = Array.isArray(b.arquivos) ? b.arquivos : [];
   if (!arquivos.length) return <></>;
-  const aviso = <p className="a2ui-nota-fonte">Código como aparece na notícia; o site só exibe, nada é executado.</p>;
+  const aviso = <Callout>Código como aparece na notícia; o site só exibe, nada é executado.</Callout>;
   if (b.modo === 'diff' && Array.isArray(b.diff)) {
     const sinal: Record<string, string> = { add: '+', del: '−', igual: ' ' };
     const nome: Record<string, string> = { add: 'linha incluída', del: 'linha removida', igual: '' };
@@ -84,7 +85,7 @@ export function Terminal({ b }: { b: Block }) {
     <section className="a2ui-block a2ui-terminal" aria-label={b.titulo}>
       <h2 className="a2ui-title">{b.titulo}</h2>
       <TerminalReplay comandos={comandos as { tipo: 'comando' | 'saida'; texto: string }[]} />
-      <p className="a2ui-nota-fonte">Simulação com os comandos citados na notícia: nada é executado no seu aparelho.</p>
+      <Callout>Simulação com os comandos citados na notícia: nada é executado no seu aparelho.</Callout>
     </section>
   );
 }
@@ -102,7 +103,7 @@ export function Formula({ b }: { b: Block }) {
         {vars.map((v) => <div key={v.id}><dt><code>{v.id}</code> {v.rotulo}</dt><dd>{num(v.valor, 4)}{v.unidade ? ` ${v.unidade}` : ''}</dd></div>)}
       </dl>
       <p className="a2ui-sim-resultado">{r.rotulo}: <strong>{resultado}</strong></p>
-      <p className="a2ui-nota-fonte">{r.confere ? 'Conta feita pelo PopCrash com os valores da notícia; o resultado bate com o número citado.' : 'Conta feita pelo PopCrash com os valores citados na notícia.'}</p>
+      <Callout>{r.confere ? 'Conta feita pelo PopCrash com os valores da notícia; o resultado bate com o número citado.' : 'Conta feita pelo PopCrash com os valores citados na notícia.'}</Callout>
     </figure>
   );
 }
@@ -147,7 +148,7 @@ export function Telas({ b }: { b: Block }) {
         })}
       </div>
       <TelasDistancia itens={itens.map((i) => ({ nome: i.nome, ppi: i.ppi, polegadas: i.polegadas, largura: i.largura, altura: i.altura, longoCm: i.longoCm, curtoCm: i.curtoCm, proporcao: i.proporcao }))} ligacao={b.ligacoes?.distancia} />
-      <p className="a2ui-nota-fonte">Diagonal e resolução da notícia; densidade (PPI), proporção, tamanho e pixels por grau calculados pelo PopCrash. Referência: visão 20/20 separa cerca de 60 pixels por grau.</p>
+      <Callout>Diagonal e resolução da notícia; densidade (PPI), proporção, tamanho e pixels por grau calculados pelo PopCrash. Referência: visão 20/20 separa cerca de 60 pixels por grau.</Callout>
     </figure>
   );
 }
@@ -187,7 +188,7 @@ export function Gamut({ b }: { b: Block }) {
         <thead><tr><th scope="col">Tela</th><th scope="col">Espaço de cor</th><th scope="col">Cobertura</th></tr></thead>
         <tbody>{itens.map((i, k) => <tr key={k}><td>{i.produto || '—'}</td><td>{i.espaco}</td><td>{num(i.cobertura, 1)}%</td></tr>)}</tbody>
       </table>
-      <p className="a2ui-nota-fonte">Cobertura citada na notícia. Triângulos com as primárias oficiais de cada padrão; o contorno é o limite das cores visíveis (CIE 1931).</p>
+      <Callout>Cobertura citada na notícia. Triângulos com as primárias oficiais de cada padrão; o contorno é o limite das cores visíveis (CIE 1931).</Callout>
     </figure>
   );
 }
@@ -222,10 +223,10 @@ export function Tokens({ b }: { b: Block }) {
       <ol className="a2ui-tokens-lista" aria-label={`${tokens.length} pedaços`}>
         {tokens.map((t, i) => <li key={i} className={`a2ui-token a2ui-token-${i % 3}`}>{t}</li>)}
       </ol>
-      <p className="a2ui-nota-fonte">
+      <Callout>
         {b.real ? `Divisão em ${tokens.length} tokens como a notícia mostra${b.modelo ? ` para o ${b.modelo}` : ''}.` : `Divisão ilustrativa em ${tokens.length} pedaços (palavras e pontuação): não é o tokenizador${b.modelo ? ` do ${b.modelo}` : ' do modelo'}, que costuma quebrar palavras longas em partes menores.`}
         {b.janela ? ` Janela de contexto citada: ${num(b.janela, 0)} tokens.` : ''}
-      </p>
+      </Callout>
     </figure>
   );
 }
