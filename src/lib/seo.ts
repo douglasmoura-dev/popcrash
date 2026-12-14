@@ -1,4 +1,6 @@
-export const SITE_URL = (process.env.SITE_URL || 'https://popcrash.com.br').replace(/\/+$/, '');
+// Host principal na Vercel é o www (o apex redireciona para ele): canonical, sitemaps e JSON-LD
+// precisam apontar para a URL final, sem redirect no meio.
+export const SITE_URL = (process.env.SITE_URL || 'https://www.popcrash.com.br').replace(/\/+$/, '');
 export const SITE_NAME = 'PopCrash';
 export const LOGO_URL = `${SITE_URL}/brand/app-icon-512.png`;
 

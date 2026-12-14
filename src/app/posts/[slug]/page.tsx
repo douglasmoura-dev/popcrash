@@ -8,7 +8,7 @@ import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 import { NicheTag, PostCard, toCard } from '@/components/PostCard';
 import { formatDate, isoDate, nicheByKey, nichePath } from '@/components/niches';
 import { AUTHOR, absUrl } from '@/lib/seo';
-import { articleLd, describe } from '@/lib/article-seo';
+import { articleLd, describe, modifiedAt } from '@/lib/article-seo';
 import { JsonLd } from '@/components/JsonLd';
 import { ArticleCover } from '@/components/ArticleCover';
 import { ArticleDoc } from '@/components/ArticleDoc';
@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
       url: path,
       type: 'article',
       publishedTime: isoDate(post.created_at),
-      modifiedTime: isoDate(post.updated_at ?? post.created_at),
+      modifiedTime: modifiedAt(post),
       section: nicheByKey(post.niche)?.label,
       tags,
       images: image,

@@ -10,6 +10,14 @@ const stripTags = (html: string) => html.replace(/<!--[\s\S]*?-->/g, ' ').replac
 export const describe = (post: Post) =>
   clip(String(post.meta_description || post.excerpt || stripTags(post.content || '')), 160);
 
+// A aprovação no /admin regrava created_at (publicação) sem mexer em updated_at:
+// dateModified nunca pode ficar antes de datePublished.
+export function modifiedAt(post: Post) {
+  const pub = new Date(post.created_at).getTime();
+  const upd = post.updated_at ? new Date(post.updated_at).getTime() : NaN;
+  return isoDate(Number.isFinite(upd) && upd > pub ? post.updated_at : post.created_at);
+}
+
 export function articleLd(post: Post, sourceUrl: string | null) {
   const nicheInfo = nicheByKey(post.niche);
   const coverUrl = safeUrl(post.cover_url);
@@ -24,7 +32,7 @@ export function articleLd(post: Post, sourceUrl: string | null) {
         description: describe(post),
         ...(coverUrl ? { image: [absUrl(coverUrl)] } : {}),
         datePublished: isoDate(post.created_at),
-        dateModified: isoDate(post.updated_at ?? post.created_at),
+        dateModified: modifiedAt(post),
         inLanguage: 'pt-BR',
         wordCount: wordCount(post.content || ''),
         mainEntityOfPage: url,
