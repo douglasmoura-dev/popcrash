@@ -183,3 +183,4 @@
   .adm-post-head { position: static; }
   .adm-split-preview { top: 0; }
 }
+.adm-turnstile { min-height: 65px; }

@@ -6,8 +6,10 @@ import {
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import {
-  CHALLENGE_COOKIE, PRE_COOKIE, SESSION_COOKIE, SESSION_DAYS, readToken, signToken, validSession,
+  CHALLENGE_COOKIE, PRE_COOKIE, SESSION_COOKIE, SESSION_HOURS, readToken, signToken, validSession,
 } from '@/lib/admin-auth';
+import { verifyTurnstile } from '@/lib/turnstile';
+import { sendLoginAlert } from '@/lib/admin-alert';
 import { ORIGINS, RP_ID, RP_NAME, firstRegistrationOpen, savePasskey, storedPasskeys, touchPasskey } from '@/lib/admin-passkey';
 
 const FIVE_MIN = 5 * 60_000;
@@ -33,10 +35,16 @@ async function takeChallenge(kind: 'chal-auth' | 'chal-reg') {
   return challenge;
 }
 
-async function startSession() {
+async function startSession(how: string) {
   (await cookies()).delete({ name: PRE_COOKIE, path: '/' });
-  (await cookies()).set(SESSION_COOKIE, await signToken('session', 'admin', SESSION_DAYS * 86_400_000), {
-    httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge: SESSION_DAYS * 86400,
+  (await cookies()).set(SESSION_COOKIE, await signToken('session', 'admin', SESSION_HOURS * 3_600_000), {
+    httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge: SESSION_HOURS * 3600,
+  });
+  const h = await headers();
+  await sendLoginAlert({
+    how,
+    ip: h.get('x-real-ip') || h.get('x-forwarded-for')?.split(',')[0]?.trim() || 'desconhecido',
+    userAgent: h.get('user-agent') || '',
   });
 }
 
@@ -49,7 +57,9 @@ async function canRegister() {
 }
 
 // ---------- Login só com a passkey (digital/rosto/PIN do aparelho) ----------
-async function authOptionsRaw() {
+async function authOptionsRaw(captcha: unknown) {
+  const h = await headers();
+  if (!(await verifyTurnstile(captcha, h.get('x-real-ip') || undefined))) throw new Error('Confirme que você não é um robô.');
   const keys = await storedPasskeys();
   if (!keys.length) throw new Error('Não foi possível entrar.');
   const options = await generateAuthenticationOptions({
@@ -63,13 +73,13 @@ async function authOptionsRaw() {
 async function authVerifyRaw(response: AuthenticationResponseJSON): Promise<true> {
   const expectedChallenge = await takeChallenge('chal-auth');
   const credential = (await storedPasskeys()).find((k) => k.id === response.id);
-  if (!credential) throw new Error('Passkey não reconhecida.');
+  if (!credential) throw new Error('Não foi possível entrar.');
   const result = await verifyAuthenticationResponse({
     response, expectedChallenge, expectedOrigin: ORIGINS, expectedRPID: RP_ID, credential, requireUserVerification: true,
   }).catch(logVerifyError);
-  if (!result?.verified) throw new Error('Passkey inválida.');
+  if (!result?.verified) throw new Error('Não foi possível entrar.');
   await touchPasskey(credential.id, result.authenticationInfo.newCounter);
-  await startSession();
+  await startSession('digital');
   console.info('[admin] login com passkey');
   return true;
 }
@@ -102,12 +112,12 @@ async function regVerifyRaw(response: RegistrationResponseJSON): Promise<true> {
   const ua = (await headers()).get('user-agent') ?? '';
   await savePasskey(result.registrationInfo.credential, ua);
   // Senha + passkey recém-criada com biometria: já entra.
-  await startSession();
+  await startSession('cadastro de aparelho');
   console.info('[admin] passkey cadastrada');
   return true;
 }
 
-export async function authOptions() { return asResult(authOptionsRaw); }
+export async function authOptions(captcha?: string) { return asResult(() => authOptionsRaw(captcha)); }
 export async function authVerify(r: AuthenticationResponseJSON) { return asResult(() => authVerifyRaw(r)); }
 export async function regOptions() { return asResult(regOptionsRaw); }
 export async function regVerify(r: RegistrationResponseJSON) { return asResult(() => regVerifyRaw(r)); }

@@ -12,6 +12,8 @@ import { formatDate, isoDate } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { searchCovers } from '@/lib/cover-search';
 import { coverKeywords } from '@/lib/cover-keywords';
+import { creditFromContent } from '@/lib/cover-credit';
+import { articleImages } from '../../../../../scripts/visual/article-images.mjs';
 import { CoverStudio } from './CoverStudio';
 import { PontosEditor } from './PontosEditor';
 import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
@@ -194,10 +196,15 @@ async function CoverPicker({ id, post, q: typed, erro }: { id: number; post: Pos
   const terms = [...new Set(q.split(/\s*[+;]\s*/).map((t) => t.trim()).filter(Boolean))].slice(0, 3);
   const groups = (await Promise.all(terms.map(async (t) => (await searchCovers(t))
     .map((r) => ({ ...r, term: t, base: r.source, source: terms.length > 1 ? `${t} · ${r.source}` : r.source }))))).flat();
+  // Imagens que a matéria já mostra (galeria, figuras dos blocos), com o crédito gravado: primeiro grupo, aberto.
+  const own = (articleImages(String(post.content ?? '')).candidates as { url: string; credit: string; license: string; sourcePage: string; title: string }[])
+    .filter((c) => c.credit)
+    .map((c) => ({ cover_url: c.url, cover_credit: c.credit, cover_license: c.license, cover_source_url: c.sourcePage || null, label: c.title || c.credit }));
+  if (own.length) groups.unshift({ source: 'Imagens da matéria', base: 'materia', term: q, items: own, page: 0, hasMore: false } as never);
   const url = safeUrl(post.cover_url);
   return (
     <CoverStudio id={id} q={q} title={String(post.title)} erro={erro} groups={groups as CoverGroup[]}
-      current={url ? { url, credit: String(post.cover_credit ?? '') } : null} aiReady={aiCoverReady()} r2={r2Ready()} />
+      current={url ? { url, credit: String(post.cover_credit ?? '') || creditFromContent(String(post.content ?? '')).credit } : null} aiReady={aiCoverReady()} r2={r2Ready()} />
   );
 }
 

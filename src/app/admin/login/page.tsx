@@ -2,6 +2,7 @@ import { firstRegistrationOpen } from '@/lib/admin-passkey';
 import { signingKey } from '@/lib/admin-auth';
 import { PasskeyButton } from './confirmar/PasskeyClient';
 import { LoginForm } from './LoginForm';
+import { TURNSTILE_SITEKEY } from '@/lib/turnstile';
 import '../admin.css';
 
 export const dynamic = 'force-dynamic';
@@ -21,10 +22,12 @@ export default async function LoginPage() {
     );
   }
   const firstTime = await firstRegistrationOpen();
+  // Antibot só quando o segredo está no servidor (senão o token não seria conferido).
+  const sitekey = process.env.TURNSTILE_SECRET_KEY ? TURNSTILE_SITEKEY : undefined;
   return (
     <main className="adm adm-center">
       <h1>Entrar</h1>
-      {firstTime ? <LoginForm /> : <PasskeyButton mode="login" label="Entrar" />}
+      {firstTime ? <LoginForm sitekey={sitekey} /> : <PasskeyButton mode="login" label="Entrar" sitekey={sitekey} />}
     </main>
   );
 }

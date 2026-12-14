@@ -11,6 +11,8 @@ import {
 } from '@/lib/admin-auth';
 import { checkCredentials } from '@/lib/admin-password';
 import { firstRegistrationOpen } from '@/lib/admin-passkey';
+import { verifyTurnstile } from '@/lib/turnstile';
+import { creditFromContent } from '@/lib/cover-credit';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { composeCropped, downloadImage, montageCredit, montageUrl } from '@/lib/cover-montage';
 import { r2Ready, uploadR2 } from '@/lib/r2';
@@ -54,6 +56,7 @@ export async function login(_: string | null, form: FormData): Promise<string | 
   // Com passkey cadastrada, usuário e senha não servem para nada: login só pela passkey.
   if (!(await firstRegistrationOpen())) return 'Não foi possível entrar.';
   const ip = await clientIp();
+  if (!(await verifyTurnstile(form.get('captcha'), ip))) return 'Confirme que você não é um robô.';
   const wait = loginBlockedFor(ip);
   if (wait > 0) return `Muitas tentativas. Tente de novo em ${Math.ceil(wait / 1000)} s.`;
   const result = await guardedCheck(user, password);
@@ -388,8 +391,10 @@ function artPicks(rawPicks: unknown, post: Record<string, unknown>): ArtPick[] {
   const cur = String(post.cover_url ?? '');
   if (!cur) throw new Error('a matéria não tem capa; escolha 1 a 3 imagens');
   if (cur.includes('/capa-montada') || cur.includes('/capas/')) throw new Error('a capa atual já é uma montagem; escolha as fotos originais na busca');
-  return [{ u: cur, c: String(post.cover_credit ?? ''), l: String(post.cover_license ?? ''), s: String(post.cover_source_url ?? '') }];
+  const tail = creditFromContent(String(post.content ?? ''));
+  return [{ u: cur, c: String(post.cover_credit ?? '') || tail.credit, l: String(post.cover_license ?? '') || tail.license, s: String(post.cover_source_url ?? '') }];
 }
+
 
 // Baixa a foto (host público, é imagem) e decide o direito por código: IA, licença livre ou divulgação creditada.
 async function artAsset(p: ArtPick, i: number) {

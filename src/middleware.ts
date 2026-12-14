@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { SESSION_COOKIE, validSession } from '@/lib/admin-auth';
 import { createLimiter } from '@/lib/rate-limit';
+import { verifyAccess } from '@/lib/cf-access';
 
 // Limites best-effort, na memória de cada instância (sem Redis/KV de propósito): barram rajadas de uma
 // origem, não um ataque distribuído entre instâncias. Abuso pesado fica com o firewall da Vercel.
@@ -23,6 +24,8 @@ const hostOf = (req: NextRequest) => (req.headers.get('host') || '').split(':')[
 
 // No subdomínio, "/x" é servido por "/admin/x" (rewrite; a URL fica sem /admin).
 async function backoffice(req: NextRequest) {
+  // Sem o JWT do Cloudflare Access (quem tenta ir direto na Vercel), nem chega no login.
+  if (!(await verifyAccess(req.headers.get('cf-access-jwt-assertion')))) return new NextResponse(null, { status: 403 });
   const path = req.nextUrl.pathname;
   const internal = isAdminPath(path) ? path : `/admin${path === '/' ? '' : path}`;
   if (!PUBLIC.has(internal) && !(await validSession(req.cookies.get(SESSION_COOKIE)?.value))) {

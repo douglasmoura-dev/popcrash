@@ -3,7 +3,8 @@
 export const SESSION_COOKIE = 'popcrash_admin';
 export const PRE_COOKIE = 'popcrash_admin_pre';
 export const CHALLENGE_COOKIE = 'popcrash_admin_chal';
-export const SESSION_DAYS = 7;
+// Sessão curta: meio dia. Depois disso, digital de novo.
+export const SESSION_HOURS = 12;
 
 export type TokenKind = 'session' | 'pre' | 'chal-auth' | 'chal-reg';
 
