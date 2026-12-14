@@ -871,7 +871,7 @@ async function trailerFor(item, out) {
   const ids = item.videos?.length ? item.videos : isPublicHttps(item.link) ? await pageVideos(item.link, fetchFeed) : [];
   const video = await findTrailer(ids, [out?.image_query, titleSubject(item.title)]);
   // Outros títulos da matéria (filme + jogo...): trailer oficial de cada um, no mesmo bloco (abas).
-  const outros = video ? await outrosTrailers(out?.content || '', video, ids).catch(() => []) : [];
+  const outros = video ? await outrosTrailers(out?.content || '', { ...video, rotulo: rotuloDoPrincipal(out?.content || '', video, titleSubject(item.title)) }, ids, fetch, { titulo: out?.title || item.title }).catch(() => []) : [];
   return video && { ...video, rotulo: rotuloDoPrincipal(out?.content || '', video, titleSubject(item.title)), ...(outros.length ? { outros } : {}) };
 }
 
@@ -990,7 +990,7 @@ async function addBlocks(row) {
   // Trailer já gravado: os outros títulos da matéria ganham o trailer oficial deles no mesmo bloco (abas).
   const t = surfaceBlocks(surface).find((b) => b.component === 'Trailer');
   if (t && !t.outros?.length) {
-    const outros = await outrosTrailers(content, t, youtubeIds(html)).catch(() => []);
+    const outros = await outrosTrailers(content, { ...t, rotulo: t.rotulo || rotuloDoPrincipal(content, t, titleSubject(row.title)) }, youtubeIds(html), fetch, { titulo: row.title }).catch(() => []);
     surface = surfaceComOutrosTrailers(surface, outros, rotuloDoPrincipal(content, t, titleSubject(row.title)));
   }
   surface = await comTrailersNaGaleria(surface, content);

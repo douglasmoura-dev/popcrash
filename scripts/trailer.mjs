@@ -74,9 +74,9 @@ export async function pickTrailer(ids, subjects, fetchFn = fetch, max = 8, { off
 }
 
 // Busca no YouTube (página de resultados, sem chave) quando a fonte não traz o vídeo. Só vídeo "oficial".
-export async function searchTrailer(subject, fetchFn = fetch) {
+export async function searchTrailer(subject, fetchFn = fetch, busca = subject) {
   if (!subject) return null;
-  const url = `https://www.youtube.com/results?hl=pt-BR&gl=BR&search_query=${encodeURIComponent(`${subject} trailer oficial`)}`;
+  const url = `https://www.youtube.com/results?hl=pt-BR&gl=BR&search_query=${encodeURIComponent(`${busca} trailer oficial`)}`;
   try {
     const res = await fetchFn(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept-Language': 'pt-BR,pt;q=0.9' },
@@ -143,13 +143,32 @@ export function dropWrongTrailer(content, subjects) {
 
 // Matéria com mais de um título (Douglas, 14/12: filme + jogo do Fortnite): trailer oficial de cada outro título em
 // negrito no texto. Vídeo da fonte primeiro; sem ele, busca no YouTube (só oficial). Até 3, sem repetir vídeo.
-export async function outrosTrailers(content, principal, ids = [], fetchFn = fetch, { max = 3, tentativas = 6 } = {}) {
+// Nomes próprios do título da matéria ("... antes de chegar ao Fortnite" -> Fortnite) que também estão no texto:
+// o 2º assunto nem sempre vem em negrito (post 281, 14/12). Países e cidades não são assunto de trailer.
+const LUGARES = new Set(['brasil', 'eua', 'estados unidos', 'japao', 'europa', 'china', 'coreia', 'portugal', 'america latina', 'sao paulo', 'rio de janeiro']);
+const semAcento = (s = '') => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export function assuntosDoTitulo(titulo = '', content = '') {
+  const texto = semAcento(String(content).replace(/<[^>]+>/g, ' '));
+  return [...String(titulo).matchAll(/(?:^|[\s(])((?:[A-ZÀ-Ú0-9][\p{L}\p{N}'’-]*)(?:[:\s]+(?:d[aeo]s?\s+)?[A-ZÀ-Ú0-9][\p{L}\p{N}'’-]*)*)/gu)]
+    .map((m) => m[1].trim())
+    .filter((t, i) => t.length >= 3 && !(i === 0 && !/\s/.test(t) && /^[A-ZÀ-Ú][a-zà-ú]+$/.test(t) && t !== titulo.split(/\s/)[0]))
+    .filter((t) => !LUGARES.has(semAcento(t)) && texto.includes(semAcento(t)));
+}
+
+export async function outrosTrailers(content, principal, ids = [], fetchFn = fetch, { max = 3, tentativas = 6, titulo = '' } = {}) {
   if (!principal?.videoId) return [];
-  const titulos = titulosDoTexto(content).filter((t) => !matchesSubject(principal.titulo, [t]) && !(principal.rotulo && matchesSubject(principal.rotulo, [t]))).slice(0, tentativas);
+  const doPrincipal = (t) => matchesSubject(principal.titulo, [t]) || (principal.rotulo && matchesSubject(principal.rotulo, [t]));
+  const candidatos = [...titulosDoTexto(content), ...assuntosDoTitulo(titulo, content)]
+    .filter((t, i, a) => a.findIndex((x) => semAcento(x) === semAcento(t)) === i);
+  const titulos = candidatos.filter((t) => !doPrincipal(t)).slice(0, tentativas);
+  const contexto = principal.rotulo || '';
   const out = [];
   for (const t of titulos) {
     if (out.length >= max) break;
-    const v = (await pickTrailer(ids, [t], fetchFn)) ?? (await searchTrailer(t, fetchFn));
+    // Colaboração (filme x jogo): busca com o assunto principal junto acha o trailer da parceria; depois, sozinho.
+    const v = (await pickTrailer(ids, [t], fetchFn))
+      ?? (contexto ? await searchTrailer(t, fetchFn, `${t} ${contexto}`) : null)
+      ?? (await searchTrailer(t, fetchFn));
     if (v && v.videoId !== principal.videoId && !out.some((o) => o.videoId === v.videoId)) out.push({ ...v, rotulo: t });
   }
   return out;

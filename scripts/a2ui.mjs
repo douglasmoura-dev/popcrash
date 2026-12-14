@@ -232,7 +232,10 @@ function barras(c, source, ev) {
   if (itens.length < 2 || !itens.some((i) => i.valor > 0)) return null;
   // Unidade só se a fonte usa essa unidade junto do número.
   let unidade = str(c.unidade, 16);
-  if (ev && unidade && !itens.some((i) => numberWithUnit(ev.src, `${i.valor} ${unidade}`))) unidade = '';
+  // Fonte em inglês: "869 dias" confere como "869 days" (unidades de tempo).
+  const UNIDADE_EN = { dias: 'days', semanas: 'weeks', meses: 'months', anos: 'years', horas: 'hours' };
+  const comUnidade = (i) => numberWithUnit(ev.src, `${i.valor} ${unidade}`) || (UNIDADE_EN[unidade] && numberWithUnit(ev.src, `${i.valor} ${UNIDADE_EN[unidade]}`));
+  if (ev && unidade && !itens.some(comUnidade)) unidade = '';
   return { component: 'Barras', titulo: str(c.titulo, 80), unidade, itens, ...fonteOf(c, source) };
 }
 

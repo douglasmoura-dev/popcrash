@@ -51,7 +51,7 @@ export function premiacaoCandidates(text = '') {
 
 // Tempo até um marco: "<Título> ... em 21 dias" e "<Título> precisou de 869 dias".
 const TEMPO = /(\d{1,3}(?:\.\d{3})*|\d+)\s+(dias|semanas|meses|anos)\b/i;
-const VERBO_TEMPO = /\b(atinge|atingiu|alcança|alcançou|chega|chegou|bateu|vendeu|precisou de|levou|demorou)\b/i;
+const VERBO_TEMPO = /\b(atinge|atingiu|alcança|alcançou|chega|chegou|bateu|vendeu|precisou de|levou|demorou|ultrapassa|ultrapassou|supera|superou|passou|somou|cruzou|registrou)\b/i;
 export function tempoCandidates(text = '') {
   const itens = [];
   let unidade = '';
