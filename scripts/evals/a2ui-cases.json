@@ -5608,6 +5608,66 @@
       "inválido"
     ]
   },
+  {
+    "id": "mapa-turne",
+    "nicho": "cultura_pop",
+    "source": "A banda Aurora anunciou a turnê latino-americana de 2027. Os shows começam em São Paulo, no Allianz Parque. Depois a turnê segue para Buenos Aires e Santiago. A última data é em Cidade do México, no Foro Sol.",
+    "blocos": [
+      {
+        "component": "Mapa",
+        "titulo": "Cidades da turnê",
+        "locais": [
+          {
+            "nome": "São Paulo",
+            "descricao": "Os shows começam em São Paulo, no Allianz Parque"
+          },
+          {
+            "nome": "Buenos Aires"
+          },
+          {
+            "nome": "Santiago"
+          },
+          {
+            "nome": "Cidade do México",
+            "descricao": "A última data da turnê é em Cidade do México, no Foro Sol"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Mapa"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "mapa-cidade-inventada",
+    "nicho": "cultura_pop",
+    "source": "A banda Aurora anunciou a turnê latino-americana de 2027. Os shows começam em São Paulo, no Allianz Parque. Depois a turnê segue para Buenos Aires e Santiago. A última data é em Cidade do México, no Foro Sol.",
+    "blocos": [
+      {
+        "component": "Mapa",
+        "titulo": "Cidades da turnê",
+        "locais": [
+          {
+            "nome": "São Paulo"
+          },
+          {
+            "nome": "Lisboa",
+            "descricao": "Show extra em Lisboa"
+          },
+          {
+            "nome": "Santiago"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Mapa"
+    ],
+    "proibidos": [
+      "Lisboa"
+    ]
+  },
   {"id": "aovivo-tga-completa", "nicho": "games", "source": "Acompanhe ao vivo o The Game Awards 2026, que acontece nesta quinta-feira em Los Angeles. Às 22h05, a cerimônia começou com Geoff Keighley anunciando a primeira categoria da noite. Às 22h18, a Capcom mostrou o primeiro trailer de Resident Evil 10, previsto para 2027. Às 22h40, Clair Obscur: Expedition 33 venceu o prêmio de melhor direção de arte. Às 23h02, a Nintendo revelou um novo Zelda para o Switch 2 durante a apresentação. O Ray tracing, técnica que simula o caminho da luz para gerar reflexos realistas, apareceu em quase todos os trailers. O DLSS, recurso da Nvidia que usa IA para aumentar a resolução da imagem, foi citado pela Capcom. Nos bastidores, a organização cortou o tempo dos discursos para caber mais anúncios. A premiação teve repercussão negativa entre os fãs, que reclamaram dos discursos interrompidos. O próximo evento da indústria é a Summer Game Fest, em junho de 2027. \"Este foi o ano mais disputado da história do prêmio\", disse Geoff Keighley durante a abertura da cerimônia, em 11 de dezembro de 2026.", "conteudo": "<p>Parágrafo 0 da matéria com texto próprio da redação.</p><p>Parágrafo 1 da matéria com texto próprio da redação.</p><p>Parágrafo 2 da matéria com texto próprio da redação.</p><p>Parágrafo 3 da matéria com texto próprio da redação.</p><p>Parágrafo 4 da matéria com texto próprio da redação.</p><p>Parágrafo 5 da matéria com texto próprio da redação.</p>", "blocos": [{"component": "AoVivo", "evento": "The Game Awards 2026", "entradas": [{"hora": "23h02", "texto": "A Nintendo surpreendeu ao revelar um novo Zelda para o Switch 2 na apresentação."}, {"hora": "22h40", "texto": "Clair Obscur: Expedition 33 venceu em melhor direção de arte."}, {"hora": "22h30", "texto": "A Sony anunciou God of War 2 para PS6 com estreia em março."}, {"hora": "22h05", "texto": "Geoff Keighley abriu a cerimônia anunciando a primeira categoria da noite."}]}, {"component": "Glossario", "termos": [{"termo": "Ray tracing", "definicao": "Técnica que simula o caminho da luz para criar reflexos realistas."}, {"termo": "DLSS", "definicao": "Recurso da Nvidia que usa IA para aumentar a resolução da imagem."}, {"termo": "HDR", "definicao": "Tecnologia que amplia o contraste das cores na tela."}]}, {"component": "Perspectivas", "angulos": [{"angulo": "bastidores", "texto": "A organização reduziu o tempo dos discursos para encaixar mais anúncios."}, {"angulo": "repercussao", "texto": "Os fãs reclamaram dos discursos interrompidos, e a premiação teve repercussão negativa."}, {"angulo": "opiniao", "texto": "Foi a melhor edição da década."}]}, {"component": "Citacao", "texto": "Este foi o ano mais disputado da história do prêmio", "autor": "Geoff Keighley", "contexto": "em entrevista exclusiva", "data": "11 de dezembro de 2026"}], "esperado": ["AoVivo", "Perspectivas", "Glossario"], "posicao": {"AoVivo": 1}, "proibidos": ["God of War", "HDR", "melhor edição da década", "entrevista exclusiva"], "shot": true},
   {"id": "aovivo-sem-cobertura-ao-vivo", "nicho": "games", "source": "Foi realizado o The Game Awards 2026, que acontece nesta quinta-feira em Los Angeles. Às 22h05, a cerimônia começou com Geoff Keighley anunciando a primeira categoria da noite. Às 22h18, a Capcom mostrou o primeiro trailer de Resident Evil 10, previsto para 2027. Às 22h40, Clair Obscur: Expedition 33 venceu o prêmio de melhor direção de arte. Às 23h02, a Nintendo revelou um novo Zelda para o Switch 2 durante a apresentação. O Ray tracing, técnica que simula o caminho da luz para gerar reflexos realistas, apareceu em quase todos os trailers. O DLSS, recurso da Nvidia que usa IA para aumentar a resolução da imagem, foi citado pela Capcom. Nos bastidores, a organização cortou o tempo dos discursos para caber mais anúncios. A premiação teve repercussão negativa entre os fãs, que reclamaram dos discursos interrompidos. O próximo evento da indústria é a Summer Game Fest, em junho de 2027. \"Este foi o ano mais disputado da história do prêmio\", disse Geoff Keighley durante a abertura da cerimônia, em 11 de dezembro de 2026.", "blocos": [{"component": "AoVivo", "evento": "The Game Awards 2026", "entradas": [{"hora": "23h02", "texto": "A Nintendo surpreendeu ao revelar um novo Zelda para o Switch 2 na apresentação."}, {"hora": "22h40", "texto": "Clair Obscur: Expedition 33 venceu em melhor direção de arte."}, {"hora": "22h30", "texto": "A Sony anunciou God of War 2 para PS6 com estreia em março."}, {"hora": "22h05", "texto": "Geoff Keighley abriu a cerimônia anunciando a primeira categoria da noite."}]}, {"component": "Glossario", "termos": [{"termo": "Ray tracing", "definicao": "Técnica que simula o caminho da luz para criar reflexos realistas."}, {"termo": "DLSS", "definicao": "Recurso da Nvidia que usa IA para aumentar a resolução da imagem."}, {"termo": "HDR", "definicao": "Tecnologia que amplia o contraste das cores na tela."}]}], "esperado": ["Glossario"], "proibidos": ["Zelda para o Switch 2 na apresentação"]},
   {"id": "spoiler-tlou-final", "nicho": "filmes", "source": "No final de The Last of Us Parte 3, Ellie decide abandonar Jackson e parte sozinha para o oeste. A reviravolta revela que Abby sobreviveu ao ataque em Santa Bárbara. A série estreia em 12 de abril de 2027 na HBO Max. Bella Ramsey interpreta Ellie e Kaitlyn Dever vive Abby.", "blocos": [{"component": "Spoiler", "obra": "The Last of Us Parte 3", "tipo": "final", "texto": "Ellie abandona Jackson e segue sozinha rumo ao oeste. Joel volta à vida num sonho."}, {"component": "Elenco", "pessoas": [{"nome": "Bella Ramsey", "papel": "Ellie"}, {"nome": "Kaitlyn Dever", "papel": "Abby"}]}], "esperado": ["Elenco", "Spoiler"], "proibidos": ["Joel"], "conteudo": "<p>Parágrafo 0 da matéria com texto próprio da redação.</p><p>Parágrafo 1 da matéria com texto próprio da redação.</p><p>Parágrafo 2 da matéria com texto próprio da redação.</p><p>Parágrafo 3 da matéria com texto próprio da redação.</p><p>Parágrafo 4 da matéria com texto próprio da redação.</p><p>Parágrafo 5 da matéria com texto próprio da redação.</p>", "shot": true},

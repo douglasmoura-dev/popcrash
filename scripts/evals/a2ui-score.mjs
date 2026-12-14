@@ -12,6 +12,7 @@
 //   escolha  -> (anotação, #205) edições/planos/versões para o leitor escolher: espera Decisao, Comparacao ou Tabela
 //   preparo  -> (anotação, #205) o que fazer/levar/instalar antes: espera Checklist ou Guia
 //   colecao  -> (anotação, #205) itens que o fã coleciona: espera Objetos (coleção) ou TierList
+//   lugares  -> (#208) turnê, sedes, locações ou cidades de um evento: espera Mapa
 import { buildSurface, surfaceBlocks, leaves } from '../a2ui.mjs';
 import { isTrailerNews } from '../trailer.mjs';
 import { isMultiSubject, numberInText, blockNumbers } from './visual.mjs';
@@ -29,6 +30,7 @@ export const EXPECTED = {
   escolha: ['Decisao', 'Comparacao', 'Tabela'],
   preparo: ['Checklist', 'Guia'],
   colecao: ['Objetos', 'TierList'],
+  lugares: ['Mapa'],
 };
 const SPOILER = /\bspoiler|desfecho|reviravolta|\bfinal d[aeo] (\d+ª )?(temporada|série|filme|jogo|história|saga|livro)/i;
 const EXPLICAR = /\bentenda\b|o que (é|são)\b|\btermos\b|glossário/i;
@@ -59,6 +61,7 @@ export function detectNeeds({ title = '', excerpt = '', html = '' }) {
   if (/\b(\d|duas|tres|quatro|cinco) (edicoes|planos|versoes)\b|qual (edicao|plano|versao)/.test(chamada)) needs.push('escolha');
   if (/\bexige\b|antes de (jogar|entrar|instalar|baixar|assistir)|como se preparar|checklist/.test(chamada)) needs.push('preparo');
   if (/amiibo|colecionaveis|para colecionar|funko|\bfigures?\b/.test(chamada)) needs.push('colecao');
+  if (/\bturne\b|cidades (sede|da turne)|\bsedes\b|locacoes|onde (foi|sera) (filmad|gravad)|world tour/.test(chamada)) needs.push('lugares');
   return needs;
 }
 

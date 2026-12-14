@@ -73,6 +73,8 @@ const CHECAGEM = {
     const col = (b.colunas || []).findIndex((_, j) => pub.opcoes?.length && pub.opcoes.every((o) => (b.linhas || []).some((l) => norm(l[j]) === norm(o))));
     return col >= 0 ? { filtroColuna: col } : false;
   },
+  // Camada do mapa (#208): todas as opções são camadas dos lugares.
+  Mapa: (b, chave, pub) => chave !== 'camada' || (pub.opcoes?.length > 0 && pub.opcoes.every((o) => (b.locais || []).some((l) => l.camada && norm(l.camada) === norm(o)))),
   // Aba escolhida por outro bloco: as opções são rótulos das abas.
   Abas: (b, chave, pub, rotulo) => chave !== 'aba' || (pub.opcoes?.length > 0 && pub.opcoes.every((o) => rotulosAbas(b, rotulo).includes(norm(o)))),
   // Entrada do simulador ligada a um número: o valor inicial publicado cabe na faixa da entrada.

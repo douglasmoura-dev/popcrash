@@ -7,6 +7,7 @@ import { parseFormula, evalFormula } from '../../scripts/formula.mjs';
 import { alternaHabilidade, requisitos, custoNum, quadroDraft } from '../../scripts/grafos.mjs';
 import { useVar, useSetVar, EstadoCtxVals } from './A2uiEstado';
 import { normEstado } from '../../scripts/a2ui-state.mjs';
+import { vistaMapa, MUNDO } from '../../scripts/mapa-vista.mjs';
 import { Badge, BotaoReset, Callout, CampoBusca, Chip, EmptyState, LinkCard, Skeleton } from './a2ui/ui';
 
 // Ilhas interativas dos blocos A2UI (#53). O primeiro render (servidor e cliente) é igual ao bloco estático:
@@ -1191,4 +1192,41 @@ export function ArrastePanorama() {
     return () => { vista.removeEventListener('pointerdown', down); vista.removeEventListener('pointermove', move); vista.removeEventListener('pointerup', up); };
   }, []);
   return <span ref={ref} hidden />;
+}
+
+// Mapa (#208): SVG com a base do mundo e pontos numerados + lista (alternativa em texto). Destaque ligado entre
+// lista e mapa; camada filtrada por um Controle (runtime de estado). SSR mostra tudo.
+type LocalMapa = { nome: string; descricao?: string; camada?: string; geo?: { lat: number; lon: number; fonte: string; pagina: string } };
+export function MapaInterativo({ titulo, locais, camada }: { titulo: string; locais: LocalMapa[]; camada?: string }) {
+  const [ativo, setAtivo] = useState<number | null>(null);
+  const escolha = useVar(camada);
+  const vista = useMemo(() => vistaMapa(locais), [locais]);
+  const visivel = (l: LocalMapa) => !escolha || (l.camada && normEstado(l.camada) === normEstado(String(escolha)));
+  const comPonto = vista?.pontos.length ?? 0;
+  return (
+    <figure className="a2ui-block a2ui-mapa">
+      <h2 className="a2ui-title">{titulo}</h2>
+      {vista && (
+        <svg className="a2ui-mapa-svg" viewBox={vista.viewBox} role="img" aria-label={`Mapa com ${comPonto} lugares: ${vista.pontos.map((p) => `${p.n}. ${p.l.nome}`).join(', ')}`} preserveAspectRatio="xMidYMid meet">
+          <image href={MUNDO.src} x={0} y={0} width={MUNDO.w} height={MUNDO.h} preserveAspectRatio="none" />
+          {vista.pontos.map((p) => (
+            <g key={p.i} className={`a2ui-mapa-ponto${ativo === p.i ? ' ativo' : ''}${visivel(p.l) ? '' : ' oculto'}`}>
+              <circle cx={p.x} cy={p.y} r={vista.r} />
+              <text x={p.x} y={p.y} fontSize={vista.r * 1.2} textAnchor="middle" dominantBaseline="central">{p.n}</text>
+            </g>
+          ))}
+        </svg>
+      )}
+      <ol className="a2ui-mapa-lista">
+        {locais.map((l, i) => (
+          <li key={i} hidden={!visivel(l)} className={ativo === i ? 'ativo' : undefined} onMouseEnter={() => setAtivo(i)} onMouseLeave={() => setAtivo(null)} onFocus={() => setAtivo(i)} onBlur={() => setAtivo(null)} tabIndex={l.geo ? 0 : -1}>
+            <strong>{l.nome}</strong>{l.camada && <> <Badge>{l.camada}</Badge></>}
+            {l.descricao && <span className="a2ui-mapa-desc"> {l.descricao}</span>}
+            {!l.geo && <span className="a2ui-mapa-sem"> (sem ponto no mapa)</span>}
+          </li>
+        ))}
+      </ol>
+      <figcaption className="a2ui-nota-fonte">Posições aproximadas. Base: Natural Earth (domínio público). Coordenadas: Wikidata ({locais.filter((l) => l.geo).map((l, i, a) => <span key={i}><a href={l.geo!.pagina} rel="noopener nofollow" target="_blank">{l.nome}</a>{i + 1 < a.length ? ', ' : ''}</span>)}).</figcaption>
+    </figure>
+  );
 }

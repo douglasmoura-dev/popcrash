@@ -141,22 +141,34 @@ function emAbas(blocks) {
 // ganha um Controle de opção ligado ao filtro, numa Secao em pilha (controle em cima da tabela). As opções são células
 // já conferidas na fonte; a coluna é refeita pelo código em ligaEstado. Só um por matéria e só sem Controle da IA.
 export const FILTRO_VAR = 'filtro_tabela';
+export const CAMADA_VAR = 'camada_mapa';
+// Valores de uma lista que servem de filtro: 2 a 4 distintos, todos preenchidos, cada um em `min` itens ou mais.
+const categorias = (vals, min) => {
+  if (vals.some((x) => !x || x === '—')) return null;
+  const conta = new Map(vals.map((v) => [norm(v), vals.filter((x) => norm(x) === norm(v)).length]));
+  return conta.size >= 2 && conta.size <= 4 && [...conta.values()].every((n) => n >= min) ? [...new Map(vals.map((v) => [norm(v), v])).values()] : null;
+};
+// Filtro automático (#208): Tabela com coluna de categoria ou Mapa com camadas ganha um Controle ligado (Secao lista).
+const FILTROS = {
+  Tabela: (b) => {
+    if ((b.linhas || []).length < 4) return null;
+    const col = (b.colunas || []).findIndex((_, j) => j > 0 && categorias(b.linhas.map((l) => l[j]), 2));
+    return col < 0 ? null : { rotulo: b.colunas[col], v: FILTRO_VAR, opcoes: categorias(b.linhas.map((l) => l[col]), 2), ligacoes: { filtro: FILTRO_VAR } };
+  },
+  Mapa: (b) => {
+    const opcoes = (b.locais || []).length >= 4 ? categorias(b.locais.map((l) => l.camada), 1) : null;
+    return opcoes ? { rotulo: 'Mostrar', v: CAMADA_VAR, opcoes, ligacoes: { camada: CAMADA_VAR } } : null;
+  },
+};
 function filtroAuto(kept) {
   if (leavesOf(kept).some((b) => b.component === 'Controle')) return kept;
   let feito = false;
   return kept.map((b) => {
-    if (feito || b.component !== 'Tabela' || (b.linhas || []).length < 4) return b;
-    const col = (b.colunas || []).findIndex((_, j) => {
-      if (j === 0) return false;
-      const vals = b.linhas.map((l) => l[j]).filter((x) => x && x !== '—');
-      const conta = new Map(vals.map((v) => [norm(v), vals.filter((x) => norm(x) === norm(v)).length]));
-      return vals.length === b.linhas.length && conta.size >= 2 && conta.size <= 4 && [...conta.values()].every((n) => n >= 2);
-    });
-    if (col < 0) return b;
+    const f = !feito && FILTROS[b.component]?.(b);
+    if (!f) return b;
     feito = true;
-    const opcoes = [...new Map(b.linhas.map((l) => [norm(l[col]), l[col]])).values()];
-    const controle = { component: 'Controle', rotulo: b.colunas[col], var: FILTRO_VAR, tipo: 'opcao', opcoes };
-    return { component: 'Secao', titulo: '', layout: 'lista', filhos: [controle, { ...b, ligacoes: { filtro: FILTRO_VAR } }], ...(Number.isInteger(b.apos) ? { apos: b.apos } : {}) };
+    const controle = { component: 'Controle', rotulo: f.rotulo, var: f.v, tipo: 'opcao', opcoes: f.opcoes };
+    return { component: 'Secao', titulo: '', layout: 'lista', filhos: [controle, { ...b, ligacoes: f.ligacoes }], ...(Number.isInteger(b.apos) ? { apos: b.apos } : {}) };
   });
 }
 // Composição de mídia (#199): a imagem e o dado que a explica andam juntos. ComparacaoImagens/Camadas com uma comparação
