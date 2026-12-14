@@ -13,6 +13,17 @@ import { requisitosDoTexto } from './requisitos.mjs';
 const names = (list) => (Array.isArray(list) ? list : []).flatMap((b) => (CONTAINERS.has(b?.component) ? names(b.filhos) : [b?.component]))
   .filter((c) => typeof c === 'string');
 
+// A2UI_DEBUG=1: o que o motor propôs, o que passou na validação contra a fonte e o que ficou no plano (só log).
+const itensDe = (b) => (b?.itens || b?.categorias || b?.pessoas || []).length;
+function debugCandidatos(candidatos, validos, surface) {
+  const final = surface ? names(splitContent(withSurface('', surface)).blocks) : [];
+  const ok = new Map(validos.map((b) => [b.component, itensDe(b)]));
+  for (const c of candidatos) {
+    const v = ok.has(c?.component) ? `válido (${ok.get(c.component)} itens)` : 'recusado na validação';
+    console.log(`[a2ui-debug] ${c?.component} (${itensDe(c)} itens): ${v}${final.includes(c?.component) ? ', no plano' : ''}`);
+  }
+}
+
 /**
  * Plano visual na geração. blocos = o que a IA propôs ([] quando a IA falhou: só o fallback do motor).
  * @returns {{ surface: object|null, componentes: string[], fallbacks: string[], rejeitados: string[] }}
@@ -21,8 +32,10 @@ export function planSurface(blocos, source, niche, content) {
   // Trailer e Galeria não vêm da IA: são postos pelo código (vídeo e imagens conferidos).
   const fromAi = (Array.isArray(blocos) ? blocos : []).filter((b) => b && !CODE_ONLY.has(b.component));
   const proposed = new Set(names(fromAi));
-  const blocks = numerosDaMateria(validBlocks(stripGeo(stripSlugs(stripPhotos(comFallback(fromAi, { source, html: content })))), source), content);
+  const candidatos = comFallback(fromAi, { source, html: content });
+  const blocks = numerosDaMateria(validBlocks(stripGeo(stripSlugs(stripPhotos(candidatos))), source), content);
   const surface = buildSurface(planBlocks(blocks, { niche, content }), source);
+  if (process.env.A2UI_DEBUG === '1') debugCandidatos(candidatos, blocks, surface);
   const componentes = surface ? names(splitContent(withSurface('', surface)).blocks) : [];
   return {
     surface,
