@@ -70,13 +70,23 @@ export function epicOptions(data: unknown): CoverOption[] {
     return [promo(str(img, 'url'), str(e, 'title'), 'Epic Games Store', page)];
   }).slice(0, MAX_PER_SOURCE);
 }
+// graphql.epicgames.com saiu do ar (404, 14/12): tenta os hosts atuais da loja, na ordem (mesma lista do fill-news).
+const EPIC_ENDPOINTS = (process.env.EPIC_GRAPHQL_URLS || 'https://store.epicgames.com/graphql,https://launcher.store.epicgames.com/graphql')
+  .split(',').map((u) => u.trim()).filter((u) => /^https:\/\/([a-z0-9-]+\.)*epicgames\.com\//i.test(u));
 async function epic(q: string) {
-  const data = await getJson('https://graphql.epicgames.com/graphql', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ query: EPIC_QUERY, variables: { keywords: q, country: 'BR', locale: 'pt-BR', count: MAX_PER_SOURCE } }),
-  });
-  return epicOptions(data);
+  let last: unknown = null;
+  for (const url of EPIC_ENDPOINTS) {
+    try {
+      const data = await getJson(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ query: EPIC_QUERY, variables: { keywords: q, country: 'BR', locale: 'pt-BR', count: MAX_PER_SOURCE } }),
+      });
+      if (isRec(data.data)) return epicOptions(data);
+    } catch (e) { last = e; }
+  }
+  if (last) throw last;
+  return [];
 }
 
 const MS_CLIENT = '7F27B536-CF6B-4C65-8638-A0F8CBDFCA65';

@@ -758,14 +758,15 @@ const agentOnlyCover = async (post, niche) => {
 };
 
 async function trocarCapasIds() {
-  const rows = await db.unsafe('select id, title, niche, excerpt, content, cover_url from posts where id::text = any($1::text[]) order by id', [CAPAS_IDS]);
+  const credit = ['cover_credit', 'cover_license', 'cover_source_url'].filter((c) => COLUMNS.has(c)).map((c) => `, ${c}`).join('');
+  const rows = await db.unsafe(`select id, title, niche, excerpt, content, cover_url${credit} from posts where id::text = any($1::text[]) order by id`, [CAPAS_IDS]);
   let fixed = 0;
   for (const [i, post] of rows.entries()) {
     if (refazerSemTempo('a troca de capas')) break;
     await pause();
     console.log(`[refazer] ${secs()}s troca ${i + 1}/${rows.length}: post ${post.id} "${post.title}" (antes: ${post.cover_url})`);
     const ok = await fixGenericCover(post, {
-      db, ask: askText, fallbackPrefix: FALLBACK_PREFIX, withCredit, columns: COLUMNS, realCover: agentOnlyCover,
+      db, ask: askText, fallbackPrefix: FALLBACK_PREFIX, withCredit, columns: COLUMNS, realCover: agentOnlyCover, orSemAssunto: true,
     }).catch((e) => { console.error(`[refazer] capa do post ${post.id}: ${errMsg(e)}`); return false; });
     if (ok) fixed++;
     else console.log(`[refazer] post ${post.id}: sem imagem validada, capa mantida`);

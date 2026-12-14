@@ -147,14 +147,19 @@ export async function agentCover(queries, out, niche, deps, { compose, credit } 
   return { cover, results, cost: cost.snapshot() };
 }
 
-// Matéria com Galeria (imagens da ficha validada): o assunto da ficha vira o 1º alvo, com essas imagens antes da
-// busca externa e sem o cache de abstenção (a busca antiga não conhecia essas imagens).
+// Imagens que a matéria já mostra (Galeria, figuras, slots) e a capa atual com crédito entram antes da busca externa,
+// sem o cache de abstenção (a busca antiga não conhecia essas imagens). Alvo = assunto da ficha; sem ficha, o 1º
+// assunto; sem nenhum, o título. O alvo da matéria pode render até 3 fotos (o diretor de arte funde numa capa só),
+// deixando 1 vaga para cada outro assunto. Pedido do Douglas, 14/12: "usar as imagens que já tem" e "add tudo junto".
 export function withArticleTarget(targets, out = {}) {
-  const { entity, candidates } = articleImages(out.content || '');
-  if (!entity || !candidates.length) return targets;
-  const k = keyOf(entity.name);
-  const main = targets.main.filter((t) => keyOf(t.name) !== k);
-  return { main: [{ ...entity, adapters: [articleAdapter(candidates)] }, ...main].slice(0, 3), extra: targets.extra.filter((t) => keyOf(t.name) !== k) };
+  const { entity, candidates } = articleImages(out.content || '', { current: out.currentCover });
+  if (!candidates.length) return targets;
+  const base = entity || targets.main[0] || (out.title ? { name: String(out.title).slice(0, 80), kind: undefined } : null);
+  if (!base) return targets;
+  const k = keyOf(base.name);
+  const main = targets.main.filter((t) => keyOf(t.name) !== k).slice(0, 2);
+  const take = Math.max(1, 3 - main.length);
+  return { main: [{ ...base, adapters: [articleAdapter(candidates)], take }, ...main], extra: targets.extra.filter((t) => keyOf(t.name) !== k) };
 }
 
 const depsFor = (t, deps, own) => (t.adapters
@@ -164,22 +169,27 @@ const depsFor = (t, deps, own) => (t.adapters
 // Busca alvo por alvo (assuntos, depois entidades) até ter as fotos pedidas. Teto de chamadas é por matéria
 // e conferido entre alvos (limite brando: um alvo pode passar um pouco, nunca mais que o orçamento dele).
 async function pickAssets({ main, extra }, out, niche, deps, cost) {
-  const want = Math.min(3, Math.max(1, main.length));
+  let want = Math.min(3, Math.max(1, main.length));
   const results = [];
   const picked = [];
   const usedHashes = [];
   for (const t of [...main, ...extra]) {
     if (picked.length >= want || cost.snapshot().externalCalls >= MAX_ARTICLE_CALLS) break;
-    const req = coverRequest(t, out, niche, { constraints: { excludeHashes: usedHashes } });
+    const count = Math.min(t.take || 1, 3 - picked.length);
+    const req = coverRequest(t, out, niche, { count, constraints: { excludeHashes: usedHashes } });
     // Orçamento por alvo (o do pedido vale para uma busca); o custo da matéria soma todos.
     const own = newLedger();
     const r = await research(req, depsFor(t, deps, own));
     addCost(cost, own.snapshot());
     results.push({ query: t.name, kind: req.entity.kind, from: t.adapters ? `materia+${r.from}` : r.from, abstained: r.abstained, reason: r.reason || null });
-    const a = r.assets[0];
-    if (!a) continue;
-    picked.push(a);
-    if (a.phash) usedHashes.push(a.phash);
+    const got = r.assets.slice(0, count);
+    if (!got.length) continue;
+    for (const a of got) {
+      picked.push(a);
+      if (a.phash) usedHashes.push(a.phash);
+    }
+    // Fotos a mais da matéria aumentam a capa (fusão), sem tirar a vaga dos outros assuntos.
+    if (t.take) want = Math.min(3, Math.max(want, picked.length + main.length - 1 - main.indexOf(t)));
   }
   return { picked, results };
 }
@@ -211,7 +221,7 @@ export async function editorialCover(picked, out, niche, deps, { credit = joinCr
   if (!deps.store) return null;
   const assets = [];
   for (const a of picked.slice(0, 3)) {
-    assets.push({ buf: await deps.fetchImage(a.url), rights: a.rights, credit: a.credit, sourcePage: a.sourcePage, license: a.license, ...(a.focal ? { focal: a.focal } : {}) });
+    assets.push({ buf: await deps.fetchImage(a.url), rights: a.rights, credit: a.credit, sourcePage: a.sourcePage, license: a.license, kind: a.entities?.[0]?.kind, ...(a.focal ? { focal: a.focal } : {}) });
   }
   const entities = picked.map((a) => ({ kind: a.entities?.[0]?.kind || kindFor(niche) }));
   const direction = directionFor({ title: out.title, niche }, entities, { recent: recentDirections, assets });

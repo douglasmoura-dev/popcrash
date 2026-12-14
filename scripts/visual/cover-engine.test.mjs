@@ -149,3 +149,17 @@ test('aceita todos os direitos publicáveis com crédito', async () => {
     assert.equal(out.spec.label, null);
   }
 });
+
+test('colagem em fusão: com 3 fotos a pessoa vai ao centro e as bordas se dissolvem (sem emenda dura)', async () => {
+  const red = await sharp({ create: { width: 1400, height: 900, channels: 3, background: '#c00' } }).jpeg().toBuffer();
+  const blue = await sharp({ create: { width: 1400, height: 900, channels: 3, background: '#00c' } }).jpeg().toBuffer();
+  const green = await sharp({ create: { width: 1400, height: 900, channels: 3, background: '#0c0' } }).jpeg().toBuffer();
+  const out = await composeCover({ direction: 'collage', assets: [asset(red), asset(blue), asset(green, { kind: 'person' })], title: 't', seed: 1, sizes: ['main'] });
+  const [W, H] = SIZES.main;
+  const px = async (x) => { const { data } = await sharp(out.main).extract({ left: x, top: Math.round(H * 0.3), width: 1, height: 1 }).raw().toBuffer({ resolveWithObject: true }); return [...data]; };
+  const center = await px(Math.round(W / 2));
+  assert.ok(center[1] > center[0] && center[1] > center[2], `centro verde (pessoa): ${center}`);
+  // No meio da transição, a cor é mistura (verde + vermelho), não um corte seco.
+  const edge = await px(Math.round(W * 0.22 + W * 0.56 * 0.14));
+  assert.ok(edge[0] > 40 && edge[1] > 40, `transição misturada: ${edge}`);
+});

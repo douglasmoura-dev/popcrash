@@ -221,13 +221,40 @@ export function epicPick(data, query) {
   }
   return null;
 }
+// graphql.epicgames.com saiu do ar (404 em toda busca, 14/12). A loja serve o mesmo GraphQL em outros hosts:
+// tenta na ordem e, quando um responde 403/404/405/410, não insiste nele na mesma rodada (sem log repetido).
+// EPIC_GRAPHQL_URLS="url,url" troca a lista sem deploy de código.
+export const EPIC_ENDPOINTS = (process.env.EPIC_GRAPHQL_URLS || 'https://store.epicgames.com/graphql,https://launcher.store.epicgames.com/graphql')
+  .split(',').map((u) => u.trim()).filter((u) => /^https:\/\/([a-z0-9-]+\.)*epicgames\.com\//i.test(u));
+const epicDead = new Set();
+const GONE = / (403|404|405|410)$/;
+/** Busca no catálogo da Epic pelo 1º endpoint vivo. null quando nenhum responde (a fonte é pulada). */
+export async function epicSearch(query, fetchJson = getJson, endpoints = EPIC_ENDPOINTS, dead = epicDead) {
+  let last = null;
+  for (const url of endpoints) {
+    if (dead.has(url)) continue;
+    try {
+      const data = await fetchJson(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ query: EPIC_QUERY, variables: { keywords: query, country: 'BR', locale: 'pt-BR', count: 5 } }),
+      });
+      if (data?.data?.Catalog) return data;
+      last = new Error(`${new URL(url).host} sem Catalog`);
+      dead.add(url);
+    } catch (e) {
+      last = e;
+      if (GONE.test(e.message)) dead.add(url);
+    }
+  }
+  if (last && endpoints.every((u) => dead.has(u))) {
+    console.error(`capa epic: nenhum endpoint respondeu (${last.message}); Epic pulada nesta rodada`);
+  }
+  return null;
+}
 async function epic(query) {
-  const data = await getJson('https://graphql.epicgames.com/graphql', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ query: EPIC_QUERY, variables: { keywords: query, country: 'BR', locale: 'pt-BR', count: 5 } }),
-  });
-  const hit = epicPick(data, query);
+  const data = await epicSearch(query);
+  const hit = data && epicPick(data, query);
   return hit ? art(hit.url, hit.title, 'Epic Games Store', hit.page) : null;
 }
 
