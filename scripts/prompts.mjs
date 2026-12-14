@@ -53,7 +53,7 @@ export const FORMATS = {
   TierList: '{"component":"TierList","titulo":"Monte sua tier list","itens":["3 a 12 nomes citados na notícia"]} (no máximo 1; o leitor é quem ranqueia)',
   Objetos: '{"component":"Objetos","titulo":"...","universo":"franquia citada","itens":[{"nome":"objeto citado","tipo":"armadura|nave|arma|veiculo|equipamento|artefato|lugar|traje","descricao":"o que é, com suas palavras","dono":"personagem, se citado junto","aparece":"filme, série ou jogo, se citado junto"}],"colecao":false} (2 a 8; colecao true e tipo colecionavel|figura|carta|skin quando a notícia lista itens que o fã coleciona, como amiibos, figures, cartas, skins ou edições, e aí até 12)',
   Cenas: '{"component":"Cenas","titulo":"Cena a cena","obra":"trailer ou episódio citado","itens":[{"tempo":"minutagem como está na notícia, ex.: 1:23","descricao":"o que aparece, com suas palavras","tipo":"detalhe|easter-egg|referencia|teoria"}]} (2 a 10; só minutagens da notícia)',
-  Secao: '{"component":"Secao","titulo":"...","layout":"grid|lista","filhos":[2 ou 3 blocos dos formatos acima]} (opcional: agrupa blocos curtos que se completam, como ficha + números, lado a lado; nunca Secao dentro de Secao)',
+  Secao: '{"component":"Secao","titulo":"...","filhos":[2 a 4 blocos dos formatos acima]} (opcional: agrupa blocos que se completam sobre o mesmo ponto, como ficha + números ou gráfico + números + citação; o site escolhe o layout, não escreva layout; nunca Secao dentro de Secao)',
 };
 
 // __IMAGEM__: instrução do campo "imagem" (#148), dita uma vez antes da Secao.

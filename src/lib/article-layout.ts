@@ -6,6 +6,8 @@
 //   - blocos largos (tabela, barras, comparação, cronologia, mídia) ocupam a largura toda, sozinhos;
 //   - no máximo 2 blocos visuais por seção sem texto entre eles: o excedente cai (o texto nunca cai);
 //   - resumo: Destaques ("Em resumo") sobe para o topo, logo depois do lede, sozinho e largo (resumoNoTopo).
+import { pesoDe } from '../../scripts/a2ui-catalog.mjs';
+
 type Bloco = Record<string, any>;
 export type Item =
   | { tipo: 'texto'; blocos: Bloco[]; lede?: boolean }
@@ -13,14 +15,13 @@ export type Item =
   | { tipo: 'grupo'; blocos: Bloco[] }
   | { tipo: 'outro'; bloco: Bloco };
 
-const LARGOS = new Set(['Tabela', 'Barras', 'Comparacao', 'Cronologia', 'Calendario', 'Galeria', 'Trailer', 'Elenco', 'Secao', 'Abas', 'Acordeao', 'Carrossel', 'Passos', 'Mapa', 'Quiz', 'Variacao', 'Proporcao']);
 const MAX_VISUAIS_SEGUIDOS = 2;
 
 const ehTexto = (b: Bloco) => b.tipo === 'texto' || b.tipo === 'lista' || b.tipo === 'subtitulo';
 const ehResumo = (b: Bloco) => b.tipo === 'a2ui' && b.bloco?.component === 'Destaques';
 const largura = (b: Bloco): 'largo' | 'compacto' | 'resumo' => {
   if (ehResumo(b)) return 'resumo';
-  return LARGOS.has(b.bloco?.component) ? 'largo' : 'compacto';
+  return pesoDe(b.bloco?.component) === 'largo' ? 'largo' : 'compacto';
 };
 
 // Junta texto corrido e agrupa visuais consecutivos.

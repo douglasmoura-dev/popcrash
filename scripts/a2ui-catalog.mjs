@@ -35,6 +35,71 @@ export const LIMITS = {
   maxFiguras: 8, // #199: figuras dos blocos de mídia (ImagemAnotada, ComparacaoImagens, Camadas, Storyboard), por matéria
 };
 
+// #196: layouts da Secao (container de layout). Não são componentes novos: são valores de `layout` da Secao.
+// Cada layout diz quantos filhos aceita e os slots, por posição (o 1º filho vai no 1º slot; DOM = ordem visual).
+// proporcoes: só no split (principal:lateral). quebra: largura do CONTAINER (container query, não da tela) a partir
+// da qual os filhos ficam lado a lado; abaixo dela, empilham (mobile primeiro). imagem: o layout precisa da imagem
+// resolvida da Secao (overlay); sem ela, o código escolhe outro layout.
+export const LAYOUTS = {
+  grid: { min: 2, max: 3, slots: ['item', 'item', 'item'] },
+  stack: { min: 2, max: 3, slots: ['item', 'item', 'item'] },
+  row: { min: 2, max: 3, slots: ['item', 'item', 'item'] },
+  split: { min: 2, max: 2, slots: ['principal', 'lateral'], proporcoes: ['1:1', '2:1', '1:2', '3:2', '2:3'] },
+  bento: { min: 3, max: 4, slots: ['destaque', 'apoio', 'apoio', 'apoio'] },
+  overlay: { min: 2, max: 2, slots: ['sobre', 'sobre'], imagem: true },
+};
+export const LAYOUT_ALIAS = { lista: 'stack' }; // superfícies antigas (#82) gravaram "lista"
+export const QUEBRAS = { estreita: 420, media: 560, larga: 720 };
+export const ALINHAMENTOS = ['inicio', 'centro', 'esticar'];
+/** @param {string} layout @returns {string[]} */
+export const slotsDe = (layout) => (Object.hasOwn(LAYOUTS, layout) ? LAYOUTS[layout].slots : []);
+export const normLayout = (l) => (Object.hasOwn(LAYOUT_ALIAS, l) ? LAYOUT_ALIAS[l] : Object.hasOwn(LAYOUTS, l) ? l : '');
+
+// Peso visual de cada folha: 'largo' (gráfico, tabela, mídia, lista longa) pede a largura toda ou o slot principal;
+// o resto é compacto (ficha, número, citação). Usado no plano visual (escolherLayout) e no layout da matéria (#94).
+export const LARGOS = new Set(['Tabela', 'Barras', 'Serie', 'Comparacao', 'Cronologia', 'Calendario', 'Galeria', 'Trailer', 'Elenco', 'Quiz', 'Variacao', 'Proporcao', 'HistoricoPrecos', 'Diagrama', 'Simulador', 'TierList', 'Episodios', 'Ranking', 'Cenas', 'Guia', 'Patches', 'Maratona', 'Personagens', 'Requisitos', 'Linhas', 'Radar', 'MapaCalor', 'Treemap', 'Dispersao', 'Cascata', 'Histograma', 'CustoDetalhado', 'Fluxos', 'Checklist', 'Decisao', 'Mapa', 'Codigo', 'Terminal', 'Telas', 'Gamut', 'Memoria', 'Tokens', 'Especificacoes', 'AoVivo', 'Perspectivas', 'Glossario']);
+// Compactos que funcionam como cartão de destaque (stat card): bons em fileira e sobre imagem.
+export const CARTOES = new Set(['Numeros', 'Contagem', 'Citacao', 'Notas', 'Precos', 'OndeAssistir', 'Destaques']);
+export const CONTROLES = new Set(['Controle']);
+// Gráfico, diagrama, galeria, mídia e cronologia são largos por natureza (componentes novos já entram certos).
+const PRIMITIVOS_LARGOS = new Set(['chart', 'diagram', 'gallery', 'timeline', 'media']);
+export const pesoDe = (name) => (CONTAINERS.has(name) || LARGOS.has(name) || (Object.hasOwn(COMPONENTS, name) && PRIMITIVOS_LARGOS.has(COMPONENTS[name].primitive)) ? 'largo' : 'compacto');
+
+// O código escolhe o layout de uma Secao pelos filhos (a IA não decide layout): devolve a Secao com filhos na ordem
+// dos slots e layout, proporção, quebra e alinhamento definidos. Determinístico: mesma entrada, mesmo layout.
+//   - 2 cartões + imagem da Secao: overlay (cartões sobre a imagem; no celular, abaixo dela);
+//   - 1 largo + 1 compacto: split 2:1 (largo no slot principal); 2 compactos: row; 2 largos: stack;
+//   - 1 largo + 2 ou 3 compactos: bento (largo no destaque); só compactos: row (3) ou grid; 2+ largos: stack.
+export function escolherLayout(secao, original = secao) {
+  const filhos = (Array.isArray(secao?.filhos) ? secao.filhos : []).filter(Boolean);
+  const largos = filhos.filter((f) => pesoDe(f.component) === 'largo');
+  const compactos = filhos.filter((f) => pesoDe(f.component) !== 'largo');
+  const temImagem = Boolean(secao?.imagem?.url || secao?.imagem?.pedido);
+  const out = (layout, ordem, extra = {}) => {
+    const { proporcao, quebra, alinhar, imagem, ...rest } = secao;
+    return { ...rest, ...(original?.imagem ? { imagem: original.imagem } : {}), layout, filhos: ordem.slice(0, LAYOUTS[layout].max), ...extra };
+  };
+  const n = filhos.length;
+  // Controle (#208) filtra/ajusta os vizinhos: fica em cima, na ordem dada, em pilha.
+  if (filhos.some((f) => CONTROLES.has(f.component))) return out('stack', filhos);
+  if (temImagem && n === 2 && filhos.every((f) => CARTOES.has(f.component))) return out('overlay', filhos, { quebra: 'media' });
+  if (n === 2 && largos.length === 1) return out('split', [...largos, ...compactos], { proporcao: '2:1', quebra: 'larga' });
+  if (largos.length === 1 && compactos.length >= 2) return out('bento', [...largos, ...compactos], { quebra: 'media' });
+  if (!largos.length) return out(n === 2 || filhos.every((f) => CARTOES.has(f.component)) ? 'row' : 'grid', compactos, { quebra: 'estreita', alinhar: 'esticar' });
+  return out('stack', [...largos, ...compactos]);
+}
+
+// Secao que perdeu filhos (orçamento, números fora da matéria, nicho) ou a imagem: se o layout não comporta mais,
+// o código escolhe outro. Overlay só com cartões e imagem (texto sobre imagem só em painel opaco e curto).
+export function ajustaLayout(s) {
+  const l = Object.hasOwn(LAYOUTS, s?.layout) ? LAYOUTS[s.layout] : null;
+  if (!l || !Array.isArray(s.filhos) || s.filhos.length < 2) return s;
+  const n = s.filhos.length;
+  const overlayRuim = l.imagem && (!(s.imagem?.url || s.imagem?.pedido) || !s.filhos.every((f) => CARTOES.has(f.component)));
+  return overlayRuim || n < l.min || n > l.max ? escolherLayout(overlayRuim ? { ...s, imagem: undefined } : s, s) : s;
+}
+
+
 // #148: componentes com slot de imagem (prop `imagem`), pedida pela IA e resolvida na geração; sem imagem, o bloco fica igual.
 export const IMAGEM_PROMPT = 'Os blocos Secao, FichaJogo, FichaTitulo, Numeros, Citacao, Destaques, Variacao e Diagrama aceitam "imagem":{"pedido":{"entidade":"jogo, filme, pessoa ou produto citado","tipo":"game|film|series|anime|person|character|company|product|event|concept","enquadramento":"wide|portrait|closeup|product|group|scene|keyart","alt":"o que a imagem mostra"}} (no máximo 2 por matéria; nunca escreva URL, o site busca a imagem com crédito)';
 // #199: "figura" é a imagem essencial de um bloco de mídia (sem ela o bloco não existe). Mesmo caminho do slot: a IA só
@@ -320,11 +385,12 @@ export const COMPONENTS = {
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,
     props: { titulo: 'string', imagens: 'object[]{url,alt,credito,licenca}' } },
-  // Composição declarativa: agrupa 2 ou 3 blocos lado a lado (grid) ou em pilha (lista).
+  // Composição declarativa: agrupa 2 a 4 blocos num dos LAYOUTS (#196); quantos filhos, quem vai em cada slot e
+  // em que largura os filhos ficam lado a lado é do layout. "lista" (#82) é lida como "stack".
   // container.kind: 'layout' (tudo visível) ou 'navegacao' (um painel por vez); contem: o que pode ir dentro.
   Secao: { primitive: 'grid', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
-    container: { kind: 'layout', min: 2, max: 3, contem: ['folha'], layouts: ['grid', 'lista'] },
-    props: { titulo: 'string', layout: 'grid|lista', filhos: 'blocks' } },
+    container: { kind: 'layout', min: 2, max: 4, contem: ['folha'], layouts: ['grid', 'stack', 'row', 'split', 'bento', 'overlay'] },
+    props: { titulo: 'string', layout: 'grid|stack|row|split|bento|overlay', proporcao: '1:1|2:1|1:2|3:2|2:3 (split)', quebra: 'estreita|media|larga', alinhar: 'inicio|centro|esticar', filhos: 'blocks' } },
   // #197: abas de informação. Cada aba é um bloco ou uma Secao (composição completa); rótulo decidido pelo código.
   // SSR com rádios + CSS (sem JS): todo o conteúdo vai no HTML, abas inativas incluídas.
   Abas: { primitive: 'selector', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
@@ -404,6 +470,7 @@ export function catalogDocument() {
     spec: 'A2UI v1.0 (createSurface)',
     limits: LIMITS,
     mediaSlot: [...MEDIA_SLOT],
+    layouts: LAYOUTS,
     figura: [...FIGURA_BLOCKS],
     primitives: PRIMITIVES,
     intents: INTENTS,

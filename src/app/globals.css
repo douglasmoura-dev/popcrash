@@ -892,6 +892,9 @@ ins.a2ui-codigo-linha, del.a2ui-codigo-linha { text-decoration: none; }
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  /* #196: legenda sobre imagem e sombra dos blocos do overlay */
+  --scrim: rgba(0, 0, 0, .78);
+  --sombra-sobre: 0 8px 24px rgba(0, 0, 0, .45);
 }
 
 /* Badge: texto sempre presente; tom só reforça. */
@@ -1283,3 +1286,54 @@ a.a2ui-cena-tempo { text-decoration: underline; text-underline-offset: 2px; }
 .a2ui-mapa-lista li.ativo strong { color: var(--orange); }
 .a2ui-mapa-lista li:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .a2ui-mapa-sem { color: var(--muted); font-size: var(--fs-sm); }
+
+
+
+
+/* ---------- #196 Layouts da Secao (container queries: a largura é a do container, não da tela) ---------- */
+.a2ui-secao { container-type: inline-size; container-name: secao; }
+.a2ui-secao-filhos { grid-template-columns: minmax(0, 1fr); }
+.a2ui-secao-item { display: flex; flex-direction: column; }
+.a2ui-secao-item > * { flex: 1 1 auto; }
+.a2ui-alinhar-inicio .a2ui-secao-filhos { align-items: start; }
+.a2ui-alinhar-centro .a2ui-secao-filhos { align-items: center; }
+.a2ui-alinhar-esticar .a2ui-secao-filhos { align-items: stretch; }
+.a2ui-secao-overlay .a2ui-imagem img { max-height: none; aspect-ratio: 16 / 9; }
+/* Overlay: quanto os blocos sobem sobre a base da imagem (um terço da altura de uma imagem 16:9 na largura do container). */
+.a2ui-secao-overlay { --a2ui-sobre: calc(-100cqi * 9 / 16 / 3); }
+.a2ui-secao-overlay .a2ui-secao-palco { position: relative; }
+.a2ui-secao-overlay .a2ui-imagem figcaption { position: absolute; top: 8px; right: 8px; margin: 0; padding: 2px 8px; background: var(--scrim); color: var(--text); }
+.a2ui-secao-overlay .a2ui-block { box-shadow: var(--sombra-sobre); }
+/* Quebra = largura do container a partir da qual os filhos ficam lado a lado (padrão: media). */
+@container secao (min-width: 420px) {
+  .a2ui-secao-row.a2ui-quebra-estreita .a2ui-secao-filhos, .a2ui-secao-overlay.a2ui-quebra-estreita .a2ui-secao-filhos { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .a2ui-secao-split.a2ui-quebra-estreita .a2ui-secao-filhos { grid-template-columns: minmax(0, var(--a2ui-p1, 1fr)) minmax(0, var(--a2ui-p2, 1fr)); }
+  .a2ui-secao-bento.a2ui-quebra-estreita .a2ui-secao-filhos { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .a2ui-secao-bento.a2ui-quebra-estreita.a2ui-secao-n3 [data-slot='destaque'] { grid-row: span 2; }
+  .a2ui-secao-bento.a2ui-quebra-estreita.a2ui-secao-n4 [data-slot='destaque'] { grid-row: span 3; }
+  .a2ui-secao-overlay.a2ui-quebra-estreita .a2ui-secao-filhos { position: relative; margin-top: var(--a2ui-sobre); padding: 0 16px; align-items: stretch; }
+}
+@container secao (min-width: 560px) {
+  .a2ui-secao-row:not(.a2ui-quebra-estreita):not(.a2ui-quebra-larga) .a2ui-secao-filhos, .a2ui-secao-overlay:not(.a2ui-quebra-estreita):not(.a2ui-quebra-larga) .a2ui-secao-filhos { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .a2ui-secao-split:not(.a2ui-quebra-estreita):not(.a2ui-quebra-larga) .a2ui-secao-filhos { grid-template-columns: minmax(0, var(--a2ui-p1, 1fr)) minmax(0, var(--a2ui-p2, 1fr)); }
+  .a2ui-secao-bento:not(.a2ui-quebra-estreita):not(.a2ui-quebra-larga) .a2ui-secao-filhos { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .a2ui-secao-bento:not(.a2ui-quebra-estreita):not(.a2ui-quebra-larga).a2ui-secao-n3 [data-slot='destaque'] { grid-row: span 2; }
+  .a2ui-secao-bento:not(.a2ui-quebra-estreita):not(.a2ui-quebra-larga).a2ui-secao-n4 [data-slot='destaque'] { grid-row: span 3; }
+  .a2ui-secao-overlay:not(.a2ui-quebra-estreita):not(.a2ui-quebra-larga) .a2ui-secao-filhos { position: relative; margin-top: var(--a2ui-sobre); padding: 0 16px; align-items: stretch; }
+}
+@container secao (min-width: 720px) {
+  .a2ui-secao-row.a2ui-quebra-larga .a2ui-secao-filhos, .a2ui-secao-overlay.a2ui-quebra-larga .a2ui-secao-filhos { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .a2ui-secao-split.a2ui-quebra-larga .a2ui-secao-filhos { grid-template-columns: minmax(0, var(--a2ui-p1, 1fr)) minmax(0, var(--a2ui-p2, 1fr)); }
+  .a2ui-secao-bento.a2ui-quebra-larga .a2ui-secao-filhos { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .a2ui-secao-bento.a2ui-quebra-larga.a2ui-secao-n3 [data-slot='destaque'] { grid-row: span 2; }
+  .a2ui-secao-bento.a2ui-quebra-larga.a2ui-secao-n4 [data-slot='destaque'] { grid-row: span 3; }
+  .a2ui-secao-overlay.a2ui-quebra-larga .a2ui-secao-filhos { position: relative; margin-top: var(--a2ui-sobre); padding: 0 16px; align-items: stretch; }
+}
+.a2ui-prop-1-1 { --a2ui-p1: 1fr; --a2ui-p2: 1fr; }
+.a2ui-prop-2-1 { --a2ui-p1: 2fr; --a2ui-p2: 1fr; }
+.a2ui-prop-1-2 { --a2ui-p1: 1fr; --a2ui-p2: 2fr; }
+.a2ui-prop-3-2 { --a2ui-p1: 3fr; --a2ui-p2: 2fr; }
+.a2ui-prop-2-3 { --a2ui-p1: 2fr; --a2ui-p2: 3fr; }
+/* Overlay: os blocos (opacos) sobem sobre a base da imagem, sem posição absoluta (nunca vazam nem cobrem o texto);
+   no celular, imagem em cima e blocos abaixo, sem texto sobre foto. */
+@media print { .a2ui-secao-overlay .a2ui-secao-filhos { margin-top: 0; } }

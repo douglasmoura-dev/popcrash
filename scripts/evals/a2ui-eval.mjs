@@ -24,6 +24,8 @@ const dupItems = (b) => {
   return lists.reduce((n, l) => n + (l.length - new Set(l.map((x) => flat(x))).size), 0);
 };
 
+const forma = (b) => (!b.filhos ? b.component : b.layout ? `${b.component}:${b.layout}(${b.filhos.map(forma).join('+')})` : `${b.component}(${b.filhos.map(forma).join('|')})`);
+
 // #199: imagens que a biblioteca/agente visual devolveria (fixture por entidade ou "entidade|versão"); sem fixture,
 // nenhum pedido resolve (como em produção com VISUAL_AGENT=off) e bloco de mídia sem figura cai.
 export const fixture = (c) => (p) => c.imagens?.[`${p.entidade}|${p.versao || ''}`] ?? c.imagens?.[p.entidade] ?? null;
@@ -41,13 +43,17 @@ export function runCase(c, plan = planned) {
   const duplicacoes = got.length - new Set(got).size + all.reduce((n, b) => n + dupItems(b), 0);
   const top = (comp) => blocks.find((b) => leaves([b]).some((f) => f.component === comp));
   const posOk = Object.entries(c.posicao || {}).every(([comp, apos]) => top(comp)?.apos === apos);
+  // Composição (#196/#197): "estrutura" anota os containers esperados, como Secao:bento(Barras+Numeros+Citacao) ou
+  // Abas(Sinopse|Secao:split(FichaTitulo+Notas)); semContainer exige blocos soltos (o motor não deve compor).
+  const formas = blocks.filter((b) => b.filhos).map(forma);
+  const estruturaOk = (c.estrutura || []).every((e) => formas.includes(e)) && (!c.semContainer || !formas.length);
   // #198: composição esperada (ex.: {"Abas": ["Linhas", "Treemap"]}): o container existe e tem essas folhas.
   const compOk = Object.entries(c.containers || {}).every(([comp, filhos]) => {
     const achar = (list) => list.flatMap((b) => (b.component === comp ? [b] : Array.isArray(b.filhos) ? achar(b.filhos) : []));
     return achar(blocks).some((b) => flat(leaves(b.filhos).map((f) => f.component).sort()) === flat([...filhos].sort()));
   });
-  const ok = flat([...got].sort()) === flat([...c.esperado].sort()) && posOk && compOk;
-  return { id: c.id, nicho: c.nicho, ok, valid, inventados, duplicacoes, got };
+  const ok = flat([...got].sort()) === flat([...c.esperado].sort()) && posOk && compOk && estruturaOk;
+  return { id: c.id, nicho: c.nicho, ok, valid, inventados, duplicacoes, got: c.estrutura || c.semContainer ? [...got, ...formas] : got };
 }
 
 export async function runEval(plan) {
