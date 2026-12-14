@@ -9,7 +9,7 @@ Este documento é o contrato que todas as frentes seguem. Quem muda o contrato m
 | #196 Layout | Secao grid/lista (Row/Column), slot de imagem (#148) | Stack (= lista), alinhamento e proporção fixos no CSS | BentoGrid, SplitView, Overlay, slots nomeados, breakpoints por bloco |
 | #197 Navegação | **Abas (este PR)**, spoiler em `<details>` (Episodios, Guia) | Accordion/ExpandableSection (só spoiler), FilterChips (filtro do Recomendacoes), Stepper (Cronologia navegável) | Carousel, SegmentedControl, Drawer, Popover, Tooltip |
 | #198 Dados | Barras, Serie, Variacao, Proporcao, Tabela, Notas, HistoricoPrecos; **entregue (#198/#207)**: Linhas (multilinha/área), Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, Fluxos, CustoDetalhado, Produto, Download | — | — |
-| #199 Mídia | Galeria, Trailer, Cenas (minutagem), Objetos, slot de imagem resolvido (#148, #145-#147) | Zoom (só link para original) | AnnotatedImage, ImageComparisonSlider, LayerExplorer, Storyboard, pontos interativos |
+| #199 Mídia | Galeria, Trailer, Cenas (minutagem), Objetos, slot de imagem resolvido (#148, #145-#147); **ImagemAnotada, ComparacaoImagens, Camadas, Storyboard, zoom (PR #199)** | | |
 | #200 DS | Classes `.a2ui-*` em `globals.css`, Numeros (~StatCard), Notas (~Rating), Destaques (~Callout), status do Rumores (~Badge), foto do Elenco (~Avatar) | ProgressBar (progresso do Guia), LinkCard (Recomendacoes) | Chip, Divider, Icon, Skeleton, EmptyState, tokens nomeados (hoje cores soltas no CSS) |
 
 ## 2. Árvore de composição (já no código)
@@ -160,7 +160,25 @@ Checklist publica `numero` (`alterar`).
 - **Evals**: 11 casos no `a2ui-cases.json`; matérias completas `games-final-mundial` e `animes-boruto-quem-e-quem` no
   `articles.json` com as necessidades novas `competicao` e `relacoes` (`a2ui-score.mjs`).
 
-## 12. Layouts da Secao (#196)
+## 12. Mídia interativa (#199, implementado)
+
+- **figura**: imagem essencial do bloco de mídia (`FIGURA_BLOCKS`). Na gravação só `{pedido:{entidade,versao?,tipo,enquadramento,alt}}`
+  com entidade e versão citadas; `withImages` resolve pela biblioteca/agente (#145-#147) e `aplicarImagens` grava a imagem
+  resolvida (crédito, licença, dimensões). Pedido igual resolve uma vez. Orçamento: `LIMITS.maxFiguras` (8) por matéria.
+- **Equivalência**: camadas de ComparacaoImagens/Camadas pedem o mesmo enquadramento; na leitura, proporção a até 8% da
+  primeira e URLs distintas. Imagens boas mas não equivalentes viram **Galeria** (fallback estático); sem 2 imagens, o bloco cai.
+- **Coordenadas**: `pontos[].x/y` (0 a 1) só na leitura; a IA nunca grava posição. O /admin grava pelo editor de pontos
+  (`editBlocks` op `pontos`). Sem coordenada, a legenda numerada é o bloco inteiro.
+- **SSR/sem JS**: Camadas e ComparacaoImagens com rádio + CSS (caixa de proporção fixa); slider (`SliderComparacao`) e zoom
+  (`ZoomFigura`, `<dialog>`) são ilhas; zoom sem JS é link para o original. Storyboard é `<ol>`; minutagem vira link para o
+  Trailer da mesma superfície (videoId só do código).
+- **Motor**: `TRIGGERS` (prompts.mjs) e, no plano visual, `comMidia` empilha imagem + dado das mesmas entidades numa Secao
+  (ComparacaoImagens/Camadas + Comparacao/Tabela/Variacao; ImagemAnotada + Objetos/Personagens).
+- **Evals**: casos `midia-*` em a2ui-cases.json (com `imagens` = o que a biblioteca devolveria e `admin.pontos`); página
+  `/a2ui/fixtures/[id]` (só com `A2UI_FIXTURES=1`) e `scripts/evals/a2ui-midia-shots.mjs` (screenshots desktop/celular, SSR, CLS,
+  alt/dimensões, rádio, slider e zoom).
+
+## 13. Layouts da Secao (#196)
 
 Registro: `LAYOUTS` em `a2ui-catalog.mjs` (não são componentes; são valores de `layout` da Secao, em `container.layouts`).
 

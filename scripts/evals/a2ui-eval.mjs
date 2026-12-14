@@ -4,7 +4,7 @@
 // Acerto inclui posição quando o caso anota "posicao" (componente -> parágrafo).
 // Uso: node scripts/evals/a2ui-eval.mjs [--json]
 import { readFile } from 'node:fs/promises';
-import { buildSurface, validBlocks, numerosDaMateria, withSurface, splitContent, surfaceBlocks, leaves, CODE_ONLY } from '../a2ui.mjs';
+import { buildSurface, aplicarImagens, validBlocks, numerosDaMateria, withSurface, splitContent, surfaceBlocks, leaves, CODE_ONLY } from '../a2ui.mjs';
 import { planBlocks } from '../visual-plan.mjs';
 import { comFallback } from '../quant-extract.mjs';
 
@@ -26,8 +26,12 @@ const dupItems = (b) => {
 
 const forma = (b) => (!b.filhos ? b.component : b.layout ? `${b.component}:${b.layout}(${b.filhos.map(forma).join('+')})` : `${b.component}(${b.filhos.map(forma).join('|')})`);
 
+// #199: imagens que a biblioteca/agente visual devolveria (fixture por entidade ou "entidade|versão"); sem fixture,
+// nenhum pedido resolve (como em produção com VISUAL_AGENT=off) e bloco de mídia sem figura cai.
+export const fixture = (c) => (p) => c.imagens?.[`${p.entidade}|${p.versao || ''}`] ?? c.imagens?.[p.entidade] ?? null;
 export function runCase(c, plan = planned) {
-  const surface = buildSurface(plan(c), c.source);
+  const built = buildSurface(plan(c), c.source);
+  const surface = built ? aplicarImagens(built, fixture(c)) : built;
   const blocks = surface ? splitContent(withSurface('<p>x</p>', surface)).blocks : [];
   // Secao (#82) conta pelos filhos; a posição é a do bloco de topo que contém o componente.
   const all = leaves(blocks);

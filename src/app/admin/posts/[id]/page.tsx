@@ -11,6 +11,8 @@ import { formatDate, isoDate } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { searchCovers } from '@/lib/cover-search';
 import { CoverStudio } from './CoverStudio';
+import { PontosEditor } from './PontosEditor';
+import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
 import { aiCoverReady } from '@/lib/ai-cover';
 import { r2Ready } from '@/lib/r2';
 import { editBlock, editTextAction, setStatus } from '../../actions';
@@ -166,6 +168,10 @@ function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string
                 </form>
                 <Op i={i} op="remove" label="Remover" />
               </div>
+              {(() => {
+                const a = leaves([b]).find((f: Record<string, any>) => f.component === 'ImagemAnotada');
+                return a?.figura?.url ? <PontosEditor id={id} version={version} index={i} url={a.figura.url} alt={a.figura.alt} pontos={a.pontos} action={editBlock} /> : null;
+              })()}
             </li>
           );
         })}
