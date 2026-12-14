@@ -6,6 +6,7 @@ import { textoVariacao, fmt as fmtNum } from '../../scripts/quant.mjs';
 import { CONTAINERS } from '../../scripts/a2ui-catalog.mjs';
 import { estadoInicial, normEstado } from '../../scripts/a2ui-state.mjs';
 import { EstadoProvider } from './A2uiEstado';
+import { Codigo, Terminal, Formula, Telas, Gamut, Memoria, Tokens, Especificacoes } from './A2uiTecnico';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
 // Renderiza no servidor, com HTML semântico e só com o DS (classes .a2ui-*): bom para SEO.
@@ -510,7 +511,7 @@ function Proporcao({ b }: { b: Block }) {
 
 // Simulador (#141): ilha interativa; sem JS mostra constantes, valores padrão e o resultado com eles.
 function Simulador({ b }: { b: Block }) {
-  return <SimuladorInterativo titulo={b.titulo} constantes={b.constantes} entradas={b.entradas} formula={b.formula} resultado={b.resultado} premissas={b.premissas || []} fonte={b.fonte} ligacoes={b.ligacoes} />;
+  return <SimuladorInterativo titulo={b.titulo} constantes={b.constantes} entradas={b.entradas} formula={b.formula} resultado={b.resultado} premissas={b.premissas || []} fonte={b.fonte} ligacoes={b.ligacoes} grafico={b.grafico} />;
 }
 
 // Diagrama (#142): colunas por nível (calculado na geração), cada nó com suas saídas em texto ("→ B, envia")
@@ -816,6 +817,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
   Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Controle,
+  Codigo, Terminal, Formula, Telas, Gamut, Memoria, Tokens, Especificacoes,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 

@@ -9,10 +9,10 @@
 export const CATALOG_V1 = 'https://popcrash.com.br/a2ui/catalog/v1';
 export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v2';
 // v2 continua o id: a árvore nova (Abas, profundidade 3) é aditiva; superfície antiga relê igual.
-export const CATALOG_VERSION = '3.1.0';
+export const CATALOG_VERSION = '3.2.0';
 
 // Primitivos do design system (classes .a2ui-* em globals.css).
-export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media', 'diagram'];
+export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media', 'diagram', 'code'];
 
 // Intenções editoriais: o plano visual escolhe por intenção, não por widget.
 export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'avaliar', 'citar', 'apurar', 'recomendar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir', 'explicar'];
@@ -133,8 +133,8 @@ export const COMPONENTS = {
   // #141: simulador declarativo (fórmula só com + - * / e parênteses, formula.mjs); constantes citadas, entradas = premissas.
   Simulador: { primitive: 'form', intents: ['interagir', 'quantificar'], niches: ALL, origem: 'ia', interactive: true, value: 6.4,
     estado: { liga: { $entradas: 'numero' } },
-    props: { titulo: 'string', constantes: 'object[]{id,rotulo,valor:number,unidade?}', entradas: 'object[]{id,rotulo,unidade?,padrao:number,min?,max?,passo?}', formula: 'string (+ - * / e parênteses sobre os ids)', resultado: 'object{rotulo,unidade?}', premissas: 'string[]', fonte: 'string' },
-    prompt: '{"component":"Simulador","titulo":"Simule o custo","constantes":[{"id":"preco","rotulo":"preço por milhão de tokens","valor":3,"unidade":"US$"}],"entradas":[{"id":"milhoes","rotulo":"milhões de tokens por mês","padrao":10,"min":0,"max":1000}],"formula":"milhoes * preco","resultado":{"rotulo":"Custo por mês","unidade":"US$"},"premissas":["o que o leitor deve saber sobre a conta"]} (no máximo 1; só quando a notícia dá preço, consumo ou taxa que o leitor multiplicaria; constantes com valor citado; fórmula só com + - * / e parênteses)' },
+    props: { titulo: 'string', constantes: 'object[]{id,rotulo,valor:number,unidade?}', entradas: 'object[]{id,rotulo,unidade?,padrao:number,min?,max?,passo?}', formula: 'string (+ - * / e parênteses sobre os ids)', resultado: 'object{rotulo,unidade?}', premissas: 'string[]', fonte: 'string', grafico: 'string (id da entrada no eixo x; curva calculada pelo código)' },
+    prompt: '{"component":"Simulador","titulo":"Simule o custo","constantes":[{"id":"preco","rotulo":"preço por milhão de tokens","valor":3,"unidade":"US$"}],"entradas":[{"id":"milhoes","rotulo":"milhões de tokens por mês","padrao":10,"min":0,"max":1000}],"formula":"milhoes * preco","resultado":{"rotulo":"Custo por mês","unidade":"US$"},"premissas":["o que o leitor deve saber sobre a conta"],"grafico":"milhoes"} (no máximo 1; "grafico" = id da entrada para desenhar a curva do resultado, opcional; só quando a notícia dá preço, consumo ou taxa que o leitor multiplicaria; constantes com valor citado; fórmula só com + - * / e parênteses)' },
   // #142: nós e conexões citados; níveis calculados pelo código; sem JS vira lista por etapa com <details>.
   Diagrama: { primitive: 'diagram', intents: ['explicar'], niches: ALL, origem: 'ia', interactive: false, value: 5.9,
     props: { titulo: 'string', tipo: 'fluxo|arquitetura', nos: 'object[]{id,rotulo,detalhe?,nivel (só código)}', conexoes: 'object[]{de,para,rotulo?}' },
@@ -153,6 +153,33 @@ export const COMPONENTS = {
     estado: { publica: { tipoDe: 'tipo', inicialDe: 'inicial', opcoesDe: 'opcoes' }, emite: ['alterar'], soPublica: true },
     props: { rotulo: 'string', var: 'string (id)', tipo: 'numero|opcao', inicial: 'number|string', min: 'number', max: 'number', passo: 'number', unidade: 'string', opcoes: 'string[] (2 a 6)' },
     prompt: '{"component":"Controle","rotulo":"o que o leitor escolhe","var":"id_curto","tipo":"numero|opcao","inicial":10,"min":0,"max":100,"opcoes":["só no tipo opcao: 2 a 6 valores que aparecem numa coluna da Tabela ou nomes das Abas"]} (no máximo 1; só quando outro bloco lê o valor: na Tabela "ligacoes":{"filtro":"id_curto"}, no Simulador "ligacoes":{"<id da entrada>":"id_curto"}, nas Abas "ligacoes":{"aba":"id_curto"})' },
+  // #203 (contrato: docs/a2ui-composicao.md seção 9). Código e terminal são texto citado na fonte: nada é executado.
+  // Diff, PPI, proporção, área de gamut, memória livre e resultado de fórmula são calculados pelo código.
+  Codigo: { primitive: 'code', intents: ['explicar', 'mostrar'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: true, value: 5.6,
+    props: { titulo: 'string', modo: 'bloco|abas|diff|passos', arquivos: 'object[]{nome?,linguagem?,codigo} (1 a 4; diff = antes e depois)', passos: 'object[]{linha:number,texto}', diff: 'object[]{tipo:igual|add|del,texto} (só código)' },
+    prompt: '{"component":"Codigo","titulo":"...","modo":"bloco|abas|diff|passos","arquivos":[{"nome":"arquivo ou versão, se citado","linguagem":"ex.: python, bash, json","codigo":"trecho de código copiado exatamente como está na notícia, com quebras de linha"}],"passos":[{"linha":1,"texto":"o que essa linha faz, com suas palavras"}]} (só quando a notícia mostra código; abas = 2 a 4 arquivos ou linguagens; diff = 2 arquivos, antes e depois; passos = explicação linha a linha de 1 arquivo; nunca escreva código que não está na notícia)' },
+  Terminal: { primitive: 'code', intents: ['explicar', 'mostrar'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: true, value: 6,
+    props: { titulo: 'string', comandos: 'object[]{tipo:comando|saida,texto}' },
+    prompt: '{"component":"Terminal","titulo":"No terminal","comandos":[{"tipo":"comando","texto":"comando como está na notícia, sem o $"},{"tipo":"saida","texto":"saída citada, se houver"}]} (2 a 12 linhas, só comandos e saídas que a notícia mostra; o site só exibe, nada é executado)' },
+  Formula: { primitive: 'card', intents: ['quantificar'], niches: ALL, origem: 'ia', interactive: false, value: 6.6,
+    props: { titulo: 'string', expressao: 'string (+ - * / e parênteses sobre os ids)', variaveis: 'object[]{id,rotulo,valor:number,unidade?}', resultado: 'object{rotulo,unidade?,valor (só código)}' },
+    prompt: '{"component":"Formula","titulo":"De onde vem o número","expressao":"nucleos * clock * 2","variaveis":[{"id":"nucleos","rotulo":"o que é, como na notícia","valor":3072,"unidade":"se houver"}],"resultado":{"rotulo":"o que a conta dá","unidade":"ex.: TFLOPS"}} (no máximo 1; só quando a notícia dá todos os valores de uma conta que explica um número; o site calcula e confere o resultado)' },
+  Telas: { primitive: 'chart', intents: ['comparar', 'ficha'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: true, value: 4.4,
+    estado: { liga: { distancia: 'numero' } },
+    props: { titulo: 'string', itens: 'object[]{nome,polegadas:number,largura:number,altura:number,ppi/proporcao/longoCm/curtoCm (só código)}' },
+    prompt: '{"component":"Telas","titulo":"...","itens":[{"nome":"aparelho citado","polegadas":6.3,"largura":2622,"altura":1206}]} (1 a 4 telas com diagonal e resolução citadas; o site calcula densidade, proporção e tamanho e desenha em escala)' },
+  Gamut: { primitive: 'chart', intents: ['comparar'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: true, value: 4.7,
+    props: { titulo: 'string', itens: 'object[]{produto?,espaco:sRGB|DCI-P3|Adobe RGB|Rec. 2020,cobertura:number (%)}' },
+    prompt: '{"component":"Gamut","titulo":"Cores que a tela alcança","itens":[{"produto":"tela ou aparelho citado","espaco":"sRGB|DCI-P3|Adobe RGB|Rec. 2020","cobertura":98}]} (1 a 6 coberturas em % citadas; o site desenha os espaços com as coordenadas oficiais)' },
+  Memoria: { primitive: 'chart', intents: ['quantificar'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: false, value: 4.9,
+    props: { titulo: 'string', unidade: 'string', total: 'object{rotulo,valor:number}', partes: 'object[]{rotulo,valor:number,pct (só código)}', livre: 'number (só código)' },
+    prompt: '{"component":"Memoria","titulo":"Para onde vai a memória","unidade":"GB","total":{"rotulo":"memória total citada","valor":16},"partes":[{"rotulo":"uso citado (sistema, jogo, modelo)","valor":3.5}]} (1 a 6 partes na mesma unidade do total, todas citadas; o site calcula o que sobra)' },
+  Tokens: { primitive: 'code', intents: ['explicar'], niches: ['tech_ai'], origem: 'ia', interactive: false, value: 6.1,
+    props: { titulo: 'string', modelo: 'string', texto: 'string', tokens: 'string[] (só se a notícia mostra a divisão)', real: 'boolean (só código)', janela: 'number' },
+    prompt: '{"component":"Tokens","titulo":"Como o modelo lê o texto","modelo":"modelo citado","texto":"frase de exemplo copiada da notícia","tokens":["só se a notícia mostra a divisão em tokens"],"janela":200000} (no máximo 1, só em notícia sobre modelo de IA que fala de tokens; janela = contexto em tokens, se citado)' },
+  Especificacoes: { primitive: 'grid', intents: ['ficha'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: false, value: 4,
+    props: { titulo: 'string', produto: 'string', grupos: 'object[]{nome,itens:object[]{rotulo,valor}}' },
+    prompt: '{"component":"Especificacoes","titulo":"Ficha técnica","produto":"aparelho, placa ou modelo citado","grupos":[{"nome":"Tela|Processador|Memória|Bateria|Câmeras|Conectividade ...","itens":[{"rotulo":"atributo","valor":"valor como está na notícia"}]}]} (2 a 6 grupos, só especificações citadas; para requisitos de jogo use Requisitos)' },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,
@@ -199,6 +226,7 @@ export const ABA_ROTULO = {
   Episodios: 'Episódios', Personagens: 'Personagens', Requisitos: 'Requisitos', Notas: 'Crítica', Precos: 'Preços',
   Cronologia: 'Cronologia', Calendario: 'Datas', Patches: 'Atualizações', Premiacao: 'Prêmios', Objetos: 'Universo',
   Numeros: 'Números', Destaques: 'Resumo', Recomendacoes: 'Parecidos', Maratona: 'Ordem', Citacao: 'Citação', Rumores: 'Rumores',
+  Codigo: 'Código', Terminal: 'Terminal', Formula: 'Conta', Telas: 'Tela', Gamut: 'Cores', Memoria: 'Memória', Tokens: 'Tokens', Especificacoes: 'Especificações',
 };
 export const abaRotulo = (component) => (Object.hasOwn(ABA_ROTULO, component) ? ABA_ROTULO[component] : '');
 
@@ -212,7 +240,7 @@ export const intentsOf = (name) => COMPONENTS[name]?.intents ?? [];
 
 // Quantos itens um bloco consome do orçamento.
 export const itemCount = (b) =>
-  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos']
+  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'grupos', 'arquivos', 'variaveis', 'comandos']
     .reduce((n, k) => n + (Array.isArray(b?.[k]) ? b[k].length : 0), 0);
 
 // Descrição pública do catálogo (servida em /a2ui/catalog/v2): versão, limites, primitivos e props.

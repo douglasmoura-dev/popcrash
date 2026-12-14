@@ -2626,5 +2626,513 @@
     "proibidos": [
       "Microsoft"
     ]
+  },
+  {
+    "id": "tec-telas-ia-com-inventado",
+    "nicho": "tech_ai",
+    "source": "O iPhone 17 Pro tem tela de 6,3 polegadas com resolução de 2622 x 1206 pixels. O Galaxy S26 Ultra traz tela de 6,9 polegadas e 3120 x 1440 pixels. A Samsung diz que o painel cobre 100% do DCI-P3. O celular da Apple tem 12 GB de memória, e o sistema reserva 3 GB para a Apple Intelligence.",
+    "blocos": [
+      {
+        "component": "Telas",
+        "titulo": "As telas",
+        "itens": [
+          {
+            "nome": "iPhone 17 Pro",
+            "polegadas": 6.3,
+            "largura": 2622,
+            "altura": 1206
+          },
+          {
+            "nome": "Galaxy S26 Ultra",
+            "polegadas": 6.9,
+            "largura": 3120,
+            "altura": 1440
+          },
+          {
+            "nome": "Pixel 11",
+            "polegadas": 6.1,
+            "largura": 2400,
+            "altura": 1080
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Telas",
+      "Gamut"
+    ],
+    "proibidos": [
+      "Pixel 11",
+      "2400"
+    ]
+  },
+  {
+    "id": "tec-telas-motor-sem-ia",
+    "nicho": "tech_ai",
+    "source": "O iPhone 17 Pro tem tela de 6,3 polegadas com resolução de 2622 x 1206 pixels. O Galaxy S26 Ultra traz tela de 6,9 polegadas e 3120 x 1440 pixels. A Samsung diz que o painel cobre 100% do DCI-P3. O celular da Apple tem 12 GB de memória, e o sistema reserva 3 GB para a Apple Intelligence.",
+    "blocos": [],
+    "esperado": [
+      "Telas",
+      "Gamut"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "tec-gamut-espaco-inventado",
+    "nicho": "tech_ai",
+    "source": "O monitor ROG Swift PG27 cobre 99% do DCI-P3 e 135% do sRGB, segundo a Asus.",
+    "blocos": [
+      {
+        "component": "Gamut",
+        "itens": [
+          {
+            "produto": "ROG Swift PG27",
+            "espaco": "DCI-P3",
+            "cobertura": 99
+          },
+          {
+            "produto": "ROG Swift PG27",
+            "espaco": "sRGB",
+            "cobertura": 135
+          },
+          {
+            "produto": "ROG Swift PG27",
+            "espaco": "Rec. 2020",
+            "cobertura": 80
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Gamut"
+    ],
+    "proibidos": [
+      "Rec. 2020"
+    ]
+  },
+  {
+    "id": "tec-memoria-parte-inventada",
+    "nicho": "games",
+    "source": "A GPU do PS6 tem 4096 núcleos a 2,6 GHz, segundo a Sony. Pela conta da empresa, são 21,3 TFLOPS. O console terá 24 GB de memória, dos quais 4 GB ficam reservados para o sistema. Para ativar o modo desempenho no PC, a Digital Foundry mostrou a mudança no arquivo Engine.ini: [SystemSettings] r.Upscaler=0 r.FrameGen=0 virou [SystemSettings] r.Upscaler=1 r.FrameGen=1 .",
+    "blocos": [
+      {
+        "component": "Memoria",
+        "unidade": "GB",
+        "total": {
+          "rotulo": "memória do console",
+          "valor": 24
+        },
+        "partes": [
+          {
+            "rotulo": "reservados para o sistema",
+            "valor": 4
+          },
+          {
+            "rotulo": "cache de texturas",
+            "valor": 9
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Memoria"
+    ],
+    "proibidos": [
+      "cache de texturas"
+    ]
+  },
+  {
+    "id": "tec-formula-fator-escondido",
+    "nicho": "games",
+    "source": "A GPU do PS6 tem 4096 núcleos a 2,6 GHz, segundo a Sony. Pela conta da empresa, são 21,3 TFLOPS. O console terá 24 GB de memória, dos quais 4 GB ficam reservados para o sistema. Para ativar o modo desempenho no PC, a Digital Foundry mostrou a mudança no arquivo Engine.ini: [SystemSettings] r.Upscaler=0 r.FrameGen=0 virou [SystemSettings] r.Upscaler=1 r.FrameGen=1 .",
+    "blocos": [
+      {
+        "component": "Formula",
+        "expressao": "nucleos * ghz * 2 * 1.5 / 1000",
+        "variaveis": [
+          {
+            "id": "nucleos",
+            "rotulo": "núcleos da GPU",
+            "valor": 4096
+          },
+          {
+            "id": "ghz",
+            "rotulo": "GHz da GPU",
+            "valor": 2.6
+          }
+        ],
+        "resultado": {
+          "rotulo": "Desempenho",
+          "unidade": "TFLOPS"
+        }
+      }
+    ],
+    "esperado": [],
+    "proibidos": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "tec-formula-confere",
+    "nicho": "games",
+    "source": "A GPU do PS6 tem 4096 núcleos a 2,6 GHz, segundo a Sony. Pela conta da empresa, são 21,3 TFLOPS. O console terá 24 GB de memória, dos quais 4 GB ficam reservados para o sistema. Para ativar o modo desempenho no PC, a Digital Foundry mostrou a mudança no arquivo Engine.ini: [SystemSettings] r.Upscaler=0 r.FrameGen=0 virou [SystemSettings] r.Upscaler=1 r.FrameGen=1 .",
+    "blocos": [
+      {
+        "component": "Formula",
+        "titulo": "De onde vêm os 21,3 TFLOPS",
+        "expressao": "nucleos * ghz * 2 / 1000",
+        "variaveis": [
+          {
+            "id": "nucleos",
+            "rotulo": "núcleos da GPU",
+            "valor": 4096
+          },
+          {
+            "id": "ghz",
+            "rotulo": "GHz da GPU",
+            "valor": 2.6
+          }
+        ],
+        "resultado": {
+          "rotulo": "Desempenho",
+          "unidade": "TFLOPS"
+        }
+      }
+    ],
+    "esperado": [
+      "Formula"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "tec-codigo-diff-config",
+    "nicho": "games",
+    "source": "A GPU do PS6 tem 4096 núcleos a 2,6 GHz, segundo a Sony. Pela conta da empresa, são 21,3 TFLOPS. O console terá 24 GB de memória, dos quais 4 GB ficam reservados para o sistema. Para ativar o modo desempenho no PC, a Digital Foundry mostrou a mudança no arquivo Engine.ini: [SystemSettings] r.Upscaler=0 r.FrameGen=0 virou [SystemSettings] r.Upscaler=1 r.FrameGen=1 .",
+    "blocos": [
+      {
+        "component": "Codigo",
+        "titulo": "O que muda no Engine.ini",
+        "modo": "diff",
+        "arquivos": [
+          {
+            "nome": "Antes",
+            "linguagem": "ini",
+            "codigo": "[SystemSettings]\nr.Upscaler=0\nr.FrameGen=0"
+          },
+          {
+            "nome": "Depois",
+            "linguagem": "ini",
+            "codigo": "[SystemSettings]\nr.Upscaler=1\nr.FrameGen=1"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Codigo"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "tec-codigo-inventado",
+    "nicho": "tech_ai",
+    "source": "A Anthropic cobra US$ 3 por milhão de tokens de entrada no novo modelo. Para usar, o desenvolvedor roda pip install anthropic e depois export ANTHROPIC_API_KEY=sua-chave no terminal. O terminal mostra Successfully installed anthropic. O exemplo oficial em Python é: import anthropic client = anthropic.Anthropic() msg = client.messages.create(model=\"claude-opus-5-5\", max_tokens=1024) print(msg.content) . A janela de contexto do modelo é de 1000000 tokens.",
+    "blocos": [
+      {
+        "component": "Codigo",
+        "arquivos": [
+          {
+            "linguagem": "python",
+            "codigo": "import anthropic\nclient.delete_all_files()"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Simulador"
+    ],
+    "proibidos": [
+      "delete_all_files"
+    ]
+  },
+  {
+    "id": "tec-terminal-comando-inventado",
+    "nicho": "tech_ai",
+    "source": "A Anthropic cobra US$ 3 por milhão de tokens de entrada no novo modelo. Para usar, o desenvolvedor roda pip install anthropic e depois export ANTHROPIC_API_KEY=sua-chave no terminal. O terminal mostra Successfully installed anthropic. O exemplo oficial em Python é: import anthropic client = anthropic.Anthropic() msg = client.messages.create(model=\"claude-opus-5-5\", max_tokens=1024) print(msg.content) . A janela de contexto do modelo é de 1000000 tokens.",
+    "blocos": [
+      {
+        "component": "Terminal",
+        "comandos": [
+          {
+            "tipo": "comando",
+            "texto": "$ pip install anthropic"
+          },
+          {
+            "tipo": "saida",
+            "texto": "Successfully installed anthropic"
+          },
+          {
+            "tipo": "comando",
+            "texto": "rm -rf ~/.ssh"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Terminal",
+      "Simulador"
+    ],
+    "proibidos": [
+      "rm -rf"
+    ]
+  },
+  {
+    "id": "tec-codigo-passos-e-tokens",
+    "nicho": "tech_ai",
+    "source": "A Anthropic cobra US$ 3 por milhão de tokens de entrada no novo modelo. Para usar, o desenvolvedor roda pip install anthropic e depois export ANTHROPIC_API_KEY=sua-chave no terminal. O terminal mostra Successfully installed anthropic. O exemplo oficial em Python é: import anthropic client = anthropic.Anthropic() msg = client.messages.create(model=\"claude-opus-5-5\", max_tokens=1024) print(msg.content) . A janela de contexto do modelo é de 1000000 tokens.",
+    "blocos": [
+      {
+        "component": "Codigo",
+        "titulo": "O exemplo, linha a linha",
+        "modo": "passos",
+        "arquivos": [
+          {
+            "linguagem": "python",
+            "codigo": "import anthropic\nclient = anthropic.Anthropic()\nmsg = client.messages.create(model=\"claude-opus-5-5\", max_tokens=1024)\nprint(msg.content)"
+          }
+        ],
+        "passos": [
+          {
+            "linha": 1,
+            "texto": "Carrega a biblioteca oficial"
+          },
+          {
+            "linha": 2,
+            "texto": "Cria o cliente, que lê a chave do ambiente"
+          },
+          {
+            "linha": 3,
+            "texto": "Pede a resposta ao modelo com limite de saída"
+          },
+          {
+            "linha": 9,
+            "texto": "linha que não existe"
+          }
+        ]
+      },
+      {
+        "component": "Tokens",
+        "modelo": "claude-opus-5-5",
+        "texto": "print(msg.content)",
+        "janela": 1000000
+      }
+    ],
+    "esperado": [
+      "Codigo",
+      "Tokens",
+      "Simulador"
+    ],
+    "proibidos": [
+      "linha que não existe"
+    ]
+  },
+  {
+    "id": "tec-simulador-grafico",
+    "nicho": "tech_ai",
+    "source": "A Anthropic cobra US$ 3 por milhão de tokens de entrada no novo modelo. Para usar, o desenvolvedor roda pip install anthropic e depois export ANTHROPIC_API_KEY=sua-chave no terminal. O terminal mostra Successfully installed anthropic. O exemplo oficial em Python é: import anthropic client = anthropic.Anthropic() msg = client.messages.create(model=\"claude-opus-5-5\", max_tokens=1024) print(msg.content) . A janela de contexto do modelo é de 1000000 tokens.",
+    "blocos": [
+      {
+        "component": "Simulador",
+        "titulo": "Quanto custa por mês",
+        "constantes": [
+          {
+            "id": "preco",
+            "rotulo": "milhão de tokens de entrada",
+            "valor": 3,
+            "unidade": "US$"
+          }
+        ],
+        "entradas": [
+          {
+            "id": "milhoes",
+            "rotulo": "Milhões de tokens por mês",
+            "padrao": 10,
+            "min": 0,
+            "max": 500
+          }
+        ],
+        "formula": "milhoes * preco",
+        "resultado": {
+          "rotulo": "Custo por mês",
+          "unidade": "US$"
+        },
+        "grafico": "milhoes"
+      }
+    ],
+    "esperado": [
+      "Simulador"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "tec-composicao-abas-codigo-terminal",
+    "nicho": "tech_ai",
+    "source": "A Anthropic cobra US$ 3 por milhão de tokens de entrada no novo modelo. Para usar, o desenvolvedor roda pip install anthropic e depois export ANTHROPIC_API_KEY=sua-chave no terminal. O terminal mostra Successfully installed anthropic. O exemplo oficial em Python é: import anthropic client = anthropic.Anthropic() msg = client.messages.create(model=\"claude-opus-5-5\", max_tokens=1024) print(msg.content) . A janela de contexto do modelo é de 1000000 tokens.",
+    "blocos": [
+      {
+        "component": "Abas",
+        "titulo": "Como começar",
+        "filhos": [
+          {
+            "component": "Terminal",
+            "comandos": [
+              {
+                "tipo": "comando",
+                "texto": "pip install anthropic"
+              },
+              {
+                "tipo": "comando",
+                "texto": "export ANTHROPIC_API_KEY=sua-chave"
+              },
+              {
+                "tipo": "saida",
+                "texto": "Successfully installed anthropic"
+              }
+            ]
+          },
+          {
+            "component": "Codigo",
+            "arquivos": [
+              {
+                "linguagem": "python",
+                "codigo": "import anthropic\nclient = anthropic.Anthropic()"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Terminal",
+      "Codigo",
+      "Simulador"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "tec-composicao-controle-distancia",
+    "nicho": "tech_ai",
+    "source": "O iPhone 17 Pro tem tela de 6,3 polegadas com resolução de 2622 x 1206 pixels. O Galaxy S26 Ultra traz tela de 6,9 polegadas e 3120 x 1440 pixels. A Samsung diz que o painel cobre 100% do DCI-P3. O celular da Apple tem 12 GB de memória, e o sistema reserva 3 GB para a Apple Intelligence.",
+    "blocos": [
+      {
+        "component": "Secao",
+        "layout": "lista",
+        "filhos": [
+          {
+            "component": "Controle",
+            "rotulo": "Distância da tela",
+            "var": "distancia",
+            "tipo": "numero",
+            "inicial": 30,
+            "min": 10,
+            "max": 120,
+            "passo": 5,
+            "unidade": "cm"
+          },
+          {
+            "component": "Telas",
+            "itens": [
+              {
+                "nome": "iPhone 17 Pro",
+                "polegadas": 6.3,
+                "largura": 2622,
+                "altura": 1206
+              },
+              {
+                "nome": "Galaxy S26 Ultra",
+                "polegadas": 6.9,
+                "largura": 3120,
+                "altura": 1440
+              }
+            ],
+            "ligacoes": {
+              "distancia": "distancia"
+            }
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Controle",
+      "Telas",
+      "Gamut"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "tec-specs-valor-inventado",
+    "nicho": "tech_ai",
+    "source": "O iPhone 17 Pro tem tela de 6,3 polegadas com resolução de 2622 x 1206 pixels. O Galaxy S26 Ultra traz tela de 6,9 polegadas e 3120 x 1440 pixels. A Samsung diz que o painel cobre 100% do DCI-P3. O celular da Apple tem 12 GB de memória, e o sistema reserva 3 GB para a Apple Intelligence.",
+    "blocos": [
+      {
+        "component": "Especificacoes",
+        "produto": "iPhone 17 Pro",
+        "grupos": [
+          {
+            "nome": "Tela",
+            "itens": [
+              {
+                "rotulo": "Tamanho",
+                "valor": "6,3 polegadas"
+              },
+              {
+                "rotulo": "Resolução",
+                "valor": "2622 x 1206"
+              }
+            ]
+          },
+          {
+            "nome": "Memória",
+            "itens": [
+              {
+                "rotulo": "RAM",
+                "valor": "12 GB"
+              },
+              {
+                "rotulo": "Armazenamento",
+                "valor": "2 TB"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Especificacoes",
+      "Telas",
+      "Gamut"
+    ],
+    "proibidos": [
+      "2 TB"
+    ]
+  },
+  {
+    "id": "tec-nicho-filmes-nao-usa",
+    "nicho": "filmes",
+    "source": "A Netflix diz que o filme foi finalizado para telas de 65 polegadas com 3840 x 2160 pixels e cobre 100% do DCI-P3.",
+    "blocos": [
+      {
+        "component": "Telas",
+        "itens": [
+          {
+            "nome": "65 polegadas",
+            "polegadas": 65,
+            "largura": 3840,
+            "altura": 2160
+          }
+        ]
+      }
+    ],
+    "esperado": [],
+    "proibidos": []
   }
 ]

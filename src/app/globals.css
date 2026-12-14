@@ -734,3 +734,103 @@ h1, h2, h3 { margin: 0; }
   .carousel-dots { right: 16px; bottom: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .carousel-track { scroll-behavior: auto; } }
+
+/* ---------- #203 Técnico: código, terminal, fórmula, telas, gamut, memória, tokens, especificações ---------- */
+.a2ui-codigo-pre, .a2ui-terminal-tela { margin: 0; background: var(--black); border: 1px solid var(--line); padding: 12px 0; overflow-x: auto; font: 14px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--white); counter-reset: linha; max-width: 100%; }
+.a2ui-codigo-pre:focus-visible, .a2ui-terminal-tela:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.a2ui-codigo-linha { display: block; padding: 0 14px 0 0; white-space: pre; text-decoration: none; }
+.a2ui-codigo-linha::before { counter-increment: linha; content: counter(linha); display: inline-block; width: 2.6em; margin-right: 12px; padding-right: 8px; text-align: right; color: var(--muted); border-right: 1px solid var(--line); user-select: none; }
+.a2ui-codigo-marca { background: rgba(255, 176, 0, .16); box-shadow: inset 3px 0 0 var(--amber); transition: background .25s; }
+.a2ui-codigo-arquivo { font-family: var(--body); font-style: normal; text-transform: none; font-size: 15px; color: var(--text-2); font-weight: 600; }
+.a2ui-codigo-legenda { margin: 0 0 8px; font-size: 13px; display: flex; gap: 14px; flex-wrap: wrap; }
+.a2ui-diff-add { background: rgba(46, 160, 67, .18); color: #9be9a8; }
+.a2ui-diff-del { background: rgba(248, 81, 73, .16); color: #ffb3ad; }
+ins.a2ui-codigo-linha, del.a2ui-codigo-linha { text-decoration: none; }
+.a2ui-codigo .a2ui-aba-painel .a2ui-codigo-pre { border-top: 0; }
+.a2ui-passos-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; min-height: 44px; }
+.a2ui-passos-ctrl button { min-height: 44px; padding: 0 14px; background: var(--surface-2); color: var(--white); border: 1px solid var(--line); font-weight: 700; cursor: pointer; }
+.a2ui-passos-ctrl button:disabled { opacity: .45; cursor: default; }
+.a2ui-passos-ctrl button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.a2ui-passos-ctrl button[aria-pressed="true"] { border-color: var(--amber); }
+.a2ui-passos-lista { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--text-2); font-size: 15px; }
+.a2ui-passo-atual { color: var(--white); }
+.a2ui-passo-linha { display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--amber); margin-right: 4px; }
+.a2ui-terminal-tela { padding: 12px 14px; }
+.a2ui-terminal-comando, .a2ui-terminal-saida { display: block; white-space: pre-wrap; word-break: break-word; }
+.a2ui-terminal-saida { color: var(--text-2); }
+.a2ui-terminal-prompt { color: #9be9a8; font-weight: 700; }
+.a2ui-terminal-oculta { visibility: hidden; }
+.a2ui-terminal-digitando { animation: a2ui-digita .5s steps(12, end); clip-path: inset(0 0 0 0); }
+@keyframes a2ui-digita { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.a2ui-terminal-conta { font-size: 13px; color: var(--muted); }
+.a2ui-math { overflow-x: auto; padding: 10px 0; font-size: 20px; color: var(--white); }
+.a2ui-math math { font-size: 1.1em; }
+.a2ui-sim-conta { margin-top: 8px; font-size: 14px; color: var(--text-2); }
+.a2ui-sim-conta summary { cursor: pointer; font-weight: 600; color: var(--text); min-height: 32px; }
+.a2ui-sim-curva { display: block; width: 100%; max-width: 480px; height: auto; margin: 6px 0; }
+.a2ui-sim-eixo { stroke: var(--line); stroke-width: 1; }
+.a2ui-sim-linha { fill: none; stroke: var(--orange); stroke-width: 2.5; }
+.a2ui-sim-ponto { fill: var(--amber); stroke: var(--black); stroke-width: 2; transition: cx .2s, cy .2s; }
+.a2ui-sim-eixo-txt, .a2ui-telas-sub { fill: var(--muted); font-size: 10px; }
+.a2ui-telas-escala { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto 8px; }
+.a2ui-telas-aparelho { fill: var(--surface-2); stroke: var(--orange); stroke-width: 2; }
+.a2ui-telas-rotulo { fill: var(--white); font-size: 11px; font-weight: 700; }
+.a2ui-telas-lupas { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 4px 0 12px; }
+.a2ui-telas-lupa { margin: 0; text-align: center; font-size: 12px; color: var(--muted); }
+.a2ui-telas-lupa svg { display: block; border: 1px solid var(--line); border-radius: 50%; margin: 0 auto 4px; }
+.a2ui-telas-px { fill: #1f3d5c; }
+.a2ui-telas-grade { fill: none; stroke: var(--black); stroke-width: .6; }
+.a2ui-telas-dist { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-height: 44px; margin-bottom: 8px; color: var(--text); }
+.a2ui-telas-dist input { flex: 1; min-width: 160px; accent-color: var(--orange); min-height: 44px; }
+.a2ui-tabela-mini { width: 100%; border-collapse: collapse; font-size: 14px; display: block; overflow-x: auto; }
+.a2ui-tabela-mini th, .a2ui-tabela-mini td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.a2ui-tabela-mini thead th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.a2ui-gamut-corpo { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 700px) { .a2ui-gamut-corpo { grid-template-columns: minmax(180px, 1fr) minmax(0, 1.4fr); align-items: start; } }
+.a2ui-gamut-svg { width: 100%; max-width: 320px; height: auto; margin: 0 auto; display: block; }
+.a2ui-gamut-locus { fill: rgba(255, 255, 255, .04); stroke: var(--text-2); stroke-width: 1; }
+.a2ui-gamut-tri { fill: none; stroke-width: 2; }
+.a2ui-gamut-tri.a2ui-gamut-srgb { stroke: #f5f5f5; stroke-dasharray: 4 3; }
+.a2ui-gamut-tri.a2ui-gamut-p3 { stroke: #ff6a00; }
+.a2ui-gamut-tri.a2ui-gamut-adobe { stroke: #5ab4ff; stroke-dasharray: 8 3; }
+.a2ui-gamut-tri.a2ui-gamut-rec2020 { stroke: #9be9a8; stroke-dasharray: 2 2; }
+.a2ui-gamut-chaves { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.a2ui-gamut-chaves legend { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 4px; }
+.a2ui-gamut-chave { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; min-height: 44px; border-left: 4px solid var(--line); padding-left: 8px; font-weight: 700; color: var(--white); cursor: pointer; }
+.a2ui-gamut-chave input { width: 20px; height: 20px; accent-color: var(--orange); }
+.a2ui-gamut-chave input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.a2ui-gamut-area { grid-column: 2; font-weight: 400; font-size: 12px; color: var(--muted); }
+.a2ui-gamut-chave.a2ui-gamut-srgb { border-left-color: #f5f5f5; } .a2ui-gamut-chave.a2ui-gamut-p3 { border-left-color: #ff6a00; }
+.a2ui-gamut-chave.a2ui-gamut-adobe { border-left-color: #5ab4ff; } .a2ui-gamut-chave.a2ui-gamut-rec2020 { border-left-color: #9be9a8; }
+.a2ui-gamut:has(input[data-espaco="srgb"]:not(:checked)) .a2ui-gamut-tri.a2ui-gamut-srgb,
+.a2ui-gamut:has(input[data-espaco="p3"]:not(:checked)) .a2ui-gamut-tri.a2ui-gamut-p3,
+.a2ui-gamut:has(input[data-espaco="adobe"]:not(:checked)) .a2ui-gamut-tri.a2ui-gamut-adobe,
+.a2ui-gamut:has(input[data-espaco="rec2020"]:not(:checked)) .a2ui-gamut-tri.a2ui-gamut-rec2020 { display: none; }
+.a2ui-gamut .a2ui-tabela-mini { margin-top: 12px; }
+.a2ui-memoria-total { margin: 0 0 8px; color: var(--text-2); }
+.a2ui-memoria-total strong { color: var(--white); }
+.a2ui-memoria-barra { display: flex; height: 28px; border: 1px solid var(--line); background: var(--black); overflow: hidden; }
+.a2ui-memoria-parte { display: block; height: 100%; }
+.a2ui-memoria-c0 { background: var(--orange); } .a2ui-memoria-c1 { background: var(--amber); } .a2ui-memoria-c2 { background: #5ab4ff; } .a2ui-memoria-c3 { background: #b48cff; }
+.a2ui-memoria-livre { background: repeating-linear-gradient(135deg, var(--surface-2) 0 6px, var(--line) 6px 12px); }
+.a2ui-memoria-legenda { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; color: var(--text-2); font-size: 14px; }
+.a2ui-memoria-legenda strong { color: var(--white); }
+.a2ui-memoria-cor { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px solid var(--line); }
+.a2ui-tokens-texto { margin: 0 0 10px; color: var(--text-2); font-style: italic; }
+.a2ui-tokens-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; font: 15px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.a2ui-token { padding: 2px 6px; border: 1px solid var(--line); color: var(--white); }
+.a2ui-token-0 { background: rgba(255, 106, 0, .22); } .a2ui-token-1 { background: rgba(90, 180, 255, .2); } .a2ui-token-2 { background: rgba(155, 233, 168, .18); }
+.a2ui-specs-grupo { border-top: 1px solid var(--line); padding: 8px 0; }
+.a2ui-specs-grupo summary { cursor: pointer; font-weight: 700; color: var(--white); min-height: 32px; }
+.a2ui-specs-grupo summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.a2ui-specs-conta { font-weight: 400; color: var(--muted); font-size: 13px; }
+.a2ui-specs-grupo dl { margin: 6px 0 0; display: grid; gap: 4px; }
+.a2ui-specs-grupo dl div { display: grid; grid-template-columns: minmax(110px, 40%) 1fr; gap: 10px; border-bottom: 1px dashed var(--line); padding-bottom: 4px; }
+.a2ui-specs-grupo dt { color: var(--text-2); } .a2ui-specs-grupo dd { margin: 0; color: var(--white); }
+@media (prefers-reduced-motion: reduce) { .a2ui-terminal-digitando { animation: none; } .a2ui-codigo-marca, .a2ui-sim-ponto { transition: none; } }
+.a2ui-codigo-diff .a2ui-codigo-linha::before { content: none; }
+.a2ui-codigo-diff .a2ui-codigo-linha { padding-left: 14px; }
+/* Linha longa de código ou tabela larga rola dentro do bloco, sem alargar a página no celular. */
+.a2ui-codigo, .a2ui-terminal, .a2ui-tokens, .a2ui-telas, .a2ui-gamut, .a2ui-specs, .a2ui-memoria, .a2ui-formula, .a2ui-simulador { contain: inline-size; min-width: 0; }
+.a2ui-telas-veredito { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--text-2); }
+.a2ui-telas-veredito strong { color: var(--white); }

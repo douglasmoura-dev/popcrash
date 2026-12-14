@@ -42,6 +42,9 @@ export function parseNum(raw) {
 
 // Número do bloco aparece no texto, em qualquer escrita (1.400 = 1400; 12,5 = 12.5).
 export function numberInText(value, text) {
+  // Valor composto ("3120 x 1440", "Snapdragon 8 Gen 5"): cada número dele tem que estar no texto (#203).
+  const partes = String(value).match(/\d[\d.,]*/g) || [];
+  if (partes.length > 1 && /[^\d.,\s%]/.test(String(value))) return partes.every((p) => numberInText(p.replace(/[.,]$/, ''), text));
   const v = parseNum(value);
   if (v == null) return true;
   const plain = String(text).replace(/<[^>]+>/g, ' ');

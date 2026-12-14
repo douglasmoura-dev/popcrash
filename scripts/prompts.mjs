@@ -7,13 +7,14 @@
 import { COMPONENTS, IMAGEM_PROMPT } from './a2ui-catalog.mjs';
 
 // Versão dos prompts: muda a chave do cache de IA (scripts/llm.mjs) quando o prompt muda.
-export const PROMPT_VERSION = 'v2-2026-12-14';
+export const PROMPT_VERSION = 'v3-2026-12-14';
 
 export const GUIDE_INTRO = [
   'Em "blocos" ponha de 2 a 5 blocos visuais que entram no meio do texto, como numa resposta do ChatGPT, só com fatos e números que estão na notícia. Toda matéria deve ter blocos quando a notícia tiver dados para isso. ',
   'Notícia de um assunto só: ficha (FichaJogo ou FichaTitulo) com os dados citados, Numeros se houver 2 ou mais números, Cronologia se houver datas, Citacao se houver fala entre aspas, Elenco se houver pessoas, Notas se houver notas da crítica, Precos se houver preços, Rumores se a notícia trata de rumor, vazamento, teoria ou desmentido, Requisitos se a notícia lista requisitos de PC, Recomendacoes se a notícia indica títulos parecidos ou uma lista do que jogar/assistir, Episodios se a notícia lista episódios ou onde assistir uma série/anime, Premiacao se a notícia traz indicados ou vencedores de prêmio, HistoricoPrecos se a notícia traz o preço do mesmo produto em datas diferentes, Guia se a notícia é um guia com missões, chefes ou conquistas, Patches se a notícia fala de atualizações ou DLCs, Cenas se a notícia analisa um trailer ou episódio com minutagens, Objetos se a notícia apresenta armaduras, naves, armas ou equipamentos de um universo, TierList se a notícia lista 3 ou mais jogos, filmes ou personagens que o leitor gostaria de ranquear, e Destaques no fim (com impactos quando a notícia diz o que muda para jogadores, assinantes, espectadores ou desenvolvedores). ',
   'Notícia de mais de um assunto (várias empresas, jogos, filmes, produtos ou números): Barras para comparar um mesmo número entre os itens, Tabela para comparar os itens em colunas, Ranking para listas ordenadas, além de Numeros e Destaques. ',
   'Em qualquer nicho: Variacao quando um mesmo número muda entre dois momentos ou versões (antes e depois, ano a ano, geração a geração, benchmark), e Proporcao quando a notícia dá percentuais de um mesmo total, e Simulador quando dá um preço, consumo ou taxa por unidade (API de IA, energia, assinatura), e Diagrama quando a notícia explica um processo, pipeline ou arquitetura com partes ligadas. ',
+  'Em tecnologia (e hardware de games): Especificacoes para a ficha técnica de um aparelho, Telas quando a notícia dá diagonal e resolução da tela, Gamut quando dá cobertura de espaço de cor (sRGB, DCI-P3), Memoria quando dá a memória total e quanto cada parte usa, Formula quando dá todos os valores de uma conta que explica um número, Tokens em notícia de modelo de IA que fala de tokens, e Codigo ou Terminal só quando a notícia mostra código ou comandos (copiados como estão; nunca escreva código). ',
   'Cada bloco pode ter "apos": número do parágrafo do content depois do qual ele aparece (0 = antes do texto); espalhe os blocos pelo texto, perto do parágrafo que fala daquilo. Formatos: ',
 ].join('');
 
@@ -105,6 +106,14 @@ export const TRIGGERS = {
   Objetos: (t) => /armadura|nave|arma|sabre|traje|veiculo|artefato|equipamento/.test(t),
   Cenas: (t) => /easter egg|referencia|\b\d{1,2}:\d{2}\b|cena|detalhe/.test(t),
   Sinopse: (t) => /sinopse|trama|historia|enredo|premissa|acompanha|narra|gira em torno|protagoniz/.test(t),
+  Codigo: (t) => /\bcodigo\b|trecho de|funcao|script|\bsdk\b|biblioteca|github|python|javascript|typescript|\brust\b|\bjson\b|\bdef |import |=>|\{ ?\}/.test(t),
+  Terminal: (t) => /terminal|linha de comando|prompt de comando|\bshell\b|\bbash\b|powershell|(pip|npm|brew|apt|winget) install|git clone|\bcomando\b/.test(t),
+  Formula: (t) => nums(t) >= 3 && /calcul|formula|\bconta\b|equivale|multiplic|tflops|resulta em|o que da|chega a/.test(t),
+  Telas: (t) => /polegada|\bppi\b|densidade de pixel|resolucao/.test(t) && /\d{3,4} ?[x×] ?\d{3,4}/.test(t),
+  Gamut: (t) => /srgb|dci-?p3|display p3|adobe rgb|(rec|bt)\.? ?2020|gama de cores|espaco de cor/.test(t),
+  Memoria: (t) => /\d ?(gb|mb|tb)\b/.test(t) && /memoria|\bram\b|vram|reserva|ocupa|livre|disponive/.test(t),
+  Tokens: (t) => /\btokens?\b/.test(t) && /modelo|\bia\b|llm|contexto|tokeniz/.test(t),
+  Especificacoes: (t) => /especificac|ficha tecnica|processador|\bchip\b|bateria|mah\b|camera|armazenamento|\bram\b/.test(t),
   OndeAssistir: (t) => /streaming|netflix|prime video|disney|max\b|hbo|apple tv|globoplay|crunchyroll|paramount|star\+|cinema|onde assistir/.test(t),
 };
 
