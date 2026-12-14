@@ -8,7 +8,7 @@ Este documento é o contrato que todas as frentes seguem. Quem muda o contrato m
 |---|---|---|---|
 | #196 Layout | Secao grid/lista (Row/Column), slot de imagem (#148) | Stack (= lista), alinhamento e proporção fixos no CSS | BentoGrid, SplitView, Overlay, slots nomeados, breakpoints por bloco |
 | #197 Navegação | **Abas (este PR)**, spoiler em `<details>` (Episodios, Guia) | Accordion/ExpandableSection (só spoiler), FilterChips (filtro do Recomendacoes), Stepper (Cronologia navegável) | Carousel, SegmentedControl, Drawer, Popover, Tooltip |
-| #198 Dados | Barras, Serie (linha), Variacao, Proporcao (anel), Tabela com análise, Notas por critério, HistoricoPrecos | Linhas múltiplas (Serie tem 1 série), Área | Radar, Heatmap, Treemap, Scatter, Waterfall, Histograma |
+| #198 Dados | Barras, Serie, Variacao, Proporcao, Tabela, Notas, HistoricoPrecos; **entregue (#198/#207)**: Linhas (multilinha/área), Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, Fluxos, CustoDetalhado, Produto, Download | — | — |
 | #199 Mídia | Galeria, Trailer, Cenas (minutagem), Objetos, slot de imagem resolvido (#148, #145-#147) | Zoom (só link para original) | AnnotatedImage, ImageComparisonSlider, LayerExplorer, Storyboard, pontos interativos |
 | #200 DS | Classes `.a2ui-*` em `globals.css`, Numeros (~StatCard), Notas (~Rating), Destaques (~Callout), status do Rumores (~Badge), foto do Elenco (~Avatar) | ProgressBar (progresso do Guia), LinkCard (Recomendacoes) | Chip, Divider, Icon, Skeleton, EmptyState, tokens nomeados (hoje cores soltas no CSS) |
 
@@ -128,3 +128,11 @@ Nada de JS da IA. A superfície declara dados; um runtime único do site interpr
 Motor: gatilhos `Checklist`/`Decisao` e Objetos ampliado em `TRIGGERS`; formatos no registro e no guia; necessidades `escolha`, `preparo`
 e `colecao` em `a2ui-score.mjs`. Estado interno a cada ilha; quando o runtime #208 sair, Decisao publica `texto` (`escolher`) e
 Checklist publica `numero` (`alterar`).
+## 10. Entregue em #198/#207 (o que mudou em código compartilhado)
+
+- `itemCount` conta também `series`, `faixas`, `eixos`, `fluxos`, `especificacoes`.
+- `toComponent`: `fonte` em texto (quem mediu, ex.: Comscore) fica nas props; só `fonte` URL vai em `@metadata` (antes o nome sumia na releitura).
+- Plano visual: `blockNumbers`/`blockEntities` enxergam séries, faixas, pontos, passos e fluxos; `semSubconjunto` tira gráfico cujos
+  números estão todos num gráfico maior; `emPainelDados` agrupa 3+ gráficos em Abas "Os números".
+- Fallback de Serie por texto (`serieCandidates`) só com rótulos de período (antes "na China", "em arte" viravam série no tempo).
+- `ABA_ROTULO`: rótulo de aba para os gráficos (Por item, No tempo, Evolução, Perfil, Mapa de calor, Divisão, Relação, Distribuição...).
