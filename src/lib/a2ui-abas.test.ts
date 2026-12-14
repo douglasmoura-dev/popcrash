@@ -98,3 +98,12 @@ test('superfície com ciclo entre containers não trava nem duplica', () => {
   const [b] = surfaceBlocks(surface);
   assert.equal(b.component, 'Elenco');
 });
+
+test('plano: agrupamento automático respeita o máximo de abas do registro', () => {
+  const extra = [
+    { component: 'Personagens', itens: [{ nome: 'Paul Atreides', descricao: 'imperador' }, { nome: 'Chani', descricao: 'fremen' }] },
+  ];
+  const plan = planBlocks([...validBlocks([ficha, elenco, sinopse, onde], src), ...extra], { niche: 'filmes' });
+  const abas = plan.find((b) => b.component === 'Abas');
+  assert.equal(abas.filhos.length, 4);
+});
