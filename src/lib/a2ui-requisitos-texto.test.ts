@@ -24,7 +24,7 @@ const source = 'Final Fantasy 7 Revelation PC system requirements. Minimum (1080
   + 'Graphics NVIDIA GeForce RTX 3060 or AMD Radeon RX 7600; Memory 16 GB RAM. Storage: 255 GB SSD.';
 
 test('requisitos em lista viram bloco e saem do texto', () => {
-  const r = requisitosDoTexto(html)!;
+  const r = requisitosDoTexto(html) as any;
   assert.equal(r.bloco.niveis.length, 2);
   assert.deepEqual(r.bloco.niveis[0], { nome: 'Mínimos', resolucao: '1080p', fps: '30 FPS', cpu: 'Intel Core i5-8400 ou AMD Ryzen 5 3600',
     gpu: 'NVIDIA GeForce RTX 2060, AMD Radeon RX 6600 ou Intel Arc A580', ram: '16 GB', so: 'Windows 11' });
