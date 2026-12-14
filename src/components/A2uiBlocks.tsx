@@ -780,20 +780,38 @@ function Contagem({ b }: { b: Block }) {
   return <ContagemInterativa titulo={b.titulo} nome={b.nome} data={b.data} iso={b.iso} horario={b.horario} fuso={b.fuso} />;
 }
 
-function Galeria({ b }: { b: Block }) {
+// Galeria: com 2+ imagens vira carrossel (scroll-snap, mesmo HTML/CSS do Carrossel #197, sem JS), pedido do
+// Douglas 14/12: no celular as fotos empilhadas ocupavam a tela toda. Vale para todas as matérias (só render).
+function Galeria({ b, slug }: { b: Block; slug?: string }) {
+  const imagens: Block[] = b.imagens;
+  const figura = (im: Block) => (
+    <figure>
+      <ZoomFigura i={{ url: im.url, alt: im.alt, width: 400, height: 225 }} />
+      <figcaption>
+        {im.pagina ? <a href={im.pagina} rel="nofollow noopener" target="_blank">{im.credito}</a> : im.credito} · {im.licenca}
+      </figcaption>
+    </figure>
+  );
+  if (imagens.length < 2) {
+    return (
+      <section className="a2ui-block a2ui-galeria">
+        {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
+        {imagens[0] && figura(imagens[0])}
+      </section>
+    );
+  }
+  const nome = `galeria-${hash(`${slug || ''}|${b.titulo || ''}|${imagens.map((im) => im.url).join('|')}`)}`;
   return (
-    <section className="a2ui-block a2ui-galeria">
+    <section className="a2ui-block a2ui-galeria a2ui-carrossel" aria-label={b.titulo || 'Imagens'} aria-roledescription="carrossel">
       {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
-      <div className="a2ui-grid">
-        {b.imagens.map((im: Block, i: number) => (
-          <figure key={i}>
-            <ZoomFigura i={{ url: im.url, alt: im.alt, width: 400, height: 225 }} />
-            <figcaption>
-              {im.pagina ? <a href={im.pagina} rel="nofollow noopener" target="_blank">{im.credito}</a> : im.credito} · {im.licenca}
-            </figcaption>
-          </figure>
+      <ol className="a2ui-carrossel-trilho" tabIndex={0} aria-label={`${imagens.length} imagens; role para o lado`}>
+        {imagens.map((im, i) => (
+          <li key={i} id={`${nome}-${i}`} className="a2ui-carrossel-item" aria-label={`${i + 1} de ${imagens.length}`}>{figura(im)}</li>
         ))}
-      </div>
+      </ol>
+      <nav className="a2ui-carrossel-pontos" aria-label="Ir para a imagem">
+        {imagens.map((_, i) => <a key={i} href={`#${nome}-${i}`} aria-label={`Imagem ${i + 1}`}>{i + 1}</a>)}
+      </nav>
     </section>
   );
 }
