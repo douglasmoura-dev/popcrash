@@ -5,7 +5,7 @@ import { tecnicoCandidates } from './a2ui-tecnico.mjs';
 
 import { chaveamentoCandidates } from './grafos.mjs';
 import { promocoes } from './chart-plan.mjs';
-import { uiFirstCandidates } from './ui-first.mjs';
+import { uiFirstCandidates, mesclaPremiacao, rankingComAssunto } from './ui-first.mjs';
 
 const NUM = /\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?/.source;
 const CUR = /(?:R\$|US\$|\$|€|£)/.source;
@@ -118,5 +118,7 @@ export function fromText({ source = '', html = '' } = {}) {
 // (um de cada componente); se ela não mandou ou mandou inválido, o do motor ocupa o lugar.
 // #198: depois da IA, as promoções de gráfico (mesmos números em forma mais informativa, chart-plan.mjs).
 export function comFallback(blocos, ctx = {}) {
-  return [...blocos, ...promocoes(blocos, ctx.source || ''), ...fromText(ctx)];
+  // UI First (14/12): prêmios da IA e do motor viram uma premiação só; o assunto entra no ranking que persegue.
+  const materia = ctx.html ? String(ctx.html).replace(/<[^>]+>/g, ' ') : ctx.source || '';
+  return rankingComAssunto(mesclaPremiacao([...blocos, ...promocoes(blocos, ctx.source || ''), ...fromText(ctx)]), materia);
 }

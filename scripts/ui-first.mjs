@@ -71,4 +71,87 @@ export function tempoCandidates(text = '') {
   return [{ component: 'Barras', titulo: marca ? `Quanto tempo até ${marca}` : `Tempo até o marco, em ${unidade}`, unidade, itens }];
 }
 
-export const uiFirstCandidates = (text) => [...premiacaoCandidates(text), ...tempoCandidates(text)];
+// Números de uma frase (Douglas, 14/12: "Números oficiais da Take-Two" ficou sem nada desenhado): 2+ quantidades
+// na MESMA frase ("32,5 milhões de cópias em pré-venda ... e US$ 3,79 bilhões de receita no primeiro dia") viram
+// cards. Só a mesma frase: números de frases diferentes costumam ser de assuntos diferentes.
+const QTD = /((?:US\$|R\$|€)\s?)?(\d+(?:[.,]\d+)?)\s+(milhões|milhão|bilhões|bilhão|mil)\s+de\s+((?:[\p{L}-]+\s?){1,6})/giu;
+const PARA = new Set(['e', 'antes', 'depois', 'que', 'recorde', 'para', 'enquanto', 'com', 'mas', 'segundo']);
+function rotuloDe(resto) {
+  const palavras = [];
+  for (const w of resto.trim().split(/\s+/)) {
+    if (PARA.has(w.toLowerCase()) || palavras.length >= 4) break;
+    palavras.push(w);
+  }
+  while (palavras.length && /^(em|no|na|do|da|de|dos|das|o|a)$/i.test(palavras.at(-1))) palavras.pop();
+  return palavras.join(' ');
+}
+export function numerosCandidates(text = '') {
+  for (const f of frases(text)) {
+    const itens = [...f.matchAll(QTD)]
+      .map((m) => ({ valor: `${m[1] ? m[1].trim() + ' ' : ''}${m[2]} ${m[3]}`, rotulo: rotuloDe(m[4]) }))
+      .filter((i, k, a) => i.rotulo && a.findIndex((x) => x.rotulo === i.rotulo) === k);
+    if (itens.length >= 2) return [{ component: 'Numeros', itens: itens.slice(0, 4) }];
+  }
+  return [];
+}
+
+// Valor numérico de "520 milhões", "82,9 milhões", "US$ 1 bilhão" (para ordenar o ranking).
+const ESCALA = { mil: 1e3, milhao: 1e6, milhoes: 1e6, bilhao: 1e9, bilhoes: 1e9 };
+export function valorNum(v = '') {
+  const m = String(v).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(milhoes|milhao|bilhoes|bilhao|mil)?/);
+  return m ? Number(m[1].replace(',', '.')) * (ESCALA[m[2]] || 1) : null;
+}
+
+// O assunto da matéria entra no ranking que ele persegue (Douglas, 14/12: "o TOP 9 não mostra o GTA 6, que é o
+// principal da matéria"). A frase "<Título> atingiu 60 milhões de cópias" dá nome e valor; ele entra na posição do
+// valor e fica marcado (destaque). Só quando todos os valores do ranking são números comparáveis.
+const VERBO_MARCA = /^(.{2,40}?)\s+(?:atinge|atingiu|alcança|alcançou|chega a|chegou a|vende|vendeu|ultrapassa|ultrapassou|supera|superou|soma|somou|bateu|passou de|passa de)\s+(?:a marca de\s+)?(\d+(?:,\d+)?\s+(?:milhões|milhão|bilhões|bilhão|mil))\b/iu;
+function assuntoComValor(text) {
+  for (const f of frases(text)) {
+    const m = limpa(f.split(/[,;]\s*/).find((p) => VERBO_MARCA.test(p)) || '').match(VERBO_MARCA);
+    if (!m) continue;
+    const nome = sujeitoAntes(m[1] + ' ');
+    if (nome) return { nome, valor: m[2] };
+  }
+  return null;
+}
+export function rankingComAssunto(blocos, text = '') {
+  const a = assuntoComValor(text);
+  if (!a) return blocos;
+  return blocos.map((b) => {
+    if (b?.component !== 'Ranking' || !Array.isArray(b.itens) || b.itens.length < 3) return b;
+    const itens = b.itens.filter((i) => i && typeof i.nome === 'string');
+    if (itens.some((i) => i.nome.toLowerCase() === a.nome.toLowerCase())) return { ...b, destaque: itens.find((i) => i.nome.toLowerCase() === a.nome.toLowerCase()).nome };
+    const nums = itens.map((i) => valorNum(i.valor));
+    if (nums.some((n) => n === null)) return b;
+    const v = valorNum(a.valor);
+    const pos = nums.findIndex((n) => v > n);
+    const novo = [...itens];
+    novo.splice(pos < 0 ? novo.length : pos, 0, { nome: a.nome, valor: a.valor });
+    return { ...b, itens: novo, destaque: a.nome };
+  });
+}
+
+// Uma premiação só, com todas as categorias (Douglas, 14/12: o bloco mostrava só a categoria perdida). A IA e o
+// motor podem propor Premiacao diferentes; o plano fica com um bloco de cada componente, então elas se juntam aqui:
+// a com mais categorias manda no título, e as categorias das outras entram sem repetir.
+const chave = (s = '') => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+export function mesclaPremiacao(blocos) {
+  const prems = blocos.filter((b) => b?.component === 'Premiacao' && Array.isArray(b.categorias));
+  if (prems.length < 2) return blocos;
+  const base = [...prems].sort((x, y) => y.categorias.length - x.categorias.length)[0];
+  const categorias = [];
+  for (const p of [base, ...prems.filter((p) => p !== base)]) {
+    for (const k of p.categorias) {
+      const i = categorias.findIndex((x) => chave(x?.categoria) === chave(k?.categoria));
+      if (i < 0) categorias.push(k);
+      else if (!categorias[i].vencedor && k?.vencedor) categorias[i] = { ...categorias[i], vencedor: k.vencedor };
+    }
+  }
+  const outra = prems.find((p) => p !== base && p.evento);
+  const junto = { ...base, ...(!base.evento && outra ? { evento: outra.evento } : {}), categorias: categorias.slice(0, 8) };
+  const primeira = blocos.indexOf(prems[0]);
+  return blocos.flatMap((b, i) => (b?.component !== 'Premiacao' ? [b] : i === primeira ? [{ ...junto, ...(prems[0].apos === undefined ? {} : { apos: prems[0].apos }) }] : []));
+}
+
+export const uiFirstCandidates = (text) => [...premiacaoCandidates(text), ...tempoCandidates(text), ...numerosCandidates(text)];

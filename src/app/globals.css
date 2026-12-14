@@ -953,6 +953,7 @@ ins.a2ui-codigo-linha, del.a2ui-codigo-linha { text-decoration: none; }
 .a2ui-avatar { margin: 0 0 .35rem; }
 .a2ui-avatar img { display: block; width: 92px; height: 138px; object-fit: cover; border-radius: 6px; background: var(--surface-2); }
 .a2ui-avatar figcaption { font-size: .7rem; opacity: .7; }
+.a2ui-elenco-iniciais { display: grid; place-items: center; width: 92px; height: 138px; margin: 0 0 .35rem; border-radius: 6px; background: var(--surface-2); color: var(--text-2); font-size: 1.75rem; font-weight: 800; letter-spacing: .05em; }
 
 /* Chip (botão de alternância) */
 .a2ui-chip { border: 1px solid var(--line-strong); background: transparent; color: inherit; border-radius: var(--radius-pill); padding: .25rem .7rem; font: inherit; font-size: .85rem; cursor: pointer; min-height: var(--tap-sm); }
@@ -1388,6 +1389,8 @@ a.a2ui-cena-tempo { text-decoration: underline; text-underline-offset: 2px; }
 .a2ui-ranking-barras li { flex-wrap: wrap; row-gap: 4px; }
 .a2ui-ranking-barra { flex: 1 0 100%; height: 6px; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; }
 .a2ui-ranking-barra > span { display: block; height: 100%; border-radius: inherit; background: var(--orange); }
+.a2ui-ranking-destaque { margin: 0 -.5rem; padding: .35rem .5rem; border-radius: var(--radius-sm); background: var(--orange-15); }
+.a2ui-ranking-destaque > span:nth-child(2), .a2ui-ranking-destaque strong { color: var(--orange); font-weight: 800; }
 .a2ui-premiacao-placar { margin: 0 0 12px; color: var(--text-2); }
 .a2ui-trofeu { font-size: 18px; }
 .a2ui-trofeu-perdido { color: var(--muted); }
