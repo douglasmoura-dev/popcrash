@@ -12,6 +12,7 @@ import { formatDate, isoDate } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { searchCovers } from '@/lib/cover-search';
 import { coverKeywords } from '@/lib/cover-keywords';
+import { creditFromContent } from '@/lib/cover-credit';
 import { CoverStudio } from './CoverStudio';
 import { PontosEditor } from './PontosEditor';
 import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
@@ -197,7 +198,7 @@ async function CoverPicker({ id, post, q: typed, erro }: { id: number; post: Pos
   const url = safeUrl(post.cover_url);
   return (
     <CoverStudio id={id} q={q} title={String(post.title)} erro={erro} groups={groups as CoverGroup[]}
-      current={url ? { url, credit: String(post.cover_credit ?? '') } : null} aiReady={aiCoverReady()} r2={r2Ready()} />
+      current={url ? { url, credit: String(post.cover_credit ?? '') || creditFromContent(String(post.content ?? '')).credit } : null} aiReady={aiCoverReady()} r2={r2Ready()} />
   );
 }
 

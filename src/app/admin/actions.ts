@@ -12,6 +12,7 @@ import {
 import { checkCredentials } from '@/lib/admin-password';
 import { firstRegistrationOpen } from '@/lib/admin-passkey';
 import { verifyTurnstile } from '@/lib/turnstile';
+import { creditFromContent } from '@/lib/cover-credit';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { composeCropped, downloadImage, montageCredit, montageUrl } from '@/lib/cover-montage';
 import { r2Ready, uploadR2 } from '@/lib/r2';
@@ -390,8 +391,10 @@ function artPicks(rawPicks: unknown, post: Record<string, unknown>): ArtPick[] {
   const cur = String(post.cover_url ?? '');
   if (!cur) throw new Error('a matéria não tem capa; escolha 1 a 3 imagens');
   if (cur.includes('/capa-montada') || cur.includes('/capas/')) throw new Error('a capa atual já é uma montagem; escolha as fotos originais na busca');
-  return [{ u: cur, c: String(post.cover_credit ?? ''), l: String(post.cover_license ?? ''), s: String(post.cover_source_url ?? '') }];
+  const tail = creditFromContent(String(post.content ?? ''));
+  return [{ u: cur, c: String(post.cover_credit ?? '') || tail.credit, l: String(post.cover_license ?? '') || tail.license, s: String(post.cover_source_url ?? '') }];
 }
+
 
 // Baixa a foto (host público, é imagem) e decide o direito por código: IA, licença livre ou divulgação creditada.
 async function artAsset(p: ArtPick, i: number) {
