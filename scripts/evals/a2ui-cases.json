@@ -2525,5 +2525,106 @@
       "vilão",
       "Disney+"
     ]
+  },
+  {
+    "id": "estado-filtro-automatico",
+    "nicho": "games",
+    "source": "O Switch 2, da Nintendo, custa R$ 4.499. O Switch Lite, da Nintendo, custa R$ 1.499. O PS5 Pro, da Sony, custa R$ 6.999. O PS5 Slim, da Sony, custa R$ 3.999.",
+    "blocos": [
+      {
+        "component": "Tabela",
+        "titulo": "Preços dos consoles",
+        "colunas": [
+          "Console",
+          "Fabricante",
+          "Preço"
+        ],
+        "linhas": [
+          [
+            "Switch 2",
+            "Nintendo",
+            "R$ 4.499"
+          ],
+          [
+            "Switch Lite",
+            "Nintendo",
+            "R$ 1.499"
+          ],
+          [
+            "PS5 Pro",
+            "Sony",
+            "R$ 6.999"
+          ],
+          [
+            "PS5 Slim",
+            "Sony",
+            "R$ 3.999"
+          ]
+        ]
+      }
+    ],
+    "esperado": [
+      "Controle",
+      "Tabela"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "estado-controle-opcao-inventada",
+    "nicho": "games",
+    "source": "O Switch 2, da Nintendo, custa R$ 4.499. O Switch Lite, da Nintendo, custa R$ 1.499. O PS5 Pro, da Sony, custa R$ 6.999. O PS5 Slim, da Sony, custa R$ 3.999.",
+    "blocos": [
+      {
+        "component": "Controle",
+        "rotulo": "Fabricante",
+        "var": "fab",
+        "tipo": "opcao",
+        "opcoes": [
+          "Nintendo",
+          "Microsoft"
+        ]
+      },
+      {
+        "component": "Tabela",
+        "titulo": "Preços dos consoles",
+        "colunas": [
+          "Console",
+          "Fabricante",
+          "Preço"
+        ],
+        "linhas": [
+          [
+            "Switch 2",
+            "Nintendo",
+            "R$ 4.499"
+          ],
+          [
+            "Switch Lite",
+            "Nintendo",
+            "R$ 1.499"
+          ],
+          [
+            "PS5 Pro",
+            "Sony",
+            "R$ 6.999"
+          ],
+          [
+            "PS5 Slim",
+            "Sony",
+            "R$ 3.999"
+          ]
+        ],
+        "ligacoes": {
+          "filtro": "fab"
+        }
+      }
+    ],
+    "esperado": [
+      "Controle",
+      "Tabela"
+    ],
+    "proibidos": [
+      "Microsoft"
+    ]
   }
 ]

@@ -1,9 +1,11 @@
 import { isValidElement, type ReactNode } from 'react';
 import { splitContent, rotuloPainel } from '../../scripts/a2ui.mjs';
-import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo } from './A2uiInteractive';
+import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
 import { textoVariacao, fmt as fmtNum } from '../../scripts/quant.mjs';
 import { CONTAINERS } from '../../scripts/a2ui-catalog.mjs';
+import { estadoInicial } from '../../scripts/a2ui-state.mjs';
+import { EstadoProvider } from './A2uiEstado';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
 // Renderiza no servidor, com HTML semântico e só com o DS (classes .a2ui-*): bom para SEO.
@@ -508,7 +510,7 @@ function Proporcao({ b }: { b: Block }) {
 
 // Simulador (#141): ilha interativa; sem JS mostra constantes, valores padrão e o resultado com eles.
 function Simulador({ b }: { b: Block }) {
-  return <SimuladorInterativo titulo={b.titulo} constantes={b.constantes} entradas={b.entradas} formula={b.formula} resultado={b.resultado} premissas={b.premissas || []} fonte={b.fonte} />;
+  return <SimuladorInterativo titulo={b.titulo} constantes={b.constantes} entradas={b.entradas} formula={b.formula} resultado={b.resultado} premissas={b.premissas || []} fonte={b.fonte} ligacoes={b.ligacoes} />;
 }
 
 // Diagrama (#142): colunas por nível (calculado na geração), cada nó com suas saídas em texto ("→ B, envia")
@@ -604,7 +606,7 @@ function Serie({ b }: { b: Block }) {
 
 // Tabela e Cronologia são ilhas interativas (#53): ordenar/filtrar e navegar, com o mesmo HTML sem JS.
 function Tabela({ b }: { b: Block }) {
-  return <TabelaInterativa titulo={b.titulo} colunas={b.colunas} linhas={b.linhas} analise={b.analise} baseline={b.baseline} />;
+  return <TabelaInterativa titulo={b.titulo} colunas={b.colunas} linhas={b.linhas} analise={b.analise} baseline={b.baseline} filtro={b.ligacoes?.filtro} filtroColuna={b.filtroColuna} />;
 }
 
 const TIPO: Record<string, string> = { filme: 'Ficha do filme', serie: 'Ficha da série', anime: 'Ficha do anime', documentario: 'Ficha do documentário' };
@@ -779,6 +781,7 @@ function Abas({ b, slug }: { b: Block; slug?: string }) {
       {filhos.map((_: Block, i: number) => (
         <input key={i} type="radio" className="a2ui-aba-radio" name={nome} id={`${nome}-${i}`} defaultChecked={i === 0} aria-controls={`${nome}-p${i}`} />
       ))}
+      {b.ligacoes?.aba && <AbasLigadas v={b.ligacoes.aba} alvo={Object.fromEntries(filhos.map((x: Block, i: number) => [x.rotulo.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), `${nome}-${i}`]))} />}
       <div className="a2ui-abas-rotulos">
         {filhos.map((x: Block, i: number) => <label key={i} htmlFor={`${nome}-${i}`}>{x.rotulo}</label>)}
       </div>
@@ -789,6 +792,11 @@ function Abas({ b, slug }: { b: Block; slug?: string }) {
       </div>
     </section>
   );
+}
+
+// Controle (#208): escolha do leitor lida por outros blocos (Tabela, Simulador, Abas) pelo runtime de estado.
+function Controle({ b }: { b: Block }) {
+  return <ControleInterativo rotulo={b.rotulo} v={b.var} tipo={b.tipo} inicial={b.inicial} min={b.min} max={b.max} passo={b.passo} unidade={b.unidade} opcoes={b.opcoes} />;
 }
 
 function Secao({ b, slug }: { b: Block; slug?: string }) {
@@ -807,7 +815,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Controle,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
@@ -860,5 +868,7 @@ export function MateriaBody({ nodes, blocks, evidence = false, slug }: { nodes: 
     if (isParagraph(n)) blocksAt(++seen);
   }
   flush();
-  return <>{out}</>;
+  // #208: com variáveis publicadas (Controle etc.), a matéria ganha o runtime de estado; sem elas, nada muda.
+  const inicial = estadoInicial(blocks) as Record<string, number | string>;
+  return Object.keys(inicial).length ? <EstadoProvider inicial={inicial}>{out}</EstadoProvider> : <>{out}</>;
 }
