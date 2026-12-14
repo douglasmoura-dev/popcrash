@@ -135,3 +135,23 @@ test('visão: resposta boolean do cover-check não passa pelo parseYes (antes vi
   assert.equal(await visionFrom(async () => 'NAO', verdict)('https://x/a.jpg', 'q'), false);
   assert.equal(visionFrom(null, verdict), null);
 });
+
+test('juiz da capa: reprovada tenta outra direção e grava a que passa', async () => {
+  const sharp = (await import('sharp')).default;
+  const img = (c) => sharp({ create: { width: 1600, height: 900, channels: 3, background: c } }).jpeg().toBuffer();
+  const bufs = { 'https://cdn.x/1.jpg': await img('#c33'), 'https://cdn.x/2.jpg': await img('#33c') };
+  const seen = [];
+  const d = {
+    ...deps({ Mario: [cand('Mario', 1)], Sonic: [cand('Sonic', 2)] }),
+    fetchImage: async (u) => bufs[u],
+    store: async (key) => `https://img.popcrash.com.br/${key}`,
+    engine: { prefix: 'capas' },
+    judge: async (_post, cover) => { seen.push(cover.direction); return { identidade: seen.length > 1, relevancia: true, ok: seen.length > 1 }; },
+    log: () => {},
+  };
+  const r = await agentCover(['Mario', 'Sonic'], out, 'games', d, { compose: async () => null, credit: () => ({}) });
+  assert.equal(seen.length, 2);
+  assert.notEqual(seen[0], seen[1]);
+  assert.equal(r.cover.direction, seen[1]);
+  assert.equal(r.cover.juiz.ok, true);
+});

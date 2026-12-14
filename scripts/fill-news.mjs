@@ -30,6 +30,7 @@ import { fetchPublic, pageText } from './fonte.mjs';
 import { carimbarAoVivo } from './ao-vivo.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { weakCoverName } from './cover-filter.mjs';
+import { makeCoverJudge } from './visual/cover-judge.mjs';
 import { initVision, coverMatches, resetChecks, smallCandidates, visionFailed, visionOn, askVision, verdict as visionYes } from './cover-check.mjs';
 import { visualMode, engineOn, buildDeps, agentCover, recordCoverUse, shadowLine, askEntities } from './visual/pipeline.mjs';
 import { loadClip } from './visual/clip.mjs';
@@ -419,9 +420,13 @@ function coverQueries(out) {
 // Pipeline visual (#145-#147), flag VISUAL_AGENT=off|shadow|on (padrão off). Dependências montadas uma vez por rodada.
 const VISUAL = visualMode();
 let visualDepsP = null;
-const visualDeps = () => (visualDepsP ||= (async () => buildDeps({
-  db, ask: askText, askVision: visionOn() ? askVision : null, parseYes: visionYes,
-  store: (key, body, type) => uploadPublic(key, { body, type }), clip: await loadClip(),
+const visualDeps = () => (visualDepsP ||= (async () => ({
+  ...(await buildDeps({
+    db, ask: askText, askVision: visionOn() ? askVision : null, parseYes: visionYes,
+    store: (key, body, type) => uploadPublic(key, { body, type }), clip: await loadClip(),
+  })),
+  // Juiz da capa pronta (régua da visual-eval) antes de gravar; VISUAL_JUDGE=0 desliga.
+  judge: visionOn() && process.env.VISUAL_JUDGE !== '0' ? makeCoverJudge({ ask: askVision, subjectOf: titleSubject }) : null,
 }))());
 const composeR2 = async (urls) => {
   if (!fallbackLive()) return null;
@@ -776,6 +781,11 @@ const agentOnlyCover = async (post, niche) => {
   const out = post.entidades_visuais ? post : { ...post, entidades_visuais: await askEntities(askText, `${post.title}. ${post.excerpt || ''}`) };
   const agent = await agentCover(coverQueries(out), out, niche, deps, { compose: composeR2, credit: multiCredit });
   console.log(shadowLine(out.title, null, agent).replace('[visual] sombra', '[visual] troca'));
+  // Capa nova reprovada pelo juiz não substitui uma atual que passa (troca nunca piora a capa).
+  if (agent.cover?.juiz?.ok === false && deps.judge && post.cover_url && !String(post.cover_url).startsWith(FALLBACK_PREFIX)) {
+    const atual = await deps.judge(out, post);
+    if (atual.ok) { console.log(`[visual] troca: capa nova reprovada e a atual passa no juiz; mantida (post ${post.id})`); return null; }
+  }
   return agent.cover;
 };
 
