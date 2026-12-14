@@ -137,7 +137,7 @@ function Ranking({ b }: { b: Block }) {
       {b.unidade && <p className="a2ui-ranking-unidade">Em {b.unidade}</p>}
       <ol className={max > 0 ? 'a2ui-ranking-barras' : undefined}>
         {b.itens.map((r: Block, i: number) => (
-          <li key={i}>
+          <li key={i} className={b.destaque && r.nome === b.destaque ? 'a2ui-ranking-destaque' : undefined}>
             <span className="a2ui-ranking-pos">{i + 1}</span><span>{r.nome}</span>{r.valor && <strong>{r.valor}</strong>}
             {max > 0 && <span className="a2ui-ranking-barra" aria-hidden="true"><span style={{ width: `${Math.max(2, Math.round(((nums[i] as number) / max) * 100))}%` }} /></span>}
           </li>
@@ -744,6 +744,8 @@ function FichaTitulo({ b }: { b: Block }) {
   );
 }
 
+const iniciais = (nome: string) => String(nome).split(/\s+/).filter((w) => /^[\p{Lu}]/u.test(w)).map((w) => w[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join('');
+
 function Elenco({ b }: { b: Block }) {
   return (
     <section className="a2ui-block a2ui-elenco">
@@ -751,8 +753,11 @@ function Elenco({ b }: { b: Block }) {
       <ul>
         {b.pessoas.map((p: Block, i: number) => (
           <li key={i}>
-            {p.foto && (
+            {p.foto ? (
               <Avatar className="a2ui-elenco-foto" src={p.foto.url} alt={p.nome} credito="Foto: TMDB" pagina={p.foto.pagina} />
+            ) : (
+              // Sem foto (Douglas, 14/12): iniciais no mesmo tamanho da foto, para o grid não quebrar.
+              <span className="a2ui-elenco-iniciais" aria-hidden="true">{iniciais(p.nome)}</span>
             )}
             <strong>{p.nome}</strong>{p.papel && <span>{p.papel}</span>}
           </li>

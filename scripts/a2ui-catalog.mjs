@@ -156,7 +156,7 @@ export const COMPONENTS = {
   Enquete: { primitive: 'form', intents: ['interagir'], niches: ALL, origem: 'ia', interactive: true, value: 12,
     props: { pergunta: 'string', opcoes: 'string[]', formato: 'lista|duelo (só código)' } },
   Ranking: { primitive: 'chart', intents: ['ordenar'], niches: ALL, origem: 'ia', interactive: false, value: 2.5,
-    props: { titulo: 'string', unidade: 'string', itens: 'object[]{nome,valor?}' } },
+    props: { titulo: 'string', unidade: 'string', destaque: 'string', itens: 'object[]{nome,valor?}' } },
   // #143: escala, tipo (agregador/veículo), dimensões de um avaliador citado e média só com pesos da fonte (código).
   Notas: { primitive: 'card', intents: ['avaliar'], niches: ['games', 'filmes', 'animes', 'tech_ai'], origem: 'ia', interactive: false, value: 3.5,
     props: { titulo: 'string', itens: 'object[]{veiculo,nota,escala/pct/tipo (só código)}', avaliador: 'string', dimensoes: 'object[]{nome,nota,peso?}', media: 'number (só código)' },
