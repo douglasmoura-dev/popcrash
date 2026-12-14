@@ -1,6 +1,8 @@
 import { isValidElement, type JSX, type ReactNode } from 'react';
 import { splitContent, rotuloPainel, rotuloNoContainer } from '../../scripts/a2ui.mjs';
-import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo, ObjetosInterativo, ChecklistInterativo, DecisaoInterativa } from './A2uiInteractive';
+import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo, ObjetosInterativo, ChecklistInterativo, DecisaoInterativa, HabilidadesInterativa, DraftInterativo } from './A2uiInteractive';
+import { GrafoSvg, rotuloRelacao } from './a2ui/grafo';
+import { arvore } from '../../scripts/grafos.mjs';
 import { pollKey } from '@/lib/poll-key';
 import { textoVariacao, fmt as fmtNum } from '../../scripts/quant.mjs';
 import { CONTAINERS, isNav } from '../../scripts/a2ui-catalog.mjs';
@@ -496,6 +498,9 @@ function Simulador({ b }: { b: Block }) {
 function Diagrama({ b }: { b: Block }) {
   const nos: Block[] = Array.isArray(b.nos) ? b.nos : [];
   const conexoes: Block[] = Array.isArray(b.conexoes) ? b.conexoes : [];
+  if (b.tipo === 'hierarquia') return <Hierarquia b={b} nos={nos} conexoes={conexoes} />;
+  if (b.tipo === 'rede') return <Rede b={b} nos={nos} conexoes={conexoes} />;
+  if (b.tipo === 'habilidades') return <HabilidadesInterativa titulo={b.titulo} nos={nos as any} conexoes={conexoes as any} />;
   const nome = new Map(nos.map((n) => [n.id, n.rotulo]));
   const total = Math.max(0, ...nos.map((n) => n.nivel ?? 0)) + 1;
   const etapa = b.tipo === 'arquitetura' ? 'Camada' : 'Etapa';
@@ -528,6 +533,101 @@ function Diagrama({ b }: { b: Block }) {
       {b.ciclo && <Callout>O processo volta ao começo: as etapas finais se repetem.</Callout>}
     </figure>
   );
+}
+
+// #204 TreeView: hierarquia como lista aninhada; cada ramo abre e fecha com <details> (teclado nativo, sem JS).
+type Ramo = { no: Block; rotulo: string; filhos: Ramo[] };
+function RamoArvore({ r }: { r: Ramo }) {
+  const nome = <>{r.rotulo && <span className="a2ui-arvore-rel">{r.rotulo}: </span>}<strong>{r.no.rotulo}</strong></>;
+  return (
+    <li>
+      {r.filhos.length ? (
+        <details open>
+          <summary>{nome} <span className="a2ui-arvore-qtd">({r.filhos.length})</span></summary>
+          {r.no.detalhe && <p>{r.no.detalhe}</p>}
+          <ul>{r.filhos.map((f) => <RamoArvore key={f.no.id} r={f} />)}</ul>
+        </details>
+      ) : (
+        <>{nome}{r.no.detalhe && <p>{r.no.detalhe}</p>}</>
+      )}
+    </li>
+  );
+}
+function Hierarquia({ b, nos, conexoes }: { b: Block; nos: Block[]; conexoes: Block[] }) {
+  return (
+    <figure className="a2ui-block a2ui-diagrama a2ui-arvore">
+      <figcaption className="a2ui-title">{b.titulo}</figcaption>
+      <ul>{(arvore(nos as any, conexoes as any) as Ramo[]).map((r) => <RamoArvore key={r.no.id} r={r} />)}</ul>
+    </figure>
+  );
+}
+
+// #204 NetworkGraph: SVG (SSR) + lista "quem liga a quem" com o tipo da relação em texto.
+function Rede({ b, nos, conexoes }: { b: Block; nos: Block[]; conexoes: Block[] }) {
+  const nome = new Map(nos.map((n) => [n.id, n.rotulo]));
+  return (
+    <figure className="a2ui-block a2ui-diagrama a2ui-rede">
+      <figcaption className="a2ui-title">{b.titulo}</figcaption>
+      <GrafoSvg titulo={b.titulo} nos={nos as any} arestas={conexoes as any} />
+      <ul className="a2ui-rede-lista">
+        {conexoes.map((k, i) => {
+          const r = rotuloRelacao(k as any);
+          return <li key={i}><strong>{nome.get(k.de)}</strong> <Icon nome="seta" /> <strong>{nome.get(k.para)}</strong>{r ? <span className="a2ui-arvore-rel">: {r}</span> : null}</li>;
+        })}
+      </ul>
+      {nos.some((n) => n.detalhe) && (
+        <dl className="a2ui-rede-detalhes">{nos.filter((n) => n.detalhe).map((n) => <div key={n.id}><dt>{n.rotulo}</dt><dd>{n.detalhe}</dd></div>)}</dl>
+      )}
+    </figure>
+  );
+}
+
+// #204 TournamentBracket: uma coluna por fase (empilha no celular). Vencedor em negrito e com selo em texto
+// ("venceu"), não só cor. Estado, placar orientado e campeão vêm calculados da geração.
+const ESTADO_TOM: Record<string, Tom> = { encerrada: 'neutro', agendada: 'destaque', 'a definir': 'alerta' };
+function Chaveamento({ b }: { b: Block }) {
+  const fases: Block[] = Array.isArray(b.fases) ? b.fases : [];
+  const lado = (p: Block, t: string) => {
+    const venceu = p.vencedor === t;
+    return (
+      <p className={venceu ? 'a2ui-chave-venceu' : p.vencedor ? 'a2ui-chave-perdeu' : undefined}>
+        {venceu ? <strong>{t}</strong> : <span>{t}</span>}
+        {venceu && <Badge tom="sucesso">venceu</Badge>}
+      </p>
+    );
+  };
+  return (
+    <section className="a2ui-block a2ui-chave" aria-label={b.titulo}>
+      <h2 className="a2ui-title">{b.titulo}</h2>
+      {b.torneio && <Callout>{b.torneio}</Callout>}
+      <ol className="a2ui-chave-fases">
+        {fases.map((f, i) => (
+          <li key={i}>
+            <h3 className="a2ui-diag-etapa">{f.nome}</h3>
+            <ul>
+              {f.partidas.map((p: Block, j: number) => (
+                <li key={j} className="a2ui-chave-jogo">
+                  {lado(p, p.a)}
+                  {lado(p, p.b)}
+                  <p className="a2ui-chave-meta">
+                    <Badge tom={ESTADO_TOM[p.estado] || 'neutro'} variante="contorno">{p.estado}</Badge>
+                    {p.placar && <span>Placar: {p.placar}</span>}
+                    {p.data && <span>{p.data}</span>}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+      {b.campeao && <Callout tom="destaque">Campeão: <strong>{b.campeao}</strong></Callout>}
+    </section>
+  );
+}
+
+// #204 DraftSimulator: ilha de replay; sem JS, a tabela inteira na ordem do draft.
+function Draft({ b }: { b: Block }) {
+  return <DraftInterativo titulo={b.titulo} evento={b.evento} picks={Array.isArray(b.picks) ? b.picks : []} />;
 }
 
 // Fonte e período dos números (#79), como a notícia cita.
@@ -626,9 +726,18 @@ function Elenco({ b }: { b: Block }) {
 
 // Personagens (#75): quem é quem, com a relação entre eles quando a fonte diz.
 function Personagens({ b }: { b: Block }) {
+  // #204: com 3 ou mais relações citadas, a rede entre os personagens vira um grafo (a lista continua embaixo).
+  const ids = new Map(b.itens.map((p: Block, i: number) => [String(p.nome).toLowerCase(), `p${i}`]));
+  const arestas = b.itens.filter((p: Block) => p.relacao && ids.has(String(p.relacao.com).toLowerCase()))
+    .map((p: Block) => ({ de: ids.get(String(p.nome).toLowerCase()), para: ids.get(String(p.relacao.com).toLowerCase()), rotulo: p.relacao.tipo }));
+  const ligados = new Set(arestas.flatMap((k: Block) => [k.de, k.para]));
   return (
     <section className="a2ui-block a2ui-personagens">
       <h2 className="a2ui-title">{b.titulo}</h2>
+      {arestas.length >= 3 && (
+        <GrafoSvg titulo={`Relações entre ${b.titulo.toLowerCase()}`} arestas={arestas as any}
+          nos={b.itens.map((p: Block, i: number) => ({ id: `p${i}`, rotulo: p.nome })).filter((n: Block) => ligados.has(n.id))} />
+      )}
       <ul>
         {b.itens.map((p: Block, i: number) => (
           <li key={i}>
@@ -835,7 +944,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Checklist, Decisao,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Checklist, Decisao, Chaveamento, Draft,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
   Linhas, Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, CustoDetalhado, Fluxos, Produto, Download,
 };
