@@ -7,6 +7,8 @@
 import { visualRequest, ledger as newLedger, ENTITY_KINDS } from './contracts.mjs';
 import { research, llmPlanner } from './research.mjs';
 import { validate as validateImage } from './validate.mjs';
+import { articleImages, articleAdapter } from './article-images.mjs';
+import { DEFAULT_ADAPTERS } from './adapters.mjs';
 import { upscaleOn, upscaleBytes } from '../upscale.mjs';
 import { recordUse } from './library.mjs';
 import { fetchImage } from './fetch-image.mjs';
@@ -140,10 +142,24 @@ export function coverTargets(queries, out = {}, niche) {
  */
 export async function agentCover(queries, out, niche, deps, { compose, credit } = {}) {
   const cost = newLedger();
-  const { picked, results } = await pickAssets(coverTargets(queries, out, niche), out, niche, deps, cost);
+  const { picked, results } = await pickAssets(withArticleTarget(coverTargets(queries, out, niche), out), out, niche, deps, cost);
   const cover = await coverFrom(picked, out, niche, deps, { compose, credit });
   return { cover, results, cost: cost.snapshot() };
 }
+
+// Matéria com Galeria (imagens da ficha validada): o assunto da ficha vira o 1º alvo, com essas imagens antes da
+// busca externa e sem o cache de abstenção (a busca antiga não conhecia essas imagens).
+export function withArticleTarget(targets, out = {}) {
+  const { entity, candidates } = articleImages(out.content || '');
+  if (!entity || !candidates.length) return targets;
+  const k = keyOf(entity.name);
+  const main = targets.main.filter((t) => keyOf(t.name) !== k);
+  return { main: [{ ...entity, adapters: [articleAdapter(candidates)] }, ...main].slice(0, 3), extra: targets.extra.filter((t) => keyOf(t.name) !== k) };
+}
+
+const depsFor = (t, deps, own) => (t.adapters
+  ? { ...deps, ledger: own, adapters: [...t.adapters, ...(deps.adapters || DEFAULT_ADAPTERS)], ignoreCache: true }
+  : { ...deps, ledger: own });
 
 // Busca alvo por alvo (assuntos, depois entidades) até ter as fotos pedidas. Teto de chamadas é por matéria
 // e conferido entre alvos (limite brando: um alvo pode passar um pouco, nunca mais que o orçamento dele).
@@ -157,9 +173,9 @@ async function pickAssets({ main, extra }, out, niche, deps, cost) {
     const req = coverRequest(t, out, niche, { constraints: { excludeHashes: usedHashes } });
     // Orçamento por alvo (o do pedido vale para uma busca); o custo da matéria soma todos.
     const own = newLedger();
-    const r = await research(req, { ...deps, ledger: own });
+    const r = await research(req, depsFor(t, deps, own));
     addCost(cost, own.snapshot());
-    results.push({ query: t.name, kind: req.entity.kind, from: r.from, abstained: r.abstained, reason: r.reason || null });
+    results.push({ query: t.name, kind: req.entity.kind, from: t.adapters ? `materia+${r.from}` : r.from, abstained: r.abstained, reason: r.reason || null });
     const a = r.assets[0];
     if (!a) continue;
     picked.push(a);
