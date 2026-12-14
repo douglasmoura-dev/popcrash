@@ -42,6 +42,7 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
     title: String(r.title ?? ''),
     tags: Array.isArray(r.tags) ? r.tags.map(String) : [],
     created_at: r.created_at as string | Date,
+    has_cover: Boolean(r.cover_url),
   }));
   const featuredIds = rankFeatured(trendInput, { limit: 6 }).map((x) => x.post.id);
   const featured = featuredIds.map((id) => cards.find((c) => c.id === id)!).filter(Boolean);
