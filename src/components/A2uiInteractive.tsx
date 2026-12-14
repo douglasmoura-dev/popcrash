@@ -5,6 +5,7 @@ import { percentages } from '../lib/poll-key';
 import { daysUntil } from '../../scripts/datas.mjs';
 import { parseFormula, evalFormula } from '../../scripts/formula.mjs';
 import { useVar, useSetVar, EstadoCtxVals } from './A2uiEstado';
+import { normEstado } from '../../scripts/a2ui-state.mjs';
 
 // Ilhas interativas dos blocos A2UI (#53). O primeiro render (servidor e cliente) é igual ao bloco estático:
 // todo o conteúdo no HTML, indexável e legível sem JS. Os controles só aparecem depois da hidratação.
@@ -27,7 +28,8 @@ export function TabelaInterativa({ titulo, colunas, linhas: todas, analise = {},
   // #208: filtro vindo de um Controle (opção escolhida); vazio = todas as linhas. Índice original preservado abaixo.
   const escolha = useVar(filtro);
   const linhas = todas;
-  const passaFiltro = (r: string[]) => !escolha || filtroColuna === undefined || String(r[filtroColuna]).toLowerCase() === String(escolha).toLowerCase();
+  // Mesma normalização do servidor (a2ui-state.mjs): sem acento e sem caixa.
+  const passaFiltro = (r: string[]) => !escolha || filtroColuna === undefined || normEstado(r[filtroColuna]) === normEstado(escolha);
   const [sort, setSort] = useState<{ col: number; dir: SortDir } | null>(null);
   const [q, setQ] = useState('');
   const [soDif, setSoDif] = useState(false);
@@ -528,7 +530,7 @@ export function ControleInterativo({ rotulo, v, tipo, inicial, min = 0, max = 0,
 export function AbasLigadas({ v, alvo }: { v: string; alvo: Record<string, string> }) {
   const atual = useVar(v);
   useEffect(() => {
-    const id = typeof atual === 'string' ? alvo[atual.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()] : undefined;
+    const id = typeof atual === 'string' ? alvo[normEstado(atual)] : undefined;
     const el = id ? document.getElementById(id) : null;
     if (el instanceof HTMLInputElement) el.checked = true;
   }, [atual, alvo]);

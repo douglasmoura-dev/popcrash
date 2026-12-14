@@ -4,7 +4,7 @@ import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa
 import { pollKey } from '@/lib/poll-key';
 import { textoVariacao, fmt as fmtNum } from '../../scripts/quant.mjs';
 import { CONTAINERS } from '../../scripts/a2ui-catalog.mjs';
-import { estadoInicial } from '../../scripts/a2ui-state.mjs';
+import { estadoInicial, normEstado } from '../../scripts/a2ui-state.mjs';
 import { EstadoProvider } from './A2uiEstado';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
@@ -781,7 +781,7 @@ function Abas({ b, slug }: { b: Block; slug?: string }) {
       {filhos.map((_: Block, i: number) => (
         <input key={i} type="radio" className="a2ui-aba-radio" name={nome} id={`${nome}-${i}`} defaultChecked={i === 0} aria-controls={`${nome}-p${i}`} />
       ))}
-      {b.ligacoes?.aba && <AbasLigadas v={b.ligacoes.aba} alvo={Object.fromEntries(filhos.map((x: Block, i: number) => [x.rotulo.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), `${nome}-${i}`]))} />}
+      {b.ligacoes?.aba && <AbasLigadas v={b.ligacoes.aba} alvo={Object.fromEntries(filhos.map((x: Block, i: number) => [normEstado(x.rotulo), `${nome}-${i}`]))} />}
       <div className="a2ui-abas-rotulos">
         {filhos.map((x: Block, i: number) => <label key={i} htmlFor={`${nome}-${i}`}>{x.rotulo}</label>)}
       </div>

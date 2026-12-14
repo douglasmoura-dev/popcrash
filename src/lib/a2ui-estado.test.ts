@@ -84,3 +84,11 @@ test('#208 motor: Tabela com coluna de categoria ganha filtro sozinho (Secao com
   assert.equal(s[0].filhos[1].filtroColuna, 1);
   assert.deepEqual(s[0].filhos[0].opcoes, ['Nintendo', 'Sony']);
 });
+
+test('#208 leitor que some ao desfazer o container leva junto o Controle', () => {
+  const tree = ligaEstado([
+    { component: 'Controle', rotulo: 'x', var: 'x', tipo: 'numero', inicial: 1, min: 0, max: 10 },
+    { component: 'Secao', layout: 'grid', filhos: [{ component: 'Controle', rotulo: 'y', var: 'y', tipo: 'numero', inicial: 1, min: 0, max: 10 }, { component: 'Simulador', entradas: [{ id: 'e', min: 0, max: 10 }], ligacoes: { e: 'y' } }] },
+  ]);
+  assert.deepEqual(tree.map((b: { component: string }) => b.component), ['Secao']);
+});

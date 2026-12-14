@@ -9,7 +9,9 @@ import { COMPONENTS, CONTAINERS, containerOf } from './a2ui-catalog.mjs';
 export const VAR_ID = /^[a-z][a-z0-9_]{0,23}$/;
 export const MAX_VARS = 16;
 const TIPOS = new Set(['numero', 'opcao', 'texto']);
-const norm = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+// Normalização única de opções e rótulos (servidor e cliente usam a mesma).
+export const normEstado = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+const norm = normEstado;
 const regra = (name) => (Object.hasOwn(COMPONENTS, name) ? COMPONENTS[name].estado : undefined);
 export const varOk = (v) => typeof v === 'string' && VAR_ID.test(v);
 
@@ -126,7 +128,19 @@ export function ligaEstado(blocks, rotulo = () => '') {
     if (filhos.length >= (containerOf(b.component)?.min ?? 2)) return [{ ...novo, filhos }];
     return filhos[0] ? [{ ...filhos[0], ...(b.apos === undefined ? {} : { apos: b.apos }) }] : [];
   });
-  return reconstroi(Array.isArray(blocks) ? blocks : []);
+  const arvore = reconstroi(Array.isArray(blocks) ? blocks : []);
+  // Leitor que sumiu na reconstrução (container desfeito) não segura publicador: segunda passada, se mudou algo.
+  const lidasDepois = new Set();
+  walk(arvore, (b) => Object.values(b.ligacoes || {}).forEach((v) => lidasDepois.add(v)));
+  if ([...lidas].every((v) => lidasDepois.has(v))) return arvore;
+  const poda = (list) => list.flatMap((b) => {
+    if (regra(b.component)?.soPublica && !lidasDepois.has(b.var)) return [];
+    if (!CONTAINERS.has(b.component)) return [b];
+    const filhos = poda(b.filhos || []);
+    if (filhos.length >= (containerOf(b.component)?.min ?? 2)) return [{ ...b, filhos }];
+    return filhos[0] ? [{ ...filhos[0], ...(b.apos === undefined ? {} : { apos: b.apos }) }] : [];
+  });
+  return poda(arvore);
 }
 
 /** Valores iniciais das variáveis publicadas na árvore (SSR e 1º render do cliente usam os mesmos). */

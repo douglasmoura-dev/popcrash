@@ -983,23 +983,24 @@ function ondeAssistir(c, source, ev) {
 // Controle (#208): escolha do leitor que outro bloco lê (runtime de estado). Número: premissa com faixa; opção: 2 a 6
 // rótulos curtos. Não é fato da notícia: a ligação (ligaEstado) só fica se as opções baterem com o leitor (coluna da
 // Tabela, rótulos das Abas) e o número couber na entrada do Simulador. Sem leitor, o Controle some.
-function controle(c) {
-  const rotulo = str(c.rotulo, 60);
-  const v = typeof c.var === 'string' && VAR_ID.test(c.var) ? c.var : '';
-  if (!rotulo || !v) return null;
-  if (c.tipo === 'numero') {
-    const n = (x, d) => (x === undefined || x === null || x === '' || !Number.isFinite(toNum(x)) ? d : toNum(x));
-    const inicial = n(c.inicial, NaN);
-    const min = n(c.min, 0);
-    const max = n(c.max, NaN);
-    const passo = n(c.passo, 1);
-    if (!Number.isFinite(inicial) || !Number.isFinite(max) || !(min <= inicial && inicial <= max) || max - min > 1e9 || passo <= 0) return null;
-    return { component: 'Controle', rotulo, var: v, tipo: 'numero', inicial, min, max, passo, ...(str(c.unidade, 24) ? { unidade: str(c.unidade, 24) } : {}) };
-  }
+const numOuPadrao = (x, d) => (x === undefined || x === null || x === '' || !Number.isFinite(toNum(x)) ? d : toNum(x));
+function controleNumero(base, c) {
+  const [inicial, min, max, passo] = [numOuPadrao(c.inicial, NaN), numOuPadrao(c.min, 0), numOuPadrao(c.max, NaN), numOuPadrao(c.passo, 1)];
+  const faixaOk = Number.isFinite(inicial) && Number.isFinite(max) && min <= inicial && inicial <= max && max - min <= 1e9 && passo > 0;
+  if (!faixaOk) return null;
+  const unidade = str(c.unidade, 24);
+  return { ...base, tipo: 'numero', inicial, min, max, passo, ...(unidade ? { unidade } : {}) };
+}
+function controleOpcao(base, c) {
   const opcoes = list(c.opcoes, 6, 40);
-  if (c.tipo !== 'opcao' || opcoes.length < 2) return null;
-  const inicial = opcoes.find((o) => norm(o) === norm(str(c.inicial, 40))) || '';
-  return { component: 'Controle', rotulo, var: v, tipo: 'opcao', inicial, opcoes };
+  if (opcoes.length < 2) return null;
+  return { ...base, tipo: 'opcao', inicial: opcoes.find((o) => norm(o) === norm(str(c.inicial, 40))) || '', opcoes };
+}
+function controle(c) {
+  const base = { component: 'Controle', rotulo: str(c.rotulo, 60), var: typeof c.var === 'string' && VAR_ID.test(c.var) ? c.var : '' };
+  if (!base.rotulo || !base.var) return null;
+  if (c.tipo === 'numero') return controleNumero(base, c);
+  return c.tipo === 'opcao' ? controleOpcao(base, c) : null;
 }
 
 const VALIDATORS = {
