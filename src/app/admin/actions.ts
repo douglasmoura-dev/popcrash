@@ -548,20 +548,35 @@ export async function editTextAction(form: FormData) {
 
 // Editor de capa (arrastar/zoom/degradê no navegador). A foto vem por aqui (mesma origem) para o canvas
 // poder exportar: host público conferido, reduzida a 1600 px e reprocessada pelo sharp.
-// Cada ação externa (download, busca, upload) tem teto por minuto: sessão roubada não vira gasto sem fim.
+// Freios das ações externas (download, busca, upload):
+// - rateWindow: teto por minuto, mas só por instância (no serverless cada instância conta a sua parte);
+// - globalSlot: limite GLOBAL de execuções simultâneas, por trava do Postgres (vale para todas as instâncias).
 const LIMIT = { load: rateWindow(60), search: rateWindow(30), save: rateWindow(10) };
 const SLOW = 'muitas ações seguidas; espere um minuto e tente de novo';
+const MAX_PIXELS = 50_000_000; // sharp recusa "bomba de descompressão" acima disso
+
+async function globalSlot<T>(name: string, slots: number, fn: () => Promise<T>): Promise<T> {
+  return (await db.begin(async (tx) => {
+    for (let k = 0; k < slots; k++) {
+      const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS got', [LOCK_NS, `editor-${name}-${k}`]);
+      if (got) return fn();
+    }
+    throw new Error('o editor está ocupado com outras imagens; tente em alguns segundos');
+  })) as T;
+}
 
 export async function loadImage(raw: string): Promise<{ data: string } | { error: string }> {
   await requireAdmin();
   if (!LIMIT.load()) return { error: SLOW };
   try {
     const url = await assertImage(parseCoverUrl(String(raw ?? '').slice(0, 2000)));
-    const img = sharp(await downloadImage(url.toString())).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true });
-    // Logo com fundo transparente continua PNG (vira camada sem caixa preta); foto vira JPEG.
-    const alpha = (await img.clone().metadata()).hasAlpha;
-    const buf = alpha ? await img.png().toBuffer() : await img.jpeg({ quality: 88 }).toBuffer();
-    return { data: `data:image/${alpha ? 'png' : 'jpeg'};base64,${buf.toString('base64')}` };
+    return await globalSlot('load', 3, async () => {
+      const img = sharp(await downloadImage(url.toString()), { limitInputPixels: MAX_PIXELS }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true });
+      // Logo com fundo transparente continua PNG (vira camada sem caixa preta); foto vira JPEG.
+      const alpha = (await img.clone().metadata()).hasAlpha;
+      const buf = alpha ? await img.png().toBuffer() : await img.jpeg({ quality: 88 }).toBuffer();
+      return { data: `data:image/${alpha ? 'png' : 'jpeg'};base64,${buf.toString('base64')}` };
+    });
   } catch (e) {
     return { error: (e instanceof Error ? e.message : 'não deu para abrir a imagem').slice(0, 200) };
   }
@@ -582,8 +597,11 @@ export async function saveEditorCover(postIdRaw: number, dataUrl: string, credit
     if (!m || m[2].length > EDITOR_MAX * 1.4) throw new Error('imagem inválida ou grande demais');
     const list = (Array.isArray(credits) ? credits.slice(0, 6) : []).map((c) => ({ c: str(c?.c, 300), l: str(c?.l, 120), s: str(c?.s, 2000) }));
     if (!list.length || list.some((c) => !c.c)) throw new Error('toda imagem da arte precisa de crédito');
-    const jpg = await sharp(Buffer.from(m[2], 'base64')).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
-    const url = await uploadR2(`admin/${id}-${Date.now()}-${randomUUID().slice(0, 8)}.jpg`, jpg, 'image/jpeg');
+    // O editor exporta 1200x630: qualquer coisa muito maior que isso não veio dele.
+    const url = await globalSlot('save', 1, async () => {
+      const jpg = await sharp(Buffer.from(m[2], 'base64'), { limitInputPixels: 2400 * 1260 }).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
+      return uploadR2(`admin/${id}-${Date.now()}-${randomUUID().slice(0, 8)}.jpg`, jpg, 'image/jpeg');
+    });
     const ai = list.every((c) => c.c === AI_CREDIT);
     const credit = montageCredit(list.map((c) => ({ cover_credit: c.c, cover_license: c.l, cover_source_url: /^https?:\/\//.test(c.s) ? c.s : null })));
     await writeCover(id, ai ? { url, credit: AI_CREDIT, license: AI_LICENSE, sourceUrl: null }
@@ -600,8 +618,11 @@ export async function findCovers(raw: string): Promise<PagedResult[]> {
   await requireAdmin();
   if (!LIMIT.search()) return [{ source: 'Busca', error: SLOW, items: [], page: 0, hasMore: false }];
   const terms = [...new Set(String(raw ?? '').slice(0, 200).split(/\s*[+;]\s*/).map((t) => t.trim()).filter(Boolean))].slice(0, 4);
-  const all = await Promise.all(terms.map(async (t) => (await searchCovers(t)).map((r) => ({ ...r, source: terms.length > 1 ? `${t} · ${r.source}` : r.source }))));
-  return all.flat();
+  try {
+    const all = await globalSlot('search', 2, () => Promise.all(terms.map(async (t) => (await searchCovers(t)).map((r) => ({ ...r, source: terms.length > 1 ? `${t} · ${r.source}` : r.source })))));
+    return all.flat();
+  } catch (e) {
+    return [{ source: 'Busca', error: e instanceof Error ? e.message.slice(0, 200) : SLOW, items: [], page: 0, hasMore: false }];
+  }
 }
 
-// "Carregar mais" da busca de capa: próxima página de uma fonte.
