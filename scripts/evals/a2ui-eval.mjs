@@ -42,7 +42,12 @@ export function runCase(c, plan = planned) {
   // Abas(Sinopse|Secao:split(FichaTitulo+Notas)); semContainer exige blocos soltos (o motor não deve compor).
   const formas = blocks.filter((b) => b.filhos).map(forma);
   const estruturaOk = (c.estrutura || []).every((e) => formas.includes(e)) && (!c.semContainer || !formas.length);
-  const ok = flat([...got].sort()) === flat([...c.esperado].sort()) && posOk && estruturaOk;
+  // #198: composição esperada (ex.: {"Abas": ["Linhas", "Treemap"]}): o container existe e tem essas folhas.
+  const compOk = Object.entries(c.containers || {}).every(([comp, filhos]) => {
+    const achar = (list) => list.flatMap((b) => (b.component === comp ? [b] : Array.isArray(b.filhos) ? achar(b.filhos) : []));
+    return achar(blocks).some((b) => flat(leaves(b.filhos).map((f) => f.component).sort()) === flat([...filhos].sort()));
+  });
+  const ok = flat([...got].sort()) === flat([...c.esperado].sort()) && posOk && compOk && estruturaOk;
   return { id: c.id, nicho: c.nicho, ok, valid, inventados, duplicacoes, got: c.estrutura || c.semContainer ? [...got, ...formas] : got };
 }
 

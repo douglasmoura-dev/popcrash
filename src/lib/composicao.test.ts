@@ -15,8 +15,11 @@ test('#144 orçamento visual pelo tamanho do texto', () => {
   assert.equal(orcamento(paragraphs(p(20))), 5);
   assert.equal(orcamento([]), 5);
   const curto = planBlocks([barras, ficha, numeros, crono, destaques], { niche: 'games', content: p(3) });
-  assert.equal(curto.length, 2);
-  assert.deepEqual(curto.map((b: any) => b.component), ['Barras', 'FichaJogo']);
+  // #197: o que não coube vai fechado num acordeão "Mais detalhes" (1 lugar a mais, nada visível).
+  assert.deepEqual(curto.map((b: any) => b.component), ['Barras', 'FichaJogo', 'Acordeao']);
+  const det = curto.find((b: any) => b.component === 'Acordeao');
+  assert.equal(det.titulo, 'Mais detalhes');
+  assert.deepEqual(det.filhos.map((b: any) => b.component), ['Cronologia', 'Numeros']);
 });
 
 test('#144 ritmo: dois largos no mesmo parágrafo não compõem; o de mais valor fica, o outro desce', () => {

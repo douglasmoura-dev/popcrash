@@ -18,6 +18,8 @@ const sourceOfUrl = (u) => {
 };
 // Galeria do TMDB grava w780 (leve no corpo); para capa pede a mesma imagem em w1280, do mesmo CDN.
 const bigger = (u) => u.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+\//, '$1w1280/');
+// "Cena de X (2)": o número da foto não pode virar "sequência 2" na checagem de identidade.
+const altSemNumero = (alt = '') => String(alt).replace(/\s*\(\d+\)\s*$/, '');
 const KIND_BY_FICHA = { FichaJogo: 'game', FichaTitulo: null };
 const TITULO_KIND = { filme: 'film', serie: 'series', série: 'series', anime: 'anime' };
 
@@ -38,7 +40,7 @@ export function articleImages(content = '') {
     const source = sourceOfUrl(i.url);
     if (!source || seen.has(i.url)) return null;
     seen.add(i.url);
-    return candidate({ url: bigger(i.url), source, credit: i.credito, license: i.licenca, sourcePage: i.pagina || '', title: `${ficha.nome} — ${i.alt}`, query: ficha.nome });
+    return candidate({ url: bigger(i.url), source, credit: i.credito, license: i.licenca, sourcePage: i.pagina || '', title: `${ficha.nome} — ${altSemNumero(i.alt)}`, query: ficha.nome });
   }).filter(Boolean);
   return { entity, candidates };
 }

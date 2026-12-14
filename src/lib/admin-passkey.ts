@@ -13,8 +13,10 @@ export const RP_NAME = 'PopCrash Backoffice';
 
 let ready: Promise<unknown> | null = null;
 function ensureTable() {
+  // Com a tabela já criada, não roda DDL: o papel do site (APP_DATABASE_URL) não tem CREATE no schema.
   ready ??= db
-    .unsafe(`CREATE TABLE IF NOT EXISTS admin_passkeys (
+    .unsafe("SELECT to_regclass('admin_passkeys') AS t")
+    .then(([r]) => r?.t ? null : db.unsafe(`CREATE TABLE IF NOT EXISTS admin_passkeys (
       id           TEXT PRIMARY KEY,
       public_key   TEXT NOT NULL,
       counter      BIGINT NOT NULL DEFAULT 0,
@@ -22,7 +24,7 @@ function ensureTable() {
       label        TEXT,
       created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
       last_used_at TIMESTAMPTZ
-    )`)
+    )`))
     .catch((e) => {
       ready = null;
       throw e;

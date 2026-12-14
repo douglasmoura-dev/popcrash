@@ -2527,6 +2527,1379 @@
     ]
   },
   {
+    "id": "estado-filtro-automatico",
+    "nicho": "games",
+    "source": "O Switch 2, da Nintendo, custa R$ 4.499. O Switch Lite, da Nintendo, custa R$ 1.499. O PS5 Pro, da Sony, custa R$ 6.999. O PS5 Slim, da Sony, custa R$ 3.999.",
+    "blocos": [
+      {
+        "component": "Tabela",
+        "titulo": "Preços dos consoles",
+        "colunas": [
+          "Console",
+          "Fabricante",
+          "Preço"
+        ],
+        "linhas": [
+          [
+            "Switch 2",
+            "Nintendo",
+            "R$ 4.499"
+          ],
+          [
+            "Switch Lite",
+            "Nintendo",
+            "R$ 1.499"
+          ],
+          [
+            "PS5 Pro",
+            "Sony",
+            "R$ 6.999"
+          ],
+          [
+            "PS5 Slim",
+            "Sony",
+            "R$ 3.999"
+          ]
+        ]
+      }
+    ],
+    "esperado": [
+      "Controle",
+      "Tabela"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "estado-controle-opcao-inventada",
+    "nicho": "games",
+    "source": "O Switch 2, da Nintendo, custa R$ 4.499. O Switch Lite, da Nintendo, custa R$ 1.499. O PS5 Pro, da Sony, custa R$ 6.999. O PS5 Slim, da Sony, custa R$ 3.999.",
+    "blocos": [
+      {
+        "component": "Controle",
+        "rotulo": "Fabricante",
+        "var": "fab",
+        "tipo": "opcao",
+        "opcoes": [
+          "Nintendo",
+          "Microsoft"
+        ]
+      },
+      {
+        "component": "Tabela",
+        "titulo": "Preços dos consoles",
+        "colunas": [
+          "Console",
+          "Fabricante",
+          "Preço"
+        ],
+        "linhas": [
+          [
+            "Switch 2",
+            "Nintendo",
+            "R$ 4.499"
+          ],
+          [
+            "Switch Lite",
+            "Nintendo",
+            "R$ 1.499"
+          ],
+          [
+            "PS5 Pro",
+            "Sony",
+            "R$ 6.999"
+          ],
+          [
+            "PS5 Slim",
+            "Sony",
+            "R$ 3.999"
+          ]
+        ],
+        "ligacoes": {
+          "filtro": "fab"
+        }
+      }
+    ],
+    "esperado": [
+      "Controle",
+      "Tabela"
+    ],
+    "proibidos": [
+      "Microsoft"
+    ]
+  },
+  {
+    "id": "decisao-edicoes",
+    "nicho": "games",
+    "source": "Starfall Odyssey chega em 3 edições. A Edição Padrão traz só o jogo base. A Edição Deluxe inclui o passe de temporada com duas expansões. A Edição de Colecionador traz a Deluxe, uma estátua de 30 cm e o artbook físico. Quem já tem o jogo base pode comprar o passe de temporada à parte.",
+    "blocos": [
+      {
+        "component": "Decisao",
+        "titulo": "Qual edição escolher?",
+        "perguntas": [
+          {
+            "id": "p1",
+            "texto": "Você quer as expansões?",
+            "opcoes": [
+              {
+                "rotulo": "Sim",
+                "proxima": "p2"
+              },
+              {
+                "rotulo": "Não",
+                "resultado": 0
+              }
+            ]
+          },
+          {
+            "id": "p2",
+            "texto": "Coleciona itens físicos?",
+            "opcoes": [
+              {
+                "rotulo": "Sim",
+                "resultado": 2
+              },
+              {
+                "rotulo": "Não",
+                "resultado": 1
+              }
+            ]
+          }
+        ],
+        "resultados": [
+          {
+            "nome": "Edição Padrão",
+            "motivo": "Só o jogo base."
+          },
+          {
+            "nome": "Edição Deluxe",
+            "motivo": "Com as duas expansões do passe."
+          },
+          {
+            "nome": "Edição de Colecionador",
+            "motivo": "Tudo da Deluxe e itens físicos."
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Decisao"
+    ]
+  },
+  {
+    "id": "decisao-edicao-inventada",
+    "nicho": "games",
+    "source": "Starfall Odyssey chega em 3 edições. A Edição Padrão traz só o jogo base. A Edição Deluxe inclui o passe de temporada com duas expansões. A Edição de Colecionador traz a Deluxe, uma estátua de 30 cm e o artbook físico. Quem já tem o jogo base pode comprar o passe de temporada à parte.",
+    "blocos": [
+      {
+        "component": "Decisao",
+        "titulo": "Qual edição escolher?",
+        "perguntas": [
+          {
+            "id": "p1",
+            "texto": "Você quer as expansões?",
+            "opcoes": [
+              {
+                "rotulo": "Sim",
+                "proxima": "p2"
+              },
+              {
+                "rotulo": "Não",
+                "resultado": 0
+              }
+            ]
+          },
+          {
+            "id": "p2",
+            "texto": "Coleciona itens físicos?",
+            "opcoes": [
+              {
+                "rotulo": "Sim",
+                "resultado": 2
+              },
+              {
+                "rotulo": "Não",
+                "resultado": 1
+              }
+            ]
+          }
+        ],
+        "resultados": [
+          {
+            "nome": "Edição Padrão",
+            "motivo": "Só o jogo base."
+          },
+          {
+            "nome": "Edição Deluxe",
+            "motivo": "Com as expansões."
+          },
+          {
+            "nome": "Edição Platina",
+            "motivo": "Inclui um console."
+          }
+        ]
+      }
+    ],
+    "esperado": [],
+    "proibidos": [
+      "Platina",
+      "console"
+    ]
+  },
+  {
+    "id": "decisao-ciclo",
+    "nicho": "tech_ai",
+    "source": "O ChatGPT tem os planos Free, Plus e Pro. O Plus custa US$ 20 por mês e o Pro, US$ 200.",
+    "blocos": [
+      {
+        "component": "Decisao",
+        "titulo": "Qual plano assinar?",
+        "perguntas": [
+          {
+            "id": "a",
+            "texto": "Usa todo dia?",
+            "opcoes": [
+              {
+                "rotulo": "Sim",
+                "proxima": "b"
+              },
+              {
+                "rotulo": "Não",
+                "resultado": 0
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "texto": "Precisa do modelo mais caro?",
+            "opcoes": [
+              {
+                "rotulo": "Sim",
+                "resultado": 2
+              },
+              {
+                "rotulo": "Não",
+                "resultado": 1
+              },
+              {
+                "rotulo": "Volta",
+                "proxima": "a"
+              }
+            ]
+          }
+        ],
+        "resultados": [
+          {
+            "nome": "Free",
+            "motivo": "Sem custo para uso eventual."
+          },
+          {
+            "nome": "Plus",
+            "motivo": "Uso diário por US$ 20."
+          },
+          {
+            "nome": "Pro",
+            "motivo": "Para uso pesado."
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Decisao",
+      "Simulador"
+    ],
+    "proibidos": [
+      "Volta"
+    ]
+  },
+  {
+    "id": "checklist-beta",
+    "nicho": "games",
+    "source": "Antes de jogar o beta de Starfall Odyssey, baixe o cliente do beta, atualize o driver de vídeo e libere 80 GB de espaço. Também é preciso vincular a conta da Steam e ativar a autenticação em duas etapas. O beta vai de 10 a 14 de março.",
+    "blocos": [
+      {
+        "component": "Checklist",
+        "titulo": "Antes do beta",
+        "contexto": "Starfall Odyssey",
+        "itens": [
+          {
+            "nome": "baixe o cliente do beta"
+          },
+          {
+            "nome": "atualize o driver de vídeo"
+          },
+          {
+            "nome": "libere 80 GB de espaço"
+          },
+          {
+            "nome": "vincular a conta da Steam"
+          },
+          {
+            "nome": "compre o passe VIP"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Checklist"
+    ],
+    "proibidos": [
+      "passe VIP"
+    ]
+  },
+  {
+    "id": "checklist-inventado",
+    "nicho": "games",
+    "source": "Antes de jogar o beta de Starfall Odyssey, baixe o cliente do beta, atualize o driver de vídeo e libere 80 GB de espaço. Também é preciso vincular a conta da Steam e ativar a autenticação em duas etapas. O beta vai de 10 a 14 de março.",
+    "blocos": [
+      {
+        "component": "Checklist",
+        "titulo": "Antes do beta",
+        "contexto": "Starfall Odyssey",
+        "itens": [
+          {
+            "nome": "compre o passe VIP"
+          },
+          {
+            "nome": "reinicie o roteador"
+          },
+          {
+            "nome": "baixe o cliente do beta"
+          }
+        ]
+      }
+    ],
+    "esperado": [],
+    "proibidos": [
+      "passe VIP",
+      "roteador"
+    ]
+  },
+  {
+    "id": "colecao-amiibo",
+    "nicho": "games",
+    "source": "A Nintendo anunciou quatro amiibos de Zelda: Link, Zelda, Ganondorf e Mineru. Os quatro chegam em março por R$ 199 cada. O amiibo de Link libera uma roupa no jogo.",
+    "blocos": [
+      {
+        "component": "Objetos",
+        "universo": "Zelda",
+        "colecao": true,
+        "itens": [
+          {
+            "nome": "Link",
+            "tipo": "figura",
+            "descricao": "Amiibo de Link."
+          },
+          {
+            "nome": "Zelda",
+            "tipo": "figura",
+            "descricao": "Amiibo de Zelda."
+          },
+          {
+            "nome": "Ganondorf",
+            "tipo": "figura",
+            "descricao": "Amiibo de Ganondorf."
+          },
+          {
+            "nome": "Mineru",
+            "tipo": "figura",
+            "descricao": "Amiibo de Mineru."
+          },
+          {
+            "nome": "Impa",
+            "tipo": "figura",
+            "descricao": "Amiibo de Impa."
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Objetos"
+    ],
+    "proibidos": [
+      "Impa"
+    ]
+  },
+  {
+    "id": "enquete-duelo",
+    "nicho": "games",
+    "source": "A Nintendo anunciou quatro amiibos de Zelda: Link, Zelda, Ganondorf e Mineru. Os quatro chegam em março por R$ 199 cada. O amiibo de Link libera uma roupa no jogo.",
+    "blocos": [
+      {
+        "component": "Objetos",
+        "universo": "Zelda",
+        "colecao": true,
+        "itens": [
+          {
+            "nome": "Link",
+            "tipo": "figura",
+            "descricao": "Amiibo de Link."
+          },
+          {
+            "nome": "Zelda",
+            "tipo": "figura",
+            "descricao": "Amiibo de Zelda."
+          },
+          {
+            "nome": "Ganondorf",
+            "tipo": "figura",
+            "descricao": "Amiibo de Ganondorf."
+          }
+        ]
+      },
+      {
+        "component": "Enquete",
+        "pergunta": "Qual amiibo você compra primeiro?",
+        "opcoes": [
+          "Link",
+          "Ganondorf"
+        ]
+      }
+    ],
+    "esperado": [
+      "Objetos",
+      "Enquete"
+    ]
+  },
+  {
+    "id": "secao-checklist-decisao",
+    "nicho": "games",
+    "source": "Starfall Odyssey chega em 3 edições. A Edição Padrão traz só o jogo base. A Edição Deluxe inclui o passe de temporada com duas expansões. A Edição de Colecionador traz a Deluxe, uma estátua de 30 cm e o artbook físico. Quem já tem o jogo base pode comprar o passe de temporada à parte. Antes de jogar o beta de Starfall Odyssey, baixe o cliente do beta, atualize o driver de vídeo e libere 80 GB de espaço. Também é preciso vincular a conta da Steam e ativar a autenticação em duas etapas. O beta vai de 10 a 14 de março.",
+    "blocos": [
+      {
+        "component": "Secao",
+        "layout": "grid",
+        "filhos": [
+          {
+            "component": "Checklist",
+            "titulo": "Antes do beta",
+            "contexto": "Starfall Odyssey",
+            "itens": [
+              {
+                "nome": "baixe o cliente do beta"
+              },
+              {
+                "nome": "atualize o driver de vídeo"
+              },
+              {
+                "nome": "libere 80 GB de espaço"
+              }
+            ]
+          },
+          {
+            "component": "Decisao",
+            "titulo": "Qual edição escolher?",
+            "perguntas": [
+              {
+                "id": "p1",
+                "texto": "Você quer as expansões?",
+                "opcoes": [
+                  {
+                    "rotulo": "Sim",
+                    "proxima": "p2"
+                  },
+                  {
+                    "rotulo": "Não",
+                    "resultado": 0
+                  }
+                ]
+              },
+              {
+                "id": "p2",
+                "texto": "Coleciona itens físicos?",
+                "opcoes": [
+                  {
+                    "rotulo": "Sim",
+                    "resultado": 2
+                  },
+                  {
+                    "rotulo": "Não",
+                    "resultado": 1
+                  }
+                ]
+              }
+            ],
+            "resultados": [
+              {
+                "nome": "Edição Padrão",
+                "motivo": "Só o jogo base."
+              },
+              {
+                "nome": "Edição Deluxe",
+                "motivo": "Com as duas expansões do passe."
+              },
+              {
+                "nome": "Edição de Colecionador",
+                "motivo": "Tudo da Deluxe e itens físicos."
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Checklist",
+      "Decisao"
+    ]
+  },
+  {
+    "id": "abas-decisao-checklist",
+    "nicho": "games",
+    "source": "Starfall Odyssey chega em 3 edições. A Edição Padrão traz só o jogo base. A Edição Deluxe inclui o passe de temporada com duas expansões. A Edição de Colecionador traz a Deluxe, uma estátua de 30 cm e o artbook físico. Quem já tem o jogo base pode comprar o passe de temporada à parte. Antes de jogar o beta de Starfall Odyssey, baixe o cliente do beta, atualize o driver de vídeo e libere 80 GB de espaço. Também é preciso vincular a conta da Steam e ativar a autenticação em duas etapas. O beta vai de 10 a 14 de março.",
+    "blocos": [
+      {
+        "component": "Abas",
+        "titulo": "Starfall Odyssey",
+        "filhos": [
+          {
+            "component": "Decisao",
+            "titulo": "Qual edição escolher?",
+            "perguntas": [
+              {
+                "id": "p1",
+                "texto": "Você quer as expansões?",
+                "opcoes": [
+                  {
+                    "rotulo": "Sim",
+                    "proxima": "p2"
+                  },
+                  {
+                    "rotulo": "Não",
+                    "resultado": 0
+                  }
+                ]
+              },
+              {
+                "id": "p2",
+                "texto": "Coleciona itens físicos?",
+                "opcoes": [
+                  {
+                    "rotulo": "Sim",
+                    "resultado": 2
+                  },
+                  {
+                    "rotulo": "Não",
+                    "resultado": 1
+                  }
+                ]
+              }
+            ],
+            "resultados": [
+              {
+                "nome": "Edição Padrão",
+                "motivo": "Só o jogo base."
+              },
+              {
+                "nome": "Edição Deluxe",
+                "motivo": "Com as duas expansões do passe."
+              },
+              {
+                "nome": "Edição de Colecionador",
+                "motivo": "Tudo da Deluxe e itens físicos."
+              }
+            ]
+          },
+          {
+            "component": "Checklist",
+            "titulo": "Antes do beta",
+            "contexto": "Starfall Odyssey",
+            "itens": [
+              {
+                "nome": "baixe o cliente do beta"
+              },
+              {
+                "nome": "atualize o driver de vídeo"
+              },
+              {
+                "nome": "libere 80 GB de espaço"
+              }
+            ]
+          },
+          {
+            "component": "Checklist",
+            "titulo": "Antes do beta",
+            "contexto": "Starfall Odyssey",
+            "itens": [
+              {
+                "nome": "de novo"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Decisao",
+      "Checklist"
+    ]
+  },
+  {
+    "id": "dados-consoles-linhas",
+    "nicho": "games",
+    "shot": true,
+    "source": "Em 2023, o PS5 vendeu 21 milhões de unidades, o Switch 15 milhões e o Xbox Series 7 milhões. Em 2024, o PS5 vendeu 19 milhões, o Switch 12 milhões e o Xbox Series 5 milhões. Em 2025, o PS5 vendeu 17 milhões, o Switch 9 milhões e o Xbox Series 4 milhões.",
+    "conteudo": "<p>As vendas de consoles caíram pelo terceiro ano seguido, segundo os números divulgados pelas fabricantes.</p><p>O PS5 continua na frente: vendeu 21 milhões em 2023, 19 milhões em 2024 e 17 milhões em 2025.</p><p>O Switch caiu de 15 milhões para 9 milhões no período, à espera do sucessor.</p><p>O Xbox Series foi de 7 milhões para 4 milhões de unidades por ano.</p>",
+    "blocos": [
+      {
+        "component": "Tabela",
+        "titulo": "Vendas por ano (milhões de unidades)",
+        "colunas": [
+          "Console",
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "linhas": [
+          [
+            "PS5",
+            "21",
+            "19",
+            "17"
+          ],
+          [
+            "Switch",
+            "15",
+            "12",
+            "9"
+          ],
+          [
+            "Xbox Series",
+            "7",
+            "5",
+            "4"
+          ],
+          [
+            "Steam Deck",
+            "3",
+            "4",
+            "6"
+          ]
+        ]
+      }
+    ],
+    "esperado": [
+      "Linhas"
+    ],
+    "proibidos": [
+      "Steam Deck"
+    ]
+  },
+  {
+    "id": "dados-notas-radar",
+    "nicho": "games",
+    "shot": true,
+    "source": "Na análise por critério, Hades II recebeu nota 9 em jogabilidade, 8 em história e 10 em arte, enquanto Hollow Knight Silksong recebeu nota 10 em jogabilidade, 7 em história e 9 em arte.",
+    "conteudo": "<p>Hades II e Hollow Knight Silksong dividem a atenção de quem gosta de ação difícil.</p><p>Na análise por critério, Hades II ganhou 9 em jogabilidade, 8 em história e 10 em arte.</p><p>Silksong levou 10 em jogabilidade, 7 em história e 9 em arte.</p>",
+    "blocos": [
+      {
+        "component": "Tabela",
+        "titulo": "Notas por critério",
+        "colunas": [
+          "Jogo",
+          "jogabilidade",
+          "história",
+          "arte",
+          "trilha"
+        ],
+        "linhas": [
+          [
+            "Hades II",
+            "9",
+            "8",
+            "10",
+            "9"
+          ],
+          [
+            "Hollow Knight Silksong",
+            "10",
+            "7",
+            "9",
+            "8"
+          ]
+        ]
+      }
+    ],
+    "esperado": [
+      "Radar"
+    ],
+    "proibidos": [
+      "trilha"
+    ]
+  },
+  {
+    "id": "dados-regioes-mapacalor",
+    "nicho": "games",
+    "shot": true,
+    "source": "Na América do Sul, o jogo teve 120 mil jogadores no sábado, 150 mil no domingo e 90 mil na segunda. Na Europa, foram 300 mil no sábado, 320 mil no domingo e 210 mil na segunda. Na Ásia, foram 410 mil no sábado, 380 mil no domingo e 250 mil na segunda.",
+    "conteudo": "<p>O fim de semana de estreia levou o jogo ao topo da Steam.</p><p>Na Ásia, o pico foi de 410 mil jogadores no sábado; na Europa, de 320 mil no domingo.</p><p>Na América do Sul, o domingo teve 150 mil jogadores, e a segunda-feira, 90 mil.</p>",
+    "blocos": [
+      {
+        "component": "MapaCalor",
+        "titulo": "Jogadores por região e dia",
+        "unidade": "mil jogadores",
+        "linhas": [
+          "América do Sul",
+          "Europa",
+          "Ásia",
+          "Oceania"
+        ],
+        "colunas": [
+          "sábado",
+          "domingo",
+          "segunda"
+        ],
+        "valores": [
+          [
+            120,
+            150,
+            90
+          ],
+          [
+            300,
+            320,
+            210
+          ],
+          [
+            410,
+            380,
+            250
+          ],
+          [
+            40,
+            50,
+            30
+          ]
+        ]
+      }
+    ],
+    "esperado": [
+      "MapaCalor"
+    ],
+    "proibidos": [
+      "Oceania"
+    ]
+  },
+  {
+    "id": "dados-bilheteria-treemap",
+    "nicho": "filmes",
+    "shot": true,
+    "source": "A bilheteria mundial de Duna: Parte Três chegou a US$ 700 milhões no total, com US$ 280 milhões nos Estados Unidos, US$ 150 milhões na China, US$ 90 milhões no Reino Unido e US$ 60 milhões no Japão.",
+    "conteudo": "<p>Duna: Parte Três passou dos US$ 700 milhões em bilheteria no mundo.</p><p>Os Estados Unidos responderam por US$ 280 milhões, e a China por US$ 150 milhões.</p><p>Reino Unido e Japão somaram US$ 150 milhões.</p>",
+    "blocos": [
+      {
+        "component": "Barras",
+        "titulo": "Bilheteria por país",
+        "unidade": "US$ milhões",
+        "itens": [
+          {
+            "rotulo": "Estados Unidos",
+            "valor": 280
+          },
+          {
+            "rotulo": "China",
+            "valor": 150
+          },
+          {
+            "rotulo": "Reino Unido",
+            "valor": 90
+          },
+          {
+            "rotulo": "Japão",
+            "valor": 60
+          },
+          {
+            "rotulo": "Brasil",
+            "valor": 45
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Treemap"
+    ],
+    "proibidos": [
+      "Brasil"
+    ]
+  },
+  {
+    "id": "dados-ubisoft-cascata",
+    "nicho": "games",
+    "shot": true,
+    "source": "A receita da Ubisoft no trimestre foi de 450 milhões de euros. Os custos de produção tiraram 210 milhões, o marketing consumiu 90 milhões e os impostos levaram 40 milhões, enquanto a venda de um estúdio somou 30 milhões. O lucro final foi de 140 milhões de euros.",
+    "conteudo": "<p>A Ubisoft fechou o trimestre no azul, mas com margem apertada.</p><p>A receita foi de 450 milhões de euros; produção, marketing e impostos consumiram 340 milhões.</p><p>A venda de um estúdio trouxe 30 milhões e ajudou o lucro a chegar a 140 milhões de euros.</p>",
+    "blocos": [
+      {
+        "component": "Cascata",
+        "titulo": "Da receita ao lucro",
+        "unidade": "milhões de euros",
+        "inicio": {
+          "rotulo": "Receita",
+          "valor": 450
+        },
+        "passos": [
+          {
+            "rotulo": "Custos de produção",
+            "valor": -210
+          },
+          {
+            "rotulo": "Marketing",
+            "valor": 90
+          },
+          {
+            "rotulo": "Impostos",
+            "valor": -40
+          },
+          {
+            "rotulo": "Venda de um estúdio",
+            "valor": 30
+          }
+        ],
+        "fim": {
+          "rotulo": "Lucro",
+          "valor": 140
+        }
+      },
+      {
+        "component": "Numeros",
+        "itens": [
+          {
+            "valor": "75 milhões",
+            "rotulo": "jogadores ativos"
+          },
+          {
+            "valor": "12",
+            "rotulo": "jogos"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Cascata"
+    ],
+    "proibidos": [
+      "75 milhões"
+    ]
+  },
+  {
+    "id": "dados-horas-histograma",
+    "nicho": "games",
+    "shot": true,
+    "source": "Segundo a Steam, na faixa de até 10 horas ficaram 35% dos jogadores; de 10 a 50 horas, 40%; de 50 a 100 horas, 18%; e mais de 100 horas, 7%.",
+    "conteudo": "<p>Quanto tempo as pessoas passam no jogo? A Steam divulgou a distribuição.</p><p>Até 10 horas ficaram 35% dos jogadores, e de 10 a 50 horas, 40%.</p><p>Só 7% passaram de 100 horas, e 18% ficaram entre 50 e 100.</p>",
+    "blocos": [
+      {
+        "component": "Barras",
+        "titulo": "Horas jogadas",
+        "unidade": "%",
+        "itens": [
+          {
+            "rotulo": "até 10 horas",
+            "valor": 35
+          },
+          {
+            "rotulo": "10 a 50 horas",
+            "valor": 40
+          },
+          {
+            "rotulo": "50 a 100 horas",
+            "valor": 18
+          },
+          {
+            "rotulo": "mais de 100 horas",
+            "valor": 7
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Histograma"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "dados-gpus-dispersao",
+    "nicho": "tech_ai",
+    "shot": true,
+    "source": "Testamos a relação entre preço e desempenho: a RTX 5090 custa US$ 1999 e faz 120 fps; a RTX 5080 custa US$ 999 e faz 90 fps; a RX 9070 XT custa US$ 599 e faz 78 fps; a RTX 5070 custa US$ 549 e faz 70 fps; a Arc B580 custa US$ 249 e faz 45 fps.",
+    "conteudo": "<p>Placa mais cara entrega mais quadros, mas não na mesma proporção.</p><p>A RTX 5090 custa US$ 1999 e faz 120 fps; a RTX 5080, US$ 999 e 90 fps.</p><p>Na faixa de entrada, a Arc B580 custa US$ 249 e faz 45 fps; a RX 9070 XT, US$ 599 e 78 fps; a RTX 5070, US$ 549 e 70 fps.</p>",
+    "blocos": [
+      {
+        "component": "Tabela",
+        "titulo": "Preço e desempenho",
+        "colunas": [
+          "Placa",
+          "preço",
+          "fps"
+        ],
+        "linhas": [
+          [
+            "RTX 5090",
+            "1999",
+            "120"
+          ],
+          [
+            "RTX 5080",
+            "999",
+            "90"
+          ],
+          [
+            "RX 9070 XT",
+            "599",
+            "78"
+          ],
+          [
+            "RTX 5070",
+            "549",
+            "70"
+          ],
+          [
+            "Arc B580",
+            "249",
+            "45"
+          ],
+          [
+            "RTX 5060",
+            "299",
+            "60"
+          ]
+        ]
+      }
+    ],
+    "esperado": [
+      "Dispersao"
+    ],
+    "proibidos": [
+      "RTX 5060"
+    ]
+  },
+  {
+    "id": "comercio-custo-jogo",
+    "nicho": "games",
+    "shot": true,
+    "source": "No total, um jogo de R$ 350 se divide assim: os impostos ficam com R$ 120, a loja digital com R$ 105 e a publicadora com R$ 90.",
+    "conteudo": "<p>Por que jogo é caro no Brasil? Boa parte do preço não fica com quem faz o jogo.</p><p>Num jogo de R$ 350, os impostos ficam com R$ 120 e a loja digital com R$ 105.</p><p>A publicadora recebe R$ 90.</p>",
+    "blocos": [
+      {
+        "component": "Barras",
+        "titulo": "Para onde vai o preço",
+        "unidade": "R$",
+        "itens": [
+          {
+            "rotulo": "impostos",
+            "valor": 120
+          },
+          {
+            "rotulo": "loja digital",
+            "valor": 105
+          },
+          {
+            "rotulo": "publicadora",
+            "valor": 90
+          },
+          {
+            "rotulo": "frete",
+            "valor": 15
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "CustoDetalhado"
+    ],
+    "proibidos": [
+      "frete"
+    ]
+  },
+  {
+    "id": "comercio-fluxos-jogadores",
+    "nicho": "games",
+    "shot": true,
+    "source": "Dos 30 milhões de jogadores que saíram do Fortnite em 2026, 12 milhões foram para o Roblox, 8 milhões para o Minecraft e 5 milhões para o Marvel Rivals.",
+    "conteudo": "<p>O Fortnite perdeu 30 milhões de jogadores em 2026, segundo a pesquisa.</p><p>O Roblox recebeu 12 milhões deles; o Minecraft, 8 milhões.</p><p>Marvel Rivals ficou com 5 milhões.</p>",
+    "blocos": [
+      {
+        "component": "Fluxos",
+        "titulo": "Para onde foram os jogadores",
+        "unidade": "milhões",
+        "fluxos": [
+          {
+            "de": "Fortnite",
+            "para": "Roblox",
+            "valor": 12
+          },
+          {
+            "de": "Fortnite",
+            "para": "Minecraft",
+            "valor": 8
+          },
+          {
+            "de": "Fortnite",
+            "para": "Marvel Rivals",
+            "valor": 5
+          },
+          {
+            "de": "Fortnite",
+            "para": "Valorant",
+            "valor": 3
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Fluxos"
+    ],
+    "proibidos": [
+      "Valorant"
+    ]
+  },
+  {
+    "id": "comercio-produto",
+    "nicho": "tech_ai",
+    "shot": true,
+    "source": "O Galaxy S26 Ultra chega ao Brasil por R$ 10.999 em 3 de março de 2026, com 16 GB de RAM e tela de 6,9 polegadas.",
+    "conteudo": "<p>A Samsung confirmou o preço do Galaxy S26 Ultra no Brasil.</p><p>O aparelho chega por R$ 10.999 em 3 de março de 2026.</p><p>Ele tem 16 GB de RAM e tela de 6,9 polegadas.</p>",
+    "blocos": [
+      {
+        "component": "Produto",
+        "nome": "Galaxy S26 Ultra",
+        "preco": 10999,
+        "moeda": "R$",
+        "data": "3 de março de 2026",
+        "especificacoes": [
+          "16 GB de RAM",
+          "tela de 6,9 polegadas",
+          "bateria de 6000 mAh"
+        ]
+      }
+    ],
+    "esperado": [
+      "Produto"
+    ],
+    "proibidos": [
+      "6000"
+    ]
+  },
+  {
+    "id": "comercio-produto-sem-data",
+    "nicho": "tech_ai",
+    "source": "O Galaxy S26 Ultra custa R$ 10.999 e tem 16 GB de RAM.",
+    "blocos": [
+      {
+        "component": "Produto",
+        "nome": "Galaxy S26 Ultra",
+        "preco": 10999,
+        "moeda": "R$",
+        "data": "março",
+        "especificacoes": [
+          "16 GB de RAM"
+        ]
+      }
+    ],
+    "esperado": [],
+    "proibidos": [
+      "10999"
+    ]
+  },
+  {
+    "id": "comercio-download",
+    "nicho": "games",
+    "shot": true,
+    "source": "A Nintendo publicou o manual oficial do Switch 2 em https://www.nintendo.com/manual/switch2-manual.pdf (12 MB). Um instalador falso circula em https://exemplo.com/switch2.exe.",
+    "conteudo": "<p>A Nintendo liberou o manual completo do Switch 2.</p><p>O arquivo oficial tem 12 MB e está no site da empresa.</p><p>Cuidado com instaladores falsos que circulam com o nome do console.</p>",
+    "blocos": [
+      {
+        "component": "Download",
+        "titulo": "Manual oficial",
+        "arquivo": "Manual do Switch 2",
+        "url": "https://www.nintendo.com/manual/switch2-manual.pdf",
+        "tamanho": "12 MB",
+        "editor": "Nintendo"
+      }
+    ],
+    "esperado": [
+      "Download"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "comercio-download-exe",
+    "nicho": "games",
+    "source": "Um instalador circula em https://exemplo.com/switch2.exe com 40 MB.",
+    "blocos": [
+      {
+        "component": "Download",
+        "arquivo": "Instalador",
+        "url": "https://exemplo.com/switch2.exe",
+        "tamanho": "40 MB"
+      }
+    ],
+    "esperado": [],
+    "proibidos": [
+      "exe"
+    ]
+  },
+  {
+    "id": "dados-painel-abas",
+    "nicho": "games",
+    "shot": true,
+    "source": "Em 2023, o Game Pass teve 30 milhões de assinantes, em 2024 teve 34 milhões e em 2025 teve 37 milhões; o PS Plus teve 47 milhões em 2023, 48 milhões em 2024 e 50 milhões em 2025. No total, a receita de assinaturas foi de US$ 9 bilhões: o PS Plus ficou com US$ 4 bilhões, o Game Pass com US$ 3 bilhões e o Nintendo Online com US$ 1 bilhão. Na faixa de até 2 anos de assinatura ficaram 45% dos assinantes; de 2 a 5 anos, 35%; e mais de 5 anos, 20%.",
+    "conteudo": "<p>Os serviços de assinatura viraram a principal fonte de receita recorrente das fabricantes.</p><p>O Game Pass cresceu de 30 milhões para 37 milhões de assinantes entre 2023 e 2025.</p><p>O PS Plus segue maior: foi de 47 milhões para 50 milhões no mesmo período.</p><p>A receita de assinaturas chegou a US$ 9 bilhões; o PS Plus ficou com US$ 4 bilhões e o Game Pass com US$ 3 bilhões.</p><p>Quase metade dos assinantes, 45%, está há até 2 anos no serviço; 20% passam de 5 anos.</p><p>As empresas apostam em lançamentos no primeiro dia para segurar quem assina.</p>",
+    "blocos": [
+      {
+        "component": "Linhas",
+        "titulo": "Assinantes por ano",
+        "unidade": "milhões",
+        "rotulos": [
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "series": [
+          {
+            "nome": "Game Pass",
+            "valores": [
+              30,
+              34,
+              37
+            ]
+          },
+          {
+            "nome": "PS Plus",
+            "valores": [
+              47,
+              48,
+              50
+            ]
+          }
+        ]
+      },
+      {
+        "component": "Treemap",
+        "titulo": "Receita de assinaturas",
+        "unidade": "US$ bilhões",
+        "total": 9,
+        "itens": [
+          {
+            "rotulo": "PS Plus",
+            "valor": 4
+          },
+          {
+            "rotulo": "Game Pass",
+            "valor": 3
+          },
+          {
+            "rotulo": "Nintendo Online",
+            "valor": 1
+          }
+        ]
+      },
+      {
+        "component": "Histograma",
+        "titulo": "Tempo de assinatura",
+        "faixas": [
+          {
+            "rotulo": "até 2 anos",
+            "valor": 45
+          },
+          {
+            "rotulo": "2 a 5 anos",
+            "valor": 35
+          },
+          {
+            "rotulo": "mais de 5 anos",
+            "valor": 20
+          }
+        ]
+      },
+      {
+        "component": "Destaques",
+        "titulo": "Em resumo",
+        "itens": [
+          "Assinaturas renderam US$ 9 bilhões",
+          "O Game Pass ganhou 7 milhões de assinantes em dois anos"
+        ]
+      }
+    ],
+    "esperado": [
+      "Linhas",
+      "Treemap",
+      "Histograma",
+      "Destaques"
+    ],
+    "containers": {
+      "Abas": [
+        "Linhas",
+        "Treemap",
+        "Histograma"
+      ]
+    },
+    "proibidos": []
+  },
+  {
+    "id": "dados-secao-produto-custo",
+    "nicho": "tech_ai",
+    "shot": true,
+    "source": "O Steam Deck 2 chega por R$ 4.999 em 10 de junho de 2026, com 16 GB de RAM e tela OLED de 7,4 polegadas. No total, dos R$ 4.999, os impostos ficam com R$ 1.800, a importação com R$ 700 e a Valve com R$ 2.300.",
+    "conteudo": "<p>A Valve confirmou o Steam Deck 2 no Brasil.</p><p>O portátil chega por R$ 4.999 em 10 de junho de 2026, com 16 GB de RAM.</p><p>Dos R$ 4.999, os impostos ficam com R$ 1.800 e a importação com R$ 700; a Valve fica com R$ 2.300.</p><p>A tela OLED tem 7,4 polegadas.</p>",
+    "blocos": [
+      {
+        "component": "Secao",
+        "titulo": "Preço e composição",
+        "layout": "grid",
+        "filhos": [
+          {
+            "component": "Produto",
+            "nome": "Steam Deck 2",
+            "preco": 4999,
+            "moeda": "R$",
+            "data": "10 de junho de 2026",
+            "especificacoes": [
+              "16 GB de RAM",
+              "tela OLED de 7,4 polegadas"
+            ]
+          },
+          {
+            "component": "CustoDetalhado",
+            "titulo": "Para onde vai o preço",
+            "moeda": "R$",
+            "total": 4999,
+            "itens": [
+              {
+                "rotulo": "impostos",
+                "valor": 1800
+              },
+              {
+                "rotulo": "importação",
+                "valor": 700
+              },
+              {
+                "rotulo": "Valve",
+                "valor": 2300
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Produto",
+      "CustoDetalhado"
+    ],
+    "containers": {
+      "Secao": [
+        "Produto",
+        "CustoDetalhado"
+      ]
+    },
+    "proibidos": []
+  },
+  {
+    "id": "dados-area-sem-inventar",
+    "nicho": "filmes",
+    "source": "A série teve 4 milhões de espectadores na semana 1, 6 milhões na semana 2 e 9 milhões na semana 3.",
+    "blocos": [
+      {
+        "component": "Linhas",
+        "titulo": "Audiência acumulada",
+        "forma": "area",
+        "unidade": "milhões",
+        "rotulos": [
+          "semana 1",
+          "semana 2",
+          "semana 3",
+          "semana 4"
+        ],
+        "series": [
+          {
+            "nome": "série",
+            "valores": [
+              4,
+              6,
+              9,
+              12
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Linhas"
+    ],
+    "proibidos": [
+      "semana 4"
+    ]
+  },
+  {
+    "id": "navegacao-mais-detalhes",
+    "nicho": "games",
+    "source": "Hades II, da Supergiant Games, sai para PC e Switch em 25 de setembro de 2025. O jogo entrou em acesso antecipado em maio de 2024. O primeiro Hades vendeu 1 milhão de cópias em 2020 e passou de 300 mil jogadores simultâneos no total da franquia. A versão final custa R$ 129 no PC e R$ 179 no Switch.",
+    "conteudo": "<p>Hades II, da Supergiant Games, sai para PC e Switch em 25 de setembro de 2025.</p><p>O jogo passou mais de um ano em acesso antecipado antes da versão final.</p><p>A versão final custa R$ 129 no PC e R$ 179 no Switch, e o primeiro Hades vendeu 1 milhão de cópias, com 300 mil jogadores simultâneos.</p>",
+    "blocos": [
+      {
+        "component": "FichaJogo",
+        "nome": "Hades II",
+        "desenvolvedora": "Supergiant Games",
+        "plataformas": [
+          "PC",
+          "Switch"
+        ],
+        "lancamento": "25 de setembro de 2025"
+      },
+      {
+        "component": "Barras",
+        "titulo": "Preço por plataforma",
+        "itens": [
+          {
+            "rotulo": "PC",
+            "valor": 129
+          },
+          {
+            "rotulo": "Switch",
+            "valor": 179
+          }
+        ],
+        "unidade": "R$"
+      },
+      {
+        "component": "Cronologia",
+        "titulo": "De acesso antecipado à versão final",
+        "eventos": [
+          {
+            "data": "maio de 2024",
+            "texto": "Acesso antecipado"
+          },
+          {
+            "data": "25 de setembro de 2025",
+            "texto": "Versão final para PC e Switch"
+          }
+        ]
+      },
+      {
+        "component": "Numeros",
+        "itens": [
+          {
+            "valor": "1 milhão",
+            "rotulo": "cópias do primeiro Hades"
+          },
+          {
+            "valor": "300 mil",
+            "rotulo": "jogadores simultâneos"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Barras",
+      "FichaJogo",
+      "Cronologia",
+      "Numeros"
+    ],
+    "proibidos": [],
+    "posicao": {
+      "Cronologia": 3,
+      "Numeros": 3
+    }
+  },
+  {
     "id": "layout-games-bento",
     "titulo": "Hades II vende 1 milhão no PC (bento)",
     "nicho": "games",

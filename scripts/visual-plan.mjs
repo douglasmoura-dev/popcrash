@@ -3,11 +3,15 @@
 // sem redundância (mesmos dados em dois blocos), sem excesso, e posicionados perto do parágrafo que fala daquilo.
 // A validação de fatos contra a fonte continua em a2ui.mjs (buildSurface).
 
+import { ligaEstado } from './a2ui-state.mjs';
+import { rotuloPainel } from './a2ui.mjs';
 import { NICHES, nicheComponents, valueOf, intentsOf, CONTAINERS, containerOf, isNav, isLayout, leaves as leavesOf, escolherLayout, pesoDe, CARTOES } from './a2ui-catalog.mjs';
 
 // Componentes por nicho, vindos do registro do catálogo (A2UI_NICHES escolhe quais nichos recebem blocos).
 export const NICHE_COMPONENTS = Object.fromEntries(NICHES.map((n) => [n, nicheComponents(n)]));
 const MAX_PLANNED = 5;
+// #197: blocos que sobram do orçamento e vão para o acordeão "Mais detalhes" (fechado, 1 lugar a mais).
+const MAX_DETALHES = 4;
 // Mesma intenção editorial (ex.: comparar) no máximo 2 vezes: seleção por intenção, não por widget.
 const MAX_PER_INTENT = 2;
 // Blocos que só complementam (resumo, quiz): não justificam visual sozinhos.
@@ -17,19 +21,28 @@ const norm = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLow
 const nums = (v) => (String(v).match(/\d+(?:[.,]\d+)*/g) || []).map((n) => n.replace(/[.,]/g, ''));
 
 // Nomes que um bloco cita (para achar o parágrafo e detectar redundância).
+const nomeDe = (x) => (x && typeof x === 'object' ? x.rotulo || x.nome || x.veiculo || x.metrica || x.de : null);
+// #198/#207: listas com nome por item (séries, faixas, pontos, passos, fluxos); Tabela tem o nome na 1ª célula, MapaCalor na própria linha.
+const LISTAS = ['itens', 'pessoas', 'series', 'faixas', 'pontos', 'passos', 'fluxos'];
 export function blockEntities(b) {
   if (CONTAINERS.has(b.component)) return (b.filhos || []).flatMap(blockEntities);
-  const out = [b.nome, b.esquerda?.rotulo, b.direita?.rotulo];
-  for (const i of b.itens || []) out.push(typeof i === 'string' ? null : i.rotulo || i.nome || i.veiculo || i.metrica);
-  out.push(b.autor);
-  for (const l of b.linhas || []) out.push(l?.[0]);
-  for (const p of b.pessoas || []) out.push(p.nome);
+  const out = [b.nome, b.esquerda?.rotulo, b.direita?.rotulo, b.autor, ...LISTAS.flatMap((k) => (Array.isArray(b[k]) ? b[k].map(nomeDe) : []))];
+  for (const l of b.linhas || []) out.push(Array.isArray(l) ? l[0] : l);
   return out.filter((x) => typeof x === 'string' && x.trim());
 }
 const blockNumbers = (b) => (CONTAINERS.has(b.component) ? new Set((b.filhos || []).flatMap((f) => [...blockNumbers(f)])) : new Set([
   ...(b.pontos || []).flatMap((p) => nums(p.valor)),
   ...(b.itens || []).flatMap((i) => (typeof i === 'object' ? [...nums(i.valor), ...(i.antes === undefined ? [] : [...nums(i.antes), ...nums(i.depois)])] : [])),
-  ...(b.linhas || []).flatMap((l) => l.slice(1).flatMap(nums)),
+  ...(b.component === 'MapaCalor' ? [] : (b.linhas || []).flatMap((l) => l.slice(1).flatMap(nums))),
+  // #198/#207: mesmos números em outra forma (Linhas x Tabela, Treemap x Barras) contam como repetição.
+  ...(b.series || []).flatMap((x) => (x.valores || []).flatMap((v) => (v === null ? [] : nums(v)))),
+  ...(b.valores || []).flat().flatMap((v) => (v === null ? [] : nums(v))),
+  ...(b.faixas || []).flatMap((f) => nums(f.valor)),
+  ...(b.pontos || []).flatMap((p) => (p.x === undefined ? [] : [...nums(p.x), ...nums(p.y)])),
+  ...(b.passos || []).flatMap((p) => (typeof p.valor === 'number' ? nums(Math.abs(p.valor)) : [])),
+  ...(b.inicio ? nums(b.inicio.valor) : []),
+  ...(b.fluxos || []).flatMap((f) => nums(f.valor)),
+  ...(typeof b.preco === 'number' ? nums(b.preco) : []),
 ]));
 
 // Bloco redundante: todos os números (ou todos os nomes) dele já estão num bloco de mais valor.
@@ -67,17 +80,23 @@ function place(b, paras, i, count) {
 export function planBlocks(blocks, { niche = '', content = '' } = {}) {
   const allowed = new Set(NICHE_COMPONENTS[niche] || []);
   const paras = paragraphs(content);
-  const candidates = (Array.isArray(blocks) ? blocks : [])
+  // #208: ligações conferidas antes de planejar (Controle da IA com opção inventada sai e o filtro automático entra).
+  const candidates = ligaEstado(Array.isArray(blocks) ? blocks : [], rotuloPainel)
     .map((b) => (CONTAINERS.has(b?.component) ? containerFor(b, allowed) : b))
     .filter((b) => b && (allowed.has(b.component) || CONTAINERS.has(b.component)))
     .filter((b) => !repeteTexto(b, paras));
-  const ordered = emAbas(candidates).sort((a, b) => rank(a) - rank(b));
+  const ordered = emPainelDados(emAbas(semSubconjunto(candidates))).sort((a, b) => rank(a) - rank(b));
   const max = orcamento(paras);
   const kept = [];
   for (const b of ordered) if (fitsPlan(b, kept, max)) kept.push(b);
   // Destaques com impacto por público (#138) já é informação própria, não só complemento.
   if (leavesOf(kept).every((b) => EXTRA.has(b.component) && !b.impactos?.length)) return [];
-  const placed = kept.map((b, i) => ({ ...b, apos: place(b, paras, i, kept.length) }));
+  // #197: o que não coube no orçamento (e só por isso) vai fechado num Acordeao "Mais detalhes", em vez de sumir.
+  const sobras = ordered.filter((b) => !kept.includes(b) && !CONTAINERS.has(b.component) && !EXTRA.has(b.component) && fitsPlan(b, kept, Infinity))
+    .filter((b, i, a) => a.findIndex((x) => x.component === b.component) === i).slice(0, MAX_DETALHES);
+  if (sobras.length >= 2) kept.push({ component: 'Acordeao', titulo: 'Mais detalhes', filhos: sobras, apos: paras.length || undefined });
+  const comControle = filtroAuto(kept);
+  const placed = comControle.map((b, i) => ({ ...b, apos: place(b, paras, i, comControle.length) }));
   return ritmo(comporSecoes(placed.map(relayout), paras.length), paras.length);
 }
 
@@ -134,7 +153,7 @@ function comporSecoes(planned, total) {
 const ABAS = ['Sinopse', 'FichaTitulo', 'FichaJogo', 'Elenco', 'OndeAssistir', 'Episodios', 'Personagens', 'Requisitos', 'Notas'];
 const MIN_ABAS_AUTO = 3;
 function emAbas(blocks) {
-  if (blocks.some((b) => isNav(b.component))) return blocks;
+  if (blocks.some((b) => b.component === 'Abas')) return blocks;
   const info = blocks.filter((b) => ABAS.includes(b.component))
     .sort((a, b) => ABAS.indexOf(a.component) - ABAS.indexOf(b.component))
     .filter((b, i, a) => a.findIndex((x) => x.component === b.component) === i)
@@ -156,6 +175,54 @@ function emAbas(blocks) {
   const abas = { component: 'Abas', titulo: nome ? `Sobre ${nome}` : 'Saiba mais', filhos: info.map(painel), ...(apos.length ? { apos: Math.min(...apos) } : {}) };
   const first = Math.min(...folhas.map((b) => blocks.indexOf(b)));
   return blocks.flatMap((b, i) => (i === first ? [abas] : folhas.includes(b) && !fora.has(b) ? [] : [b]));
+}
+
+// Filtro automático (#208): Tabela com 4+ linhas e uma coluna de categoria (2 a 4 valores, cada um em 2+ linhas)
+// ganha um Controle de opção ligado ao filtro, numa Secao em pilha (controle em cima da tabela). As opções são células
+// já conferidas na fonte; a coluna é refeita pelo código em ligaEstado. Só um por matéria e só sem Controle da IA.
+export const FILTRO_VAR = 'filtro_tabela';
+function filtroAuto(kept) {
+  if (leavesOf(kept).some((b) => b.component === 'Controle')) return kept;
+  let feito = false;
+  return kept.map((b) => {
+    if (feito || b.component !== 'Tabela' || (b.linhas || []).length < 4) return b;
+    const col = (b.colunas || []).findIndex((_, j) => {
+      if (j === 0) return false;
+      const vals = b.linhas.map((l) => l[j]).filter((x) => x && x !== '—');
+      const conta = new Map(vals.map((v) => [norm(v), vals.filter((x) => norm(x) === norm(v)).length]));
+      return vals.length === b.linhas.length && conta.size >= 2 && conta.size <= 4 && [...conta.values()].every((n) => n >= 2);
+    });
+    if (col < 0) return b;
+    feito = true;
+    const opcoes = [...new Map(b.linhas.map((l) => [norm(l[col]), l[col]])).values()];
+    const controle = { component: 'Controle', rotulo: b.colunas[col], var: FILTRO_VAR, tipo: 'opcao', opcoes };
+    return { component: 'Secao', titulo: '', layout: 'lista', filhos: [controle, { ...b, ligacoes: { filtro: FILTRO_VAR } }], ...(Number.isInteger(b.apos) ? { apos: b.apos } : {}) };
+  });
+}
+
+// Painel de dados (#198): 3 ou mais gráficos soltos (sem números repetidos entre si) viram um bloco Abas "Os números",
+// um gráfico por aba, o mais informativo primeiro (aberto). Ocupa 1 lugar no orçamento: a matéria pode trazer a
+// evolução, a divisão e a distribuição sem empilhar gráficos no texto. Só gráficos com rótulo de aba no registro.
+const DADOS = new Set(['Barras', 'Serie', 'Variacao', 'Proporcao', 'Linhas', 'Radar', 'MapaCalor', 'Treemap', 'Dispersao', 'Cascata', 'Histograma', 'CustoDetalhado', 'Fluxos']);
+// Gráfico cujos números estão todos dentro de outro gráfico com mais números (Serie de 1 linha dentro do MapaCalor,
+// Barras dentro do Treemap) sai antes do plano: o maior já mostra tudo, e o menor só repetiria.
+function semSubconjunto(blocks) {
+  const graf = blocks.filter((b) => DADOS.has(b.component)).map((b) => ({ b, n: blockNumbers(b) }));
+  const contido = (a, o) => a.n.size > 0 && a.n.size < o.n.size && [...a.n].every((x) => o.n.has(x));
+  return blocks.filter((b) => { const a = graf.find((g) => g.b === b); return !a || !graf.some((o) => o !== a && contido(a, o)); });
+}
+const MIN_PAINEL = 3;
+function emPainelDados(blocks) {
+  const sel = [];
+  for (const b of blocks.filter((x) => DADOS.has(x.component)).sort((a, b) => rank(a) - rank(b))) {
+    if (!sel.some((k) => k.component === b.component) && !redundant(b, sel)) sel.push(b);
+  }
+  const painel = sel.slice(0, containerOf('Abas')?.max ?? 4);
+  if (painel.length < MIN_PAINEL) return blocks;
+  const apos = painel.map((b) => b.apos).filter(Number.isInteger);
+  const abas = { component: 'Abas', titulo: 'Os números', filhos: painel, ...(apos.length ? { apos: Math.min(...apos) } : {}) };
+  const first = Math.min(...painel.map((b) => blocks.indexOf(b)));
+  return blocks.flatMap((b, i) => (i === first ? [abas] : painel.includes(b) ? [] : [b]));
 }
 
 // Orçamento visual (#144): matéria curta pede poucos blocos. 1 bloco a cada 2 parágrafos, entre 2 e MAX_PLANNED.

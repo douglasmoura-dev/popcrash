@@ -8,6 +8,9 @@ import { pollKey } from './poll-key';
 let ready: Promise<unknown> | null = null;
 function ensureTable() {
   ready ??= (async () => {
+    // Com a tabela já criada, não roda DDL: o papel do site (APP_DATABASE_URL) não tem CREATE nem é dono.
+    const [{ t }] = await db.unsafe("SELECT to_regclass('poll_votes') AS t");
+    if (t) return;
     await db.unsafe(`CREATE TABLE IF NOT EXISTS poll_votes (
       post_slug  TEXT NOT NULL,
       poll       TEXT NOT NULL,
