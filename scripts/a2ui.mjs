@@ -10,10 +10,10 @@ import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenc
 import { parseFormula, idsOf, evalFormula } from './formula.mjs';
 import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE, niveis, escalaNota, mediaPonderada } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
-import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount, MEDIA_SLOT } from './a2ui-catalog.mjs';
+import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount, MEDIA_SLOT, abaRotulo, containerOf, podeConter, isNav, leaves, visibleLeaves } from './a2ui-catalog.mjs';
 import { visualRequest, resolvedImage } from './visual/contracts.mjs';
 
-export { CATALOG_V1, CATALOG_ID, CODE_ONLY };
+export { CATALOG_V1, CATALOG_ID, CODE_ONLY, leaves, visibleLeaves };
 
 const MARK = /^\s*<!--a2ui:([A-Za-z0-9_-]+)-->/;
 const MAX_BLOCKS = LIMITS.maxBlocks;
@@ -949,31 +949,67 @@ function diagrama(c, source, ev) {
   };
 }
 
+// Sinopse (abas de informação): 1 a 4 frases com as palavras da IA. Na gravação, cada frase precisa de uma frase da
+// fonte que cubra pelo menos 3 e metade das palavras dela, com os mesmos números; frase sem apoio cai (nada inventado).
+// Entra na checagem anti-cópia (TEXTO_DO_BLOCO).
+const frasesDe = (t) => t.split(/(?<=[.!?…])\s+/).map((f) => f.trim()).filter(Boolean);
+function sinopse(c, source, ev) {
+  const frases = frasesDe(str(c.texto, 600)).filter((f) => {
+    if (!ev) return true;
+    if (rumorKeys(f).length < 3) return false;
+    const hit = rumorSentence(ev, f);
+    return !!hit && ev.keep(ev.src.raw.slice(hit.s.start, hit.s.end).trim().slice(0, 200));
+  }).slice(0, 4);
+  if (!frases.length) return null;
+  const obra = str(c.obra, 80);
+  return { component: 'Sinopse', titulo: str(c.titulo, 60) || 'Sinopse', ...(obra && inSource(obra, source) ? { obra } : {}), texto: frases.join(' ') };
+}
+
+// OndeAssistir (abas de informação): serviço, cinema ou canal citado na fonte; região só se citada e data só na
+// mesma frase do serviço. Mesmo formato do "onde" de Episodios, sem a lista de episódios.
+function ondeAssistir(c, source, ev) {
+  const itens = (Array.isArray(c.itens) ? c.itens : [])
+    .map((o) => ({ servico: str(o?.servico, 40), regiao: str(o?.regiao, 30), data: str(o?.data, 30) }))
+    .filter((o) => o.servico && inSource(o.servico, source) && (!ev || ev.keep(together(ev.src, o.servico, o.servico))))
+    .map((o) => ({ servico: o.servico, ...(o.regiao && inSource(o.regiao, source) ? { regiao: o.regiao } : {}), ...(o.data && inSource(o.data, source) && (!ev || ev.keep(together(ev.src, o.servico, o.data))) ? { data: o.data } : {}) }))
+    .filter((o, i, a) => a.findIndex((x) => norm(x.servico) === norm(o.servico)) === i)
+    .slice(0, 6);
+  if (!itens.length) return null;
+  const obra = str(c.obra, 80);
+  return { component: 'OndeAssistir', titulo: str(c.titulo, 60) || 'Onde assistir', ...(obra && inSource(obra, source) ? { obra } : {}), itens };
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
-  Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama,
+  Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama, Sinopse: sinopse, OndeAssistir: ondeAssistir,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
 
-// Secao (composição declarativa): 2 a 3 blocos lado a lado (grid) ou em pilha (lista), um nível só.
-// Com 1 filho válido vira o próprio filho (fallback seguro); sem filhos válidos, some.
-function secao(c, source, depth) {
+// Containers (#82, #196, #197): Secao (layout: grid/lista) e Abas (navegação), numa árvore de até LIMITS.maxDepth.
+// Regras do registro: quantos filhos (min/max), o que pode ir dentro (podeConter) e, em navegação, rótulo do painel.
+// Com 1 filho válido vira o próprio filho (fallback seguro); sem filhos válidos, some. Mesmo componente 2x no mesmo
+// container cai. Painel de Abas: bloco com rótulo no registro (ABA_ROTULO) ou Secao (rótulo da 1ª folha); rótulo repetido cai.
+export const rotuloPainel = (b) => (b?.component === 'Secao' ? abaRotulo(leaves([b])[0]?.component) : abaRotulo(b?.component));
+function container(c, source, depth) {
+  const regra = containerOf(c.component);
   if (depth >= LIMITS.maxDepth - 1) return null;
+  const nav = regra.kind === 'navegacao';
   const filhos = (Array.isArray(c.filhos) ? c.filhos : [])
-    .filter((f) => !CONTAINERS.has(f?.component))
+    .filter((f) => f && podeConter(c.component, f.component))
     .map((f) => block(f, source, depth + 1))
     .filter(Boolean)
-    .filter((f, i, a) => a.findIndex((g) => g.component === f.component) === i)
-    .slice(0, LIMITS.maxChildren);
-  if (filhos.length < 2) return filhos[0] ?? null;
-  return { component: 'Secao', titulo: str(c.titulo, 60), layout: c.layout === 'lista' ? 'lista' : 'grid', filhos };
+    .filter((f) => !nav || rotuloPainel(f))
+    .filter((f, i, a) => a.findIndex((g) => g.component === f.component) === i || CONTAINERS.has(f.component))
+    .filter((f, i, a) => !nav || a.findIndex((g) => rotuloPainel(g) === rotuloPainel(f)) === i)
+    .slice(0, regra.max ?? LIMITS.maxChildren);
+  if (filhos.length < (regra.min ?? 2)) return filhos.length === 1 ? filhos[0] : null;
+  const titulo = str(c.titulo, 60);
+  if (nav) return { component: c.component, titulo, filhos };
+  return { component: c.component, titulo, layout: regra.layouts?.includes(c.layout) ? c.layout : regra.layouts?.[0], filhos };
 }
-
-// Blocos folha (filhos de Secao incluídos), na ordem.
-export const leaves = (blocks) => blocks.flatMap((b) => (b.component === 'Secao' ? b.filhos : [b]));
 
 // Valida um bloco contra o catálogo. Com source, fatos da ficha e números também precisam estar na fonte.
 // Fonte nunca vira conteúdo: item que cita o veículo de origem ou a publicação da própria matéria cai
@@ -999,7 +1035,7 @@ function semFonte(c, veiculoOk = c?.component === 'Notas') {
 
 function block(c, source, depth = 0) {
   c = semFonte(c);
-  if (c?.component === 'Secao') return withPlacement(secao(c, source, depth), c);
+  if (CONTAINERS.has(c?.component)) return withPlacement(container(c, source, depth), c);
   const validate = Object.hasOwn(VALIDATORS, c?.component) ? VALIDATORS[c.component] : null;
   const ev = proofCtx(source);
   const out = validate ? validate(c, source, ev) : null;
@@ -1069,7 +1105,10 @@ export function numerosDaMateria(blocks, materia = '') {
   if (!materia) return blocks;
   const texto = String(materia).replace(/<[^>]*>/g, ' ');
   return blocks.flatMap((b) => {
-    if (b.component === 'Secao') return [{ ...b, filhos: numerosDaMateria(b.filhos, texto) }];
+    if (CONTAINERS.has(b.component)) {
+      const filhos = numerosDaMateria(b.filhos, texto);
+      return filhos.length >= 2 ? [{ ...b, filhos }] : filhos.map((f) => ({ ...f, ...(b.apos === undefined ? {} : { apos: b.apos }) }));
+    }
     if (b.component === 'Variacao') {
       const itens = b.itens.filter((i) => numInSource(i.antes, texto) && numInSource(i.depois, texto));
       return itens.length ? [{ ...b, itens }] : [];
@@ -1081,29 +1120,37 @@ export function numerosDaMateria(blocks, materia = '') {
 }
 export const validBlocks = (blocks, source = '') => (Array.isArray(blocks) ? blocks : []).map((b) => block(b, source)).filter(Boolean);
 
-// Orçamento da superfície: um bloco de cada componente, até maxBlocks folhas e maxItems itens no total.
+// Orçamento da superfície: um bloco de cada componente, até maxLeaves folhas e maxItems itens no total, e até
+// maxBlocks folhas e maxItemsVisible itens à vista (painel fechado de navegação não conta na vista).
+// Container que perde filhos e fica com 1 vira o próprio filho (na posição dele); sem filhos, some.
 function withinBudget(valid) {
   const seen = new Set();
-  let blocks = 0;
-  let items = 0;
-  const fits = (b) => {
-    if (seen.has(b.component) || blocks >= MAX_BLOCKS || items + itemCount(b) > LIMITS.maxItems) return false;
+  const n = { leaves: 0, items: 0, visible: 0, visibleItems: 0, imagens: 0 };
+  const fits = (b, vis) => {
+    const k = itemCount(b);
+    if (seen.has(b.component) || n.leaves >= LIMITS.maxLeaves || n.items + k > LIMITS.maxItems) return false;
+    if (vis && (n.visible >= MAX_BLOCKS || n.visibleItems + k > LIMITS.maxItemsVisible)) return false;
     seen.add(b.component);
-    blocks++;
-    items += itemCount(b);
+    n.leaves++;
+    n.items += k;
+    if (vis) { n.visible++; n.visibleItems += k; }
     return true;
   };
-  let imagens = 0;
   const semImagemDemais = (b) => {
     if (!b?.imagem) return b;
-    if (imagens < LIMITS.maxImages) { imagens++; return b; }
+    if (n.imagens < LIMITS.maxImages) { n.imagens++; return b; }
     const { imagem, ...rest } = b;
     return rest;
   };
-  return valid
-    .map((b) => (b.component === 'Secao' ? { ...semImagemDemais(b), filhos: b.filhos.filter(fits).map(semImagemDemais) } : fits(b) && semImagemDemais(b)))
-    .map((b) => (b && b.component === 'Secao' && b.filhos.length < 2 ? b.filhos[0] && { ...b.filhos[0], apos: b.apos } : b))
-    .filter(Boolean);
+  const walk = (b, vis) => {
+    if (!CONTAINERS.has(b.component)) return fits(b, vis) ? semImagemDemais(b) : null;
+    const head = semImagemDemais(b);
+    const filhos = b.filhos.map((f, i) => walk(f, vis && (!isNav(b.component) || i === 0))).filter(Boolean);
+    const min = containerOf(b.component).min ?? 2;
+    if (filhos.length >= min) return { ...head, filhos };
+    return filhos[0] ? { ...filhos[0], ...(b.apos === undefined ? {} : { apos: b.apos }) } : null;
+  };
+  return valid.map((b) => walk(b, true)).filter(Boolean);
 }
 
 export function buildSurface(blocks, source = '') {
@@ -1113,7 +1160,7 @@ export function buildSurface(blocks, source = '') {
   let n = 0;
   const emit = (b) => {
     const id = `b${++n}`;
-    if (b.component !== 'Secao') return components.push(toComponent(b, id)) && id;
+    if (!CONTAINERS.has(b.component)) return components.push(toComponent(b, id)) && id;
     const at = components.push(null) - 1;
     components[at] = toComponent(b, id, b.filhos.map(emit));
     return id;
@@ -1140,11 +1187,18 @@ export function surfaceBlocks(surface) {
   if (root?.component !== 'Column' || !Array.isArray(root.children)) return [];
   // Superfície v1 só usa componentes da v1 (o catálogo dela não conhece os novos).
   const allowed = (c) => c && (!v1 || V1_COMPONENTS.has(c.component));
-  // Secao: filhos por id (um nível só; id repetido ou ciclo não passa).
-  const resolve = (c) => (c?.component === 'Secao' && Array.isArray(c.children)
-    ? { ...c, filhos: c.children.map((id) => byId.get(id)).filter((f) => allowed(f) && f.component !== 'Secao') }
-    : c);
-  return withinBudget(root.children.map((id) => byId.get(id)).filter(allowed).map(resolve).map((c) => block(c)).filter(Boolean));
+  // Containers: filhos por id, até a profundidade máxima; id já visitado (repetido ou ciclo) não passa.
+  // As regras de aninhamento (podeConter) e de quantidade valem de novo em block().
+  const visto = new Set(['root']);
+  const resolve = (c, depth) => {
+    if (!CONTAINERS.has(c?.component) || !Array.isArray(c.children)) return c;
+    if (depth >= LIMITS.maxDepth - 1) return null;
+    const filhos = c.children.filter((id) => !visto.has(id) && visto.add(id)).map((id) => byId.get(id))
+      .filter(allowed).map((f) => resolve(f, depth + 1)).filter(Boolean);
+    return { ...c, filhos };
+  };
+  const top = root.children.filter((id) => !visto.has(id) && visto.add(id)).map((id) => byId.get(id)).filter(allowed);
+  return withinBudget(top.map((c) => resolve(c, 0)).filter(Boolean).map((c) => block(c)).filter(Boolean));
 }
 
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64url');
@@ -1196,6 +1250,7 @@ const TEXTO_DO_BLOCO = {
   Variacao: (b) => [b.antes, b.depois, ...b.itens.map((i) => i.metrica)],
   Destaques: (b) => (b.impactos || []).flatMap((i) => [i.muda, i.limitacao]),
   Diagrama: (b) => [...b.nos.flatMap((n) => [n.rotulo, n.detalhe]), ...b.conexoes.map((k) => k.rotulo)],
+  Sinopse: (b) => [b.texto],
   Simulador: (b) => [...b.premissas, ...b.entradas.map((e) => e.rotulo), ...b.constantes.map((k) => k.rotulo), b.resultado.rotulo],
 };
 const itemTexto = (i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo);

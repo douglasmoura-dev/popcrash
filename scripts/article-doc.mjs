@@ -27,7 +27,7 @@ const GRAMATICA = {
 const PAPEL_DO_BLOCO = {
   FichaJogo: 'evidencia', FichaTitulo: 'evidencia', Numeros: 'evidencia', Barras: 'comparacao', Tabela: 'comparacao',
   Comparacao: 'comparacao', Cronologia: 'contexto', Calendario: 'contexto', Elenco: 'contexto', Destaques: 'conclusao',
-  Trailer: 'abertura', Galeria: 'evidencia', Quiz: 'conclusao', Enquete: 'conclusao', Secao: 'evidencia',
+  Trailer: 'abertura', Galeria: 'evidencia', Quiz: 'conclusao', Enquete: 'conclusao', Secao: 'evidencia', Abas: 'evidencia',
   // Blocos #85-#92: Requisitos, Premiacao e HistoricoPrecos ficam no padrão (evidencia).
   Rumores: 'contexto', Episodios: 'contexto', Recomendacoes: 'conclusao', Patches: 'contexto', TierList: 'conclusao', Objetos: 'contexto', Cenas: 'evidencia',
   Variacao: 'evidencia', Proporcao: 'evidencia',

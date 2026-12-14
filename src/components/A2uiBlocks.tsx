@@ -1,8 +1,9 @@
 import { isValidElement, type JSX, type ReactNode } from 'react';
-import { splitContent } from '../../scripts/a2ui.mjs';
+import { splitContent, rotuloPainel } from '../../scripts/a2ui.mjs';
 import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
 import { textoVariacao, fmt as fmtNum } from '../../scripts/quant.mjs';
+import { CONTAINERS } from '../../scripts/a2ui-catalog.mjs';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
 // Renderiza no servidor, com HTML semântico e só com o DS (classes .a2ui-*): bom para SEO.
@@ -740,6 +741,56 @@ function Imagem({ i }: { i: Block }) {
 }
 const comImagem = (b: Block, node: JSX.Element) => (b.imagem?.url ? <div className="a2ui-com-imagem"><Imagem i={b.imagem} />{node}</div> : node);
 
+// Sinopse e Onde assistir (abas de informação): texto da IA conferido na fonte e serviços citados.
+function Sinopse({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-sinopse">
+      <h2 className="a2ui-title">{b.titulo}{b.obra ? ` · ${b.obra}` : ''}</h2>
+      <p>{b.texto}</p>
+    </section>
+  );
+}
+
+function OndeAssistir({ b }: { b: Block }) {
+  return (
+    <section className="a2ui-block a2ui-onde">
+      <h2 className="a2ui-title">{b.titulo}{b.obra ? ` · ${b.obra}` : ''}</h2>
+      <ul>
+        {b.itens.map((o: Block, i: number) => (
+          <li key={i}><strong>{o.servico}</strong>{o.regiao && <span> ({o.regiao})</span>}{o.data && <span> · desde {o.data}</span>}</li>
+        ))}
+      </ul>
+      <p className="a2ui-nota-fonte">Disponibilidade como informada na notícia; pode mudar por região.</p>
+    </section>
+  );
+}
+
+// Abas (#197, navegação): rádios + CSS, sem JS. O HTML traz todas as abas (SEO e leitor de tela leem tudo);
+// sem CSS, os painéis aparecem em sequência. Cada painel é um bloco ou uma Secao (composição completa).
+// Nome do grupo estável (hash do conteúdo) para o SSR e a hidratação.
+const hash = (t: string) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+function Abas({ b, slug }: { b: Block; slug?: string }) {
+  const filhos = (b.filhos || []).map((f: Block) => ({ f, C: catalogo(f.component), rotulo: rotuloPainel(f) }))
+    .filter((x: Block) => x.C && x.rotulo && x.f.component !== 'Abas');
+  const nome = `abas-${hash(`${slug || ''}|${b.titulo || ''}|${JSON.stringify(b.filhos || [])}`)}`;
+  return (
+    <section className="a2ui-block a2ui-abas" aria-label={b.titulo || 'Informações'}>
+      {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
+      {filhos.map((_: Block, i: number) => (
+        <input key={i} type="radio" className="a2ui-aba-radio" name={nome} id={`${nome}-${i}`} defaultChecked={i === 0} aria-controls={`${nome}-p${i}`} />
+      ))}
+      <div className="a2ui-abas-rotulos">
+        {filhos.map((x: Block, i: number) => <label key={i} htmlFor={`${nome}-${i}`}>{x.rotulo}</label>)}
+      </div>
+      <div className="a2ui-abas-paineis">
+        {filhos.map(({ f, C }: Block, i: number) => (
+          <div key={i} className="a2ui-aba-painel" id={`${nome}-p${i}`}>{CONTAINERS.has(f.component) ? <C b={f} slug={slug} /> : comImagem(f, <C b={f} slug={slug} />)}</div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function Secao({ b, slug }: { b: Block; slug?: string }) {
   return (
     <section className={`a2ui-secao a2ui-secao-${b.layout === 'lista' ? 'lista' : 'grid'}`} aria-label={b.titulo || undefined}>
@@ -747,7 +798,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
       {b.imagem?.url && <Imagem i={b.imagem} />}
       <div className="a2ui-secao-filhos">
         {(b.filhos || []).map((f: Block, i: number) => {
-          const C = f.component === 'Secao' ? undefined : catalogo(f.component);
+          const C = CONTAINERS.has(f.component) ? undefined : catalogo(f.component);
           return C ? <div className="a2ui-secao-item" key={i}>{comImagem(f, <C b={f} slug={slug} />)}</div> : null;
         })}
       </div>
@@ -756,7 +807,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
@@ -769,7 +820,7 @@ export const renderBlock = (b: Block, key: number | string, evidence = false, sl
   if (!C) return null;
   return (
     <div className="a2ui" key={key}>
-      {b.component === 'Secao' ? <C b={b} slug={slug} /> : comImagem(b, <C b={b} slug={slug} />)}
+      {CONTAINERS.has(b.component) ? <C b={b} slug={slug} /> : comImagem(b, <C b={b} slug={slug} />)}
       {evidence && (
         <details className="a2ui-evid">
           <summary>{b.evidencias?.length ? `Evidências (${b.evidencias.length})` : 'Sem evidência gravada'}</summary>

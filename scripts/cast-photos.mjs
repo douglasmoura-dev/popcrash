@@ -2,6 +2,7 @@
 // com nome idêntico ao citado na matéria, com crédito e link para a página da pessoa no TMDB.
 import { tmdbSearch } from './official-art.mjs';
 import { buildSurface, surfaceBlocks, leaves } from './a2ui.mjs';
+import { mapLeaves } from './a2ui-catalog.mjs';
 
 const norm = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const MAX_FOTOS = 8;
@@ -16,7 +17,8 @@ export async function personPhoto(name, search = (q) => tmdbSearch('person', q))
 }
 
 // IA não manda foto: tira qualquer "foto" que vier dela antes da validação.
-export const stripPhotos = (blocks) => (Array.isArray(blocks) ? blocks : []).map((b) => (b?.component === 'Elenco' && Array.isArray(b.pessoas)
+// Recursivo: foto mandada pela IA dentro de Secao ou Abas também sai.
+export const stripPhotos = (blocks) => mapLeaves(blocks, (b) => (b?.component === 'Elenco' && Array.isArray(b.pessoas)
   ? { ...b, pessoas: b.pessoas.map((p) => (p && typeof p === 'object' ? { nome: p.nome, papel: p.papel } : p)) }
   : b));
 

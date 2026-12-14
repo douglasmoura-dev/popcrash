@@ -2,12 +2,13 @@
 // o fallback determinístico (scripts/quant-extract.mjs), escolhe, posiciona e monta a superfície A2UI.
 // Sem IA, sem rede: o mesmo código roda no fill-news e nos evals entre modelos.
 import { buildSurface, validBlocks, numerosDaMateria, CODE_ONLY, splitContent, withSurface } from './a2ui.mjs';
+import { CONTAINERS } from './a2ui-catalog.mjs';
 import { planBlocks } from './visual-plan.mjs';
 import { comFallback } from './quant-extract.mjs';
 import { stripPhotos } from './cast-photos.mjs';
 import { stripSlugs } from './watch-links.mjs';
 
-const names = (list) => (Array.isArray(list) ? list : []).flatMap((b) => (b?.component === 'Secao' ? names(b.filhos) : [b?.component]))
+const names = (list) => (Array.isArray(list) ? list : []).flatMap((b) => (CONTAINERS.has(b?.component) ? names(b.filhos) : [b?.component]))
   .filter((c) => typeof c === 'string');
 
 /**

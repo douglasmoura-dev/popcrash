@@ -8,7 +8,8 @@
 
 export const CATALOG_V1 = 'https://popcrash.com.br/a2ui/catalog/v1';
 export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v2';
-export const CATALOG_VERSION = '2.7.0';
+// v2 continua o id: a árvore nova (Abas, profundidade 3) é aditiva; superfície antiga relê igual.
+export const CATALOG_VERSION = '3.0.0';
 
 // Primitivos do design system (classes .a2ui-* em globals.css).
 export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media', 'diagram'];
@@ -21,11 +22,15 @@ const ALL = NICHES;
 const MIDIA = ['filmes', 'animes', 'cultura_pop'];
 
 // Limites de composição e orçamento por superfície.
+// Contrato de composição (#196/#197): containers de layout (Secao) e de navegação (Abas) formam uma árvore.
+// O que o leitor vê de uma vez é limitado por maxBlocks; o que fica em painel fechado (aba inativa) conta só no total.
 export const LIMITS = {
-  maxBlocks: 6, // blocos folha por matéria (Secao não conta, os filhos contam)
-  maxDepth: 2, // root > Secao > bloco (Secao dentro de Secao é rejeitada)
-  maxChildren: 3, // filhos por Secao
-  maxItems: 60, // soma de itens/linhas/eventos/pessoas/perguntas/imagens da matéria
+  maxBlocks: 6, // blocos folha VISÍVEIS de uma vez (painéis fechados de navegação não contam)
+  maxLeaves: 12, // blocos folha na matéria inteira, visíveis ou não
+  maxDepth: 3, // root > navegação > layout > bloco (antes: root > Secao > bloco)
+  maxChildren: 3, // filhos por container, quando o registro não diz outro número
+  maxItems: 120, // soma de itens/linhas/eventos/pessoas/perguntas/imagens da matéria (60 por vista)
+  maxItemsVisible: 60,
   maxImages: 2, // #148: imagens em slots (fora Galeria/Trailer/Elenco), por matéria
 };
 
@@ -132,19 +137,61 @@ export const COMPONENTS = {
   Diagrama: { primitive: 'diagram', intents: ['explicar'], niches: ALL, origem: 'ia', interactive: false, value: 5.9,
     props: { titulo: 'string', tipo: 'fluxo|arquitetura', nos: 'object[]{id,rotulo,detalhe?,nivel (só código)}', conexoes: 'object[]{de,para,rotulo?}' },
     prompt: '{"component":"Diagrama","titulo":"Como funciona","tipo":"fluxo|arquitetura","nos":[{"id":"a","rotulo":"etapa ou parte citada na notícia","detalhe":"o que faz, com suas palavras"}],"conexoes":[{"de":"a","para":"b","rotulo":"verbo curto, opcional"}]} (3 a 10 nós e 2 a 15 conexões que a notícia descreve, como um processo, pipeline ou arquitetura; datas vão na Cronologia)' },
+  // Abas de informação (Secao layout "abas"): sinopse com as palavras da IA, cada frase sustentada por uma frase da fonte.
+  Sinopse: { primitive: 'card', intents: ['resumir'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 4.1,
+    props: { titulo: 'string', obra: 'string', texto: 'string (1 a 4 frases)' },
+    prompt: '{"component":"Sinopse","obra":"filme, série, anime ou jogo citado","texto":"1 a 4 frases sobre a história ou a premissa, com suas palavras, só o que a notícia conta"} (sem spoiler que a notícia não dê; nunca copie frases)' },
+  // Onde assistir: serviço, cinema ou canal citado; região e data só se citadas junto.
+  OndeAssistir: { primitive: 'card', intents: ['ficha'], niches: MIDIA, origem: 'ia', interactive: false, value: 4.3,
+    props: { titulo: 'string', obra: 'string', itens: 'object[]{servico,regiao?,data?}' },
+    prompt: '{"component":"OndeAssistir","obra":"título citado","itens":[{"servico":"streaming, cinema ou canal citado","regiao":"se citada","data":"desde quando, se citada"}]} (1 a 6, só o que a notícia diz)' },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,
     props: { titulo: 'string', imagens: 'object[]{url,alt,credito,licenca}' } },
   // Composição declarativa: agrupa 2 ou 3 blocos lado a lado (grid) ou em pilha (lista).
+  // container.kind: 'layout' (tudo visível) ou 'navegacao' (um painel por vez); contem: o que pode ir dentro.
   Secao: { primitive: 'grid', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
+    container: { kind: 'layout', min: 2, max: 3, contem: ['folha'], layouts: ['grid', 'lista'] },
     props: { titulo: 'string', layout: 'grid|lista', filhos: 'blocks' } },
+  // #197: abas de informação. Cada aba é um bloco ou uma Secao (composição completa); rótulo decidido pelo código.
+  // SSR com rádios + CSS (sem JS): todo o conteúdo vai no HTML, abas inativas incluídas.
+  Abas: { primitive: 'selector', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
+    container: { kind: 'navegacao', min: 2, max: 4, contem: ['folha', 'layout'] },
+    props: { titulo: 'string', filhos: 'blocks (2 a 4 painéis: bloco ou Secao)' },
+    prompt: '{"component":"Abas","titulo":"Sobre <obra>","filhos":[2 a 4 blocos de referência sobre a mesma obra, como Sinopse, Elenco, OndeAssistir, FichaTitulo ou FichaJogo, Episodios, Requisitos, Notas; um painel pode ser uma Secao]} (quando a notícia é sobre um filme, série, anime ou jogo e tem dado para 2 ou mais abas; o site põe o nome de cada aba; nunca Abas dentro de Abas)' },
 };
 
-export const CONTAINERS = new Set(['Secao']);
+export const CONTAINERS = new Set(Object.keys(COMPONENTS).filter((k) => COMPONENTS[k].container));
+export const containerOf = (name) => (Object.hasOwn(COMPONENTS, name) ? COMPONENTS[name].container : undefined);
+export const isLayout = (name) => containerOf(name)?.kind === 'layout';
+export const isNav = (name) => containerOf(name)?.kind === 'navegacao';
+// Pode `filho` ir dentro de `pai`? Folha em qualquer container; layout só em navegação; navegação nunca aninha.
+export function podeConter(pai, filho) {
+  const c = containerOf(pai);
+  if (!c) return false;
+  const tipo = containerOf(filho)?.kind === 'layout' ? 'layout' : containerOf(filho) ? 'navegacao' : 'folha';
+  return c.contem.includes(tipo);
+}
 export const CODE_ONLY = new Set(Object.keys(COMPONENTS).filter((k) => COMPONENTS[k].origem === 'codigo'));
 export const V1_COMPONENTS = new Set(Object.keys(COMPONENTS).filter((k) => COMPONENTS[k].v1));
 export const LEAVES = Object.keys(COMPONENTS).filter((k) => !CONTAINERS.has(k));
+
+// Árvore de blocos validados (containers guardam os filhos em `filhos`).
+export const leaves = (blocks) => (Array.isArray(blocks) ? blocks : []).flatMap((b) => (b && CONTAINERS.has(b.component) ? leaves(b.filhos) : b ? [b] : []));
+// Folhas que o leitor vê sem clicar: em navegação, só o 1º painel.
+export const visibleLeaves = (blocks) => (Array.isArray(blocks) ? blocks : []).flatMap((b) => (!b ? [] : isNav(b.component) ? visibleLeaves((b.filhos || []).slice(0, 1)) : CONTAINERS.has(b.component) ? visibleLeaves(b.filhos) : [b]));
+// Aplica fn em cada folha, mantendo a árvore (ex.: tirar foto/slug que a IA mandou dentro de uma Secao ou aba).
+export const mapLeaves = (blocks, fn) => (Array.isArray(blocks) ? blocks : []).map((b) => (b && CONTAINERS.has(b.component) && Array.isArray(b.filhos) ? { ...b, filhos: mapLeaves(b.filhos, fn) } : fn(b)));
+
+// Rótulo de cada aba (Secao layout "abas"), decidido pelo código a partir do componente: a IA não escreve rótulo.
+export const ABA_ROTULO = {
+  Sinopse: 'Sinopse', Elenco: 'Elenco', OndeAssistir: 'Onde assistir', FichaTitulo: 'Ficha técnica', FichaJogo: 'Ficha técnica',
+  Episodios: 'Episódios', Personagens: 'Personagens', Requisitos: 'Requisitos', Notas: 'Crítica', Precos: 'Preços',
+  Cronologia: 'Cronologia', Calendario: 'Datas', Patches: 'Atualizações', Premiacao: 'Prêmios', Objetos: 'Universo',
+  Numeros: 'Números', Destaques: 'Resumo', Recomendacoes: 'Parecidos', Maratona: 'Ordem', Citacao: 'Citação', Rumores: 'Rumores',
+};
+export const abaRotulo = (component) => (Object.hasOwn(ABA_ROTULO, component) ? ABA_ROTULO[component] : '');
 
 // Componentes (folha) que um nicho usa, por ordem de valor.
 export const nicheComponents = (niche) =>
@@ -171,6 +218,7 @@ export function catalogDocument() {
     intents: INTENTS,
     components: Object.fromEntries(Object.entries(COMPONENTS).map(([k, c]) => [k, {
       primitive: c.primitive, intents: c.intents, niches: c.niches, origem: c.origem, interactive: c.interactive, props: c.props,
+      ...(c.container ? { container: c.container } : {}),
     }])),
   };
 }

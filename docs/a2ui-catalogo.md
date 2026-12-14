@@ -21,6 +21,17 @@ Os blocos visuais das matérias usam o formato A2UI v1.0 (`createSurface`) com o
 Para adicionar um componente: entrada no registro, validador e renderizador. O teste
 `src/lib/a2ui-catalog.test.ts` falha se um dos três faltar.
 
+## Abas de informação, Sinopse e OndeAssistir (#197)
+
+Contrato de composição (containers, limites revistos, regras para componentes novos): `docs/a2ui-composicao.md`.
+
+`Abas` é um container de navegação: 2 a 4 painéis, cada um um bloco (Sinopse, Elenco, OndeAssistir, FichaTitulo/FichaJogo,
+Episodios, Requisitos, Notas...) ou uma `Secao`. O rótulo de cada aba vem do código (`ABA_ROTULO`), não da IA. Renderiza
+com rádios + CSS: sem JS funciona, e todo o conteúdo (abas inativas incluídas) está no HTML do servidor. O plano visual
+agrupa sozinho 3+ blocos de referência da mesma obra em Abas.
+`Sinopse`: 1 a 4 frases com as palavras da IA; cada frase precisa de uma frase da fonte com pelo menos 3 e metade das
+palavras dela (e os mesmos números); frase sem apoio cai. `OndeAssistir`: serviço citado; região e data só se citadas.
+
 ## Composição: `Secao`
 
 Agrupa 2 ou 3 blocos que se completam, lado a lado (`grid`) ou em pilha (`lista`).

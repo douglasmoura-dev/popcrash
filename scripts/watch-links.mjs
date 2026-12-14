@@ -1,8 +1,10 @@
 // Links da Maratona (#80): cada item aponta para uma matéria publicada do PopCrash sobre ele, se houver.
 // Só o código põe o link (busca no banco pelo título); a IA não manda slug.
 import { buildSurface, surfaceBlocks, leaves } from './a2ui.mjs';
+import { mapLeaves } from './a2ui-catalog.mjs';
 
-export const stripSlugs = (blocks) => (Array.isArray(blocks) ? blocks : []).map((b) => (b?.component === 'Maratona' && Array.isArray(b.itens)
+// Recursivo: slug mandado pela IA dentro de Secao ou Abas também sai.
+export const stripSlugs = (blocks) => mapLeaves(blocks, (b) => (b?.component === 'Maratona' && Array.isArray(b.itens)
   ? { ...b, itens: b.itens.map((i) => (i && typeof i === 'object' ? { nome: i.nome, ano: i.ano, onde: i.onde } : i)) }
   : b));
 
