@@ -12,7 +12,8 @@ export const dynamic = 'force-dynamic';
 const DESCRIPTION =
   'Quem escreve o PopCrash: a redação usa IA para apurar e redigir as notícias, com fonte citada, imagens com crédito e checagem antes de publicar.';
 
-export function generateMetadata({ params }: { params: { slug: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const params = await props.params;
   if (params.slug !== AUTHOR.slug) return {};
   return {
     title: AUTHOR.name,
@@ -22,7 +23,8 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   };
 }
 
-export default async function AuthorPage({ params }: { params: { slug: string } }) {
+export default async function AuthorPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   if (params.slug !== AUTHOR.slug) notFound();
 
   const rows = await db`

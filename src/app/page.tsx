@@ -10,7 +10,8 @@ export const dynamic = 'force-dynamic';
 
 export const metadata = { alternates: { canonical: '/' } };
 
-export default async function HomePage({ searchParams }: { searchParams: { niche?: string } }) {
+export default async function HomePage(props: { searchParams: Promise<{ niche?: string }> }) {
+  const searchParams = await props.searchParams;
   // URLs antigas (/?niche=games) passam para a página de categoria indexável.
   if (nicheByKey(searchParams.niche)) permanentRedirect(nichePath(searchParams.niche));
 
