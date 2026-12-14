@@ -10,12 +10,6 @@
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=()" }
       ]
-    },
-    {
-      "source": "/api/posts(/.*)?",
-      "headers": [
-        { "key": "Vercel-CDN-Cache-Control", "value": "max-age=60, stale-while-revalidate=300" }
-      ]
     }
   ]
 }
