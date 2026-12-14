@@ -51,6 +51,10 @@ No plano visual (`visual-plan.mjs`), um container de navegação ocupa **1 lugar
    mostrar o motor escolhendo o componente sozinho.
 7. Evals: casos em `scripts/evals/a2ui-cases.json` (metas: ≥95% acerto, 100% validade, 0 inventados, 0 duplicação),
    teste de composição (o componente dentro de Secao e de Abas) e screenshots desktop e mobile com `scripts/evals/page-eval.mjs`.
+8. Design System (#200): markup repetido usa as primitivas de `src/components/a2ui/ui.tsx` (Badge, Avatar, Chip,
+   ProgressBar, Rating, Callout, Divider, Icon, EmptyState, StatCard, LinkCard; Skeleton só para conteúdo assíncrono).
+   Cada primitiva gera o mesmo elemento HTML de antes; o estilo comum fica em `.a2ui-<primitiva>`. Cor, raio, foco e alvo
+   de toque só por token (`:root` da seção #200 em `globals.css`); `src/lib/a2ui-ds.test.ts` falha com cor solta.
 
 ## 5. Arquivos compartilhados (evitar conflito)
 
