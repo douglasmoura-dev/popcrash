@@ -113,3 +113,20 @@ export function Skeleton({ linhas = 3, rotulo = 'Carregando' }: { linhas?: numbe
     </div>
   );
 }
+
+// CampoBusca (#205): filtro de texto com rótulo visível (Tabela, Recomendacoes, Objetos, Checklist). Só nas ilhas.
+export function CampoBusca({ valor, onChange, rotulo = 'Filtrar', placeholder = 'Digite para filtrar' }: {
+  valor: string; onChange: (v: string) => void; rotulo?: string; placeholder?: string;
+}) {
+  return (
+    <label className="a2ui-filtro">
+      <span>{rotulo}</span>
+      <input type="search" value={valor} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+    </label>
+  );
+}
+
+// BotaoReset (#205): volta o bloco ao estado inicial (ordem, filtros, progresso, escolhas). Texto diz o que limpa.
+export function BotaoReset({ onClick, children = 'Recomeçar' }: { onClick: () => void; children?: ReactNode }) {
+  return <button type="button" className="a2ui-reset" onClick={onClick}>{children}</button>;
+}

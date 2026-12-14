@@ -1,61 +1,61 @@
 {
- "materias": 14,
- "elegiveis": 10,
+ "materias": 16,
+ "elegiveis": 12,
  "aprovadas": {
-  "ok": 14,
-  "de": 14,
+  "ok": 16,
+  "de": 16,
   "pct": 100
  },
  "narrativa": {
-  "ok": 14,
-  "de": 14,
+  "ok": 16,
+  "de": 16,
   "pct": 100
  },
  "visual": {
-  "ok": 14,
-  "de": 14,
+  "ok": 16,
+  "de": 16,
   "pct": 100
  },
  "composicao": {
-  "ok": 14,
-  "de": 14,
+  "ok": 16,
+  "de": 16,
   "pct": 100
  },
  "factualidade": {
-  "ok": 14,
-  "de": 14,
+  "ok": 16,
+  "de": 16,
   "pct": 100
  },
  "acessibilidade": {
-  "ok": 14,
-  "de": 14,
+  "ok": 16,
+  "de": 16,
   "pct": 100
  },
  "seo": {
-  "ok": 14,
-  "de": 14,
+  "ok": 16,
+  "de": 16,
   "pct": 100
  },
  "performance": {
-  "ok": 14,
-  "de": 14,
+  "ok": 16,
+  "de": 16,
   "pct": 100
  },
  "adequacao_visual_elegiveis": {
-  "ok": 10,
-  "de": 10,
+  "ok": 12,
+  "de": 12,
   "pct": 100
  },
  "validade": {
-  "ok": 14,
-  "de": 14,
+  "ok": 16,
+  "de": 16,
   "pct": 100
  },
  "duplicacoes": 0,
  "fatos_inventados": 0,
  "diversidade_layouts": {
-  "ok": 7,
-  "de": 10,
-  "pct": 70
+  "ok": 9,
+  "de": 12,
+  "pct": 75
  }
 }

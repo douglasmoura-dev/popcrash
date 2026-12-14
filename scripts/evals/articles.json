@@ -540,6 +540,173 @@
  {
   "fixture": true,
   "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "games-edicoes-beta",
+  "niche": "games",
+  "needs": [
+   "escolha",
+   "preparo"
+  ],
+  "title": "Starfall Odyssey terá três edições e beta aberto em março",
+  "excerpt": "Edição de Colecionador traz estátua e artbook; beta exige 80 GB livres e conta da Steam vinculada.",
+  "cover_alt": "Nave de Starfall Odyssey sobre um planeta gelado",
+  "html": "<p>Starfall Odyssey chega em três edições, e a escolha depende de quanto o jogador quer investir nas expansões. A Edição Padrão traz só o jogo base.</p><p>A Edição Deluxe inclui o passe de temporada com duas expansões. Quem já tem o jogo base pode comprar o passe de temporada à parte, então não perde nada começando pela versão mais simples.</p><p>A Edição de Colecionador traz a Deluxe, uma estátua e o artbook físico. É a única com itens fora do jogo.</p><p>O estúdio também abriu um beta, que acontece na segunda semana de março. Antes de jogar o beta de Starfall Odyssey, baixe o cliente do beta, atualize o driver de vídeo e libere 80 GB de espaço.</p><p>Também é preciso vincular a conta da Steam e ativar a autenticação em duas etapas. Sem esses dois passos, o cliente não libera o acesso.</p><p>O progresso do beta não passa para o jogo final, mas quem participar ganha um emblema exclusivo no perfil.</p>",
+  "blocks": [
+   {
+    "component": "Decisao",
+    "titulo": "Qual edição de Starfall Odyssey escolher?",
+    "perguntas": [
+     {
+      "id": "p1",
+      "texto": "Você quer as expansões?",
+      "opcoes": [
+       {
+        "rotulo": "Sim",
+        "proxima": "p2"
+       },
+       {
+        "rotulo": "Ainda não sei",
+        "resultado": 0
+       }
+      ]
+     },
+     {
+      "id": "p2",
+      "texto": "Quer itens físicos, como estátua e artbook?",
+      "opcoes": [
+       {
+        "rotulo": "Sim",
+        "resultado": 2
+       },
+       {
+        "rotulo": "Não",
+        "resultado": 1
+       }
+      ]
+     }
+    ],
+    "resultados": [
+     {
+      "nome": "Edição Padrão",
+      "motivo": "Dá para comprar o passe depois, sem perder nada."
+     },
+     {
+      "nome": "Edição Deluxe",
+      "motivo": "Já vem com as duas expansões do passe."
+     },
+     {
+      "nome": "Edição de Colecionador",
+      "motivo": "Tudo da Deluxe mais os itens físicos."
+     }
+    ],
+    "evidencias": [
+     "A Edição Padrão traz só o jogo base.",
+     "A Edição Deluxe inclui o passe de temporada com duas expansões.",
+     "A Edição de Colecionador traz a Deluxe, uma estátua e o artbook físico."
+    ],
+    "apos": 2
+   },
+   {
+    "component": "Checklist",
+    "titulo": "Antes de entrar no beta",
+    "contexto": "Starfall Odyssey",
+    "itens": [
+     {
+      "nome": "baixe o cliente do beta"
+     },
+     {
+      "nome": "atualize o driver de vídeo",
+      "detalhe": "Evita travamentos nos primeiros testes."
+     },
+     {
+      "nome": "libere 80 GB de espaço"
+     },
+     {
+      "nome": "vincular a conta da Steam"
+     },
+     {
+      "nome": "ativar a autenticação em duas etapas",
+      "detalhe": "Sem ela o acesso não é liberado."
+     }
+    ],
+    "evidencias": [
+     "Antes de jogar o beta de Starfall Odyssey, baixe o cliente do beta, atualize o driver de vídeo e libere 80 GB de espaço.",
+     "Também é preciso vincular a conta da Steam e ativar a autenticação em duas etapas."
+    ],
+    "apos": 4
+   },
+   {
+    "component": "Destaques",
+    "titulo": "Em resumo",
+    "itens": [
+     "Três edições, com expansões só a partir da Deluxe",
+     "Beta na segunda semana de março exige 80 GB livres"
+    ],
+    "apos": 6
+   }
+  ],
+  "source": "Starfall Odyssey chega em três edições, e a escolha depende de quanto o jogador quer investir nas expansões. A Edição Padrão traz só o jogo base. A Edição Deluxe inclui o passe de temporada com duas expansões. Quem já tem o jogo base pode comprar o passe de temporada à parte, então não perde nada começando pela versão mais simples. A Edição de Colecionador traz a Deluxe, uma estátua e o artbook físico. É a única com itens fora do jogo. O estúdio também abriu um beta, que acontece na segunda semana de março. Antes de jogar o beta de Starfall Odyssey, baixe o cliente do beta, atualize o driver de vídeo e libere 80 GB de espaço. Também é preciso vincular a conta da Steam e ativar a autenticação em duas etapas. Sem esses dois passos, o cliente não libera o acesso. O progresso do beta não passa para o jogo final, mas quem participar ganha um emblema exclusivo no perfil."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "games-amiibos-zelda",
+  "niche": "games",
+  "needs": [
+   "colecao"
+  ],
+  "title": "Nintendo anuncia quatro amiibos de Zelda para março",
+  "excerpt": "Link, Zelda, Ganondorf e Mineru chegam por R$ 199 cada; amiibo de Link libera roupa no jogo.",
+  "cover_alt": "Quatro bonecos amiibo de Zelda lado a lado",
+  "html": "<p>A Nintendo anunciou quatro amiibos de Zelda: Link, Zelda, Ganondorf e Mineru. Os quatro chegam em março por R$ 199 cada.</p><p>O amiibo de Link libera uma roupa no jogo, enquanto os outros dão materiais e itens de cura aleatórios uma vez por dia.</p><p>Ganondorf aparece com a pose da batalha final, e Mineru, a construtora zonai, ganha a primeira figura oficial.</p><p>A pré-venda abre na semana que vem nas lojas parceiras, com limite de duas unidades de cada boneco por CPF.</p><p>Para quem coleciona, a linha fecha um ciclo: todos os personagens principais do jogo mais recente passam a ter figura. A empresa não confirmou se haverá reposição depois do lançamento, então a recomendação de quem acompanha o mercado é garantir as unidades na pré-venda.</p>",
+  "blocks": [
+   {
+    "component": "Objetos",
+    "titulo": "Monte sua coleção",
+    "universo": "Zelda",
+    "colecao": true,
+    "itens": [
+     {
+      "nome": "Link",
+      "tipo": "figura",
+      "descricao": "Libera uma roupa no jogo."
+     },
+     {
+      "nome": "Zelda",
+      "tipo": "figura",
+      "descricao": "Dá materiais aleatórios uma vez por dia."
+     },
+     {
+      "nome": "Ganondorf",
+      "tipo": "figura",
+      "descricao": "Pose da batalha final."
+     },
+     {
+      "nome": "Mineru",
+      "tipo": "figura",
+      "descricao": "Primeira figura oficial da construtora zonai."
+     }
+    ],
+    "evidencias": [
+     "A Nintendo anunciou quatro amiibos de Zelda: Link, Zelda, Ganondorf e Mineru."
+    ],
+    "apos": 1
+   },
+   {
+    "component": "Enquete",
+    "pergunta": "Qual amiibo você compra primeiro?",
+    "opcoes": [
+     "Link",
+     "Ganondorf"
+    ],
+    "formato": "duelo",
+    "apos": 5
+   }
+  ],
+  "source": "A Nintendo anunciou quatro amiibos de Zelda: Link, Zelda, Ganondorf e Mineru. Os quatro chegam em março por R$ 199 cada. O amiibo de Link libera uma roupa no jogo, enquanto os outros dão materiais e itens de cura aleatórios uma vez por dia. Ganondorf aparece com a pose da batalha final, e Mineru, a construtora zonai, ganha a primeira figura oficial. A pré-venda abre na semana que vem nas lojas parceiras, com limite de duas unidades de cada boneco por CPF. Para quem coleciona, a linha fecha um ciclo: todos os personagens principais do jogo mais recente passam a ter figura. A empresa não confirmou se haverá reposição depois do lançamento, então a recomendação de quem acompanha o mercado é garantir as unidades na pré-venda."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
   "id": "ruim-numero-inventado",
   "niche": "filmes",
   "needs": [

@@ -5,6 +5,9 @@
 //   multi    -> título cita 2-3 nomes: espera Comparacao, Tabela, Barras ou Destaques
 //   competicao -> título fala de fase de torneio ou draft (#204): espera Chaveamento ou Draft
 //   relacoes -> título fala de quem é quem, hierarquia ou árvore (#204): espera Diagrama ou Personagens
+//   escolha  -> (anotação, #205) edições/planos/versões para o leitor escolher: espera Decisao, Comparacao ou Tabela
+//   preparo  -> (anotação, #205) o que fazer/levar/instalar antes: espera Checklist ou Guia
+//   colecao  -> (anotação, #205) itens que o fã coleciona: espera Objetos (coleção) ou TierList
 import { buildSurface, surfaceBlocks, leaves } from '../a2ui.mjs';
 import { isTrailerNews } from '../trailer.mjs';
 import { isMultiSubject, numberInText, blockNumbers } from './visual.mjs';
@@ -15,11 +18,15 @@ export const EXPECTED = {
   multi: ['Comparacao', 'Tabela', 'Barras', 'Destaques'],
   competicao: ['Chaveamento', 'Draft'],
   relacoes: ['Diagrama', 'Personagens'],
+  escolha: ['Decisao', 'Comparacao', 'Tabela'],
+  preparo: ['Checklist', 'Guia'],
+  colecao: ['Objetos', 'TierList'],
 };
 // "trailer final" e "temporada final" não são competição: final só como fase ("a final", "grande final", começo do título).
 const COMPETICAO = /\b(semifinal|semifinais|quartas de final|oitavas de final|playoffs?|chaveamento|mata-mata|draft)\b|\b(a|na|da|grande) final\b|^final\b/i;
 const RELACOES = /quem é quem|árvore de (talentos|habilidades)|hierarquia|organograma|alianças|rivalidades/i;
 
+const norm205 = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const plain = (html = '') => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const numbersIn = (text) => new Set((plain(text).match(/\d+(?:[.,]\d+)?/g) || []).filter((n) => n.replace(/\D/g, '').length >= 1));
 
@@ -30,6 +37,11 @@ export function detectNeeds({ title = '', excerpt = '', html = '' }) {
   if (isMultiSubject(title)) needs.push('multi');
   if (COMPETICAO.test(title)) needs.push('competicao');
   if (RELACOES.test(title)) needs.push('relacoes');
+  // #205: escolha, preparo e coleção pelo título e resumo (o leitor decide, se prepara ou coleciona).
+  const chamada = norm205(`${title} ${excerpt}`);
+  if (/\b(\d|duas|tres|quatro|cinco) (edicoes|planos|versoes)\b|qual (edicao|plano|versao)/.test(chamada)) needs.push('escolha');
+  if (/\bexige\b|antes de (jogar|entrar|instalar|baixar|assistir)|como se preparar|checklist/.test(chamada)) needs.push('preparo');
+  if (/amiibo|colecionaveis|para colecionar|funko|\bfigures?\b/.test(chamada)) needs.push('colecao');
   return needs;
 }
 

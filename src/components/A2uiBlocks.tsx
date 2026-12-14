@@ -1,6 +1,6 @@
 import { isValidElement, type JSX, type ReactNode } from 'react';
 import { splitContent, rotuloPainel } from '../../scripts/a2ui.mjs';
-import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo, HabilidadesInterativa, DraftInterativo } from './A2uiInteractive';
+import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo, ObjetosInterativo, ChecklistInterativo, DecisaoInterativa , HabilidadesInterativa, DraftInterativo } from './A2uiInteractive';
 import { GrafoSvg, rotuloRelacao } from './a2ui/grafo';
 import { arvore } from '../../scripts/grafos.mjs';
 import { pollKey } from '@/lib/poll-key';
@@ -333,25 +333,17 @@ function TierList({ b }: { b: Block }) {
   return <TierListInterativa titulo={b.titulo} itens={Array.isArray(b.itens) ? b.itens : []} />;
 }
 
-// Objetos (#83): cartões com tipo, dono e onde aparece. Sem JS.
-const OBJ_LABEL: Record<string, string> = { armadura: 'Armadura', nave: 'Nave', arma: 'Arma', veiculo: 'Veículo', equipamento: 'Equipamento', artefato: 'Artefato', lugar: 'Lugar', traje: 'Traje' };
+// Objetos (#83): cartões com tipo, dono e onde aparece; ilha (#205) com busca, filtro e coleção. Sem JS, os cartões.
 function Objetos({ b }: { b: Block }) {
-  const itens = Array.isArray(b.itens) ? b.itens : [];
-  return (
-    <section className="a2ui-block a2ui-objetos" aria-label={b.titulo}>
-      <h2 className="a2ui-title">{b.titulo}{b.universo ? ` · ${b.universo}` : ''}</h2>
-      <ul>
-        {itens.map((o: Block, i: number) => (
-          <li key={i}>
-            {o.tipo && OBJ_LABEL[o.tipo] && <Badge variante="texto" tom="alerta" className="a2ui-obj-tipo">{OBJ_LABEL[o.tipo]}</Badge>}
-            <h3>{o.nome}</h3>
-            <p>{o.descricao}</p>
-            {(o.dono || o.aparece) && <small>{[o.dono && `De ${o.dono}`, o.aparece && `Aparece em ${o.aparece}`].filter(Boolean).join(' · ')}</small>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+  return <ObjetosInterativo titulo={b.titulo} universo={b.universo} colecao={b.colecao === true} itens={Array.isArray(b.itens) ? b.itens : []} />;
+}
+
+// Checklist e Decisao (#205): ilhas interativas; sem JS, a lista inteira e as respostas com os caminhos.
+function Checklist({ b }: { b: Block }) {
+  return <ChecklistInterativo titulo={b.titulo} contexto={b.contexto} itens={Array.isArray(b.itens) ? b.itens : []} />;
+}
+function Decisao({ b }: { b: Block }) {
+  return <DecisaoInterativa titulo={b.titulo} perguntas={Array.isArray(b.perguntas) ? b.perguntas : []} resultados={Array.isArray(b.resultados) ? b.resultados : []} />;
 }
 
 // Cenas (#84): minutagem + descrição; o rótulo diz se é detalhe ou leitura (easter egg, referência, teoria). Sem JS.
@@ -824,7 +816,7 @@ function Quiz({ b }: { b: Block }) {
 // Enquete precisa da matéria (slug) e do POLL_SALT para votar; sem eles (ex.: /admin) só mostra as opções.
 const votacaoLigada = () => (process.env.POLL_SALT ?? '').length >= 32;
 function Enquete({ b, slug }: { b: Block; slug?: string }) {
-  return <EnqueteInterativa slug={votacaoLigada() ? slug : undefined} poll={pollKey(b.pergunta)} pergunta={b.pergunta} opcoes={b.opcoes} />;
+  return <EnqueteInterativa slug={votacaoLigada() ? slug : undefined} poll={pollKey(b.pergunta)} pergunta={b.pergunta} opcoes={b.opcoes} formato={b.formato} />;
 }
 
 // Secao (composição, #82): 2 ou 3 blocos do catálogo lado a lado (grid) ou em pilha; um nível só.
@@ -915,7 +907,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Chaveamento, Draft, Controle,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Controle, Checklist, Decisao, Chaveamento, Draft,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 

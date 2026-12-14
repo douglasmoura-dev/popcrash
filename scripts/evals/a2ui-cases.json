@@ -2628,6 +2628,511 @@
     ]
   },
   {
+    "id": "decisao-edicoes",
+    "nicho": "games",
+    "source": "Starfall Odyssey chega em 3 edições. A Edição Padrão traz só o jogo base. A Edição Deluxe inclui o passe de temporada com duas expansões. A Edição de Colecionador traz a Deluxe, uma estátua de 30 cm e o artbook físico. Quem já tem o jogo base pode comprar o passe de temporada à parte.",
+    "blocos": [
+      {
+        "component": "Decisao",
+        "titulo": "Qual edição escolher?",
+        "perguntas": [
+          {
+            "id": "p1",
+            "texto": "Você quer as expansões?",
+            "opcoes": [
+              {
+                "rotulo": "Sim",
+                "proxima": "p2"
+              },
+              {
+                "rotulo": "Não",
+                "resultado": 0
+              }
+            ]
+          },
+          {
+            "id": "p2",
+            "texto": "Coleciona itens físicos?",
+            "opcoes": [
+              {
+                "rotulo": "Sim",
+                "resultado": 2
+              },
+              {
+                "rotulo": "Não",
+                "resultado": 1
+              }
+            ]
+          }
+        ],
+        "resultados": [
+          {
+            "nome": "Edição Padrão",
+            "motivo": "Só o jogo base."
+          },
+          {
+            "nome": "Edição Deluxe",
+            "motivo": "Com as duas expansões do passe."
+          },
+          {
+            "nome": "Edição de Colecionador",
+            "motivo": "Tudo da Deluxe e itens físicos."
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Decisao"
+    ]
+  },
+  {
+    "id": "decisao-edicao-inventada",
+    "nicho": "games",
+    "source": "Starfall Odyssey chega em 3 edições. A Edição Padrão traz só o jogo base. A Edição Deluxe inclui o passe de temporada com duas expansões. A Edição de Colecionador traz a Deluxe, uma estátua de 30 cm e o artbook físico. Quem já tem o jogo base pode comprar o passe de temporada à parte.",
+    "blocos": [
+      {
+        "component": "Decisao",
+        "titulo": "Qual edição escolher?",
+        "perguntas": [
+          {
+            "id": "p1",
+            "texto": "Você quer as expansões?",
+            "opcoes": [
+              {
+                "rotulo": "Sim",
+                "proxima": "p2"
+              },
+              {
+                "rotulo": "Não",
+                "resultado": 0
+              }
+            ]
+          },
+          {
+            "id": "p2",
+            "texto": "Coleciona itens físicos?",
+            "opcoes": [
+              {
+                "rotulo": "Sim",
+                "resultado": 2
+              },
+              {
+                "rotulo": "Não",
+                "resultado": 1
+              }
+            ]
+          }
+        ],
+        "resultados": [
+          {
+            "nome": "Edição Padrão",
+            "motivo": "Só o jogo base."
+          },
+          {
+            "nome": "Edição Deluxe",
+            "motivo": "Com as expansões."
+          },
+          {
+            "nome": "Edição Platina",
+            "motivo": "Inclui um console."
+          }
+        ]
+      }
+    ],
+    "esperado": [],
+    "proibidos": [
+      "Platina",
+      "console"
+    ]
+  },
+  {
+    "id": "decisao-ciclo",
+    "nicho": "tech_ai",
+    "source": "O ChatGPT tem os planos Free, Plus e Pro. O Plus custa US$ 20 por mês e o Pro, US$ 200.",
+    "blocos": [
+      {
+        "component": "Decisao",
+        "titulo": "Qual plano assinar?",
+        "perguntas": [
+          {
+            "id": "a",
+            "texto": "Usa todo dia?",
+            "opcoes": [
+              {
+                "rotulo": "Sim",
+                "proxima": "b"
+              },
+              {
+                "rotulo": "Não",
+                "resultado": 0
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "texto": "Precisa do modelo mais caro?",
+            "opcoes": [
+              {
+                "rotulo": "Sim",
+                "resultado": 2
+              },
+              {
+                "rotulo": "Não",
+                "resultado": 1
+              },
+              {
+                "rotulo": "Volta",
+                "proxima": "a"
+              }
+            ]
+          }
+        ],
+        "resultados": [
+          {
+            "nome": "Free",
+            "motivo": "Sem custo para uso eventual."
+          },
+          {
+            "nome": "Plus",
+            "motivo": "Uso diário por US$ 20."
+          },
+          {
+            "nome": "Pro",
+            "motivo": "Para uso pesado."
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Decisao",
+      "Simulador"
+    ],
+    "proibidos": [
+      "Volta"
+    ]
+  },
+  {
+    "id": "checklist-beta",
+    "nicho": "games",
+    "source": "Antes de jogar o beta de Starfall Odyssey, baixe o cliente do beta, atualize o driver de vídeo e libere 80 GB de espaço. Também é preciso vincular a conta da Steam e ativar a autenticação em duas etapas. O beta vai de 10 a 14 de março.",
+    "blocos": [
+      {
+        "component": "Checklist",
+        "titulo": "Antes do beta",
+        "contexto": "Starfall Odyssey",
+        "itens": [
+          {
+            "nome": "baixe o cliente do beta"
+          },
+          {
+            "nome": "atualize o driver de vídeo"
+          },
+          {
+            "nome": "libere 80 GB de espaço"
+          },
+          {
+            "nome": "vincular a conta da Steam"
+          },
+          {
+            "nome": "compre o passe VIP"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Checklist"
+    ],
+    "proibidos": [
+      "passe VIP"
+    ]
+  },
+  {
+    "id": "checklist-inventado",
+    "nicho": "games",
+    "source": "Antes de jogar o beta de Starfall Odyssey, baixe o cliente do beta, atualize o driver de vídeo e libere 80 GB de espaço. Também é preciso vincular a conta da Steam e ativar a autenticação em duas etapas. O beta vai de 10 a 14 de março.",
+    "blocos": [
+      {
+        "component": "Checklist",
+        "titulo": "Antes do beta",
+        "contexto": "Starfall Odyssey",
+        "itens": [
+          {
+            "nome": "compre o passe VIP"
+          },
+          {
+            "nome": "reinicie o roteador"
+          },
+          {
+            "nome": "baixe o cliente do beta"
+          }
+        ]
+      }
+    ],
+    "esperado": [],
+    "proibidos": [
+      "passe VIP",
+      "roteador"
+    ]
+  },
+  {
+    "id": "colecao-amiibo",
+    "nicho": "games",
+    "source": "A Nintendo anunciou quatro amiibos de Zelda: Link, Zelda, Ganondorf e Mineru. Os quatro chegam em março por R$ 199 cada. O amiibo de Link libera uma roupa no jogo.",
+    "blocos": [
+      {
+        "component": "Objetos",
+        "universo": "Zelda",
+        "colecao": true,
+        "itens": [
+          {
+            "nome": "Link",
+            "tipo": "figura",
+            "descricao": "Amiibo de Link."
+          },
+          {
+            "nome": "Zelda",
+            "tipo": "figura",
+            "descricao": "Amiibo de Zelda."
+          },
+          {
+            "nome": "Ganondorf",
+            "tipo": "figura",
+            "descricao": "Amiibo de Ganondorf."
+          },
+          {
+            "nome": "Mineru",
+            "tipo": "figura",
+            "descricao": "Amiibo de Mineru."
+          },
+          {
+            "nome": "Impa",
+            "tipo": "figura",
+            "descricao": "Amiibo de Impa."
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Objetos"
+    ],
+    "proibidos": [
+      "Impa"
+    ]
+  },
+  {
+    "id": "enquete-duelo",
+    "nicho": "games",
+    "source": "A Nintendo anunciou quatro amiibos de Zelda: Link, Zelda, Ganondorf e Mineru. Os quatro chegam em março por R$ 199 cada. O amiibo de Link libera uma roupa no jogo.",
+    "blocos": [
+      {
+        "component": "Objetos",
+        "universo": "Zelda",
+        "colecao": true,
+        "itens": [
+          {
+            "nome": "Link",
+            "tipo": "figura",
+            "descricao": "Amiibo de Link."
+          },
+          {
+            "nome": "Zelda",
+            "tipo": "figura",
+            "descricao": "Amiibo de Zelda."
+          },
+          {
+            "nome": "Ganondorf",
+            "tipo": "figura",
+            "descricao": "Amiibo de Ganondorf."
+          }
+        ]
+      },
+      {
+        "component": "Enquete",
+        "pergunta": "Qual amiibo você compra primeiro?",
+        "opcoes": [
+          "Link",
+          "Ganondorf"
+        ]
+      }
+    ],
+    "esperado": [
+      "Objetos",
+      "Enquete"
+    ]
+  },
+  {
+    "id": "secao-checklist-decisao",
+    "nicho": "games",
+    "source": "Starfall Odyssey chega em 3 edições. A Edição Padrão traz só o jogo base. A Edição Deluxe inclui o passe de temporada com duas expansões. A Edição de Colecionador traz a Deluxe, uma estátua de 30 cm e o artbook físico. Quem já tem o jogo base pode comprar o passe de temporada à parte. Antes de jogar o beta de Starfall Odyssey, baixe o cliente do beta, atualize o driver de vídeo e libere 80 GB de espaço. Também é preciso vincular a conta da Steam e ativar a autenticação em duas etapas. O beta vai de 10 a 14 de março.",
+    "blocos": [
+      {
+        "component": "Secao",
+        "layout": "grid",
+        "filhos": [
+          {
+            "component": "Checklist",
+            "titulo": "Antes do beta",
+            "contexto": "Starfall Odyssey",
+            "itens": [
+              {
+                "nome": "baixe o cliente do beta"
+              },
+              {
+                "nome": "atualize o driver de vídeo"
+              },
+              {
+                "nome": "libere 80 GB de espaço"
+              }
+            ]
+          },
+          {
+            "component": "Decisao",
+            "titulo": "Qual edição escolher?",
+            "perguntas": [
+              {
+                "id": "p1",
+                "texto": "Você quer as expansões?",
+                "opcoes": [
+                  {
+                    "rotulo": "Sim",
+                    "proxima": "p2"
+                  },
+                  {
+                    "rotulo": "Não",
+                    "resultado": 0
+                  }
+                ]
+              },
+              {
+                "id": "p2",
+                "texto": "Coleciona itens físicos?",
+                "opcoes": [
+                  {
+                    "rotulo": "Sim",
+                    "resultado": 2
+                  },
+                  {
+                    "rotulo": "Não",
+                    "resultado": 1
+                  }
+                ]
+              }
+            ],
+            "resultados": [
+              {
+                "nome": "Edição Padrão",
+                "motivo": "Só o jogo base."
+              },
+              {
+                "nome": "Edição Deluxe",
+                "motivo": "Com as duas expansões do passe."
+              },
+              {
+                "nome": "Edição de Colecionador",
+                "motivo": "Tudo da Deluxe e itens físicos."
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Checklist",
+      "Decisao"
+    ]
+  },
+  {
+    "id": "abas-decisao-checklist",
+    "nicho": "games",
+    "source": "Starfall Odyssey chega em 3 edições. A Edição Padrão traz só o jogo base. A Edição Deluxe inclui o passe de temporada com duas expansões. A Edição de Colecionador traz a Deluxe, uma estátua de 30 cm e o artbook físico. Quem já tem o jogo base pode comprar o passe de temporada à parte. Antes de jogar o beta de Starfall Odyssey, baixe o cliente do beta, atualize o driver de vídeo e libere 80 GB de espaço. Também é preciso vincular a conta da Steam e ativar a autenticação em duas etapas. O beta vai de 10 a 14 de março.",
+    "blocos": [
+      {
+        "component": "Abas",
+        "titulo": "Starfall Odyssey",
+        "filhos": [
+          {
+            "component": "Decisao",
+            "titulo": "Qual edição escolher?",
+            "perguntas": [
+              {
+                "id": "p1",
+                "texto": "Você quer as expansões?",
+                "opcoes": [
+                  {
+                    "rotulo": "Sim",
+                    "proxima": "p2"
+                  },
+                  {
+                    "rotulo": "Não",
+                    "resultado": 0
+                  }
+                ]
+              },
+              {
+                "id": "p2",
+                "texto": "Coleciona itens físicos?",
+                "opcoes": [
+                  {
+                    "rotulo": "Sim",
+                    "resultado": 2
+                  },
+                  {
+                    "rotulo": "Não",
+                    "resultado": 1
+                  }
+                ]
+              }
+            ],
+            "resultados": [
+              {
+                "nome": "Edição Padrão",
+                "motivo": "Só o jogo base."
+              },
+              {
+                "nome": "Edição Deluxe",
+                "motivo": "Com as duas expansões do passe."
+              },
+              {
+                "nome": "Edição de Colecionador",
+                "motivo": "Tudo da Deluxe e itens físicos."
+              }
+            ]
+          },
+          {
+            "component": "Checklist",
+            "titulo": "Antes do beta",
+            "contexto": "Starfall Odyssey",
+            "itens": [
+              {
+                "nome": "baixe o cliente do beta"
+              },
+              {
+                "nome": "atualize o driver de vídeo"
+              },
+              {
+                "nome": "libere 80 GB de espaço"
+              }
+            ]
+          },
+          {
+            "component": "Checklist",
+            "titulo": "Antes do beta",
+            "contexto": "Starfall Odyssey",
+            "itens": [
+              {
+                "nome": "de novo"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Decisao",
+      "Checklist"
+    ]
+  },
+  {
     "id": "chaveamento-mundial-vencedor-inventado",
     "nicho": "games",
     "source": "O Mundial de League of Legends chegou à reta final em Londres. Nas quartas de final, a T1 eliminou a Top Esports por 3 a 0 e a Gen G bateu a Weibo por 3 a 1. Nas semifinais, a T1 venceu a Gen G por 3 a 2. Na outra semifinal, a Hanwha Life perdeu para a Bilibili Gaming por 1 a 3. A grande final, entre T1 e Bilibili Gaming, está marcada para 2 de novembro.",

@@ -458,7 +458,9 @@ function quiz(c, source, ev) {
 function enquete(c) {
   const pergunta = str(c.pergunta, 140);
   const opcoes = list(c.opcoes, 4, 60);
-  return pergunta && opcoes.length >= 2 ? { component: 'Enquete', pergunta, opcoes } : null;
+  if (!pergunta || opcoes.length < 2) return null;
+  // #205 (PollBattle): 2 opções viram duelo (frente a frente). Decisão do código, não da IA.
+  return { component: 'Enquete', pergunta, opcoes, ...(opcoes.length === 2 ? { formato: 'duelo' } : {}) };
 }
 
 // Citação: fala curta entre aspas, copiada exatamente da fonte, com quem disse (nome também na fonte).
@@ -761,7 +763,7 @@ function tierList(c, source) {
 
 // Objetos (#83, ObjectExplorer): armaduras, naves, armas, equipamentos e lugares de um universo. Nome citado;
 // tipo da lista; dono e onde aparece só se estão na mesma frase do nome; descrição com as palavras da IA.
-const OBJ_TIPOS = new Set(['armadura', 'nave', 'arma', 'veiculo', 'equipamento', 'artefato', 'lugar', 'traje']);
+const OBJ_TIPOS = new Set(['armadura', 'nave', 'arma', 'veiculo', 'equipamento', 'artefato', 'lugar', 'traje', 'colecionavel', 'figura', 'carta', 'skin']);
 function objetos(c, source, ev) {
   const raw = (Array.isArray(c.itens) ? c.itens : [])
     .map((i) => ({ nome: str(i?.nome, 60), tipo: norm(str(i?.tipo, 20)), descricao: str(i?.descricao, 160), dono: str(i?.dono, 60), aparece: str(i?.aparece, 80) }))
@@ -773,9 +775,68 @@ function objetos(c, source, ev) {
       return { nome: i.nome, ...(OBJ_TIPOS.has(i.tipo) ? { tipo: i.tipo } : {}), descricao: i.descricao, ...(near(i.nome, i.dono) ? { dono: i.dono } : {}), ...(near(i.nome, i.aparece) ? { aparece: i.aparece } : {}) };
     })
     .filter((i, k, a) => a.findIndex((x) => norm(x.nome) === norm(i.nome)) === k)
-    .slice(0, 8);
+    .slice(0, c.colecao === true ? 12 : 8);
   const universo = str(c.universo, 60);
-  return itens.length >= 2 ? { component: 'Objetos', titulo: str(c.titulo, 80) || 'Explore o universo', ...(universo && inSource(universo, source) ? { universo } : {}), itens } : null;
+  // #205: coleção (CollectibleTracker) só com 3+ itens; o progresso do leitor fica no navegador.
+  const colecao = c.colecao === true && itens.length >= 3;
+  return itens.length >= 2 ? { component: 'Objetos', titulo: str(c.titulo, 80) || (colecao ? 'Monte sua coleção' : 'Explore o universo'), ...(universo && inSource(universo, source) ? { universo } : {}), ...(colecao ? { colecao: true } : {}), itens } : null;
+}
+
+// Checklist (#205): itens a fazer, levar, instalar ou conferir, citados na fonte; detalhe com as palavras da IA
+// (anti-cópia). Progresso e reset só no navegador. Contexto (jogo, evento) só se citado.
+function checklist(c, source, ev) {
+  const itens = (Array.isArray(c.itens) ? c.itens : [])
+    .map((i) => ({ nome: str(typeof i === 'string' ? i : i?.nome, 80), detalhe: str(i?.detalhe, 160) }))
+    .filter((i) => i.nome && inSource(i.nome, source))
+    .map((i) => { if (ev) ev.keep(together(ev.src, i.nome, i.nome)); return i.detalhe ? i : { nome: i.nome }; })
+    .filter((i, k, a) => a.findIndex((x) => norm(x.nome) === norm(i.nome)) === k)
+    .slice(0, 12);
+  if (itens.length < 3) return null;
+  const contexto = str(c.contexto, 80);
+  return { component: 'Checklist', titulo: str(c.titulo, 80) || 'Checklist', ...(contexto && inSource(contexto, source) ? { contexto } : {}), itens };
+}
+
+// Decisao (#205, DecisionTree): perguntas ao leitor levam a um resultado citado na fonte. Sem ciclo por construção:
+// opção só aponta para pergunta POSTERIOR (id) ou para um resultado (índice). Opção inválida cai; pergunta com menos de
+// 2 opções cai (e quem apontava para ela também); só ficam perguntas alcançáveis a partir da 1ª e resultados usados.
+const DEC_ID = /^[a-z][a-z0-9_]{0,15}$/;
+function decisao(c, source, ev) {
+  const resultados = (Array.isArray(c.resultados) ? c.resultados : []).slice(0, 6)
+    .map((r) => ({ nome: str(r?.nome, 80), motivo: str(r?.motivo, 160) }))
+    .map((r) => (r.nome && r.motivo && inSource(r.nome, source) && (!ev || ev.keep(together(ev.src, r.nome, r.nome))) ? r : null));
+  let perguntas = (Array.isArray(c.perguntas) ? c.perguntas : []).slice(0, 4)
+    .map((p) => ({ id: str(p?.id, 16), texto: str(p?.texto, 120), opcoes: Array.isArray(p?.opcoes) ? p.opcoes.slice(0, 4) : [] }))
+    .filter((p, i, a) => DEC_ID.test(p.id) && p.texto && a.findIndex((x) => x.id === p.id) === i);
+  // De trás para frente: cada pergunta só aponta para perguntas já validadas que vêm depois dela.
+  const ok = new Map();
+  for (let i = perguntas.length - 1; i >= 0; i--) {
+    const p = perguntas[i];
+    const opcoes = p.opcoes
+      .map((o) => ({ rotulo: str(o?.rotulo, 60), proxima: typeof o?.proxima === 'string' ? o.proxima : undefined, resultado: Number.isInteger(o?.resultado) ? o.resultado : undefined }))
+      .filter((o) => o.rotulo && ((o.proxima !== undefined && o.resultado === undefined && ok.has(o.proxima))
+        || (o.resultado !== undefined && o.proxima === undefined && resultados[o.resultado])))
+      .filter((o, k, a) => a.findIndex((x) => norm(x.rotulo) === norm(o.rotulo)) === k)
+      .slice(0, 3);
+    if (opcoes.length >= 2) ok.set(p.id, { id: p.id, texto: p.texto, opcoes });
+  }
+  const raiz = perguntas[0] && ok.get(perguntas[0].id);
+  if (!raiz) return null;
+  // Alcançáveis a partir da raiz, na ordem original.
+  const vistos = new Set([raiz.id]);
+  const fila = [raiz];
+  while (fila.length) for (const o of fila.shift().opcoes) if (o.proxima && !vistos.has(o.proxima)) { vistos.add(o.proxima); fila.push(ok.get(o.proxima)); }
+  perguntas = perguntas.filter((p) => vistos.has(p.id)).map((p) => ok.get(p.id));
+  // Resultados usados, reindexados.
+  const usados = [...new Set(perguntas.flatMap((p) => p.opcoes.map((o) => o.resultado)).filter((r) => r !== undefined))].sort((a, b) => a - b);
+  if (usados.length < 2) return null;
+  const idx = new Map(usados.map((r, k) => [r, k]));
+  const limpa = (o) => (o.proxima !== undefined ? { rotulo: o.rotulo, proxima: o.proxima } : { rotulo: o.rotulo, resultado: idx.get(o.resultado) });
+  return {
+    component: 'Decisao',
+    titulo: str(c.titulo, 80) || 'Qual escolher?',
+    perguntas: perguntas.map((p) => ({ ...p, opcoes: p.opcoes.map(limpa) })),
+    resultados: usados.map((r) => resultados[r]),
+  };
 }
 
 // Cenas (#84, TrailerBreakdown / análise de cenas): momentos de trailer ou episódio com minutagem citada.
@@ -1102,6 +1163,7 @@ const VALIDATORS = {
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
   Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama, Sinopse: sinopse, OndeAssistir: ondeAssistir, Controle: controle, Chaveamento: chaveamento, Draft: draft,
+  Checklist: checklist, Decisao: decisao,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -1369,6 +1431,8 @@ const TEXTO_DO_BLOCO = {
   Destaques: (b) => (b.impactos || []).flatMap((i) => [i.muda, i.limitacao]),
   Diagrama: (b) => [...b.nos.flatMap((n) => [n.rotulo, n.detalhe]), ...b.conexoes.map((k) => k.rotulo)],
   Sinopse: (b) => [b.texto],
+  Checklist: (b) => b.itens.map((i) => i.detalhe),
+  Decisao: (b) => [...b.perguntas.flatMap((p) => [p.texto, ...p.opcoes.map((o) => o.rotulo)]), ...b.resultados.map((r) => r.motivo)],
   Simulador: (b) => [...b.premissas, ...b.entradas.map((e) => e.rotulo), ...b.constantes.map((k) => k.rotulo), b.resultado.rotulo],
 };
 const itemTexto = (i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo);

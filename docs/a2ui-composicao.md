@@ -107,10 +107,26 @@ Nada de JS da IA. A superfície declara dados; um runtime único do site interpr
 | #202 Mídia audiovisual | BeforeAfter/Hotspot = #199; player, capítulos, 360, 3D, quadrinhos = folhas de mídia | thread #199 |
 | #206 Narrativa e ao vivo | reusa Calendario, Cronologia, Citacao, spoiler `<details>`; LiveBlog precisa de atualização com cache | thread nova |
 | #205 Descoberta e coleções | reusa Tabela, Guia, TierList, Recomendacoes, Enquete; filtros via runtime #208 | thread nova |
-| #204 Grafos e competições | **feito**: Diagrama ganhou `hierarquia` (TreeView), `rede` (NetworkGraph, relações tipadas) e `habilidades` (SkillTree, build com pré-requisitos); Personagens com 3+ relações desenha o grafo; folhas novas Chaveamento (TournamentBracket) e Draft (DraftSimulator). Ver seção 9 | thread #204 |
+| #204 Grafos e competições | **feito**: Diagrama ganhou `hierarquia` (TreeView), `rede` (NetworkGraph, relações tipadas) e `habilidades` (SkillTree, build com pré-requisitos); Personagens com 3+ relações desenha o grafo; folhas novas Chaveamento (TournamentBracket) e Draft (DraftSimulator). Ver seção 10 | thread #204 |
 | #203 Simulações e técnico | reusa Simulador, Diagrama; depende do runtime #208 | thread nova, depois do contrato #208 |
 
-## 9. Grafos e competições (#204)
+## 9. #205 Descoberta e coleções (auditoria e entrega)
+
+| Capacidade | Antes | Agora |
+|---|---|---|
+| SortableTable | Tabela já ordena e filtra (ilha) | + "Restaurar tabela" e estado vazio no filtro |
+| SearchableList | só a Tabela tinha filtro | `CampoBusca` (primitiva) em Tabela, Recomendacoes, Objetos e Checklist (6+ itens), com estado vazio e "Limpar filtros" |
+| Checklist | Guia (só games) com progresso | folha **Checklist** (todos os nichos); progresso local compartilhado (`useProgressoLocal`) por Maratona, Guia, Checklist e coleção; "Desmarcar tudo" |
+| TierListBuilder | TierList com #hash | + "Limpar lista" |
+| DecisionTree | ausente | folha **Decisao**: perguntas → resultado citado; sem ciclo por construção (opção só aponta para pergunta posterior); SSR com 1ª pergunta e regras (caminho de cada resposta) em `<details>` |
+| CollectibleTracker | Objetos sem interação | Objetos com `colecao` (IA pede, código exige 3+ itens): "Tenho", progresso local, busca e filtro por tipo, "Zerar coleção" |
+| PollBattle | Enquete com votos reais (poll_votes, limite por IP, Origin) | 2 opções → `formato: "duelo"` decidido pelo código, mesma API |
+
+Motor: gatilhos `Checklist`/`Decisao` e Objetos ampliado em `TRIGGERS`; formatos no registro e no guia; necessidades `escolha`, `preparo`
+e `colecao` em `a2ui-score.mjs`. Estado interno a cada ilha; quando o runtime #208 sair, Decisao publica `texto` (`escolher`) e
+Checklist publica `numero` (`alterar`).
+
+## 10. Grafos e competições (#204)
 
 - **Reuso, sem componente novo de grafo**: TreeView, NetworkGraph e SkillTree são tipos do `Diagrama`; a forma final é do
   código (`scripts/grafos.mjs`): hierarquia que não é árvore vira rede; habilidades com ciclo vira rede. NetworkGraph de
