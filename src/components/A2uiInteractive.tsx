@@ -179,21 +179,30 @@ export function CronologiaInterativa({ titulo, eventos, modo }: { titulo: string
 type ItemAgenda = { nome: string; data: string; iso?: string; onde?: string[]; horario?: string; fuso?: string; status?: string };
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 // Uma linha do calendário. hoje/hora vazios até a hidratação (SSR = bloco estático, sem "Já saiu" nem botão).
-function ItemAgendaLi({ i, hoje, hora, podeBaixar, baixar }: { i: ItemAgenda; hoje: string; hora: string; podeBaixar: boolean; baixar: (i: ItemAgenda) => void }) {
-  const passou = !!hoje && !!i.iso && i.iso < hoje;
-  const classe = [i.status === 'adiado' && 'a2ui-adiado', passou && 'a2ui-passou'].filter(Boolean).join(' ');
+const statusAgenda = (i: ItemAgenda, hoje: string) => ({ passou: !!hoje && !!i.iso && i.iso < hoje, ehHoje: !!hoje && i.iso === hoje, adiado: i.status === 'adiado' });
+function BadgesAgenda({ adiado, ehHoje, passou }: { adiado: boolean; ehHoje: boolean; passou: boolean }) {
   return (
-    <li className={classe || undefined}>
+    <>
+      {adiado && <Badge as="em" tom="alerta" className="a2ui-status">Adiado</Badge>}
+      {ehHoje && <Badge as="em" tom="destaque" className="a2ui-status">Hoje</Badge>}
+      {passou && <Badge as="em" variante="contorno" className="a2ui-status">Já saiu</Badge>}
+    </>
+  );
+}
+const horarioAgenda = (i: ItemAgenda, hora: string) => (i.horario && i.fuso ? `${i.horario} (${i.fuso})${hora ? ` · no seu horário: ${hora}` : ''}` : '');
+function ItemAgendaLi({ i, hoje, hora, podeBaixar, baixar }: { i: ItemAgenda; hoje: string; hora: string; podeBaixar: boolean; baixar: (i: ItemAgenda) => void }) {
+  const st = statusAgenda(i, hoje);
+  const classe = [st.adiado && 'a2ui-adiado', st.passou && 'a2ui-passou'].filter(Boolean).join(' ') || undefined;
+  const horario = horarioAgenda(i, hora);
+  const botao = podeBaixar && !!i.iso && !st.passou;
+  return (
+    <li className={classe}>
       <time dateTime={i.iso}>{i.data}</time>
       <strong>{i.nome}</strong>
-      {i.status === 'adiado' && <Badge as="em" tom="alerta" className="a2ui-status">Adiado</Badge>}
-      {!!hoje && i.iso === hoje && <Badge as="em" tom="destaque" className="a2ui-status">Hoje</Badge>}
-      {passou && <Badge as="em" variante="contorno" className="a2ui-status">Já saiu</Badge>}
-      {i.horario && i.fuso && <span>{i.horario} ({i.fuso}){hora && ` · no seu horário: ${hora}`}</span>}
+      <BadgesAgenda {...st} />
+      {horario && <span>{horario}</span>}
       {i.onde && <span>{i.onde.join(', ')}</span>}
-      {podeBaixar && i.iso && !passou && (
-        <button type="button" className="a2ui-agenda" onClick={() => baixar(i)} aria-label={`Adicionar ${i.nome} à agenda`}>Adicionar à agenda</button>
-      )}
+      {botao && <button type="button" className="a2ui-agenda" onClick={() => baixar(i)} aria-label={`Adicionar ${i.nome} à agenda`}>Adicionar à agenda</button>}
     </li>
   );
 }

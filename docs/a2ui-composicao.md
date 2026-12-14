@@ -120,7 +120,7 @@ Nada de JS da IA. A superfície declara dados; um runtime único do site interpr
 | SpoilerReveal | folha `Spoiler` (aviso do código por `tipo`), mesmo `<details>` dos resumos de Episodios | spoiler `<details>` |
 | StoryExplorer | folha `Perspectivas`: 2 a 4 ângulos de lista fechada (`ANGULOS`), nas mesmas abas de rádio do `Abas` (`RadioTabs`) | Abas |
 | InteractiveGlossary | folha `Glossario`: termo citado; definição só se uma frase da fonte com o termo a sustenta. `<dl>` com âncora `#g-termo`, busca com 5+ termos | — |
-| LiveBlog | folha `AoVivo`: entradas sustentadas pela fonte, hora só da mesma frase; carimbos `em`/`inicio`/`atualizado` só do código (`scripts/ao-vivo.mjs`). O worker relê a fonte a cada `AO_VIVO_MIN` (5; 0 desliga) e encerra pela fonte ou depois de `AO_VIVO_HORAS` (12). Site: SSR + `/api/ao-vivo/<slug>` com `s-maxage=30`, aviso "N atualizações novas" (não empurra a leitura) e JSON-LD `LiveBlogPosting` | Cronologia, copy-check |
+| LiveBlog | folha `AoVivo`: entradas sustentadas pela fonte, hora só da mesma frase; carimbos `em`/`inicio`/`atualizado` só do código (`scripts/ao-vivo.mjs`). O worker relê a fonte a cada `AO_VIVO_MIN` (5; 0 desliga) e encerra pela fonte ou depois de `AO_VIVO_HORAS` (12). Site: SSR + `/api/ao-vivo/<slug>` com ISR de 30 s (`revalidate`), aviso "N atualizações novas" (não empurra a leitura) e JSON-LD `LiveBlogPosting` | Cronologia, copy-check |
 
 Texto livre da IA dos blocos novos está em `TEXTO_DO_BLOCO` (anti-cópia) e no `repeteTexto` do plano. Evals: 8 casos em
 `a2ui-cases.json`, 4 matérias completas em `articles.json` (necessidades `aovivo`, `historia`, `spoiler` e `explicar` em
