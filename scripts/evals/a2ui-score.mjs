@@ -3,6 +3,10 @@
 //   numeros  -> 3+ números no texto: espera Numeros, Barras ou Tabela
 //   trailer  -> notícia de trailer/teaser: espera Trailer
 //   multi    -> título cita 2-3 nomes: espera Comparacao, Tabela, Barras ou Destaques
+//   aovivo   -> cobertura ao vivo no título/resumo (#206): espera AoVivo
+//   spoiler  -> final/desfecho/spoiler no título ou resumo (#206): espera Spoiler
+//   explicar -> "entenda", "o que é", termos no título ou resumo (#206): espera Glossario ou Perspectivas
+//   historia -> 5+ anos diferentes no texto (retrospectiva, #206): espera Cronologia ou Calendario
 //   competicao -> título fala de fase de torneio ou draft (#204): espera Chaveamento ou Draft
 //   relacoes -> título fala de quem é quem, hierarquia ou árvore (#204): espera Diagrama ou Personagens
 //   escolha  -> (anotação, #205) edições/planos/versões para o leitor escolher: espera Decisao, Comparacao ou Tabela
@@ -14,9 +18,14 @@ import { isTrailerNews } from '../trailer.mjs';
 import { isMultiSubject, numberInText, blockNumbers } from './visual.mjs';
 
 export const EXPECTED = {
-  numeros: ['Numeros', 'Barras', 'Tabela'],
+  // #203: blocos técnicos com números citados (e o Simulador, que calcula a partir deles) também atendem.
+  numeros: ['Numeros', 'Barras', 'Tabela', 'Simulador', 'Formula', 'Telas', 'Memoria', 'Gamut', 'Especificacoes'],
   trailer: ['Trailer'],
-  multi: ['Comparacao', 'Tabela', 'Barras', 'Destaques'],
+  multi: ['Comparacao', 'Tabela', 'Barras', 'Destaques', 'Telas'],
+  aovivo: ['AoVivo'],
+  historia: ['Cronologia', 'Calendario'],
+  spoiler: ['Spoiler'],
+  explicar: ['Glossario', 'Perspectivas'],
   competicao: ['Chaveamento', 'Draft'],
   relacoes: ['Diagrama', 'Personagens'],
   escolha: ['Decisao', 'Comparacao', 'Tabela'],
@@ -24,6 +33,10 @@ export const EXPECTED = {
   colecao: ['Objetos', 'TierList'],
   lugares: ['Mapa'],
 };
+const SPOILER = /\bspoiler|desfecho|reviravolta|\bfinal d[aeo] (\d+ª )?(temporada|série|filme|jogo|história|saga|livro)/i;
+const EXPLICAR = /\bentenda\b|o que (é|são)\b|\btermos\b|glossário/i;
+const AO_VIVO = /\bao vivo\b|minuto a minuto|tempo real/i;
+const anos = (html) => new Set(plain(html).match(/\b(19[5-9]\d|20[0-4]\d)\b/g) || []).size;
 // "trailer final" e "temporada final" não são competição: final só como fase ("a final", "grande final", começo do título).
 const COMPETICAO = /\b(semifinal|semifinais|quartas de final|oitavas de final|playoffs?|chaveamento|mata-mata|draft)\b|\b(a|na|da|grande) final\b|^final\b/i;
 const RELACOES = /quem é quem|árvore de (talentos|habilidades)|hierarquia|organograma|alianças|rivalidades/i;
@@ -34,9 +47,14 @@ const numbersIn = (text) => new Set((plain(text).match(/\d+(?:[.,]\d+)?/g) || []
 
 export function detectNeeds({ title = '', excerpt = '', html = '' }) {
   const needs = [];
-  if (numbersIn(html).size >= 3) needs.push('numeros');
+  // Ano (1950-2049) é data, não dado para gráfico: numa retrospectiva os anos pedem Cronologia, não Numeros (#206).
+  if ([...numbersIn(html)].filter((n) => !/^(19[5-9]\d|20[0-4]\d)$/.test(n)).length >= 3) needs.push('numeros');
   if (isTrailerNews(`${title} ${excerpt}`)) needs.push('trailer');
   if (isMultiSubject(title)) needs.push('multi');
+  if (AO_VIVO.test(`${title} ${excerpt}`)) needs.push('aovivo');
+  if (anos(html) >= 5) needs.push('historia');
+  if (SPOILER.test(`${title} ${excerpt}`)) needs.push('spoiler');
+  if (EXPLICAR.test(`${title} ${excerpt}`)) needs.push('explicar');
   if (COMPETICAO.test(title)) needs.push('competicao');
   if (RELACOES.test(title)) needs.push('relacoes');
   // #205: escolha, preparo e coleção pelo título e resumo (o leitor decide, se prepara ou coleciona).

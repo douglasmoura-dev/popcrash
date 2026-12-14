@@ -9,13 +9,13 @@
 export const CATALOG_V1 = 'https://popcrash.com.br/a2ui/catalog/v1';
 export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v2';
 // v2 continua o id: a árvore nova (Abas, profundidade 3) é aditiva; superfície antiga relê igual.
-export const CATALOG_VERSION = '3.4.0';
+export const CATALOG_VERSION = '3.5.0';
 
 // Primitivos do design system (classes .a2ui-* em globals.css).
-export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media', 'diagram'];
+export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media', 'diagram', 'code'];
 
 // Intenções editoriais: o plano visual escolhe por intenção, não por widget.
-export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'avaliar', 'citar', 'apurar', 'recomendar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir', 'explicar', 'competir', 'lugares'];
+export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'avaliar', 'citar', 'apurar', 'recomendar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir', 'explicar', 'competir', 'lugares', 'narrar'];
 
 export const NICHES = ['games', 'filmes', 'animes', 'cultura_pop', 'tech_ai'];
 const ALL = NICHES;
@@ -57,7 +57,7 @@ export const normLayout = (l) => (Object.hasOwn(LAYOUT_ALIAS, l) ? LAYOUT_ALIAS[
 
 // Peso visual de cada folha: 'largo' (gráfico, tabela, mídia, lista longa) pede a largura toda ou o slot principal;
 // o resto é compacto (ficha, número, citação). Usado no plano visual (escolherLayout) e no layout da matéria (#94).
-export const LARGOS = new Set(['Tabela', 'Barras', 'Serie', 'Comparacao', 'Cronologia', 'Calendario', 'Galeria', 'Trailer', 'Elenco', 'Quiz', 'Variacao', 'Proporcao', 'HistoricoPrecos', 'Diagrama', 'Simulador', 'TierList', 'Episodios', 'Ranking', 'Cenas', 'Guia', 'Patches', 'Maratona', 'Personagens', 'Requisitos', 'Linhas', 'Radar', 'MapaCalor', 'Treemap', 'Dispersao', 'Cascata', 'Histograma', 'CustoDetalhado', 'Fluxos', 'Checklist', 'Decisao', 'Mapa']);
+export const LARGOS = new Set(['Tabela', 'Barras', 'Serie', 'Comparacao', 'Cronologia', 'Calendario', 'Galeria', 'Trailer', 'Elenco', 'Quiz', 'Variacao', 'Proporcao', 'HistoricoPrecos', 'Diagrama', 'Simulador', 'TierList', 'Episodios', 'Ranking', 'Cenas', 'Guia', 'Patches', 'Maratona', 'Personagens', 'Requisitos', 'Linhas', 'Radar', 'MapaCalor', 'Treemap', 'Dispersao', 'Cascata', 'Histograma', 'CustoDetalhado', 'Fluxos', 'Checklist', 'Decisao', 'Mapa', 'Codigo', 'Terminal', 'Telas', 'Gamut', 'Memoria', 'Tokens', 'Especificacoes', 'AoVivo', 'Perspectivas', 'Glossario']);
 // Compactos que funcionam como cartão de destaque (stat card): bons em fileira e sobre imagem.
 export const CARTOES = new Set(['Numeros', 'Contagem', 'Citacao', 'Notas', 'Precos', 'OndeAssistir', 'Destaques']);
 export const CONTROLES = new Set(['Controle']);
@@ -127,12 +127,14 @@ export const COMPONENTS = {
     props: { nome: 'string', plataformas: 'string[]', lancamento: 'string', desenvolvedora: 'string', publicadora: 'string', genero: 'string' } },
   FichaTitulo: { primitive: 'card', intents: ['ficha'], niches: MIDIA, origem: 'ia', interactive: false, value: 4,
     props: { nome: 'string', tipo: 'filme|serie|anime|documentario', estreia: 'string', onde: 'string', direcao: 'string', criacao: 'string', plataformas: 'string[]', classificacao: 'string', temporadas: 'string', episodios: 'string', genero: 'string' } },
-  Calendario: { primitive: 'timeline', intents: ['cronologia'], niches: ALL.filter((n) => n !== 'tech_ai'), origem: 'ia', interactive: false, value: 5,
-    props: { titulo: 'string', itens: 'object[]{nome,data,onde:string[],horario?,fuso?,status?:adiado}' } },
+  // #206: data ISO calculada pelo código (iso), agenda (.ics) e horário no fuso do leitor só no navegador.
+  Calendario: { primitive: 'timeline', intents: ['cronologia'], niches: ALL.filter((n) => n !== 'tech_ai'), origem: 'ia', interactive: true, value: 5,
+    props: { titulo: 'string', itens: 'object[]{nome,data,iso? (só código),onde:string[],horario?,fuso?,status?:adiado}' } },
   Contagem: { primitive: 'state', intents: ['cronologia'], niches: ALL.filter((n) => n !== 'tech_ai'), origem: 'ia', interactive: true, value: 5.5,
     props: { titulo: 'string', nome: 'string', data: 'string (data completa como na fonte)', horario: 'string', fuso: 'string' } },
   Cronologia: { primitive: 'timeline', intents: ['cronologia'], niches: ALL, origem: 'ia', interactive: true, value: 6,
-    props: { titulo: 'string', eventos: 'object[]{data,texto}' } },
+    // #206: modo "narrativa" (leitura por rolagem, ScrollNarrative) decidido pelo plano visual; iso só do código.
+    props: { titulo: 'string', modo: 'lista|narrativa (só código)', eventos: 'object[]{data,iso? (só código),texto}' } },
   Maratona: { primitive: 'selector', intents: ['ordenar', 'cronologia'], niches: ['games', ...MIDIA], origem: 'ia', interactive: true, value: 5.7,
     props: { titulo: 'string', ordem: 'lancamento|cronologica', itens: 'object[]{nome,ano?,onde?,slug? (só código)}' } },
   Elenco: { primitive: 'grid', intents: ['pessoas'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 7,
@@ -161,7 +163,8 @@ export const COMPONENTS = {
   Precos: { primitive: 'grid', intents: ['comparar', 'quantificar'], niches: ['games', 'tech_ai', 'cultura_pop'], origem: 'ia', interactive: false, value: 4.5,
     props: { titulo: 'string', itens: 'object[]{rotulo,valor}' } },
   Citacao: { primitive: 'card', intents: ['citar'], niches: ALL, origem: 'ia', interactive: false, value: 9.5,
-    props: { texto: 'string', autor: 'string', cargo: 'string' } },
+    // #206: contexto (ocasião) e data na mesma frase do autor na fonte, num popover sem JS (<details>).
+    props: { texto: 'string', autor: 'string', cargo: 'string', contexto: 'string', data: 'string' } },
   // #85: status de cada afirmação decidido pelo código a partir da frase da fonte (nunca percentual de confiança).
   Rumores: { primitive: 'state', intents: ['apurar'], niches: ALL, origem: 'ia', interactive: false, value: 5.5,
     props: { titulo: 'string', itens: 'object[]{afirmacao,status:confirmado|rumor|especulacao|desmentido,fonte?,data?}' } },
@@ -215,8 +218,8 @@ export const COMPONENTS = {
   // #141: simulador declarativo (fórmula só com + - * / e parênteses, formula.mjs); constantes citadas, entradas = premissas.
   Simulador: { primitive: 'form', intents: ['interagir', 'quantificar'], niches: ALL, origem: 'ia', interactive: true, value: 6.4,
     estado: { liga: { $entradas: 'numero' } },
-    props: { titulo: 'string', constantes: 'object[]{id,rotulo,valor:number,unidade?}', entradas: 'object[]{id,rotulo,unidade?,padrao:number,min?,max?,passo?}', formula: 'string (+ - * / e parênteses sobre os ids)', resultado: 'object{rotulo,unidade?}', premissas: 'string[]', fonte: 'string' },
-    prompt: '{"component":"Simulador","titulo":"Simule o custo","constantes":[{"id":"preco","rotulo":"preço por milhão de tokens","valor":3,"unidade":"US$"}],"entradas":[{"id":"milhoes","rotulo":"milhões de tokens por mês","padrao":10,"min":0,"max":1000}],"formula":"milhoes * preco","resultado":{"rotulo":"Custo por mês","unidade":"US$"},"premissas":["o que o leitor deve saber sobre a conta"]} (no máximo 1; só quando a notícia dá preço, consumo ou taxa que o leitor multiplicaria; constantes com valor citado; fórmula só com + - * / e parênteses)' },
+    props: { titulo: 'string', constantes: 'object[]{id,rotulo,valor:number,unidade?}', entradas: 'object[]{id,rotulo,unidade?,padrao:number,min?,max?,passo?}', formula: 'string (+ - * / e parênteses sobre os ids)', resultado: 'object{rotulo,unidade?}', premissas: 'string[]', fonte: 'string', grafico: 'string (id da entrada no eixo x; curva calculada pelo código)' },
+    prompt: '{"component":"Simulador","titulo":"Simule o custo","constantes":[{"id":"preco","rotulo":"preço por milhão de tokens","valor":3,"unidade":"US$"}],"entradas":[{"id":"milhoes","rotulo":"milhões de tokens por mês","padrao":10,"min":0,"max":1000}],"formula":"milhoes * preco","resultado":{"rotulo":"Custo por mês","unidade":"US$"},"premissas":["o que o leitor deve saber sobre a conta"],"grafico":"milhoes"} (no máximo 1; "grafico" = id da entrada para desenhar a curva do resultado, opcional; só quando a notícia dá preço, consumo ou taxa que o leitor multiplicaria; constantes com valor citado; fórmula só com + - * / e parênteses)' },
   // #142: nós e conexões citados; níveis calculados pelo código; sem JS vira lista por etapa com <details>.
   // #204: tipo hierarquia (TreeView, lista aninhada), rede (NetworkGraph, SVG + lista de relações tipadas) e
   // habilidades (SkillTree, o leitor monta a build respeitando pré-requisitos). A forma final é decidida pelo código.
@@ -268,6 +271,50 @@ export const COMPONENTS = {
     estado: { publica: { tipoDe: 'tipo', inicialDe: 'inicial', opcoesDe: 'opcoes' }, emite: ['alterar'], soPublica: true },
     props: { rotulo: 'string', var: 'string (id)', tipo: 'numero|opcao', inicial: 'number|string', min: 'number', max: 'number', passo: 'number', unidade: 'string', opcoes: 'string[] (2 a 6)' },
     prompt: '{"component":"Controle","rotulo":"o que o leitor escolhe","var":"id_curto","tipo":"numero|opcao","inicial":10,"min":0,"max":100,"opcoes":["só no tipo opcao: 2 a 6 valores que aparecem numa coluna da Tabela ou nomes das Abas"]} (no máximo 1; só quando outro bloco lê o valor: na Tabela "ligacoes":{"filtro":"id_curto"}, no Simulador "ligacoes":{"<id da entrada>":"id_curto"}, nas Abas "ligacoes":{"aba":"id_curto"})' },
+  // #203 (contrato: docs/a2ui-composicao.md seção 15). Código e terminal são texto citado na fonte: nada é executado.
+  // Diff, PPI, proporção, área de gamut, memória livre e resultado de fórmula são calculados pelo código.
+  Codigo: { primitive: 'code', intents: ['explicar', 'mostrar'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: true, value: 5.6,
+    props: { titulo: 'string', modo: 'bloco|abas|diff|passos', arquivos: 'object[]{nome?,linguagem?,codigo} (1 a 4; diff = antes e depois)', passos: 'object[]{linha:number,texto}', diff: 'object[]{tipo:igual|add|del,texto} (só código)' },
+    prompt: '{"component":"Codigo","titulo":"...","modo":"bloco|abas|diff|passos","arquivos":[{"nome":"arquivo ou versão, se citado","linguagem":"ex.: python, bash, json","codigo":"trecho de código copiado exatamente como está na notícia, com quebras de linha"}],"passos":[{"linha":1,"texto":"o que essa linha faz, com suas palavras"}]} (só quando a notícia mostra código; abas = 2 a 4 arquivos ou linguagens; diff = 2 arquivos, antes e depois; passos = explicação linha a linha de 1 arquivo; nunca escreva código que não está na notícia)' },
+  Terminal: { primitive: 'code', intents: ['explicar', 'mostrar'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: true, value: 6,
+    props: { titulo: 'string', comandos: 'object[]{tipo:comando|saida,texto}' },
+    prompt: '{"component":"Terminal","titulo":"No terminal","comandos":[{"tipo":"comando","texto":"comando como está na notícia, sem o $"},{"tipo":"saida","texto":"saída citada, se houver"}]} (2 a 12 linhas, só comandos e saídas que a notícia mostra; o site só exibe, nada é executado)' },
+  Formula: { primitive: 'card', intents: ['quantificar'], niches: ALL, origem: 'ia', interactive: false, value: 6.6,
+    props: { titulo: 'string', expressao: 'string (+ - * / e parênteses sobre os ids)', variaveis: 'object[]{id,rotulo,valor:number,unidade?}', resultado: 'object{rotulo,unidade?,valor (só código)}' },
+    prompt: '{"component":"Formula","titulo":"De onde vem o número","expressao":"nucleos * clock * 2","variaveis":[{"id":"nucleos","rotulo":"o que é, como na notícia","valor":3072,"unidade":"se houver"}],"resultado":{"rotulo":"o que a conta dá","unidade":"ex.: TFLOPS"}} (no máximo 1; só quando a notícia dá todos os valores de uma conta que explica um número; o site calcula e confere o resultado)' },
+  Telas: { primitive: 'chart', intents: ['comparar', 'ficha'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: true, value: 4.4,
+    estado: { liga: { distancia: 'numero' } },
+    props: { titulo: 'string', itens: 'object[]{nome,polegadas:number,largura:number,altura:number,ppi/proporcao/longoCm/curtoCm (só código)}' },
+    prompt: '{"component":"Telas","titulo":"...","itens":[{"nome":"aparelho citado","polegadas":6.3,"largura":2622,"altura":1206}]} (1 a 4 telas com diagonal e resolução citadas; o site calcula densidade, proporção e tamanho e desenha em escala)' },
+  Gamut: { primitive: 'chart', intents: ['comparar'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: true, value: 4.7,
+    props: { titulo: 'string', itens: 'object[]{produto?,espaco:sRGB|DCI-P3|Adobe RGB|Rec. 2020,cobertura:number (%)}' },
+    prompt: '{"component":"Gamut","titulo":"Cores que a tela alcança","itens":[{"produto":"tela ou aparelho citado","espaco":"sRGB|DCI-P3|Adobe RGB|Rec. 2020","cobertura":98}]} (1 a 6 coberturas em % citadas; o site desenha os espaços com as coordenadas oficiais)' },
+  Memoria: { primitive: 'chart', intents: ['quantificar'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: false, value: 4.9,
+    props: { titulo: 'string', unidade: 'string', total: 'object{rotulo,valor:number}', partes: 'object[]{rotulo,valor:number,pct (só código)}', livre: 'number (só código)' },
+    prompt: '{"component":"Memoria","titulo":"Para onde vai a memória","unidade":"GB","total":{"rotulo":"memória total citada","valor":16},"partes":[{"rotulo":"uso citado (sistema, jogo, modelo)","valor":3.5}]} (1 a 6 partes na mesma unidade do total, todas citadas; o site calcula o que sobra)' },
+  Tokens: { primitive: 'code', intents: ['explicar'], niches: ['tech_ai'], origem: 'ia', interactive: false, value: 6.1,
+    props: { titulo: 'string', modelo: 'string', texto: 'string', tokens: 'string[] (só se a notícia mostra a divisão)', real: 'boolean (só código)', janela: 'number' },
+    prompt: '{"component":"Tokens","titulo":"Como o modelo lê o texto","modelo":"modelo citado","texto":"frase de exemplo copiada da notícia","tokens":["só se a notícia mostra a divisão em tokens"],"janela":200000} (no máximo 1, só em notícia sobre modelo de IA que fala de tokens; janela = contexto em tokens, se citado)' },
+  Especificacoes: { primitive: 'grid', intents: ['ficha'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: false, value: 4,
+    props: { titulo: 'string', produto: 'string', grupos: 'object[]{nome,itens:object[]{rotulo,valor}}' },
+    prompt: '{"component":"Especificacoes","titulo":"Ficha técnica","produto":"aparelho, placa ou modelo citado","grupos":[{"nome":"Tela|Processador|Memória|Bateria|Câmeras|Conectividade ...","itens":[{"rotulo":"atributo","valor":"valor como está na notícia"}]}]} (2 a 6 grupos, só especificações citadas; para requisitos de jogo use Requisitos)' },
+  // #206 LiveBlog: cobertura ao vivo. Cada entrada com as palavras da IA, sustentada por uma frase da fonte; hora só se
+  // citada na mesma frase. Carimbos (em, inicio, atualizado) e status são do código; o site atualiza com cache (60 s).
+  AoVivo: { primitive: 'timeline', intents: ['narrar'], niches: ALL, origem: 'ia', interactive: true, value: 0.2,
+    props: { titulo: 'string', evento: 'string', status: 'ao-vivo|encerrado (só código)', inicio: 'ISO (só código)', atualizado: 'ISO (só código)', entradas: 'object[]{hora?,texto,em? (ISO, só código)}' },
+    prompt: '{"component":"AoVivo","evento":"nome do evento que a notícia cobre ao vivo","entradas":[{"hora":"14h32, só se a notícia der a hora daquele fato","texto":"o que aconteceu, 1 ou 2 frases com suas palavras"}]} (só em cobertura ao vivo, minuto a minuto, de evento acontecendo agora, como apresentação, premiação ou jogo; 2 a 20 entradas, da mais nova para a mais antiga)' },
+  // #206 SpoilerReveal: revelação opt-in (<details>), aviso escrito pelo código conforme o tipo.
+  Spoiler: { primitive: 'state', intents: ['resumir'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 6.6,
+    props: { obra: 'string', tipo: 'final|trama|episodio|personagem', texto: 'string (1 a 4 frases)' },
+    prompt: '{"component":"Spoiler","obra":"título citado","tipo":"final|trama|episodio|personagem","texto":"1 a 4 frases com suas palavras sobre o que a notícia revela"} (só quando a notícia revela final, reviravolta ou destino de personagem; o site esconde até o leitor pedir)' },
+  // #206 StoryExplorer: a mesma notícia por ângulos pré-produzidos na geração (rótulo do código), abas com rádios + CSS.
+  Perspectivas: { primitive: 'selector', intents: ['explicar', 'narrar'], niches: ALL, origem: 'ia', interactive: false, value: 4.4,
+    props: { titulo: 'string', angulos: 'object[]{angulo:contexto|bastidores|repercussao|proximos-passos|historico,texto}' },
+    prompt: '{"component":"Perspectivas","titulo":"Entenda por ângulos","angulos":[{"angulo":"contexto|bastidores|repercussao|proximos-passos|historico","texto":"1 a 3 frases com suas palavras, só o que a notícia conta sobre esse ângulo"}]} (2 a 4 ângulos diferentes, quando a notícia tem contexto, reação, bastidor ou próximo passo além do fato)' },
+  // #206 InteractiveGlossary: termos citados na fonte, definição com as palavras da IA sustentada por frase com o termo.
+  Glossario: { primitive: 'card', intents: ['explicar'], niches: ALL, origem: 'ia', interactive: true, value: 6.1,
+    props: { titulo: 'string', termos: 'object[]{termo,definicao}' },
+    prompt: '{"component":"Glossario","termos":[{"termo":"termo técnico, sigla ou jargão citado","definicao":"o que é, 1 frase com suas palavras, só como a notícia explica"}]} (2 a 8 termos que a notícia explica; termo que ela não explica fica de fora)' },
   // #198 Visualizações de dados (folhas 'chart'): SVG inline + tabela acessível com os mesmos dados, SSR, sem lib.
   // Valor menor que o do bloco que cada uma aprofunda (Serie, Barras, Variacao, Tabela): com os mesmos números, o plano
   // fica com a forma mais informativa e tira a outra (redundância). Cálculos em quant-charts.mjs.
@@ -384,6 +431,7 @@ export const ABA_ROTULO = {
   Cronologia: 'Cronologia', Calendario: 'Datas', Patches: 'Atualizações', Premiacao: 'Prêmios', Objetos: 'Universo',
   ImagemAnotada: 'Detalhes', ComparacaoImagens: 'Antes e depois', Camadas: 'Versões', Storyboard: 'Quadro a quadro', Panorama: 'Panorama', Quadrinhos: 'Prévia', Audio: 'Ouça', Modelo3D: 'Em 3D',
   Numeros: 'Números', Destaques: 'Resumo', Recomendacoes: 'Parecidos', Maratona: 'Ordem', Citacao: 'Citação', Rumores: 'Rumores',
+  Codigo: 'Código', Terminal: 'Terminal', Formula: 'Conta', Telas: 'Tela', Gamut: 'Cores', Memoria: 'Memória', Tokens: 'Tokens', Especificacoes: 'Especificações',
   // #197: todo bloco tem rótulo de painel (acordeão e passos podem receber qualquer bloco).
   Barras: 'Gráfico', Serie: 'Evolução', Tabela: 'Tabela', Comparacao: 'Comparação', Ranking: 'Ranking', Variacao: 'Variação',
   Proporcao: 'Proporção', Simulador: 'Simulador', Diagrama: 'Como funciona', Guia: 'Guia', TierList: 'Tier list', Cenas: 'Cenas',
@@ -394,6 +442,7 @@ export const ABA_ROTULO = {
   Barras: 'Por item', Serie: 'No tempo', Variacao: 'Antes e depois', Proporcao: 'Fatias', Tabela: 'Tabela', Ranking: 'Ranking',
   Linhas: 'Evolução', Radar: 'Perfil', MapaCalor: 'Mapa de calor', Treemap: 'Divisão', Dispersao: 'Relação', Cascata: 'Da origem ao resultado', Histograma: 'Distribuição',
   CustoDetalhado: 'Custos', Fluxos: 'Fluxos', Produto: 'Produto',
+  Glossario: 'Glossário', Spoiler: 'Spoiler',
 };
 export const abaRotulo = (component) => (Object.hasOwn(ABA_ROTULO, component) ? ABA_ROTULO[component] : '');
 
@@ -409,7 +458,7 @@ export const intentsOf = (name) => COMPONENTS[name]?.intents ?? [];
 
 // Quantos itens um bloco consome do orçamento.
 export const itemCount = (b) =>
-  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'picks', 'resultados', 'series', 'faixas', 'eixos', 'fluxos', 'especificacoes', 'camadas', 'quadros']
+  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'angulos', 'termos', 'picks', 'resultados', 'series', 'faixas', 'eixos', 'fluxos', 'especificacoes', 'camadas', 'quadros', 'grupos', 'arquivos', 'variaveis', 'comandos']
     .reduce((n, k) => n + (Array.isArray(b?.[k]) ? b[k].length : 0), 0)
     + (Array.isArray(b?.fases) ? b.fases.reduce((n, f) => n + (Array.isArray(f?.partidas) ? f.partidas.length : 0), 0) : 0);
 

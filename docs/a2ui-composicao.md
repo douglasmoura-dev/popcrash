@@ -113,7 +113,7 @@ Nada de JS da IA. A superfície declara dados; um runtime único do site interpr
 | #208 Runtime (estado, eventos, simulação, mapas, código) | contrato da seção 7; base de #203 e da parte interativa de #205. Mapas: folha `Mapa` (seção 11). Animação e conteúdo técnico ficam no #203 | esta thread |
 | #207 Quantitativo e comércio | Radar/Waterfall/Sankey/CostBreakdown = #198; ProductCard/DownloadCard = folhas novas com preço datado | thread #198 |
 | #202 Mídia audiovisual | BeforeAfter/Hotspot = #199; player, capítulos, 360, 3D, quadrinhos = folhas de mídia | thread #199 |
-| #206 Narrativa e ao vivo | reusa Calendario, Cronologia, Citacao, spoiler `<details>`; LiveBlog precisa de atualização com cache | thread nova |
+| #206 Narrativa e ao vivo | **feito** (seção 9): AoVivo, Spoiler, Perspectivas, Glossario; Calendario, Cronologia e Citacao estendidos | thread própria |
 | #205 Descoberta e coleções | reusa Tabela, Guia, TierList, Recomendacoes, Enquete; filtros via runtime #208 | thread nova |
 | #204 Grafos e competições | **feito**: Diagrama ganhou `hierarquia` (TreeView), `rede` (NetworkGraph, relações tipadas) e `habilidades` (SkillTree, build com pré-requisitos); Personagens com 3+ relações desenha o grafo; folhas novas Chaveamento (TournamentBracket) e Draft (DraftSimulator). Ver seção 11 | thread #204 |
 | #203 Simulações e técnico | reusa Simulador, Diagrama; depende do runtime #208 | thread nova, depois do contrato #208 |
@@ -207,7 +207,52 @@ Checklist publica `numero` (`alterar`).
 
 Sem tile externo nem chamada por visita: a base é um arquivo estático em cache. Necessidade `lugares` no `a2ui-score.mjs` (turnê, sedes, locações).
 
-## 15. Layouts da Secao (#196)
+## 15. Simulações e conteúdo técnico (#203)
+
+Auditoria: **existe** Simulador (#141) e Diagrama (#142); **parcial** Requisitos/FichaJogo (specs), Proporcao (uso de memória),
+Abas (abas de código); **ausente** o resto. Para não duplicar, cada capacidade da issue virou folha nova só quando o dado é
+outro; o que é variação vira modo ou prop:
+
+| Capacidade da issue | Onde ficou |
+|---|---|
+| CodeBlock, CodeTabs, CodeDiff, CodeExecutionVisualizer | `Codigo` com `modo` bloco, abas (mesmo DS das Abas: rádios + CSS), diff (LCS do código) e passos (explicação linha a linha; nada é executado) |
+| TerminalSimulator | `Terminal` (`comandos` citados; "$" é do site; reprodução linha a linha) |
+| MathRenderer | `Formula` (formula.mjs em MathML nativo, valores citados, resultado do código, `confere` se bate com a fonte); o Simulador ganhou "Ver a conta" com o mesmo `FormulaMath` |
+| PixelDensitySimulator + DevicePreview | `Telas` (diagonal e resolução citadas na mesma frase; PPI, proporção, cm, pixels por grau e lupa calculados; `ligacoes.distancia` lê um Controle) |
+| ColorGamutExplorer | `Gamut` (cobertura citada; primárias oficiais e locus CIE 1931 são constantes do código; liga/desliga com checkbox + `:has`, sem JS) |
+| MemoryVisualizer | `Memoria` (total e partes citados; sobra calculada) |
+| TokenVisualizer | `Tokens` (divisão "real" só se a notícia mostra os tokens e cita a quantidade; senão divisão do código rotulada como ilustrativa) |
+| SpecExplorer | `Especificacoes` (grupos em `<details>`) |
+| InteractiveCanvas | `Simulador.grafico` (id da entrada): curva SVG calculada pela fórmula, ponto segue o leitor |
+| Animation | capacidade transversal, não componente: CSS (digitação do Terminal, linha marcada do Codigo, ponto da curva), desligada em `prefers-reduced-motion` e sem mudar altura (sem CLS) |
+
+Regras: código e comandos são texto escapado pelo React, cada linha conferida na fonte (espaços normalizados); nada roda.
+Número solto na fórmula só se for conversão comum (2, 10, 1000, 1024...) ou estiver na fonte. Tudo que é derivado (diff, PPI,
+sobra, resultado, divisão de tokens) é refeito na leitura; o que vem do banco não é confiável. Lógica pura em
+`scripts/a2ui-tecnico.mjs`; renderizadores em `src/components/A2uiTecnico.tsx` e ilhas em `A2uiTecnicoInterativo.tsx`.
+
+Motor: gatilhos em `TRIGGERS`, linha de tecnologia no guia (`GUIDE_INTRO`) e fallback sem IA (`tecnicoCandidates` em
+`fromText`: Telas e Gamut saem do texto da fonte). Nichos: `tech_ai` e `games` (Formula em todos). Evals: 15 casos
+`tec-*` em `a2ui-cases.json` (inventados plantados, composição em Abas/Secao/Controle, nicho que não usa) e 3 matérias
+completas `tec-*` em `articles.json`.
+
+## 16. Narrativa e ao vivo (#206)
+
+| Capacidade | Como entrou | Reuso |
+|---|---|---|
+| Calendar / ReleaseTimeline | `Calendario` ganha `iso` (código), `<time datetime>`, "Já saiu"/"Hoje", horário no fuso do leitor (só fuso sem horário de verão ambíguo) e `.ics` gerado no navegador | Calendario, `datas.mjs` |
+| ScrollNarrative | `Cronologia` com `modo: "narrativa"`: todos os eventos à vista e marcador fixo atualizado por IntersectionObserver. Quem liga é o plano visual (5+ eventos em matéria de 5+ parágrafos); nunca dentro de Secao/Abas | Cronologia |
+| CitationPopover | `Citacao` com `contexto` e `data` na mesma frase do autor na fonte, em `<details>` (sem JS). Veículo de origem continua proibido (`semFonte`) | Citacao |
+| SpoilerReveal | folha `Spoiler` (aviso do código por `tipo`), mesmo `<details>` dos resumos de Episodios | spoiler `<details>` |
+| StoryExplorer | folha `Perspectivas`: 2 a 4 ângulos de lista fechada (`ANGULOS`), nas mesmas abas de rádio do `Abas` (`RadioTabs`) | Abas |
+| InteractiveGlossary | folha `Glossario`: termo citado; definição só se uma frase da fonte com o termo a sustenta. `<dl>` com âncora `#g-termo`, busca com 5+ termos | — |
+| LiveBlog | folha `AoVivo`: entradas sustentadas pela fonte, hora só da mesma frase; carimbos `em`/`inicio`/`atualizado` só do código (`scripts/ao-vivo.mjs`). O worker relê a fonte a cada `AO_VIVO_MIN` (5; 0 desliga) e encerra pela fonte ou depois de `AO_VIVO_HORAS` (12). Site: SSR + `/api/ao-vivo/<slug>` com ISR de 30 s (`revalidate`), aviso "N atualizações novas" (não empurra a leitura) e JSON-LD `LiveBlogPosting` | Cronologia, copy-check |
+
+Texto livre da IA dos blocos novos está em `TEXTO_DO_BLOCO` (anti-cópia) e no `repeteTexto` do plano. Evals: 8 casos em
+`a2ui-cases.json`, 4 matérias completas em `articles.json` (necessidades `aovivo`, `historia`, `spoiler` e `explicar` em
+`a2ui-score.mjs`) e screenshots sem banco com `node scripts/evals/a2ui-shots.mjs` (desktop e celular, sem JS).
+
+## 17. Layouts da Secao (#196)
 
 Registro: `LAYOUTS` em `a2ui-catalog.mjs` (não são componentes; são valores de `layout` da Secao, em `container.layouts`).
 

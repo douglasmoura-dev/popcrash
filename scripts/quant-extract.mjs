@@ -1,6 +1,7 @@
 // Fallback visual determinístico (#137): quando o modelo não propõe a comparação, o motor procura na fonte
 // frases do tipo "X passou de A para B" e monta um bloco Variacao. Nada é inventado: a candidata passa pelo
 // mesmo validador dos blocos da IA (valores na fonte e no texto da matéria, mesma unidade), e o cálculo é do código.
+import { tecnicoCandidates } from './a2ui-tecnico.mjs';
 
 import { chaveamentoCandidates } from './grafos.mjs';
 import { promocoes } from './chart-plan.mjs';
@@ -107,7 +108,7 @@ export function simuladorCandidates(source = '') {
 // #204: confrontos com vencedor por fase viram Chaveamento sem depender da IA (scripts/grafos.mjs).
 export function fromText({ source = '', html = '' } = {}) {
   const text = source || String(html).replace(/<[^>]+>/g, ' ');
-  return [...variacaoCandidates(text), ...serieCandidates(text), ...simuladorCandidates(text), ...chaveamentoCandidates(text)];
+  return [...variacaoCandidates(text), ...serieCandidates(text), ...simuladorCandidates(text), ...chaveamentoCandidates(text), ...tecnicoCandidates(text)];
 }
 
 // Blocos da IA + fallbacks do motor. A IA vem primeiro: se o bloco dela passar na validação, o plano fica com ele

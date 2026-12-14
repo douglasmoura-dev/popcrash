@@ -15,6 +15,7 @@ import { escalaRadar, niveisCalor, correlacao, cascata, histograma } from './qua
 import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount, MEDIA_SLOT, FIGURA_BLOCKS, figurasOf, abaRotulo, containerOf, podeConter, isNav, leaves, visibleLeaves, painelVisivel, LAYOUTS, QUEBRAS, ALINHAMENTOS, normLayout, ajustaLayout } from './a2ui-catalog.mjs';
 import { visualRequest, resolvedImage } from './visual/contracts.mjs';
 import { comEstado, ligaEstado, VAR_ID } from './a2ui-state.mjs';
+import { diffLinhas, medidasTela, espacoDe, usoMemoria, tokensIlustrativos, MAX_LINHAS_CODIGO } from './a2ui-tecnico.mjs';
 
 export { CATALOG_V1, CATALOG_ID, CODE_ONLY, leaves, visibleLeaves };
 
@@ -319,13 +320,18 @@ function personagens(c, source, ev) {
 const dateOk = (d, source) => d && (inSource(d, source) || digitsInSource(d, source));
 
 // Cronologia: eventos em ordem (2 a 8), cada um com data da fonte.
+// #206: data ISO (para <time datetime>) calculada pelo código; modo "narrativa" (leitura por rolagem) só com 5+ eventos (mesmo limite do plano visual),
+// e quem decide é o plano visual (visual-plan.mjs), que liga ou desliga o modo pelo tamanho da matéria.
+const comIso = (data) => { const iso = parseDataBr(data); return iso ? { iso } : {}; };
 function cronologia(c, source) {
   const eventos = (Array.isArray(c.eventos) ? c.eventos : [])
     .map((e) => ({ data: str(e?.data, 30), texto: str(e?.texto, 140) }))
     .filter((e) => e.texto && dateOk(e.data, source))
     .filter(firstOf)
-    .slice(0, 8);
-  return eventos.length >= 2 ? { component: 'Cronologia', titulo: str(c.titulo, 60) || 'Linha do tempo', eventos } : null;
+    .slice(0, 8)
+    .map((e) => ({ ...e, ...comIso(e.data) }));
+  if (eventos.length < 2) return null;
+  return { component: 'Cronologia', titulo: str(c.titulo, 60) || 'Linha do tempo', ...(c.modo === 'narrativa' && eventos.length >= 5 ? { modo: 'narrativa' } : {}), eventos };
 }
 
 // Calendário de lançamentos/estreias: nome e data da fonte (2 a 10), plataformas opcionais.
@@ -355,7 +361,7 @@ function calendario(c, source, ev) {
     .filter((i) => i.nome && inSource(i.nome, source) && dateOk(i.data, source))
     .filter((i, _, all) => !ev || ev.keep(/\d/.test(i.data) ? supports(ev.src, i.nome, i.data, all.map((x) => x.nome)) : together(ev.src, i.nome, i.data)))
     // Com fonte, o status vem dela; na releitura (sem fonte), fica o que foi gravado.
-    .map(({ onde, gravado, ...i }) => ({ ...i, ...(onde.length ? { onde } : {}), ...((ev ? statusOf(ev, i.nome) : gravado) ? { status: 'adiado' } : {}) }))
+    .map(({ onde, gravado, ...i }) => ({ ...i, ...comIso(i.data), ...(onde.length ? { onde } : {}), ...((ev ? statusOf(ev, i.nome) : gravado) ? { status: 'adiado' } : {}) }))
     .filter(firstOf)
     .slice(0, 10);
   return itens.length >= 2 ? { component: 'Calendario', titulo: str(c.titulo, 60) || 'Calendário', itens } : null;
@@ -471,7 +477,12 @@ function citacao(c, source) {
   const autor = str(c.autor, 60);
   const cargo = str(c.cargo, 60);
   if (texto.split(' ').length < 4 || !autor || !inSource(texto, source) || !inSource(autor, source)) return null;
-  return { component: 'Citacao', texto, autor, ...(cargo && inSource(cargo, source) ? { cargo } : {}) };
+  // #206 (CitationPopover): ocasião e data só na mesma frase do autor na fonte; na releitura ficam como foram gravadas.
+  const ev = proofCtx(source);
+  const junto = (v) => v && inSource(v, source) && (!ev || together(ev.src, autor, v));
+  const contexto = str(c.contexto, 120);
+  const data = str(c.data, 30);
+  return { component: 'Citacao', texto, autor, ...(cargo && inSource(cargo, source) ? { cargo } : {}), ...(junto(contexto) ? { contexto } : {}), ...(junto(data) ? { data, ...comIso(data) } : {}) };
 }
 
 // Ranking: lista ordenada (mais vendidos, bilheteria, notas). Nome na fonte; valor, se houver, ligado ao item na fonte.
@@ -980,6 +991,8 @@ function simulador(c, source, ev) {
   return {
     component: 'Simulador', titulo: str(c.titulo, 80) || 'Simule', constantes, entradas, formula, resultado,
     premissas: list(c.premissas, 3, 140), ...fonteOf(c, source),
+    // #203 (InteractiveCanvas): curva do resultado ao longo de uma entrada; pontos calculados no SSR e no navegador.
+    ...(entradas.some((e) => e.id === c.grafico && e.max > e.min) ? { grafico: c.grafico } : {}),
   };
 }
 
@@ -1112,13 +1125,19 @@ function draft(c, source, ev) {
 // fonte que cubra pelo menos 3 e metade das palavras dela, com os mesmos números; frase sem apoio cai (nada inventado).
 // Entra na checagem anti-cópia (TEXTO_DO_BLOCO).
 const frasesDe = (t) => t.split(/(?<=[.!?…])\s+/).map((f) => f.trim()).filter(Boolean);
+// Frase com as palavras da IA sustentada por uma frase da fonte (3+ palavras, metade cobertas, mesmos números).
+// `com`: nomes que também precisam estar nessa frase da fonte (ex.: o termo do glossário). Devolve a frase da fonte
+// (normalizada) ou null; sem fonte (releitura), aceita. Usada por Sinopse e pelos blocos de narrativa (#206).
+function apoio(ev, f, com = []) {
+  if (!ev) return ' ';
+  if (rumorKeys(f).length < 3) return null;
+  const hit = rumorSentence(ev, f);
+  if (!hit || !com.every((n) => !n || hit.t.includes(norm(n)))) return null;
+  return ev.keep(ev.src.raw.slice(hit.s.start, hit.s.end).trim().slice(0, 200)) ? hit.t : null;
+}
+const frasesApoiadas = (ev, texto, max, n) => frasesDe(str(texto, max)).filter((f) => apoio(ev, f)).slice(0, n);
 function sinopse(c, source, ev) {
-  const frases = frasesDe(str(c.texto, 600)).filter((f) => {
-    if (!ev) return true;
-    if (rumorKeys(f).length < 3) return false;
-    const hit = rumorSentence(ev, f);
-    return !!hit && ev.keep(ev.src.raw.slice(hit.s.start, hit.s.end).trim().slice(0, 200));
-  }).slice(0, 4);
+  const frases = frasesApoiadas(ev, c.texto, 600, 4);
   if (!frases.length) return null;
   const obra = str(c.obra, 80);
   return { component: 'Sinopse', titulo: str(c.titulo, 60) || 'Sinopse', ...(obra && inSource(obra, source) ? { obra } : {}), texto: frases.join(' ') };
@@ -1256,6 +1275,252 @@ function storyboard(c, source, ev) {
   const obra = str(c.obra, 80);
   const videoId = !source && VIDEO_ID.test(String(c.videoId ?? '')) && quadros.some((q) => q.tempo) ? c.videoId : '';
   return { component: 'Storyboard', titulo: str(c.titulo, 80) || 'Quadro a quadro', ...(obra && inSource(obra, source) ? { obra } : {}), ...(videoId ? { videoId } : {}), quadros };
+}
+
+// ---- #206: narrativa editorial e cobertura ao vivo ----
+
+// AoVivo (LiveBlog): entradas com as palavras da IA, cada uma sustentada por uma frase da fonte; hora ("14h32") só se
+// estiver nessa mesma frase. Na geração exige sinal de cobertura ao vivo na fonte; status vem dela (encerrada ou não).
+// Carimbos ISO (em, inicio, atualizado) só o código põe (carimbarAoVivo); a IA não manda hora de captura.
+const HORA = /^([01]?\d|2[0-3])(?:h|:)([0-5]\d)?(?:min)?$/;
+const AO_VIVO = /\b(ao vivo|tempo real|minuto a minuto|acompanhe|cobertura)\b/;
+const ENCERRADO = /\b(encerrad[oa]|fim da (cobertura|transmissao)|terminou|chegou ao fim|acabou)\b/;
+const ISO_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/;
+const isoDt = (v) => (typeof v === 'string' && ISO_DT.test(v) && !Number.isNaN(Date.parse(v)) ? v : '');
+export const AO_VIVO_MAX = 20;
+function entradasAoVivo(raw, source, ev) {
+  return (Array.isArray(raw) ? raw : [])
+    .map((e) => ({ hora: str(e?.hora, 8).toLowerCase(), texto: str(e?.texto, 280), em: source ? '' : isoDt(e?.em) }))
+    .map((e) => ({ ...e, apoio: e.texto ? apoio(ev, e.texto) : null }))
+    .filter((e) => e.apoio)
+    .map(({ apoio: t, ...e }) => ({ texto: e.texto, ...(HORA.test(e.hora) && (!ev || t.includes(e.hora)) ? { hora: e.hora } : {}), ...(e.em ? { em: e.em } : {}) }))
+    .filter((e, i, a) => a.findIndex((x) => norm(x.texto) === norm(e.texto)) === i)
+    .slice(0, AO_VIVO_MAX);
+}
+// Entradas novas de uma cobertura já publicada (worker): mesma checagem, sem mínimo de 2.
+export function entradasValidas(raw, source) {
+  const ev = proofCtx(source);
+  if (!ev || !AO_VIVO.test(ev.src.text)) return { entradas: [], encerrado: false };
+  return { entradas: entradasAoVivo(semFonte({ entradas: raw }).entradas, source, ev), encerrado: ENCERRADO.test(ev.src.text) };
+}
+function aoVivo(c, source, ev) {
+  if (ev && !AO_VIVO.test(ev.src.text)) return null;
+  const entradas = entradasAoVivo(c.entradas, source, ev);
+  if (entradas.length < 2) return null;
+  const evento = str(c.evento, 80);
+  const status = ev ? (ENCERRADO.test(ev.src.text) ? 'encerrado' : 'ao-vivo') : (c.status === 'encerrado' ? 'encerrado' : 'ao-vivo');
+  const carimbos = source ? {} : { ...(isoDt(c.inicio) ? { inicio: c.inicio } : {}), ...(isoDt(c.atualizado) ? { atualizado: c.atualizado } : {}) };
+  return { component: 'AoVivo', titulo: str(c.titulo, 60) || 'Ao vivo', ...(evento && inSource(evento, source) ? { evento } : {}), status, ...carimbos, entradas };
+}
+
+// Spoiler (SpoilerReveal): frases da IA sustentadas pela fonte; o aviso é do código (SPOILER_AVISO), nunca da IA.
+export const SPOILER_AVISO = { final: 'Revela o final', trama: 'Revela detalhes da trama', episodio: 'Revela o que acontece no episódio', personagem: 'Revela o destino de personagens' };
+function spoilerBloco(c, source, ev) {
+  const frases = frasesApoiadas(ev, c.texto, 600, 4);
+  if (!frases.length) return null;
+  const obra = str(c.obra, 80);
+  const tipo = Object.hasOwn(SPOILER_AVISO, c.tipo) ? c.tipo : 'trama';
+  return { component: 'Spoiler', ...(obra && inSource(obra, source) ? { obra } : {}), tipo, texto: frases.join(' ') };
+}
+
+// Perspectivas (StoryExplorer): 2 a 4 ângulos de uma lista fechada (rótulo do código), texto sustentado pela fonte.
+export const ANGULOS = { contexto: 'Contexto', bastidores: 'Bastidores', repercussao: 'Repercussão', 'proximos-passos': 'Próximos passos', historico: 'Histórico' };
+function perspectivas(c, source, ev) {
+  const angulos = (Array.isArray(c.angulos) ? c.angulos : [])
+    .filter((a) => Object.hasOwn(ANGULOS, a?.angulo))
+    .map((a) => ({ angulo: a.angulo, texto: frasesApoiadas(ev, a.texto, 420, 3).join(' ') }))
+    .filter((a) => a.texto)
+    .filter((a, i, all) => all.findIndex((x) => x.angulo === a.angulo || norm(x.texto) === norm(a.texto)) === i)
+    .slice(0, 4);
+  return angulos.length >= 2 ? { component: 'Perspectivas', titulo: str(c.titulo, 60) || 'Entenda por ângulos', angulos } : null;
+}
+
+// Glossario (InteractiveGlossary): termo citado na fonte; definição com as palavras da IA, numa frase da fonte que
+// também cite o termo (a notícia explica o termo). Sem explicação na fonte, o termo cai: nada de definição inventada.
+function glossario(c, source, ev) {
+  const termos = (Array.isArray(c.termos) ? c.termos : [])
+    .map((t) => ({ termo: str(t?.termo, 40), definicao: str(t?.definicao, 220) }))
+    .filter((t) => t.termo && t.definicao && inSource(t.termo, source) && norm(t.definicao) !== norm(t.termo) && apoio(ev, t.definicao, [t.termo]))
+    .filter((t, i, a) => a.findIndex((x) => norm(x.termo) === norm(t.termo)) === i)
+    .slice(0, 8);
+  return termos.length >= 2 ? { component: 'Glossario', titulo: str(c.titulo, 60) || 'Glossário', termos } : null;
+}
+
+// ---------- #203: conteúdo técnico e simulações (contrato: docs/a2ui-composicao.md seção 15) ----------
+// Código e terminal são texto citado na fonte, exibido como texto (React escapa): nada é executado. Cada linha precisa
+// estar na fonte (espaços normalizados, como o texto da página chega). Contas (diff, PPI, memória livre, fórmula) são do
+// código e refeitas na leitura: o que vem gravado não é confiável.
+const plano = (t) => norm(String(t ?? '')).replace(/\s+/g, ' ').trim();
+const textoCodigo = (t, max) => (typeof t === 'string' ? t.replace(/\r/g, '').replace(/\t/g, '  ').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, max) : '');
+const linhasNaFonte = (linhas, source) => !source || linhas.every((l) => !plano(l) || plano(source).includes(plano(l)));
+const LINGUAGEM = /^[a-z0-9+#.-]{1,20}$/;
+function codigoArquivo(a, source) {
+  const linhas = textoCodigo(a?.codigo, 4000).split('\n').map((l) => l.replace(/\s+$/, ''));
+  while (linhas.length && !linhas[0].trim()) linhas.shift();
+  while (linhas.length && !linhas[linhas.length - 1].trim()) linhas.pop();
+  if (!linhas.length || linhas.length > MAX_LINHAS_CODIGO || plano(linhas.join(' ')).length < 10 || !linhasNaFonte(linhas, source)) return null;
+  const nome = str(a?.nome, 40);
+  const linguagem = String(a?.linguagem ?? '').toLowerCase().trim();
+  return { ...(nome ? { nome } : {}), ...(LINGUAGEM.test(linguagem) ? { linguagem } : {}), codigo: linhas.join('\n') };
+}
+const MODOS_CODIGO = new Set(['bloco', 'abas', 'diff', 'passos']);
+function codigoPassos(c, arq) {
+  const linhas = arq.codigo.split('\n');
+  return (Array.isArray(c.passos) ? c.passos : [])
+    .map((p) => ({ linha: Math.trunc(toNum(p?.linha)), texto: str(p?.texto, 160) }))
+    .filter((p) => p.texto && p.linha >= 1 && p.linha <= linhas.length && linhas[p.linha - 1].trim())
+    .filter((p, i, a) => a.findIndex((x) => x.linha === p.linha) === i)
+    .sort((a, b) => a.linha - b.linha)
+    .slice(0, 12);
+}
+function codigo(c, source) {
+  const arquivos = (Array.isArray(c.arquivos) ? c.arquivos : []).slice(0, 4).map((a) => codigoArquivo(a, source)).filter(Boolean)
+    .filter((a, i, l) => l.findIndex((x) => x.codigo === a.codigo) === i);
+  if (!arquivos.length) return null;
+  const titulo = str(c.titulo, 80) || 'O código';
+  const pedido = MODOS_CODIGO.has(c.modo) ? c.modo : arquivos.length > 1 ? 'abas' : 'bloco';
+  const rotulo = (a, i) => a.nome || a.linguagem || `Trecho ${i + 1}`;
+  if (pedido === 'diff' && arquivos.length === 2) {
+    const diff = diffLinhas(arquivos[0].codigo.split('\n'), arquivos[1].codigo.split('\n'));
+    if (diff.some((d) => d.tipo !== 'igual')) return { component: 'Codigo', titulo, modo: 'diff', arquivos, diff };
+  }
+  if (pedido === 'abas' && arquivos.length >= 2) {
+    const rotulos = arquivos.map(rotulo);
+    if (new Set(rotulos.map(norm)).size === rotulos.length) return { component: 'Codigo', titulo, modo: 'abas', arquivos };
+  }
+  if (pedido === 'passos') {
+    const passos = codigoPassos(c, arquivos[0]);
+    if (passos.length >= 2) return { component: 'Codigo', titulo, modo: 'passos', arquivos: arquivos.slice(0, 1), passos };
+  }
+  return { component: 'Codigo', titulo, modo: 'bloco', arquivos: arquivos.slice(0, 1) };
+}
+
+// Terminal (TerminalSimulator): comandos e saídas citados, exibidos em sequência; o "$" é do site. Nada roda.
+function terminal(c, source) {
+  const comandos = (Array.isArray(c.comandos) ? c.comandos : []).slice(0, 12)
+    .map((l) => ({ tipo: l?.tipo === 'saida' ? 'saida' : 'comando', texto: textoCodigo(l?.texto, 200).replace(/\n+/g, ' ').trim() }))
+    .map((l) => (l.tipo === 'comando' ? { ...l, texto: l.texto.replace(/^[$#>]\s+/, '') } : l))
+    .filter((l) => l.texto && linhasNaFonte([l.texto], source));
+  if (comandos.length < 2 || !comandos.some((l) => l.tipo === 'comando')) return null;
+  return { component: 'Terminal', titulo: str(c.titulo, 80) || 'No terminal', comandos };
+}
+
+// Formula (MathRenderer): conta da notícia com todos os valores citados (cada um na frase do rótulo, como as constantes
+// do Simulador). Resultado calculado aqui; "confere" = o resultado (arredondado) também aparece na fonte.
+const LITERAIS_OK = new Set([1, 2, 8, 10, 12, 24, 60, 100, 1000, 1024, 3600, 1e6, 1e9]);
+const literais = (ast, out = []) => { if (!ast) return out; if ('n' in ast) out.push(ast.n); literais(ast.a, out); literais(ast.b, out); return out; };
+const resultadoNaFonte = (v, source) => [0, 1, 2].some((d) => { const r = Number(v.toFixed(d)); return Number.isFinite(r) && numInSource(r, source); });
+function formula(c, source, ev) {
+  const variaveis = (Array.isArray(c.variaveis) ? c.variaveis : []).slice(0, 6).map((k) => simConstante(k, source, ev));
+  if (variaveis.length < 2 || variaveis.some((x) => !x)) return null;
+  const ids = variaveis.map((x) => x.id);
+  if (new Set(ids).size !== ids.length) return null;
+  const expressao = str(c.expressao, 160);
+  const ast = parseFormula(expressao, ids);
+  if (!ast || !variaveis.every((k) => idsOf(ast).has(k.id))) return null;
+  // Número solto na conta: só conversão de unidade comum ou valor que está na fonte (a IA não põe fator escondido).
+  if (!literais(ast).every((n) => LITERAIS_OK.has(n) || (source && numInSource(n, source)))) return null;
+  const valor = evalFormula(ast, Object.fromEntries(variaveis.map((k) => [k.id, k.valor])));
+  if (valor === null) return null;
+  const unidade = str(c.resultado?.unidade, 24);
+  const confere = source ? resultadoNaFonte(valor, source) : c.resultado?.confere === true;
+  return {
+    component: 'Formula', titulo: str(c.titulo, 80) || 'De onde vem o número', expressao, variaveis,
+    resultado: { rotulo: str(c.resultado?.rotulo, 60) || 'Resultado', ...(unidade ? { unidade } : {}), valor: Math.round(valor * 1e4) / 1e4, calculado: true, ...(confere ? { confere: true } : {}) },
+  };
+}
+
+// Telas (PixelDensitySimulator + DevicePreview): diagonal e resolução citadas na mesma frase; o resto é calculado.
+function telaItem(i, source, ev) {
+  const x = { nome: str(i?.nome, 60), polegadas: toNum(i?.polegadas), largura: Math.trunc(toNum(i?.largura)), altura: Math.trunc(toNum(i?.altura)) };
+  const dimOk = (n) => Number.isFinite(n) && n >= 100 && n <= 16000;
+  if (!x.nome || !inSource(x.nome, source) || !(x.polegadas >= 1 && x.polegadas <= 120) || !dimOk(x.largura) || !dimOk(x.altura)) return null;
+  if (source && ![x.polegadas, x.largura, x.altura].every((n) => numInSource(n, source))) return null;
+  if (ev && !ev.keep(sameSentenceNumbers(ev.src, [String(x.polegadas), String(x.largura), String(x.altura)]))) return null;
+  return { ...x, ...medidasTela(x) };
+}
+function telas(c, source, ev) {
+  const itens = (Array.isArray(c.itens) ? c.itens : []).slice(0, 4).map((i) => telaItem(i, source, ev)).filter(Boolean)
+    .filter((i, k, a) => a.findIndex((x) => norm(x.nome) === norm(i.nome)) === k);
+  return itens.length ? { component: 'Telas', titulo: str(c.titulo, 80) || 'A tela em números', itens } : null;
+}
+
+// Gamut (ColorGamutExplorer): cobertura (%) citada na mesma frase do espaço de cor; triângulos com primárias oficiais.
+const ESPACO_RE = { sRGB: /s ?rgb/, 'DCI-P3': /p3/, 'Adobe RGB': /adobe ?rgb/, 'Rec. 2020': /(rec|bt)\.? ?2020/ };
+function gamut(c, source, ev) {
+  const itens = (Array.isArray(c.itens) ? c.itens : []).slice(0, 6)
+    .map((i) => ({ produto: str(i?.produto, 60), espaco: espacoDe(i?.espaco), cobertura: toNum(i?.cobertura) }))
+    .filter((i) => i.espaco && i.cobertura > 0 && i.cobertura <= 300 && (!source || numInSource(i.cobertura, source)))
+    .filter((i) => {
+      if (!ev) return true;
+      const frase = sameSentenceNumbers(ev.src, [String(i.cobertura)]);
+      return !!frase && ESPACO_RE[i.espaco].test(norm(frase)) && ev.keep(frase);
+    })
+    .map((i) => ({ ...(i.produto && inSource(i.produto, source) ? { produto: i.produto } : {}), espaco: i.espaco, cobertura: i.cobertura }))
+    .filter((i, k, a) => a.findIndex((x) => x.espaco === i.espaco && x.produto === i.produto) === k);
+  return itens.length ? { component: 'Gamut', titulo: str(c.titulo, 80) || 'Cores que a tela alcança', itens } : null;
+}
+
+// Memoria (MemoryVisualizer): total e partes citados (cada valor na frase do rótulo), mesma unidade; o livre é calculado.
+function memValor(p, source, ev) {
+  const x = { rotulo: str(p?.rotulo, 50), valor: toNum(p?.valor) };
+  if (!x.rotulo || !(Number.isFinite(x.valor) && x.valor > 0) || (source && !numInSource(x.valor, source))) return null;
+  if (ev && !ev.keep(sameSentenceNumbers(ev.src, [String(x.valor)], x.rotulo))) return null;
+  return x;
+}
+function memoria(c, source, ev) {
+  const total = memValor(c.total, source, ev);
+  const partes = (Array.isArray(c.partes) ? c.partes : []).slice(0, 6).map((p) => memValor(p, source, ev)).filter(Boolean)
+    .filter((p, i, a) => a.findIndex((x) => norm(x.rotulo) === norm(p.rotulo)) === i);
+  const uso = total && partes.length ? usoMemoria(total.valor, partes) : null;
+  if (!uso) return null;
+  return { component: 'Memoria', titulo: str(c.titulo, 80) || 'Para onde vai a memória', unidade: str(c.unidade, 12) || 'GB', total, partes: uso.partes, livre: uso.livre, livrePct: uso.livrePct };
+}
+
+// Tokens (TokenVisualizer): exemplo copiado da fonte. Divisão "real" só quando a notícia mostra os tokens e cita a
+// quantidade; senão a divisão é do código e o site diz que é ilustrativa (nunca contagem do modelo).
+// Na leitura, "real" só vale com a evidência gravada (trecho da fonte que cita a quantidade de tokens).
+const evidenciaDeTokens = (c, n) => (c?.['@metadata']?.evidencias ?? c?.evidencias ?? []).some((e) => typeof e === 'string' && /token/i.test(e) && new RegExp(`(?<![\\d.,])${n}(?![\\d])`).test(e));
+const semEspaco = (t) => plano(t).replace(/\s+/g, '');
+const tokensPropostos = (c) => (Array.isArray(c.tokens) ? c.tokens.filter((t) => typeof t === 'string' && t.length <= 30).slice(0, 80) : []);
+// A notícia cita a quantidade de tokens (na gravação, frase da fonte; na leitura, evidência gravada).
+function tokensCitados(c, n, source, ev) {
+  if (ev) return !!ev.keep(sameSentenceNumbers(ev.src, [String(n)], 'tokens'));
+  return !source && c.real === true && evidenciaDeTokens(c, n);
+}
+function divisaoReal(c, texto, source, ev) {
+  const propostos = tokensPropostos(c);
+  if (propostos.length < 2 || semEspaco(propostos.join('')) !== semEspaco(texto)) return null;
+  return tokensCitados(c, propostos.length, source, ev) ? propostos : null;
+}
+function janelaTokens(c, source, ev) {
+  const janela = toNum(c.janela);
+  if (!Number.isFinite(janela) || janela < 1000 || (source && !numInSource(janela, source))) return null;
+  return !ev || ev.keep(sameSentenceNumbers(ev.src, [String(janela)], 'tokens')) ? janela : null;
+}
+function tokensBloco(c, source, ev) {
+  const texto = str(c.texto, 300);
+  if (!texto || plano(texto).length < 8 || !inSource(texto, source)) return null;
+  const real = divisaoReal(c, texto, source, ev);
+  const janela = janelaTokens(c, source, ev);
+  const modelo = str(c.modelo, 60);
+  return {
+    component: 'Tokens', titulo: str(c.titulo, 80) || 'Como o modelo lê o texto', ...(modelo && inSource(modelo, source) ? { modelo } : {}),
+    texto, tokens: real || tokensIlustrativos(texto), ...(real ? { real: true } : {}), ...(janela ? { janela } : {}),
+  };
+}
+
+// Especificacoes (SpecExplorer): grupos de especificações citadas; valor no texto da fonte ou com os mesmos números.
+function especificacoes(c, source) {
+  const grupos = (Array.isArray(c.grupos) ? c.grupos : []).slice(0, 6).map((g) => ({
+    nome: str(g?.nome, 30),
+    itens: (Array.isArray(g?.itens) ? g.itens : []).slice(0, 8).map((i) => ({ rotulo: str(i?.rotulo, 40), valor: str(i?.valor, 80) }))
+      .filter((i) => i.rotulo && i.valor && (inSource(i.valor, source) || (/\d/.test(i.valor) && digitsInSource(i.valor, source))))
+      .filter(firstOf),
+  })).filter((g) => g.nome && g.itens.length).filter((g, i, a) => a.findIndex((x) => norm(x.nome) === norm(g.nome)) === i);
+  if (grupos.length < 2 || grupos.reduce((n, g) => n + g.itens.length, 0) < 3) return null;
+  const produto = str(c.produto, 80);
+  return { component: 'Especificacoes', titulo: str(c.titulo, 80) || 'Ficha técnica', ...(produto && inSource(produto, source) ? { produto } : {}), grupos };
 }
 
 // ---------- #198 Visualizações de dados (folhas 'chart') ----------
@@ -1626,6 +1891,8 @@ const VALIDATORS = {
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
   Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama, Sinopse: sinopse, OndeAssistir: ondeAssistir, Controle: controle, Chaveamento: chaveamento, Draft: draft,
+  AoVivo: aoVivo, Spoiler: spoilerBloco, Perspectivas: perspectivas, Glossario: glossario,
+  Codigo: codigo, Terminal: terminal, Formula: formula, Telas: telas, Gamut: gamut, Memoria: memoria, Tokens: tokensBloco, Especificacoes: especificacoes,
   Checklist: checklist, Decisao: decisao,
   Linhas: linhas, Radar: radar, MapaCalor: mapaCalor, Treemap: treemapBloco, Dispersao: dispersao, Cascata: cascataBloco, Histograma: histogramaBloco,
   CustoDetalhado: custoDetalhado, Fluxos: fluxos, Produto: produto, Download: download,
@@ -1887,6 +2154,13 @@ export function withSurface(content, surface) {
 
 export const stripSurface = (content = '') => String(content || '').replace(MARK, '');
 
+// Superfície gravada no content (JSON cru, sem revalidar), ou null. Para quem regrava um bloco no lugar (#206 AoVivo).
+export function readSurface(content = '') {
+  const m = String(content || '').match(MARK);
+  if (!m) return null;
+  try { return JSON.parse(unb64(m[1])); } catch { return null; }
+}
+
 // Separa o content em HTML e blocos. Marcador corrompido = sem blocos.
 export function splitContent(content = '') {
   const m = String(content || '').match(MARK);
@@ -1927,6 +2201,10 @@ const TEXTO_DO_BLOCO = {
   Destaques: (b) => (b.impactos || []).flatMap((i) => [i.muda, i.limitacao]),
   Diagrama: (b) => [...b.nos.flatMap((n) => [n.rotulo, n.detalhe]), ...b.conexoes.map((k) => k.rotulo)],
   Sinopse: (b) => [b.texto],
+  AoVivo: (b) => b.entradas.map((e) => e.texto),
+  Spoiler: (b) => [b.texto],
+  Perspectivas: (b) => b.angulos.map((a) => a.texto),
+  Glossario: (b) => b.termos.map((t) => t.definicao),
   Checklist: (b) => b.itens.map((i) => i.detalhe),
   Decisao: (b) => [...b.perguntas.flatMap((p) => [p.texto, ...p.opcoes.map((o) => o.rotulo)]), ...b.resultados.map((r) => r.motivo)],
   ImagemAnotada: (b) => b.pontos.map((p) => p.texto),
@@ -1935,6 +2213,10 @@ const TEXTO_DO_BLOCO = {
   Storyboard: (b) => b.quadros.map((q) => q.legenda),
   Panorama: (b) => [b.legenda],
   Simulador: (b) => [...b.premissas, ...b.entradas.map((e) => e.rotulo), ...b.constantes.map((k) => k.rotulo), b.resultado.rotulo],
+  Codigo: (b) => (b.passos || []).map((p) => p.texto),
+  Formula: (b) => [...b.variaveis.map((k) => k.rotulo), b.resultado.rotulo],
+  Memoria: (b) => [b.total.rotulo, ...b.partes.map((p) => p.rotulo)],
+  Especificacoes: (b) => b.grupos.flatMap((g) => [g.nome, ...g.itens.map((i) => i.rotulo)]),
   Dispersao: (b) => [b.x.rotulo, b.y.rotulo],
   Histograma: (b) => [b.base],
   Cascata: (b) => [b.fim.rotulo],

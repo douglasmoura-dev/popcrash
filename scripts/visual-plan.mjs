@@ -15,7 +15,9 @@ const MAX_DETALHES = 4;
 // Mesma intenção editorial (ex.: comparar) no máximo 2 vezes: seleção por intenção, não por widget.
 const MAX_PER_INTENT = 2;
 // Blocos que só complementam (resumo, quiz): não justificam visual sozinhos.
-const EXTRA = new Set(['Destaques', 'Quiz', 'Enquete']);
+const EXTRA = new Set(['Destaques', 'Quiz', 'Enquete', 'Spoiler']);
+// #206: cobertura ao vivo é o assunto da matéria: entra no topo, logo depois do 1º parágrafo.
+const TOPO = new Set(['AoVivo']);
 
 const norm = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const nums = (v) => (String(v).match(/\d+(?:[.,]\d+)*/g) || []).map((n) => n.replace(/[.,]/g, ''));
@@ -67,6 +69,7 @@ export function paragraphs(html = '') {
 
 // Posição: o parágrafo onde o primeiro nome do bloco aparece; Destaques vai no fim; sem pista, espalha.
 function place(b, paras, i, count) {
+  if (TOPO.has(b.component)) return Math.min(1, paras.length);
   if (Number.isInteger(b.apos)) return b.apos;
   if (EXTRA.has(b.component)) return paras.length;
   const names = blockEntities(b).map(norm);
@@ -98,7 +101,7 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
     .filter((b, i, a) => a.findIndex((x) => x.component === b.component) === i).slice(0, MAX_DETALHES);
   if (sobras.length >= 2) kept.push({ component: 'Acordeao', titulo: 'Mais detalhes', filhos: sobras, apos: paras.length || undefined });
   const comControle = filtroAuto(kept);
-  const placed = comControle.map((b, i) => ({ ...b, apos: place(b, paras, i, comControle.length) }));
+  const placed = comControle.map((b, i) => narrativa({ ...b, apos: place(b, paras, i, comControle.length) }, paras));
   return ritmo(comporSecoes(placed.map(relayout), paras.length), paras.length);
 }
 
@@ -109,7 +112,7 @@ const relayout = (b) => (isLayout(b.component) ? escolherLayout(b) : isNav(b.com
 // layout que o código escolhe, em vez de o ritmo (#144) empurrar um deles para baixo: ficha + números = split, gráfico + 2 cartões = bento, cartões = row,
 // 2 cartões com imagem = overlay. Não junta 2 largos (pilha não ganha nada), nem resumo/quiz/enquete/mídia.
 // Não muda o que foi selecionado (orçamento igual): só o arranjo; a Secao fica no parágrafo do primeiro bloco.
-const SOZINHOS = new Set(['Destaques', 'Quiz', 'Enquete', 'Trailer', 'Galeria', 'Simulador', 'TierList']);
+const SOZINHOS = new Set(['Destaques', 'Quiz', 'Enquete', 'Trailer', 'Galeria', 'Simulador', 'TierList', 'AoVivo', 'Spoiler']);
 const MAX_GRUPO = 4;
 const livre = (b) => !CONTAINERS.has(b.component) && !SOZINHOS.has(b.component) && Number.isInteger(b.apos);
 const largos = (g, planned) => g.filter((j) => pesoDe(planned[j].component) === 'largo').length;
@@ -150,6 +153,18 @@ function comporSecoes(planned, total) {
   }
   return planned.flatMap((b, i) => (!secaoDe.has(i) ? [b] : secaoDe.get(i) ? [secaoDe.get(i)] : []));
 }
+
+// #206 ScrollNarrative: a Cronologia vira leitura por rolagem (todos os eventos à vista, marcador fixo do capítulo)
+// quando a história é longa: 5+ eventos numa matéria de 5+ parágrafos (sem texto: só pelos eventos). Decisão do
+// código, igual para todas as matérias; com menos, a Cronologia fica navegável (lista + setas).
+export const NARRATIVA_MIN = { eventos: 5, paragrafos: 5 };
+function narrativa(b, paras) {
+  if (b.component !== 'Cronologia') return CONTAINERS.has(b.component) ? { ...b, filhos: (b.filhos || []).map((f) => (f.component === 'Cronologia' ? semModo(f) : f)) } : b;
+  const longa = b.eventos.length >= NARRATIVA_MIN.eventos && (!paras.length || paras.length >= NARRATIVA_MIN.paragrafos);
+  return longa ? { ...b, modo: 'narrativa' } : semModo(b);
+}
+// Dentro de Secao/Abas a Cronologia nunca é narrativa (o marcador fixo não cabe num painel).
+const semModo = ({ modo, ...b }) => b;
 
 // Abas de informação (#197): 3 ou mais blocos de referência sobre a mesma obra (sinopse, elenco, onde assistir,
 // ficha...) soltos no texto viram um bloco Abas (um painel por bloco, na ordem abaixo), no lugar do primeiro deles.
@@ -283,13 +298,13 @@ export const orcamento = (paras) => (paras.length ? Math.min(MAX_PLANNED, Math.m
 
 // Bloco que só repete o texto (#144): metade ou mais dos itens de texto (com 25+ caracteres) estão escritos iguais
 // na matéria. Citacao é cópia de propósito (fala entre aspas) e números/tabelas são dado estruturado: ficam.
-const TEXTUAIS = new Set(['Destaques', 'Comparacao', 'Personagens', 'Recomendacoes', 'Objetos', 'Sinopse', 'ImagemAnotada', 'Storyboard']);
+const TEXTUAIS = new Set(['Destaques', 'Comparacao', 'Personagens', 'Recomendacoes', 'Objetos', 'Sinopse', 'ImagemAnotada', 'Storyboard', 'Spoiler', 'Perspectivas', 'Glossario']);
 function repeteTexto(b, paras) {
   if (!paras.length || !TEXTUAIS.has(b.component)) return false;
   const texto = paras.join(' ');
   const sinopse = typeof b.texto === 'string' ? b.texto.split(/(?<=[.!?…])\s+/) : [];
   const midia = [...(b.component === 'ImagemAnotada' ? b.pontos.map((p) => p.texto) : []), ...(b.quadros || []).map((q) => q.legenda)];
-  const itens = [...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.descricao || i.motivo || '')), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...sinopse, ...midia]
+  const itens = [...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.descricao || i.motivo || '')), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...sinopse, ...midia, ...(b.angulos || []).map((a) => a.texto), ...(b.termos || []).map((t) => t.definicao)]
     .map((t) => norm(t).replace(/[^\p{L}\p{N} ]/gu, '').trim()).filter((t) => t.length >= 25);
   const limpo = texto.replace(/[^\p{L}\p{N} ]/gu, '');
   return itens.length > 0 && itens.filter((t) => limpo.includes(t)).length * 2 >= itens.length;
