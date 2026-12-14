@@ -105,7 +105,7 @@ Nada de JS da IA. A superfície declara dados; um runtime único do site interpr
 
 | Issue | Encaixe | Frente |
 |---|---|---|
-| #208 Runtime (estado, eventos, simulação, mapas, código) | contrato da seção 7; base de #203 e da parte interativa de #205 | esta thread (contrato + runtime), mapas depois |
+| #208 Runtime (estado, eventos, simulação, mapas, código) | contrato da seção 7; base de #203 e da parte interativa de #205. Mapas: folha `Mapa` (seção 11). Animação e conteúdo técnico ficam no #203 | esta thread |
 | #207 Quantitativo e comércio | Radar/Waterfall/Sankey/CostBreakdown = #198; ProductCard/DownloadCard = folhas novas com preço datado | thread #198 |
 | #202 Mídia audiovisual | BeforeAfter/Hotspot = #199; player, capítulos, 360, 3D, quadrinhos = folhas de mídia | thread #199 |
 | #206 Narrativa e ao vivo | reusa Calendario, Cronologia, Citacao, spoiler `<details>`; LiveBlog precisa de atualização com cache | thread nova |
@@ -154,3 +154,16 @@ Checklist publica `numero` (`alterar`).
 - **Plano visual**: Chaveamento e Draft soltos viram `Abas` (`emAbasCompeticao`), um lugar no orçamento.
 - **Evals**: 11 casos no `a2ui-cases.json`; matérias completas `games-final-mundial` e `animes-boruto-quem-e-quem` no
   `articles.json` com as necessidades novas `competicao` e `relacoes` (`a2ui-score.mjs`).
+
+## 11. Mapas (#208)
+
+| Pedido | Entrega |
+|---|---|
+| InteractiveMap | folha `Mapa`: SVG com a base `/a2ui/mundo.svg` (Natural Earth 1:110m, domínio público, equirretangular) recortada nos pontos (`scripts/mapa-vista.mjs`, mesmo cálculo no SSR e na ilha) |
+| MapMarker | `locais[]`: nome citado na fonte, descrição só com apoio na frase do lugar, ponto numerado + lista numerada (alternativa em texto) |
+| MapLayer | `camada` (só se citada); `estado.liga {camada:'opcao'}`; o plano cria sozinho o `Controle` "Mostrar" quando há 4+ lugares e 2 a 4 camadas (`FILTROS` em `visual-plan.mjs`) |
+| SpatialExplorer | lista e mapa ligados (foco ou mouse no item destaca o ponto) |
+| Coordenadas | só do código: `scripts/geo.mjs` busca no Wikidata (CC0) na geração (`withGeo` no `enrichSurface`), aceita o 1º item com rótulo igual ao nome e P625 na Terra; link do item no rodapé. IA nunca manda lat/lon (`stripGeo`). Menos de 2 pontos: o Mapa sai |
+| Mapa fictício (mundo de jogo) | não é este bloco: imagem oficial com pontos do /admin (`ImagemAnotada`, #199) |
+
+Sem tile externo nem chamada por visita: a base é um arquivo estático em cache. Necessidade `lugares` no `a2ui-score.mjs` (turnê, sedes, locações).

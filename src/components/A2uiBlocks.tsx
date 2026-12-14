@@ -1,6 +1,6 @@
 import { isValidElement, type JSX, type ReactNode } from 'react';
 import { splitContent, rotuloPainel, rotuloNoContainer } from '../../scripts/a2ui.mjs';
-import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo, ObjetosInterativo, ChecklistInterativo, DecisaoInterativa, HabilidadesInterativa, DraftInterativo } from './A2uiInteractive';
+import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo, MapaInterativo, ObjetosInterativo, ChecklistInterativo, DecisaoInterativa, HabilidadesInterativa, DraftInterativo } from './A2uiInteractive';
 import { GrafoSvg, rotuloRelacao } from './a2ui/grafo';
 import { arvore } from '../../scripts/grafos.mjs';
 import { pollKey } from '@/lib/poll-key';
@@ -923,6 +923,11 @@ function Carrossel({ b, slug }: { b: Block; slug?: string }) {
   );
 }
 
+// Mapa (#208): pontos com coordenadas do Wikidata (código) sobre a base Natural Earth; lista como alternativa.
+function Mapa({ b }: { b: Block }) {
+  return <MapaInterativo titulo={b.titulo} locais={b.locais} camada={b.ligacoes?.camada} />;
+}
+
 // Controle (#208): escolha do leitor lida por outros blocos (Tabela, Simulador, Abas) pelo runtime de estado.
 function Controle({ b }: { b: Block }) {
   return <ControleInterativo rotulo={b.rotulo} v={b.var} tipo={b.tipo} inicial={b.inicial} min={b.min} max={b.max} passo={b.passo} unidade={b.unidade} opcoes={b.opcoes} />;
@@ -944,7 +949,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Checklist, Decisao, Chaveamento, Draft,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Mapa, Checklist, Decisao, Chaveamento, Draft,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
   Linhas, Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, CustoDetalhado, Fluxos, Produto, Download,
 };

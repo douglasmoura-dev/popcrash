@@ -41,6 +41,7 @@ import { withImages, buildSurface, withSurface, surfaceText, youtubeIds, splitCo
 import { visualNiches } from './visual-plan.mjs';
 import { planSurface, plannedSurface } from './engine.mjs';
 import { withCastPhotos } from './cast-photos.mjs';
+import { withGeo } from './geo.mjs';
 import { withGallery } from './gallery.mjs';
 import { withWatchLinks, likePattern } from './watch-links.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
@@ -247,7 +248,7 @@ async function imagemDoBloco(req) {
   const { findAssets } = await import('./visual/library.mjs');
   return (await findAssets(db, req, { limit: 1 }))[0] ?? null;
 }
-const enrichSurface = async (surface) => withWatchLinks(await withGallery(await withCastPhotos(await withImages(surface, imagemDoBloco))), findPublishedSlug);
+const enrichSurface = async (surface) => withWatchLinks(await withGallery(await withGeo(await withCastPhotos(await withImages(surface, imagemDoBloco)))), findPublishedSlug);
 
 // IA sem blocos (ou com blocos inválidos) não deixa a matéria sem visual: o motor tenta o fallback determinístico.
 function surfaceFor(o, item) {

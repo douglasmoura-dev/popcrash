@@ -1003,3 +1003,14 @@ h1, h2, h3 { margin: 0; }
 .a2ui-download-link { display: inline-block; padding: 10px 16px; background: var(--surface-2); border: 1px solid var(--orange); color: var(--text); font-weight: 700; min-height: 44px; }
 .a2ui-download-link:hover { background: var(--orange); color: var(--black); }
 .a2ui-download-link:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+/* #208 Mapa: pontos numerados sobre a base do mundo (Natural Earth) e lista ligada. */
+.a2ui-mapa-svg { display: block; width: 100%; height: auto; max-height: 26rem; background: var(--surface); border-radius: var(--radius); }
+.a2ui-mapa-ponto circle { fill: var(--orange); stroke: var(--bg); stroke-width: .15; }
+.a2ui-mapa-ponto text { fill: var(--bg); font-weight: 700; }
+.a2ui-mapa-ponto.ativo circle { fill: var(--amber); }
+.a2ui-mapa-ponto.oculto { opacity: .15; }
+.a2ui-mapa-lista { margin: .75rem 0 0; padding-left: 1.5rem; display: grid; gap: .35rem; }
+.a2ui-mapa-lista li { min-height: var(--tap-sm); }
+.a2ui-mapa-lista li.ativo strong { color: var(--orange); }
+.a2ui-mapa-lista li:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.a2ui-mapa-sem { color: var(--muted); font-size: var(--fs-sm); }

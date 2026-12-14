@@ -1454,6 +1454,31 @@ function download(c, source) {
   };
 }
 
+// Mapa (#208, mapas): lugares reais citados na fonte; camada (tipo do lugar) só se citada. Coordenadas só do
+// código (Wikidata, ver geo.mjs): a IA nunca manda lat/lon. Mapa fictício (mundo de jogo) usa a imagem oficial
+// com pontos do /admin (ImagemAnotada, #199), não este bloco.
+const geoOk = (g) => {
+  const lat = Number(g?.lat), lon = Number(g?.lon);
+  const pagina = typeof g?.pagina === 'string' && /^https:\/\/www\.wikidata\.org\/wiki\/Q\d+$/.test(g.pagina) ? g.pagina : '';
+  return g?.fonte === 'Wikidata' && pagina && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
+    ? { lat: Math.round(lat * 1e4) / 1e4, lon: Math.round(lon * 1e4) / 1e4, fonte: 'Wikidata', pagina } : null;
+};
+function localMapa(l, source, ev) {
+  const nome = str(l?.nome, 60);
+  if (!nome || !inSource(nome, source) || (ev && !ev.keep(together(ev.src, nome, nome)))) return null;
+  const camada = str(l?.camada, 30);
+  const descricao = str(l?.descricao, 120);
+  const hit = descricao && ev ? rumorSentence(ev, descricao) : null;
+  const descOk = descricao && (ev ? !!hit && hit.t.includes(norm(nome)) && ev.keep(ev.src.raw.slice(hit.s.start, hit.s.end).trim().slice(0, 200)) : true);
+  const geo = geoOk(l?.geo);
+  return { nome, ...(descOk ? { descricao } : {}), ...(camada && inSource(camada, source) ? { camada } : {}), ...(geo ? { geo } : {}) };
+}
+function mapa(c, source, ev) {
+  const locais = (Array.isArray(c.locais) ? c.locais : []).map((l) => localMapa(l, source, ev)).filter(Boolean)
+    .filter((l, i, a) => a.findIndex((x) => norm(x.nome) === norm(l.nome)) === i).slice(0, 12);
+  return locais.length >= 2 ? { component: 'Mapa', titulo: str(c.titulo, 60) || 'No mapa', locais } : null;
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
@@ -1462,6 +1487,7 @@ const VALIDATORS = {
   Checklist: checklist, Decisao: decisao,
   Linhas: linhas, Radar: radar, MapaCalor: mapaCalor, Treemap: treemapBloco, Dispersao: dispersao, Cascata: cascataBloco, Histograma: histogramaBloco,
   CustoDetalhado: custoDetalhado, Fluxos: fluxos, Produto: produto, Download: download,
+  Mapa: mapa,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -1721,6 +1747,7 @@ export function youtubeIds(html = '') {
 // Texto que cada componente escreve com as palavras da IA (além dos campos comuns), para a checagem anti-cópia.
 // Um extrator por componente mantém surfaceText simples quando o catálogo cresce.
 const TEXTO_DO_BLOCO = {
+  Mapa: (b) => b.locais.map((l) => l.descricao).filter(Boolean),
   Maratona: (b) => b.itens.map((i) => i.nome),
   Personagens: (b) => b.itens.map((i) => i.descricao),
   Enquete: (b) => b.opcoes,
