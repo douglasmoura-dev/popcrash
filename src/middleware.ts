@@ -9,7 +9,7 @@ const searchLimiter = createLimiter(30, 60_000);
 // Inscrição na newsletter: 5 por minuto por IP (cada uma manda um e-mail).
 const newsletterLimiter = createLimiter(5, 60_000);
 const clientIp = (req: NextRequest) =>
-  req.ip || req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
+  req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
 
 // Todo o /admin exige sessão completa (senha + passkey), menos as telas de login.
 const PUBLIC = new Set(['/admin/login', '/admin/login/passkey']);

@@ -22,12 +22,12 @@ import { composeCover, previewAll, seedFor, COVER_DIRECTIONS } from '../../../sc
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
 async function requireAdmin() {
-  if (!(await validSession(cookies().get(SESSION_COOKIE)?.value))) redirect('/admin/login');
+  if (!(await validSession((await cookies()).get(SESSION_COOKIE)?.value))) redirect('/admin/login');
 }
 
 // Na Vercel, x-real-ip vem da própria plataforma (o cliente não consegue forjar); x-forwarded-for só como reserva.
-const clientIp = () => {
-  const h = headers();
+const clientIp = async () => {
+  const h = await headers();
   return h.get('x-real-ip') || h.get('x-forwarded-for')?.split(',')[0]?.trim() || 'desconhecido';
 };
 
@@ -53,7 +53,7 @@ export async function login(_: string | null, form: FormData): Promise<string | 
   const password = String(form.get('password') ?? '');
   // Com passkey cadastrada, usuário e senha não servem para nada: login só pela passkey.
   if (!(await firstRegistrationOpen())) return 'Use a passkey para entrar.';
-  const ip = clientIp();
+  const ip = await clientIp();
   const wait = loginBlockedFor(ip);
   if (wait > 0) return `Muitas tentativas. Tente de novo em ${Math.ceil(wait / 1000)} s.`;
   const result = await guardedCheck(user, password);
@@ -66,14 +66,14 @@ export async function login(_: string | null, form: FormData): Promise<string | 
   clearLoginFailures(ip);
   console.info(`[admin] usuário e senha ok (ip ${ip}), falta a passkey`);
   // Usuário e senha só liberam a etapa da passkey (5 min). A sessão de verdade sai só depois dela.
-  cookies().set(PRE_COOKIE, await signToken('pre', 'ok', 5 * 60_000), {
+  (await cookies()).set(PRE_COOKIE, await signToken('pre', 'ok', 5 * 60_000), {
     httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/admin', maxAge: 300,
   });
   redirect('/admin/login/passkey');
 }
 
 export async function logout() {
-  cookies().delete(SESSION_COOKIE);
+  (await cookies()).delete(SESSION_COOKIE);
   redirect('/admin/login');
 }
 

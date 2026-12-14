@@ -10,7 +10,7 @@ export const metadata = { title: 'Backoffice', robots: { index: false, follow: f
 
 // Depois de usuário + senha: só serve para cadastrar a primeira passkey.
 export default async function PasskeyPage() {
-  if ((await readToken('pre', cookies().get(PRE_COOKIE)?.value)) !== 'ok') redirect('/admin/login');
+  if ((await readToken('pre', (await cookies()).get(PRE_COOKIE)?.value)) !== 'ok') redirect('/admin/login');
   if (!(await firstRegistrationOpen())) redirect('/admin/login');
   return (
     <main className="adm adm-center">

@@ -26,15 +26,15 @@ async function asResult<T>(fn: () => Promise<T>): Promise<Result<T>> {
 }
 
 async function takeChallenge(kind: 'chal-auth' | 'chal-reg') {
-  const challenge = await readToken(kind, cookies().get(CHALLENGE_COOKIE)?.value);
-  cookies().delete({ name: CHALLENGE_COOKIE, path: '/admin' }); // desafio de uso único
+  const challenge = await readToken(kind, (await cookies()).get(CHALLENGE_COOKIE)?.value);
+  (await cookies()).delete({ name: CHALLENGE_COOKIE, path: '/admin' }); // desafio de uso único
   if (!challenge) throw new Error('Tempo esgotado, tente de novo.');
   return challenge;
 }
 
 async function startSession() {
-  cookies().delete({ name: PRE_COOKIE, path: '/admin' });
-  cookies().set(SESSION_COOKIE, await signToken('session', 'admin', SESSION_DAYS * 86_400_000), {
+  (await cookies()).delete({ name: PRE_COOKIE, path: '/admin' });
+  (await cookies()).set(SESSION_COOKIE, await signToken('session', 'admin', SESSION_DAYS * 86_400_000), {
     httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge: SESSION_DAYS * 86400,
   });
 }
@@ -42,8 +42,8 @@ async function startSession() {
 // Quem pode cadastrar passkey: sessão já aberta com passkey, ou (só enquanto não há nenhuma) quem passou
 // por usuário e senha nos últimos 5 min.
 async function canRegister() {
-  if (await validSession(cookies().get(SESSION_COOKIE)?.value)) return true;
-  const pre = (await readToken('pre', cookies().get(PRE_COOKIE)?.value)) === 'ok';
+  if (await validSession((await cookies()).get(SESSION_COOKIE)?.value)) return true;
+  const pre = (await readToken('pre', (await cookies()).get(PRE_COOKIE)?.value)) === 'ok';
   return pre && (await firstRegistrationOpen());
 }
 
@@ -55,7 +55,7 @@ async function authOptionsRaw() {
     rpID: RP_ID, userVerification: 'required',
     allowCredentials: keys.map((k) => ({ id: k.id, transports: k.transports })),
   });
-  cookies().set(CHALLENGE_COOKIE, await signToken('chal-auth', options.challenge, FIVE_MIN), cookieOpts(300));
+  (await cookies()).set(CHALLENGE_COOKIE, await signToken('chal-auth', options.challenge, FIVE_MIN), cookieOpts(300));
   return options;
 }
 
@@ -87,7 +87,7 @@ async function regOptionsRaw() {
     authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
     excludeCredentials: (await storedPasskeys()).map((k) => ({ id: k.id, transports: k.transports })),
   });
-  cookies().set(CHALLENGE_COOKIE, await signToken('chal-reg', options.challenge, FIVE_MIN), cookieOpts(300));
+  (await cookies()).set(CHALLENGE_COOKIE, await signToken('chal-reg', options.challenge, FIVE_MIN), cookieOpts(300));
   return options;
 }
 
@@ -98,7 +98,7 @@ async function regVerifyRaw(response: RegistrationResponseJSON): Promise<true> {
     response, expectedChallenge, expectedOrigin: ORIGINS, expectedRPID: RP_ID, requireUserVerification: true,
   }).catch(logVerifyError);
   if (!result?.verified || !result.registrationInfo) throw new Error('Não deu para validar a passkey.');
-  const ua = headers().get('user-agent') ?? '';
+  const ua = (await headers()).get('user-agent') ?? '';
   await savePasskey(result.registrationInfo.credential, ua);
   // Senha + passkey recém-criada com biometria: já entra.
   await startSession();

@@ -1,4 +1,4 @@
-import { isValidElement, type ReactNode } from 'react';
+import { isValidElement, type JSX, type ReactNode } from 'react';
 import { splitContent, rotuloPainel } from '../../scripts/a2ui.mjs';
 import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
