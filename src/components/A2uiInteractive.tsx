@@ -912,6 +912,8 @@ export function SliderComparacao({ antes, depois }: { antes: string; depois: str
 // troca a miniatura pelo player (youtube-nocookie) na mesma caixa 16:9 (sem CLS). Capítulos: minutagens de Cenas e
 // Storyboard da mesma matéria disparam `a2ui:video` ({ videoId, t }) e o player abre naquele segundo.
 const EVENTO_VIDEO = 'a2ui:video';
+// Defesa em profundidade: o validador só grava videoId do código; aqui o id ainda é conferido antes de virar URL/seletor.
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 export function PlayerVideo({ videoId, titulo }: { videoId: string; titulo: string }) {
   const [inicio, setInicio] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -926,6 +928,7 @@ export function PlayerVideo({ videoId, titulo }: { videoId: string; titulo: stri
     return () => window.removeEventListener(EVENTO_VIDEO, ouvir);
   }, [videoId]);
   const url = `https://www.youtube.com/watch?v=${videoId}`;
+  if (!YT_ID.test(videoId)) return null;
   return (
     <div ref={box} className="a2ui-player" data-player={videoId}>
       {inicio === null ? (
@@ -943,7 +946,8 @@ export function PlayerVideo({ videoId, titulo }: { videoId: string; titulo: stri
 
 // Minutagem (VideoTimestamp): link para o momento no YouTube; com o player na página, abre nele (capítulo).
 export function TempoLink({ videoId, tempo }: { videoId: string; tempo: string }) {
-  const t = tempo.split(':').map(Number).reduce((s, n) => s * 60 + n, 0);
+  const t = /^\d{1,2}(:\d{2}){1,2}$/.test(tempo) ? tempo.split(':').map(Number).reduce((s, n) => s * 60 + n, 0) : NaN;
+  if (!YT_ID.test(videoId) || !Number.isFinite(t)) return <time className="a2ui-cena-tempo">{tempo}</time>;
   return (
     <a className="a2ui-cena-tempo" href={`https://www.youtube.com/watch?v=${videoId}&t=${t}s`} target="_blank" rel="noopener noreferrer" aria-label={`Ver no trailer em ${tempo}`}
       onClick={(e) => {
