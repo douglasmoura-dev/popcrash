@@ -3,7 +3,7 @@
 // sem redundância (mesmos dados em dois blocos), sem excesso, e posicionados perto do parágrafo que fala daquilo.
 // A validação de fatos contra a fonte continua em a2ui.mjs (buildSurface).
 
-import { NICHES, nicheComponents, valueOf, intentsOf, LIMITS, CONTAINERS, containerOf, isNav, leaves as leavesOf } from './a2ui-catalog.mjs';
+import { NICHES, nicheComponents, valueOf, intentsOf, CONTAINERS, containerOf, isNav, leaves as leavesOf } from './a2ui-catalog.mjs';
 
 // Componentes por nicho, vindos do registro do catálogo (A2UI_NICHES escolhe quais nichos recebem blocos).
 export const NICHE_COMPONENTS = Object.fromEntries(NICHES.map((n) => [n, nicheComponents(n)]));
@@ -91,7 +91,7 @@ function emAbas(blocks) {
     .sort((a, b) => ABAS.indexOf(a.component) - ABAS.indexOf(b.component))
     .filter((b, i, a) => a.findIndex((x) => x.component === b.component) === i)
     .filter((b, i, a) => !(b.component === 'FichaJogo' && a.some((x) => x.component === 'FichaTitulo')))
-    .slice(0, LIMITS.maxTabs);
+    .slice(0, containerOf('Abas').max);
   if (info.length < MIN_ABAS_AUTO) return blocks;
   const ficha = info.find((b) => b.component === 'FichaTitulo' || b.component === 'FichaJogo');
   const nome = ficha?.nome || info.find((b) => b.obra)?.obra || '';

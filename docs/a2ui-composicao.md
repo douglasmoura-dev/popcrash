@@ -72,3 +72,35 @@ dono do #196 e passa por este documento.
 | #198 Dados | thread própria | Radar, Heatmap, Treemap, Scatter, área, multilinha, waterfall, histograma, reusando Serie/Barras/Variacao/Proporcao/Notas |
 | #199 Mídia | thread própria | AnnotatedImage, ComparisonSlider, LayerExplorer, Storyboard, zoom, reusando Galeria/Cenas/Objetos e #145-#147 |
 | #200 DS | thread própria | `src/components/a2ui/ui.tsx` (Badge, Avatar, Chip, ProgressBar, Rating, Callout, Divider, Icon, EmptyState, StatCard, LinkCard) + tokens; troca o markup repetido dos renderizadores por eles sem mudar o HTML semântico |
+
+## 7. Comunicação entre componentes (#208)
+
+Nada de JS da IA. A superfície declara dados; um runtime único do site interpreta.
+
+- **Quem publica**: bloco com `estado.publica` no registro (ex.: `{ tipo: 'numero' }`) pode ter a prop `var` (id
+  `/^[a-z][a-z0-9_]{0,23}$/`). Ex.: Controle publica o valor escolhido, Checklist publica o total feito, Decisao publica o
+  resultado. A variável nasce do bloco que publica; não há estado solto na superfície. No máximo 16 variáveis por matéria.
+- **Quem lê**: bloco com `estado.liga` no registro (ex.: `{ entrada: 'numero', filtro: 'opcao' }`) pode ter a prop
+  `ligacoes: { <prop>: "<var>" }`. O tipo da variável tem que bater com o tipo da prop.
+- **Eventos**: o registro diz o que o bloco emite em `estado.emite` (ex.: `['alterar']`, `['escolher']`). A ação é sempre
+  `set` da variável do próprio bloco; ações extras (`resetar`, `irPara` painel) só pelo código do runtime.
+- **Validação** (`scripts/a2ui-state.mjs`, `ligaEstado(blocks)`, roda no fim de `buildSurface` e de `surfaceBlocks`):
+  variável sem quem publica, tipo errado, id repetido ou ciclo (A lê B que lê A) derrubam só a ligação, nunca o bloco.
+  Bloco que só existe para publicar (Controle) sem nenhum leitor some.
+- **Contas**: só `formula.mjs` (+ − × ÷ e parênteses). Sem `eval`/`Function`.
+- **Cliente**: `src/components/A2uiEstado.tsx` (client): `EstadoProvider` (envolve a matéria em `MateriaBody`),
+  `useVar(id)` (lê; `undefined` sem provider, ex.: /admin) e `usePublica(id, valor)` (publica). Estado só na página,
+  isolado por matéria, nada vai para o servidor.
+- **SSR**: tudo renderiza com o valor inicial; sem JS o leitor vê esse estado completo.
+
+## 8. Issues #202 a #208: onde cada uma entra
+
+| Issue | Encaixe | Frente |
+|---|---|---|
+| #208 Runtime (estado, eventos, simulação, mapas, código) | contrato da seção 7; base de #203 e da parte interativa de #205 | esta thread (contrato + runtime), mapas depois |
+| #207 Quantitativo e comércio | Radar/Waterfall/Sankey/CostBreakdown = #198; ProductCard/DownloadCard = folhas novas com preço datado | thread #198 |
+| #202 Mídia audiovisual | BeforeAfter/Hotspot = #199; player, capítulos, 360, 3D, quadrinhos = folhas de mídia | thread #199 |
+| #206 Narrativa e ao vivo | reusa Calendario, Cronologia, Citacao, spoiler `<details>`; LiveBlog precisa de atualização com cache | thread nova |
+| #205 Descoberta e coleções | reusa Tabela, Guia, TierList, Recomendacoes, Enquete; filtros via runtime #208 | thread nova |
+| #204 Grafos e competições | reusa Personagens, Diagrama, Guia; SVG + alternativa textual | thread nova |
+| #203 Simulações e técnico | reusa Simulador, Diagrama; depende do runtime #208 | thread nova, depois do contrato #208 |
