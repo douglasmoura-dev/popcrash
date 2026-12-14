@@ -77,6 +77,27 @@ function place(b, paras, i, count) {
   return at >= 0 ? at + 1 : Math.round(((i + 1) * paras.length) / (count + 1));
 }
 
+// Números de assuntos diferentes não ficam no mesmo bloco (Douglas, 14/12: o preço do jogo A aparecia depois do
+// parágrafo do jogo B). Cada item é do parágrafo que cita o valor; o bloco fica com o grupo maior (empate: o que
+// vem antes) e entra logo depois desse parágrafo. Grupo de 1 item vira Numeros "porAssunto" (1 número só).
+const numerosDoParagrafo = (valor, paras) => {
+  const ns = nums(valor);
+  return ns.length ? paras.findIndex((p) => ns.every((n) => (p.replace(/(\d)[.,](?=\d)/g, '$1').match(/\d+/g) || []).includes(n))) : -1;
+};
+export function porAssunto(b, paras) {
+  if (b?.component !== 'Numeros' || !paras.length || !Array.isArray(b.itens)) return b;
+  const grupos = new Map();
+  for (const it of b.itens) {
+    const at = numerosDoParagrafo(it.valor, paras);
+    if (at < 0) return b;
+    grupos.set(at, [...(grupos.get(at) || []), it]);
+  }
+  // Um assunto só: a posição dada (IA ou plano) fica; sem posição, vai depois do parágrafo dos números.
+  if (grupos.size === 1) return Number.isInteger(b.apos) ? b : { ...b, apos: [...grupos.keys()][0] + 1 };
+  const [at, itens] = [...grupos].sort((x, y) => y[1].length - x[1].length || x[0] - y[0])[0];
+  return { ...b, itens, apos: at + 1, ...(itens.length < 2 ? { porAssunto: true } : {}) };
+}
+
 // Plano: blocos aceitos pelo nicho, por valor, sem redundância nem excesso, com posição definida.
 // Matéria de um assunto só (sem dado estruturado) não ganha só Destaques/Quiz/Enquete: visual desnecessário.
 // Composição editorial (#144): orçamento visual pelo tamanho do texto, bloco que só repete o texto sai, e ritmo
@@ -89,7 +110,9 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
   const candidates = ligaEstado(Array.isArray(blocks) ? blocks : [], rotuloPainel)
     .map((b) => (CONTAINERS.has(b?.component) ? containerFor(b, allowed) : b))
     .filter((b) => b && (allowed.has(b.component) || CONTAINERS.has(b.component)))
-    .filter((b) => !repeteTexto(b, paras));
+    .filter((b) => !repeteTexto(b, paras))
+    .map((b) => porAssunto(b, paras))
+    .filter(Boolean);
   const ordered = comMidia(emAbasCompeticao(emPainelDados(emAbas(semSubconjunto(candidates))))).sort((a, b) => rank(a) - rank(b));
   const max = orcamento(paras);
   const kept = [];

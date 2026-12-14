@@ -144,7 +144,7 @@ export const COMPONENTS = {
   Comparacao: { primitive: 'grid', intents: ['comparar'], niches: ['games', 'filmes', 'animes', 'tech_ai'], origem: 'ia', interactive: false, v1: true, value: 8,
     props: { titulo: 'string', esquerda: 'object{rotulo,itens:string[]}', direita: 'object{rotulo,itens:string[]}' } },
   Numeros: { primitive: 'card', intents: ['quantificar'], niches: ALL, origem: 'ia', interactive: false, v1: true, value: 9,
-    props: { itens: 'object[]{valor,rotulo}' } },
+    props: { itens: 'object[]{valor,rotulo}', porAssunto: 'boolean' } },
   // #138: impactos por público (o que muda, para quem, limitação) conferidos na fonte; dimensão decidida pelo código.
   Destaques: { primitive: 'card', intents: ['resumir'], niches: ALL, origem: 'ia', interactive: false, v1: true, value: 10,
     props: { titulo: 'string', itens: 'string[]', impactos: 'object[]{publico,muda,limitacao?,dimensao (só código)}' },
