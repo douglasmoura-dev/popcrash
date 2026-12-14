@@ -9,10 +9,8 @@ import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
 // Resposta pública (sem login nem cookie): o mesmo conteúdo da matéria publicada, por isso pode ficar na CDN.
 // Consulta parametrizada ($1, $2): o slug nunca entra no texto do SQL.
 const SLUG = /^[a-z0-9-]{1,200}$/;
-// Cache por ISR do Next (30 s por matéria), sem cabeçalho manual. Por que isso basta como limite de taxa:
-// com force-static toda requisição é servida do cache (não há como pular o cache pela URL), então o banco
-// recebe no máximo 1 consulta a cada 30 s por slug, qualquer que seja o volume. Slug fora do formato cai
-// no 400 antes do banco. Abuso volumétrico fica com o firewall da Vercel, como no resto do site.
+// Cache por ISR do Next (30 s por matéria): o Next revalida em segundo plano uma vez por janela e serve a versão em cache
+// aos demais pedidos (stale-while-revalidate).
 export const dynamic = 'force-static';
 export const revalidate = 30;
 

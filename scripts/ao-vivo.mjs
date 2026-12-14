@@ -5,7 +5,10 @@
 //   só as entradas novas (com as palavras dela), valida contra a fonte (a2ui.mjs) e regrava o bloco no lugar.
 //   Encerra sozinho quando a fonte diz que acabou ou depois de AO_VIVO_HORAS (padrão 12) do início.
 // O site lê o bloco gravado (SSR) e, com a página aberta, consulta /api/ao-vivo/<slug> com cache de 30 s na CDN.
+import { createHash } from 'node:crypto';
 import { entradasValidas, readSurface, withSurface, surfaceBlocks, leaves, AO_VIVO_MAX } from './a2ui.mjs';
+// Mesmo hex do md5() do Postgres para texto UTF-8.
+const md5 = (t) => createHash('md5').update(String(t), 'utf8').digest('hex');
 
 const norm = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
 const HORAS = Math.max(1, Number(process.env.AO_VIVO_HORAS) || 12);
@@ -90,9 +93,9 @@ export async function atualizarAoVivo({ db, fetchText, propor, isCopy = () => fa
       const textoNovo = bloco.entradas.slice(0, novas).map((e) => e.texto).join(' ');
       if (novas && isCopy(textoNovo, source)) { log(`[ao-vivo] post ${row.id}: entradas novas copiam a fonte, ignoradas`); continue; }
       if (!novas && bloco.status === row.bloco.status) continue;
-      // Trava otimista: só grava se o content ainda é o que foi lido. Se outra instância do worker (deploy em
+      // Trava otimista (sem coluna nova): só grava se o md5 do content ainda é o do que foi lido. Se outra instância do worker (deploy em
       // andamento, réplica) gravou antes, nada é sobrescrito e a próxima rodada mescla a partir do novo.
-      const gravou = await db.unsafe('update posts set content = $1 where id = $2 and content = $3 returning id', [regravarAoVivo(row.content, bloco), row.id, row.content]);
+      const gravou = await db.unsafe('update posts set content = $1 where id = $2 and md5(content) = $3 returning id', [regravarAoVivo(row.content, bloco), row.id, md5(row.content)]);
       if (!gravou.length) { log(`[ao-vivo] post ${row.id}: mudou durante a rodada, fica para a próxima`); continue; }
       total += novas;
       log(`[ao-vivo] post ${row.id} "${row.title}": ${novas} nova(s), ${bloco.status}`);

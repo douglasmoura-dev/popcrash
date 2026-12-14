@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { validBlocks, buildSurface, surfaceBlocks, surfaceText, splitContent, withSurface } from '../../scripts/a2ui.mjs';
 import { planBlocks, NARRATIVA_MIN } from '../../scripts/visual-plan.mjs';
 import { carimbarAoVivo, mesclarAoVivo, regravarAoVivo, aoVivoDe, atualizarAoVivo } from '../../scripts/ao-vivo.mjs';
@@ -62,7 +63,7 @@ test('AoVivo: carimbo do código, releitura igual e mescla sem repetir (mais nov
 test('AoVivo: rodada do worker grava só quando há novidade (sem rede, com dublês)', async () => {
   const content = withSurface('<p>x</p>', carimbarAoVivo(buildSurface([aoVivo], src)!, new Date()));
   const writes: any[] = [];
-  const db = { unsafe: async (sql: string, args?: any[]) => (sql.startsWith('select') ? [{ id: 1, slug: 'tga', title: 'TGA', niche: 'games', content, source_url: 'https://exemplo.com/tga' }] : (writes.push(args), args?.[2] === content ? [{ id: 1 }] : [])) };
+  const db = { unsafe: async (sql: string, args?: any[]) => (sql.startsWith('select') ? [{ id: 1, slug: 'tga', title: 'TGA', niche: 'games', content, source_url: 'https://exemplo.com/tga' }] : (writes.push(args), args?.[2] === createHash('md5').update(content).digest('hex') ? [{ id: 1 }] : [])) };
   const nova = { component: 'AoVivo', entradas: [{ hora: '22h18', texto: 'A Capcom exibiu o primeiro trailer de Resident Evil 10, previsto para 2027.' }, { texto: 'A Sony anunciou God of War 2 para PS6.' }] };
   const r = await atualizarAoVivo({ db, fetchText: async () => src, propor: async () => [nova], log: () => {} });
   assert.deepEqual(r, { materias: 1, novas: 1 });
