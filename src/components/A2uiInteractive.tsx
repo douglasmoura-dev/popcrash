@@ -178,6 +178,26 @@ export function CronologiaInterativa({ titulo, eventos, modo }: { titulo: string
 
 type ItemAgenda = { nome: string; data: string; iso?: string; onde?: string[]; horario?: string; fuso?: string; status?: string };
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// Uma linha do calendário. hoje/hora vazios até a hidratação (SSR = bloco estático, sem "Já saiu" nem botão).
+function ItemAgendaLi({ i, hoje, hora, podeBaixar, baixar }: { i: ItemAgenda; hoje: string; hora: string; podeBaixar: boolean; baixar: (i: ItemAgenda) => void }) {
+  const passou = !!hoje && !!i.iso && i.iso < hoje;
+  const classe = [i.status === 'adiado' && 'a2ui-adiado', passou && 'a2ui-passou'].filter(Boolean).join(' ');
+  return (
+    <li className={classe || undefined}>
+      <time dateTime={i.iso}>{i.data}</time>
+      <strong>{i.nome}</strong>
+      {i.status === 'adiado' && <Badge as="em" tom="alerta" className="a2ui-status">Adiado</Badge>}
+      {!!hoje && i.iso === hoje && <Badge as="em" tom="destaque" className="a2ui-status">Hoje</Badge>}
+      {passou && <Badge as="em" variante="contorno" className="a2ui-status">Já saiu</Badge>}
+      {i.horario && i.fuso && <span>{i.horario} ({i.fuso}){hora && ` · no seu horário: ${hora}`}</span>}
+      {i.onde && <span>{i.onde.join(', ')}</span>}
+      {podeBaixar && i.iso && !passou && (
+        <button type="button" className="a2ui-agenda" onClick={() => baixar(i)} aria-label={`Adicionar ${i.nome} à agenda`}>Adicionar à agenda</button>
+      )}
+    </li>
+  );
+}
+
 // Calendario (Calendar + ReleaseTimeline): SSR igual ao bloco estático. Com JS: "Já saiu"/"Hoje" pela data do leitor,
 // horário no fuso do leitor (só fuso sem ambiguidade) e botão "Adicionar à agenda" (.ics gerado aqui, sem servidor).
 export function CalendarioInterativo({ titulo, itens }: { titulo: string; itens: ItemAgenda[] }) {
@@ -203,25 +223,7 @@ export function CalendarioInterativo({ titulo, itens }: { titulo: string; itens:
     <section className="a2ui-block a2ui-calendario">
       <h2 className="a2ui-title">{titulo}</h2>
       <ul>
-        {itens.map((i, k) => {
-          const passou = !!(hoje && i.iso && i.iso < hoje);
-          const ehHoje = !!(hoje && i.iso === hoje);
-          const hora = local(i);
-          return (
-            <li key={k} className={[i.status === 'adiado' && 'a2ui-adiado', passou && 'a2ui-passou'].filter(Boolean).join(' ') || undefined}>
-              {i.iso ? <time dateTime={i.iso}>{i.data}</time> : <time>{i.data}</time>}
-              <strong>{i.nome}</strong>
-              {i.status === 'adiado' && <Badge as="em" tom="alerta" className="a2ui-status">Adiado</Badge>}
-              {ehHoje && <Badge as="em" tom="destaque" className="a2ui-status">Hoje</Badge>}
-              {passou && <Badge as="em" variante="contorno" className="a2ui-status">Já saiu</Badge>}
-              {i.horario && i.fuso && <span>{i.horario} ({i.fuso}){hora && ` · no seu horário: ${hora}`}</span>}
-              {i.onde && <span>{i.onde.join(', ')}</span>}
-              {on && i.iso && !passou && (
-                <button type="button" className="a2ui-agenda" onClick={() => baixar(i)} aria-label={`Adicionar ${i.nome} à agenda`}>Adicionar à agenda</button>
-              )}
-            </li>
-          );
-        })}
+        {itens.map((i, k) => <ItemAgendaLi key={k} i={i} hoje={hoje} hora={local(i)} podeBaixar={on} baixar={baixar} />)}
       </ul>
     </section>
   );
@@ -259,7 +261,9 @@ export function GlossarioInterativo({ titulo, termos }: { titulo: string; termos
 type Entrada = { hora?: string; texto: string; em?: string };
 const AO_VIVO_MS = 60_000;
 const AO_VIVO_MAX_MIN = 360; // para de consultar depois de 6 h com a página aberta
-// Hora fixa (Brasília) no SSR e no 1º render do cliente: mesmo texto nos dois (sem erro de hidratação nem salto).
+// Hora fixa (Brasília, fuso do público do site) no SSR e no 1º render do cliente: mesmo texto nos dois (sem erro de
+// hidratação nem salto). Depois da hidratação o leitor vê o tempo relativo ("há 5 min"), que não depende de fuso.
+// A hora citada pela fonte ("14h32") aparece como a fonte escreveu.
 const hhmm = (iso: string, comDia = false) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', ...(comDia ? { day: '2-digit', month: '2-digit' } : {}) });
 // AoVivo (LiveBlog): SSR com as entradas gravadas. Com JS e status "ao-vivo": a cada 60 s, só com a aba visível,
 // consulta /api/ao-vivo/<slug> (cache de 30 s na CDN, sem IA) e guarda as novas num aviso ("2 atualizações novas")

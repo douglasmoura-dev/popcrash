@@ -31,7 +31,9 @@ let aoVivo = null;
 function runAoVivo() {
   if (aoVivo) return;
   aoVivo = spawn(process.execPath, [aoVivoScript], { stdio: 'inherit' });
-  aoVivo.on('exit', () => { aoVivo = null; });
+  // Segurança extra além do prazo interno do ao-vivo.mjs: processo travado é morto antes da próxima rodada.
+  const trava = setTimeout(() => aoVivo?.kill('SIGKILL'), Math.max(2, AO_VIVO_MIN) * 60_000 - 10_000);
+  aoVivo.on('exit', () => { clearTimeout(trava); aoVivo = null; });
 }
 if (AO_VIVO_MIN > 0) setInterval(runAoVivo, Math.max(2, AO_VIVO_MIN) * 60_000);
 

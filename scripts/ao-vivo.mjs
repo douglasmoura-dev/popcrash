@@ -35,8 +35,13 @@ function mesmaEntrada(a, b) {
 }
 
 /**
+ * @typedef {{ hora?: string, texto: string, em?: string }} EntradaAoVivo
+ * @typedef {{ component: 'AoVivo', titulo?: string, evento?: string, status: 'ao-vivo'|'encerrado', inicio?: string, atualizado?: string, entradas: EntradaAoVivo[] }} BlocoAoVivo
+ */
+/**
  * Junta o bloco gravado (com carimbos) e o bloco novo (validado contra a fonte relida, sem carimbos).
- * @returns {{ bloco: any, novas: number }}
+ * @param {BlocoAoVivo} gravado @param {{ entradas?: EntradaAoVivo[], status?: string } | null} novo @param {Date} [agora]
+ * @returns {{ bloco: BlocoAoVivo, novas: number }}
  */
 export function mesclarAoVivo(gravado, novo, agora = new Date()) {
   const t = agora.toISOString();
@@ -88,7 +93,7 @@ export async function atualizarAoVivo({ db, fetchText, propor, isCopy = () => fa
       total += novas;
       log(`[ao-vivo] post ${row.id} "${row.title}": ${novas} nova(s), ${bloco.status}`);
     } catch (e) {
-      log(`[ao-vivo] post ${row.id}: ${e.message}`);
+      log(`[ao-vivo] post ${row.id} (${row.source_url}): ${e.stack || e.message}`);
     }
   }
   return { materias: vivas.length, novas: total };
@@ -124,7 +129,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const blocos = JSON.parse(json || '{}').blocos;
     return Array.isArray(blocos) ? blocos.map((b) => ({ ...b, component: 'AoVivo', evento: bloco.evento })) : [];
   };
-  const r = await atualizarAoVivo({ db, fetchText, propor, isCopy }).catch((e) => { console.error(`[ao-vivo] ${e.message}`); return null; });
+  // Prazo da rodada: o worker chama de novo em AO_VIVO_MIN; rodada travada (fonte ou modelo sem resposta) não segura a fila.
+  const PRAZO_MS = Math.max(60_000, Number(process.env.AO_VIVO_PRAZO_MS) || 4 * 60_000);
+  const prazo = setTimeout(() => { console.error(`[ao-vivo] prazo de ${PRAZO_MS / 1000}s esgotado: saindo`); process.exit(1); }, PRAZO_MS);
+  const r = await atualizarAoVivo({ db, fetchText, propor, isCopy }).catch((e) => { console.error(`[ao-vivo] ${e.stack || e.message}`); return null; });
+  clearTimeout(prazo);
   if (r) console.log(`[ao-vivo] ${r.materias} matéria(s) ao vivo, ${r.novas} entrada(s) nova(s)`);
   await db.end({ timeout: 5 });
 }
