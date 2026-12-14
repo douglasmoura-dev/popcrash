@@ -419,6 +419,8 @@ function numeros(c, source, ev) {
     .filter((i) => !ev || ev.keep(numberWithUnit(ev.src, i.valor)))
     .filter(firstOf)
     .slice(0, 4);
+  // porAssunto: o plano separou os números por assunto e sobrou 1 (scripts/visual-plan.mjs porAssunto).
+  if (c.porAssunto === true && itens.length === 1) return { component: 'Numeros', itens, porAssunto: true };
   return itens.length >= 2 ? { component: 'Numeros', itens } : null;
 }
 
