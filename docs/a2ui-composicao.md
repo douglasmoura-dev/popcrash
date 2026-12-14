@@ -68,3 +68,29 @@ dono do #196 e passa por este documento.
 | #198 Dados | thread própria | Radar, Heatmap, Treemap, Scatter, área, multilinha, waterfall, histograma, reusando Serie/Barras/Variacao/Proporcao/Notas |
 | #199 Mídia | thread própria | AnnotatedImage, ComparisonSlider, LayerExplorer, Storyboard, zoom, reusando Galeria/Cenas/Objetos e #145-#147 |
 | #200 DS | thread própria | `src/components/a2ui/ui.tsx` (Badge, Avatar, Chip, ProgressBar, Rating, Callout, Divider, Icon, EmptyState, StatCard, LinkCard) + tokens; troca o markup repetido dos renderizadores por eles sem mudar o HTML semântico |
+
+## 7. Comunicação entre componentes (#208, contrato a implementar)
+
+Nada de JS da IA. A superfície declara dados; um runtime único do site (hidratado em `A2uiInteractive.tsx`) interpreta.
+
+- **Estado**: `@metadata.estado` no `root`: `{ "<id>": { tipo: number|string|enum|boolean, inicial, min?, max?, opcoes? } }`,
+  até 16 variáveis, escopo da superfície (nunca entre matérias nem entre visitas no servidor).
+- **Binding**: prop com `{ "$bind": "<id>" }`, só nas props que o registro lista em `bindable` do componente.
+- **Eventos e ações**: o componente declara `emite` no registro (ex.: `selecionar`, `alterar`). Ação é uma lista fechada:
+  `set`, `incrementar`, `alternar`, `resetar`, `irPara` (painel de navegação). Formato: `{ on, do, var, valor }`.
+- **Expressões**: só `formula.mjs` (+ − × ÷ e parênteses sobre ids de estado e constantes citadas). Grafo de dependência
+  sem ciclo, conferido na validação; orçamento de avaliações por evento.
+- **SSR**: renderiza com o estado inicial, que é determinístico; sem JS, o leitor vê o estado inicial completo.
+- Validação na gravação e na leitura (variável inexistente, ação fora da lista ou ciclo derrubam só o binding, não o bloco).
+
+## 8. Issues #202 a #208: onde cada uma entra
+
+| Issue | Encaixe | Frente |
+|---|---|---|
+| #208 Runtime (estado, eventos, simulação, mapas, código) | contrato da seção 7; base de #203 e da parte interativa de #205 | esta thread (contrato + runtime), mapas depois |
+| #207 Quantitativo e comércio | Radar/Waterfall/Sankey/CostBreakdown = #198; ProductCard/DownloadCard = folhas novas com preço datado | thread #198 |
+| #202 Mídia audiovisual | BeforeAfter/Hotspot = #199; player, capítulos, 360, 3D, quadrinhos = folhas de mídia | thread #199 |
+| #206 Narrativa e ao vivo | reusa Calendario, Cronologia, Citacao, spoiler `<details>`; LiveBlog precisa de atualização com cache | thread nova |
+| #205 Descoberta e coleções | reusa Tabela, Guia, TierList, Recomendacoes, Enquete; filtros via runtime #208 | thread nova |
+| #204 Grafos e competições | reusa Personagens, Diagrama, Guia; SVG + alternativa textual | thread nova |
+| #203 Simulações e técnico | reusa Simulador, Diagrama; depende do runtime #208 | thread nova, depois do contrato #208 |
