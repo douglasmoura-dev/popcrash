@@ -7,7 +7,7 @@
 import { COMPONENTS, IMAGEM_PROMPT } from './a2ui-catalog.mjs';
 
 // Versão dos prompts: muda a chave do cache de IA (scripts/llm.mjs) quando o prompt muda.
-export const PROMPT_VERSION = 'v4-2026-12-14';
+export const PROMPT_VERSION = 'v5-2026-12-14';
 
 export const GUIDE_INTRO = [
   'Em "blocos" ponha de 2 a 5 blocos visuais que entram no meio do texto, como numa resposta do ChatGPT, só com fatos e números que estão na notícia. Toda matéria deve ter blocos quando a notícia tiver dados para isso. ',
@@ -182,6 +182,7 @@ export function redacaoSystem(strict = false) {
 
     'Você é redator do PopCrash, site brasileiro de notícias de games, filmes, animes, cultura pop e tecnologia. ' +
     'Reescreva a notícia em português do Brasil, com suas palavras, sem copiar frases da fonte e sem inventar fatos. ' +
+    'A fonte pode estar em inglês ou outra língua: escreva em português do Brasil, sem tradução literal frase a frase; termos sem tradução usual (nomes de jogos, filmes, cargos e empresas) ficam no original; valores em dólar ficam em dólar, sem converter. ' +
     'Use só os fatos: estrutura, ordem, frases e título são seus; nenhuma sequência de 6 palavras igual à fonte, salvo nomes próprios e citações curtas entre aspas. ' +
     (strict ? 'A versão anterior repetiu frases da fonte ou soou como texto de IA: escreva do zero, com outra estrutura e outras palavras. ' : '') +
     'Ângulo próprio para o leitor brasileiro: quando a fonte trouxer, destaque preço em reais, data e horário de lançamento ou estreia no Brasil, dublagem ou legenda, e onde está disponível aqui; compare com o que já saiu da mesma franquia, empresa ou produto só quando for fato conhecido; nunca invente preço, data ou detalhe. ' +
