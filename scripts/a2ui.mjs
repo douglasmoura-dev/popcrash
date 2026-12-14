@@ -860,7 +860,9 @@ function cenas(c, source, ev) {
     .filter((i, k, a) => a.findIndex((x) => x.tempo === i.tempo) === k)
     .slice(0, 10);
   const obra = str(c.obra, 80);
-  return itens.length >= 2 ? { component: 'Cenas', titulo: str(c.titulo, 80) || 'Cena a cena', ...(obra && inSource(obra, source) ? { obra } : {}), itens } : null;
+  // #202: videoId só do código (Trailer da mesma superfície): a minutagem vira capítulo do player.
+  const videoId = !source && VIDEO_ID.test(String(c.videoId ?? '')) ? c.videoId : '';
+  return itens.length >= 2 ? { component: 'Cenas', titulo: str(c.titulo, 80) || 'Cena a cena', ...(obra && inSource(obra, source) ? { obra } : {}), ...(videoId ? { videoId } : {}), itens } : null;
 }
 
 // Variacao (#137, PercentageDelta/BeforeAfterMetric): mesma métrica em dois momentos ou duas versões.
@@ -1550,6 +1552,49 @@ function download(c, source) {
     ...(tamOk ? { tamanho } : {}), ...(editor && inSource(editor, source) ? { editor } : {}),
   };
 }
+// #202 Panorama: foto 360/equiretangular (proporção 1,9:1 ou mais), conferida na leitura pelas dimensões.
+const PANORAMA_MIN = 1.9;
+const panoramico = (f) => ratioOf(f) >= PANORAMA_MIN;
+function panorama(c, source, ev) {
+  const figura = figuraDe(c.figura, source);
+  if (!figura || (!source && !panoramico(figura))) return null;
+  const legenda = str(c.legenda, 200);
+  return { component: 'Panorama', titulo: str(c.titulo, 80) || 'Veja em volta', figura: figura.pedido ? { pedido: { ...figura.pedido, enquadramento: 'wide' } } : figura, ...(legenda && apoiado(ev, legenda) ? { legenda } : {}) };
+}
+// #202 Quadrinhos: a IA pede N páginas da obra citada; o código grava as páginas que a biblioteca devolver com licença,
+// equivalentes (mesma proporção) e distintas, na ordem. Sem 2 páginas, o bloco cai.
+const PAGINAS_MAX = 6;
+function quadrinhos(c, source) {
+  const obra = str(c.obra, 80);
+  if (source) {
+    const figura = figuraDe(c.figura, source);
+    if (!figura || !obra || !inSource(obra, source)) return null;
+    const n = Number.isInteger(c.figura?.pedido?.quantidade) ? Math.min(PAGINAS_MAX, Math.max(2, c.figura.pedido.quantidade)) : 4;
+    return { component: 'Quadrinhos', titulo: str(c.titulo, 80) || 'Leia a prévia', obra, figura: { pedido: { ...figura.pedido, quantidade: n } } };
+  }
+  const paginas = paginasEquivalentes((Array.isArray(c.paginas) ? c.paginas : []).map(imagemResolvida).filter(Boolean));
+  return paginas.length >= 2 ? { component: 'Quadrinhos', titulo: str(c.titulo, 80) || 'Leia a prévia', ...(obra ? { obra } : {}), paginas } : null;
+}
+const paginasEquivalentes = (imgs) => imgs
+  .filter((f, i, a) => a.findIndex((g) => g.url === f.url) === i)
+  .filter((f, _, a) => equivalentes([a[0], f]) || f === a[0])
+  .slice(0, PAGINAS_MAX);
+// #202 Áudio (Spotify) e modelo 3D (Sketchfab): só o código grava (link citado na fonte + oEmbed oficial na geração).
+const SPOTIFY_TIPOS = new Set(['episode', 'track', 'show', 'album', 'playlist']);
+const capaDe = (u, host) => { try { const x = new URL(String(u)); return x.protocol === 'https:' && x.hostname === host && !x.username && !x.password ? `${x.origin}${x.pathname}` : ''; } catch { return ''; } };
+// O id da mídia fica em `midia` (o `id` é do componente na superfície A2UI).
+function audio(c) {
+  const id = String(c.midia ?? '');
+  if (c.provedor !== 'spotify' || !SPOTIFY_TIPOS.has(c.tipo) || !/^[A-Za-z0-9]{22}$/.test(id)) return null;
+  const capa = capaDe(c.capa, 'i.scdn.co');
+  return { component: 'Audio', provedor: 'spotify', tipo: c.tipo, midia: id, titulo: str(c.titulo, 120) || 'Ouça no Spotify', ...(str(c.autor, 80) ? { autor: str(c.autor, 80) } : {}), ...(capa ? { capa } : {}) };
+}
+function modelo3D(c) {
+  const id = String(c.midia ?? '');
+  if (c.provedor !== 'sketchfab' || !/^[0-9a-f]{32}$/.test(id)) return null;
+  const capa = capaDe(c.capa, 'media.sketchfab.com');
+  return { component: 'Modelo3D', provedor: 'sketchfab', midia: id, titulo: str(c.titulo, 120) || 'Modelo 3D', ...(str(c.autor, 80) ? { autor: str(c.autor, 80) } : {}), ...(capa ? { capa } : {}) };
+}
 
 // Mapa (#208, mapas): lugares reais citados na fonte; camada (tipo do lugar) só se citada. Coordenadas só do
 // código (Wikidata, ver geo.mjs): a IA nunca manda lat/lon. Mapa fictício (mundo de jogo) usa a imagem oficial
@@ -1585,6 +1630,7 @@ const VALIDATORS = {
   Linhas: linhas, Radar: radar, MapaCalor: mapaCalor, Treemap: treemapBloco, Dispersao: dispersao, Cascata: cascataBloco, Histograma: histogramaBloco,
   CustoDetalhado: custoDetalhado, Fluxos: fluxos, Produto: produto, Download: download,
   ImagemAnotada: imagemAnotada, ComparacaoImagens: comparacaoImagens, Camadas: camadas, Storyboard: storyboard,
+  Panorama: panorama, Quadrinhos: quadrinhos, Audio: audio, Modelo3D: modelo3D,
   Mapa: mapa,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
@@ -1624,7 +1670,7 @@ const VEICULOS_CS = /\b(IGN|Reuters|Bloomberg)\b/;
 const META = /\b(publica[çc][ãa]o|divulga[çc][ãa]o|lan[çc]amento)\s+d[aoe]s?\s+(mat[ée]ria|reportagem|not[íi]cia|artigo|texto|post)\b|\b(mat[ée]ria|reportagem|artigo)\s+(publicad|do site|do portal|do jornal)/i;
 // Notas (#78/#143) é crítica agregada: ali o veículo avaliador é o dado, então só a publicação da matéria cai.
 export const citaFonte = (t, veiculoOk = false) => typeof t === 'string' && (META.test(t) || (!veiculoOk && (VEICULOS.test(t) || VEICULOS_CS.test(t))));
-const INTOCAVEIS = new Set(['imagem', 'evidencias', '@metadata', 'id', 'url', 'src', 'slug', 'videoId', 'children', 'component', 'filhos', 'var', 'ligacoes', 'figura']);
+const INTOCAVEIS = new Set(['imagem', 'evidencias', '@metadata', 'id', 'url', 'src', 'slug', 'videoId', 'children', 'component', 'filhos', 'var', 'ligacoes', 'figura', 'paginas', 'capa']);
 const textoDe = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ? Object.entries(v).filter(([k]) => !INTOCAVEIS.has(k)).map(([, x]) => textoDe(x)).join(' ') : '');
 function semFonte(c, veiculoOk = c?.component === 'Notas') {
   if (!c || typeof c !== 'object' || Array.isArray(c)) return c;
@@ -1868,6 +1914,7 @@ const TEXTO_DO_BLOCO = {
   ComparacaoImagens: (b) => [b.legenda],
   Camadas: (b) => b.camadas.map((k) => k.descricao),
   Storyboard: (b) => b.quadros.map((q) => q.legenda),
+  Panorama: (b) => [b.legenda],
   Simulador: (b) => [...b.premissas, ...b.entradas.map((e) => e.rotulo), ...b.constantes.map((k) => k.rotulo), b.resultado.rotulo],
   Dispersao: (b) => [b.x.rotulo, b.y.rotulo],
   Histograma: (b) => [b.base],
@@ -1891,12 +1938,12 @@ export function surfaceText(surface) {
 }
 
 // Chave de um pedido (entidade + versão + tipo + enquadramento): o mesmo pedido em dois blocos resolve uma vez só.
-const chavePedido = (p) => norm([p.entidade, p.versao || '', p.tipo, p.enquadramento].join('|'));
+const chavePedido = (p) => norm([p.entidade, p.versao || '', p.tipo, p.enquadramento, p.quantidade || 1].join('|'));
 // Pedidos de imagem de um componente gravado: slot (#148) e figuras (#199).
 const pedidosDo = (c) => [c?.imagem?.pedido, ...figurasOf(c).map((f) => f?.pedido)].filter(Boolean);
 export const pedidosDaSuperficie = (surface) => (surface?.createSurface?.components || []).flatMap(pedidosDo);
 export function requestDoPedido(pedido, context = {}) {
-  return visualRequest({ entity: { name: pedido.entidade, kind: pedido.tipo, ...(pedido.versao ? { version: pedido.versao } : {}) }, purpose: 'inline', framing: pedido.enquadramento, context });
+  return visualRequest({ entity: { name: pedido.entidade, kind: pedido.tipo, ...(pedido.versao ? { version: pedido.versao } : {}) }, purpose: pedido.quantidade ? 'gallery' : 'inline', framing: pedido.enquadramento, count: pedido.quantidade || 1, context });
 }
 
 // Por componente com figura (#199): o que fazer com as imagens resolvidas. ctx = { fig, fora, trailer }.
@@ -1921,6 +1968,20 @@ const APLICAR = {
   },
   ComparacaoImagens: camadasAplicadas,
   Camadas: camadasAplicadas,
+  // #202: capítulos (minutagem abre o Trailer da matéria), panorama 1,9:1+ e páginas de quadrinhos.
+  Cenas: (x, ctx) => (ctx.trailer ? { ...x, videoId: ctx.trailer.videoId } : x),
+  Panorama: (x, ctx) => {
+    const figura = ctx.fig(x.figura);
+    if (!figura || !panoramico(figura)) { ctx.fora.add(x.id); return x; }
+    return { ...x, figura };
+  },
+  Quadrinhos: (x, ctx) => {
+    const { figura, ...rest } = x;
+    const achados = figura?.pedido ? ctx.achados(figura.pedido) : [];
+    const paginas = paginasEquivalentes(achados.map((a, k) => imagemResolvida(resolvedImage(a, `${x.obra}: página ${k + 1}`))).filter(Boolean));
+    if (paginas.length < 2) { ctx.fora.add(x.id); return x; }
+    return { ...rest, paginas };
+  },
 };
 // Slot (#148): sem asset, o bloco fica sem imagem.
 function slotAplicado(c, resolve) {
@@ -1947,6 +2008,8 @@ export function aplicarImagens(surface, achar) {
   const ctx = {
     fig: (f) => (f?.pedido ? resolve(f.pedido) : imagemResolvida(f)),
     fora: new Set(),
+    // Pedido de várias imagens (Quadrinhos): o resolver devolve uma lista.
+    achados: (p) => { try { return [achar(p)].flat().filter(Boolean); } catch { return []; } },
     trailer: comps.find((c) => c?.component === 'Trailer' && VIDEO_ID.test(String(c.videoId ?? ''))),
   };
   const out = comps.map((c) => {
