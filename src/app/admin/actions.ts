@@ -467,6 +467,21 @@ export async function approveArt(postIdRaw: number, picks: ArtPick[], kind: stri
   }
 }
 
+// Composição de capa pesa (sharp): uma por vez por instância e intervalo mínimo entre chamadas.
+const HEAVY_GAP_MS = 15_000;
+let heavyAt = 0;
+let heavyBusy = false;
+async function heavyOnce<T>(fn: () => Promise<T>): Promise<T> {
+  if (heavyBusy || Date.now() - heavyAt < HEAVY_GAP_MS) throw new Error('aguarde alguns segundos e tente de novo');
+  heavyBusy = true;
+  try {
+    return await fn();
+  } finally {
+    heavyBusy = false;
+    heavyAt = Date.now();
+  }
+}
+
 // "Fundir em uma arte": junta as fotos que já existem (montagem atual -> fotos da matéria; capa simples + fotos
 // da matéria) numa arte só, no estilo pôster (pessoa no centro, bordas que se dissolvem). Sem IA; créditos mantidos.
 function fusePicks(post: Record<string, unknown>): ArtPick[] {
@@ -486,7 +501,9 @@ export async function fuseCover(postIdRaw: number): Promise<{ ok: true } | { err
   try {
     const [post] = await db.unsafe('SELECT * FROM posts WHERE id = $1', [id]);
     if (!post) throw new Error('matéria não encontrada');
-    return await approveArt(id, fusePicks(post), '', 'collage', 0);
+    const picks = fusePicks(post);
+    // kind vazio: artInput deriva do nicho; a direção é fixa (collage), então não muda o ranking.
+    return await heavyOnce(() => approveArt(id, picks, '', 'collage', 0));
   } catch (e) {
     return { error: (e instanceof Error ? e.message : 'não deu para fundir').slice(0, 200) };
   }
