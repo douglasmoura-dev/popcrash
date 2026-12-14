@@ -88,6 +88,11 @@ Nada de JS da IA. A superfície declara dados; um runtime único do site interpr
   `useVar(id)` (lê; `undefined` sem provider, ex.: /admin) e `usePublica(id, valor)` (publica). Estado só na página,
   isolado por matéria, nada vai para o servidor.
 - **SSR**: tudo renderiza com o valor inicial; sem JS o leitor vê esse estado completo.
+- **Primeiro par entregue (PR do #208)**: `Controle` (número ou opção, só publica) ligado a `Tabela.filtro`,
+  `Simulador.<entrada>` e `Abas.aba`. O motor cria sozinho o filtro de uma Tabela com coluna de categoria
+  (`filtroAuto` no plano visual: Secao em pilha com Controle + Tabela).
+- **Limite conhecido**: o documento editorial (#93, `ArticleDoc`) valida cada bloco sozinho, então ligações entre
+  blocos ainda não valem lá (o Controle cai e a Tabela fica completa). Vale no corpo legado com `MateriaBody`.
 
 ## 8. Issues #202 a #208: onde cada uma entra
 

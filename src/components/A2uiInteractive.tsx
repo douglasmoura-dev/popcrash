@@ -4,6 +4,8 @@ import { sortRows, filterRows, recFilters, TIERS, encodeTiers, decodeTiers, filt
 import { percentages } from '../lib/poll-key';
 import { daysUntil } from '../../scripts/datas.mjs';
 import { parseFormula, evalFormula } from '../../scripts/formula.mjs';
+import { useVar, useSetVar, EstadoCtxVals } from './A2uiEstado';
+import { normEstado } from '../../scripts/a2ui-state.mjs';
 
 // Ilhas interativas dos blocos A2UI (#53). O primeiro render (servidor e cliente) é igual ao bloco estático:
 // todo o conteúdo no HTML, indexável e legível sem JS. Os controles só aparecem depois da hidratação.
@@ -21,17 +23,23 @@ const fmtPct = (d: Record<string, any> | null | undefined) => {
   return typeof d.percentual === 'number' ? `${d.percentual > 0 ? '+' : ''}${String(d.percentual).replace('.', ',')}%` : '';
 };
 
-export function TabelaInterativa({ titulo, colunas, linhas, analise = {}, baseline }: { titulo?: string; colunas: string[]; linhas: string[][]; analise?: Analise; baseline?: string }) {
+export function TabelaInterativa({ titulo, colunas, linhas: todas, analise = {}, baseline, filtro, filtroColuna }: { titulo?: string; colunas: string[]; linhas: string[][]; analise?: Analise; baseline?: string; filtro?: string; filtroColuna?: number }) {
   const on = useHydrated();
+  // #208: filtro vindo de um Controle (opção escolhida); vazio = todas as linhas. Índice original preservado abaixo.
+  const escolha = useVar(filtro);
+  const linhas = todas;
+  // Mesma normalização do servidor (a2ui-state.mjs): sem acento e sem caixa.
+  const passaFiltro = (r: string[]) => !escolha || filtroColuna === undefined || normEstado(r[filtroColuna]) === normEstado(escolha);
   const [sort, setSort] = useState<{ col: number; dir: SortDir } | null>(null);
   const [q, setQ] = useState('');
   const [soDif, setSoDif] = useState(false);
   // Índice original de cada linha, para a análise continuar certa depois de ordenar/filtrar.
   const rows = useMemo(() => {
     const comIdx = linhas.map((l, i) => [...l, String(i)]);
-    const f = comIdx.filter((r) => filterRows([r.slice(0, -1)], q).length > 0);
+    const f = comIdx.filter((r) => passaFiltro(r) && filterRows([r.slice(0, -1)], q).length > 0);
     return sort ? sortRows(f, sort.col, sort.dir) : f;
-  }, [linhas, q, sort]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linhas, q, sort, escolha, filtroColuna]);
   const iguais = analise.iguais || [];
   const temIguais = iguais.some(Boolean);
   const visivel = (j: number) => j === 0 || !(soDif && iguais[j]);
@@ -445,11 +453,17 @@ const fmtSim = (v: number | null, unidade?: string) => {
   const n = v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   return unidade ? (/^(R\$|US\$|\$|€|£)$/.test(unidade) ? `${unidade} ${n}` : `${n} ${unidade}`) : n;
 };
-export function SimuladorInterativo({ titulo, constantes, entradas, formula, resultado, premissas, fonte }: {
-  titulo: string; constantes: SimConstante[]; entradas: SimEntrada[]; formula: string; resultado: { rotulo: string; unidade?: string }; premissas: string[]; fonte?: string;
+export function SimuladorInterativo({ titulo, constantes, entradas, formula, resultado, premissas, fonte, ligacoes = {} }: {
+  titulo: string; constantes: SimConstante[]; entradas: SimEntrada[]; formula: string; resultado: { rotulo: string; unidade?: string }; premissas: string[]; fonte?: string; ligacoes?: Record<string, string>;
 }) {
   const on = useHydrated();
-  const [vals, setVals] = useState<Record<string, number>>(() => Object.fromEntries(entradas.map((e) => [e.id, e.padrao])));
+  const [locais, setVals] = useState<Record<string, number>>(() => Object.fromEntries(entradas.map((e) => [e.id, e.padrao])));
+  // #208: entrada ligada a um Controle segue o valor publicado (dentro da faixa da entrada).
+  const globais = EstadoCtxVals();
+  const vals = Object.fromEntries(entradas.map((e) => {
+    const g = ligacoes[e.id] ? globais?.[ligacoes[e.id]] : undefined;
+    return [e.id, typeof g === 'number' ? Math.min(e.max, Math.max(e.min, g)) : locais[e.id]];
+  }));
   const ast = useMemo(() => parseFormula(formula, [...constantes, ...entradas].map((x) => x.id)), [formula, constantes, entradas]);
   const env = { ...Object.fromEntries(constantes.map((k) => [k.id, k.valor])), ...vals };
   const valor = ast ? evalFormula(ast, env) : null;
@@ -467,9 +481,9 @@ export function SimuladorInterativo({ titulo, constantes, entradas, formula, res
         {entradas.map((e) => (
           <label key={e.id}>
             <span>{e.rotulo}{e.unidade ? ` (${e.unidade})` : ''}</span>
-            {on
+            {on && !(ligacoes[e.id] && globais)
               ? <input type="number" inputMode="decimal" min={e.min} max={e.max} step={e.passo} value={vals[e.id]} onChange={(ev) => set(e, ev.target.value)} />
-              : <strong>{fmtSim(e.padrao)}</strong>}
+              : <strong>{fmtSim(on ? vals[e.id] : e.padrao)}</strong>}
           </label>
         ))}
       </div>
@@ -480,4 +494,45 @@ export function SimuladorInterativo({ titulo, constantes, entradas, formula, res
       {premissas.length > 0 && <ul className="a2ui-sim-premissas">{premissas.map((p, i) => <li key={i}>{p}</li>)}</ul>}
     </section>
   );
+}
+
+// Controle (#208): publica a escolha do leitor no runtime de estado. SSR/sem JS: mostra o valor inicial em texto.
+// Número: campo de faixa com valor visível; opção: grupo de botões com aria-pressed, mais "Todos" quando sem inicial.
+export function ControleInterativo({ rotulo, v, tipo, inicial, min = 0, max = 0, passo = 1, unidade, opcoes = [] }: {
+  rotulo: string; v: string; tipo: 'numero' | 'opcao'; inicial: number | string; min?: number; max?: number; passo?: number; unidade?: string; opcoes?: string[];
+}) {
+  const on = useHydrated();
+  const atual = useVar(v) ?? inicial;
+  const set = useSetVar(v);
+  const id = `ctl-${v}`;
+  if (tipo === 'numero') {
+    return (
+      <div className="a2ui-block a2ui-controle">
+        <label htmlFor={id}>{rotulo}{unidade ? ` (${unidade})` : ''}</label>
+        {on
+          ? <div className="a2ui-controle-faixa"><input id={id} type="range" min={min} max={max} step={passo} value={Number(atual)} onChange={(e) => set(Number(e.target.value))} /><output htmlFor={id}>{String(atual).replace('.', ',')}</output></div>
+          : <p><strong>{String(inicial).replace('.', ',')}</strong></p>}
+      </div>
+    );
+  }
+  const todas = inicial === '' ? ['', ...opcoes] : opcoes;
+  return (
+    <div className="a2ui-block a2ui-controle" role="group" aria-label={rotulo}>
+      <p className="a2ui-controle-rotulo">{rotulo}</p>
+      {on
+        ? <div className="a2ui-controle-opcoes">{todas.map((o) => <button key={o || 'todos'} type="button" aria-pressed={atual === o} onClick={() => set(o)}>{o || 'Todos'}</button>)}</div>
+        : <p><strong>{inicial || 'Todos'}</strong> · {opcoes.join(', ')}</p>}
+    </div>
+  );
+}
+
+// Abas ligadas a uma variável (#208): quando outro bloco escolhe a opção, marca o rádio da aba com esse rótulo.
+export function AbasLigadas({ v, alvo }: { v: string; alvo: Record<string, string> }) {
+  const atual = useVar(v);
+  useEffect(() => {
+    const id = typeof atual === 'string' ? alvo[normEstado(atual)] : undefined;
+    const el = id ? document.getElementById(id) : null;
+    if (el instanceof HTMLInputElement) el.checked = true;
+  }, [atual, alvo]);
+  return null;
 }
