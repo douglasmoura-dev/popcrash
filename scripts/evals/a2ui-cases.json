@@ -5609,6 +5609,66 @@
     ]
   },
   {
+    "id": "mapa-turne",
+    "nicho": "cultura_pop",
+    "source": "A banda Aurora anunciou a turnê latino-americana de 2027. Os shows começam em São Paulo, no Allianz Parque. Depois a turnê segue para Buenos Aires e Santiago. A última data é em Cidade do México, no Foro Sol.",
+    "blocos": [
+      {
+        "component": "Mapa",
+        "titulo": "Cidades da turnê",
+        "locais": [
+          {
+            "nome": "São Paulo",
+            "descricao": "Os shows começam em São Paulo, no Allianz Parque"
+          },
+          {
+            "nome": "Buenos Aires"
+          },
+          {
+            "nome": "Santiago"
+          },
+          {
+            "nome": "Cidade do México",
+            "descricao": "A última data da turnê é em Cidade do México, no Foro Sol"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Mapa"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "mapa-cidade-inventada",
+    "nicho": "cultura_pop",
+    "source": "A banda Aurora anunciou a turnê latino-americana de 2027. Os shows começam em São Paulo, no Allianz Parque. Depois a turnê segue para Buenos Aires e Santiago. A última data é em Cidade do México, no Foro Sol.",
+    "blocos": [
+      {
+        "component": "Mapa",
+        "titulo": "Cidades da turnê",
+        "locais": [
+          {
+            "nome": "São Paulo"
+          },
+          {
+            "nome": "Lisboa",
+            "descricao": "Show extra em Lisboa"
+          },
+          {
+            "nome": "Santiago"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Mapa"
+    ],
+    "proibidos": [
+      "Lisboa"
+    ]
+  },
+  {
     "id": "tec-telas-ia-com-inventado",
     "nicho": "tech_ai",
     "source": "O iPhone 17 Pro tem tela de 6,3 polegadas com resolução de 2622 x 1206 pixels. O Galaxy S26 Ultra traz tela de 6,9 polegadas e 3120 x 1440 pixels. A Samsung diz que o painel cobre 100% do DCI-P3. O celular da Apple tem 12 GB de memória, e o sistema reserva 3 GB para a Apple Intelligence.",

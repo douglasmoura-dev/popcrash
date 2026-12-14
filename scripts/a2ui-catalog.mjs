@@ -15,7 +15,7 @@ export const CATALOG_VERSION = '3.5.0';
 export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media', 'diagram', 'code'];
 
 // Intenções editoriais: o plano visual escolhe por intenção, não por widget.
-export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'avaliar', 'citar', 'apurar', 'recomendar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir', 'explicar', 'competir'];
+export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'avaliar', 'citar', 'apurar', 'recomendar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir', 'explicar', 'competir', 'lugares'];
 
 export const NICHES = ['games', 'filmes', 'animes', 'cultura_pop', 'tech_ai'];
 const ALL = NICHES;
@@ -174,6 +174,13 @@ export const COMPONENTS = {
   OndeAssistir: { primitive: 'card', intents: ['ficha'], niches: MIDIA, origem: 'ia', interactive: false, value: 4.3,
     props: { titulo: 'string', obra: 'string', itens: 'object[]{servico,regiao?,data?}' },
     prompt: '{"component":"OndeAssistir","obra":"título citado","itens":[{"servico":"streaming, cinema ou canal citado","regiao":"se citada","data":"desde quando, se citada"}]} (1 a 6, só o que a notícia diz)' },
+  // #208 (mapas): InteractiveMap + MapMarker + MapLayer num bloco só. Lugares reais citados; coordenadas só do
+  // código (Wikidata, CC0), base Natural Earth (domínio público) em /a2ui/mundo.svg; lista numerada = alternativa
+  // em texto. Camadas filtráveis por um Controle (runtime #208). SpatialExplorer = lista e mapa ligados (ilha).
+  Mapa: { primitive: 'grid', intents: ['lugares'], niches: ALL, origem: 'ia', interactive: true, value: 5.2,
+    estado: { liga: { camada: 'opcao' } },
+    props: { titulo: 'string', locais: 'object[]{nome,descricao?,camada?,geo?:{lat,lon,fonte,pagina} (só código, Wikidata)}' },
+    prompt: '{"component":"Mapa","titulo":"...","locais":[{"nome":"cidade, país, estádio ou lugar real citado","descricao":"o que acontece ali, com suas palavras","camada":"tipo do lugar, se a notícia separa (ex.: show, loja, sede)"}]} (2 a 12 lugares reais citados, quando a notícia fala de vários lugares: turnê, eventos, sedes, filmagens; sem coordenadas, o site põe)' },
   // #197: acordeão (<details>, todos fechados; SSR com o conteúdo no HTML). Rótulo: título do bloco ou o do código.
   // O motor guarda nele os blocos que não couberam no orçamento visual ("Mais detalhes").
   Acordeao: { primitive: 'selector', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
@@ -196,7 +203,7 @@ export const COMPONENTS = {
     estado: { publica: { tipoDe: 'tipo', inicialDe: 'inicial', opcoesDe: 'opcoes' }, emite: ['alterar'], soPublica: true },
     props: { rotulo: 'string', var: 'string (id)', tipo: 'numero|opcao', inicial: 'number|string', min: 'number', max: 'number', passo: 'number', unidade: 'string', opcoes: 'string[] (2 a 6)' },
     prompt: '{"component":"Controle","rotulo":"o que o leitor escolhe","var":"id_curto","tipo":"numero|opcao","inicial":10,"min":0,"max":100,"opcoes":["só no tipo opcao: 2 a 6 valores que aparecem numa coluna da Tabela ou nomes das Abas"]} (no máximo 1; só quando outro bloco lê o valor: na Tabela "ligacoes":{"filtro":"id_curto"}, no Simulador "ligacoes":{"<id da entrada>":"id_curto"}, nas Abas "ligacoes":{"aba":"id_curto"})' },
-  // #203 (contrato: docs/a2ui-composicao.md seção 14). Código e terminal são texto citado na fonte: nada é executado.
+  // #203 (contrato: docs/a2ui-composicao.md seção 15). Código e terminal são texto citado na fonte: nada é executado.
   // Diff, PPI, proporção, área de gamut, memória livre e resultado de fórmula são calculados pelo código.
   Codigo: { primitive: 'code', intents: ['explicar', 'mostrar'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: true, value: 5.6,
     props: { titulo: 'string', modo: 'bloco|abas|diff|passos', arquivos: 'object[]{nome?,linguagem?,codigo} (1 a 4; diff = antes e depois)', passos: 'object[]{linha:number,texto}', diff: 'object[]{tipo:igual|add|del,texto} (só código)' },
@@ -342,7 +349,7 @@ export const ABA_ROTULO = {
   // #197: todo bloco tem rótulo de painel (acordeão e passos podem receber qualquer bloco).
   Barras: 'Gráfico', Serie: 'Evolução', Tabela: 'Tabela', Comparacao: 'Comparação', Ranking: 'Ranking', Variacao: 'Variação',
   Proporcao: 'Proporção', Simulador: 'Simulador', Diagrama: 'Como funciona', Guia: 'Guia', TierList: 'Tier list', Cenas: 'Cenas',
-  HistoricoPrecos: 'Histórico de preço', Contagem: 'Contagem', Quiz: 'Teste', Enquete: 'Enquete', Galeria: 'Imagens', Trailer: 'Trailer',
+  HistoricoPrecos: 'Histórico de preço', Mapa: 'Mapa', Contagem: 'Contagem', Quiz: 'Teste', Enquete: 'Enquete', Galeria: 'Imagens', Trailer: 'Trailer',
   Chaveamento: 'Chaveamento', Draft: 'Draft',
   Checklist: 'Checklist', Decisao: 'Qual escolher',
   // #198: painéis de dados (gráficos em Abas, ver chart-plan.mjs).
