@@ -17,12 +17,28 @@ export function overlap(a, b) {
   return hit / small.size;
 }
 
+// Parte das palavras do título MAIOR que aparecem no outro (0 a 1): alto só quando os dois títulos são quase iguais.
+export function similar(a, b) {
+  const A = words(a), B = words(b);
+  const size = Math.max(A.size, B.size);
+  if (Math.min(A.size, B.size) < 3) return 0;
+  let hit = 0;
+  for (const w of A) if (B.has(w)) hit++;
+  return hit / size;
+}
+
 const clean = (s) => String(s).replace(/[\r\n<>"]/g, ' ').slice(0, 200);
 
 // Mesmo acontecimento já publicado? Palavras em comum só escolhem os candidatos (barato);
 // quem decide é o modelo de texto, porque "KOTOR remake revelado" e "KOTOR remake vs original" são notícias diferentes.
 // ask(prompt) -> texto da resposta. Devolve o título repetido ou null.
+// Título igual ou quase igual (90%+ das palavras): repetida sem perguntar ao modelo. Duas "Judas ganha trailer de
+// gameplay..." passaram em 12/12 porque a decisão ficava só com o modelo (e erro dele deixava passar).
+export const NEAR_SAME = 0.9;
+
 export async function findSameStory(title, recentTitles, ask) {
+  const twin = recentTitles.find((t) => similar(title, t) >= NEAR_SAME);
+  if (twin) return twin;
   const candidates = recentTitles.filter((t) => overlap(title, t) >= 0.4).slice(0, 8);
   if (!candidates.length) return null;
   const list = candidates.map((t, i) => `${i + 1}. "${clean(t)}"`).join('\n');
@@ -35,4 +51,23 @@ export async function findSameStory(title, recentTitles, ask) {
   const last = (String(answer).match(/\b(\d+|N[ÃA]O)\b/gi) || []).at(-1) || '';
   const n = Number(last);
   return Number.isInteger(n) && n >= 1 && n <= candidates.length ? candidates[n - 1] : null;
+}
+
+// Pares de matérias com título quase igual (mesmo acontecimento provável), para a varredura do posts-admin.
+// rows: [{ id, title, created_at }]. Devolve [{ keep, dupe }]: fica a mais antiga.
+export function nearDuplicates(rows, min = 0.8) {
+  const sorted = [...rows].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  const out = [];
+  const taken = new Set();
+  for (let i = 0; i < sorted.length; i++) {
+    if (taken.has(sorted[i].id)) continue;
+    for (let j = i + 1; j < sorted.length; j++) {
+      if (taken.has(sorted[j].id)) continue;
+      if (similar(sorted[i].title, sorted[j].title) >= min) {
+        out.push({ keep: sorted[i], dupe: sorted[j] });
+        taken.add(sorted[j].id);
+      }
+    }
+  }
+  return out;
 }
