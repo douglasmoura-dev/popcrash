@@ -3,7 +3,8 @@ import { db } from '@/lib/db';
 import { toCard } from '@/components/PostCard';
 import { NewsFeed } from '@/components/NewsFeed';
 import { JsonLd } from '@/components/JsonLd';
-import { nicheByKey, nichePath } from '@/components/niches';
+import { NICHES, nicheByKey, nichePath } from '@/components/niches';
+import { rankFeatured, topTopics } from '@/lib/featured';
 import { SITE_NAME, SITE_URL, publisher } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
@@ -15,11 +16,43 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
   // URLs antigas (/?niche=games) passam para a página de categoria indexável.
   if (nicheByKey(searchParams.niche)) permanentRedirect(nichePath(searchParams.niche));
 
-  const rows = await db`
-    SELECT id, title, slug, excerpt, cover_url, niche, created_at
-    FROM posts WHERE status = 'published'
-    ORDER BY created_at DESC LIMIT 20
-  `;
+  // Últimas 40 publicadas (com tags): base do carrossel de destaques, dos assuntos e da lista de últimas.
+  const [rows, bySection] = await Promise.all([
+    db`
+      SELECT id, title, slug, excerpt, cover_url, niche, created_at, tags
+      FROM posts WHERE status = 'published'
+      ORDER BY created_at DESC LIMIT 40
+    `,
+    // Até 8 mais recentes por editoria, dos últimos 30 dias.
+    db`
+      SELECT id, title, slug, excerpt, cover_url, niche, created_at FROM (
+        SELECT id, title, slug, excerpt, cover_url, niche, created_at,
+          row_number() OVER (PARTITION BY niche ORDER BY created_at DESC) AS rn
+        FROM posts
+        WHERE status = 'published' AND niche = ANY(${NICHES.map((n) => n.key)})
+          AND created_at > now() - interval '30 days'
+      ) x WHERE rn <= 8
+      ORDER BY created_at DESC
+    `,
+  ]);
+
+  const cards = rows.map(toCard);
+  const trendInput = rows.map((r) => ({
+    id: Number(r.id),
+    title: String(r.title ?? ''),
+    tags: Array.isArray(r.tags) ? r.tags.map(String) : [],
+    created_at: r.created_at as string | Date,
+  }));
+  const featuredIds = rankFeatured(trendInput, { limit: 6 }).map((x) => x.post.id);
+  const featured = featuredIds.map((id) => cards.find((c) => c.id === id)!).filter(Boolean);
+  const since = Date.now() - 48 * 36e5;
+  const topics = topTopics(trendInput.filter((p) => new Date(p.created_at).getTime() >= since));
+
+  const sectionCards = bySection.map(toCard);
+  const sections = NICHES.map((n) => ({
+    niche: n.key as string,
+    posts: sectionCards.filter((p) => p.niche === n.key && !featuredIds.includes(p.id)),
+  })).filter((s) => s.posts.length >= 3);
 
   const site = {
     '@context': 'https://schema.org',
@@ -32,7 +65,7 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
   return (
     <>
       <JsonLd data={site} />
-      <NewsFeed posts={rows.map(toCard)} niche={null} />
+      <NewsFeed posts={cards} niche={null} home={{ featured, topics, sections }} />
     </>
   );
 }

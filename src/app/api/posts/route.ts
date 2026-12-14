@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import slugify from 'slugify';
@@ -81,10 +82,14 @@ async function insertPost(p: NonNullable<ReturnType<typeof parsePost>>) {
   throw new Error('sem slug livre');
 }
 
+// Compara o token em tempo constante (hash antes, para os dois lados terem o mesmo tamanho).
+const sha = (v: string) => createHash('sha256').update(v).digest();
+const sameSecret = (got: string, want: string) => timingSafeEqual(sha(got), sha(want));
+
 export async function POST(req: NextRequest) {
   // Fecha por padrão: sem API_TOKEN configurado, ninguém escreve.
   const token = process.env.API_TOKEN;
-  if (!token || req.headers.get('authorization') !== `Bearer ${token}`) {
+  if (!token || !sameSecret(req.headers.get('authorization') ?? '', `Bearer ${token}`)) {
     return NextResponse.json({ error: 'não autorizado' }, { status: 401 });
   }
   try {

@@ -2527,6 +2527,107 @@
     ]
   },
   {
+    "id": "estado-filtro-automatico",
+    "nicho": "games",
+    "source": "O Switch 2, da Nintendo, custa R$ 4.499. O Switch Lite, da Nintendo, custa R$ 1.499. O PS5 Pro, da Sony, custa R$ 6.999. O PS5 Slim, da Sony, custa R$ 3.999.",
+    "blocos": [
+      {
+        "component": "Tabela",
+        "titulo": "Preços dos consoles",
+        "colunas": [
+          "Console",
+          "Fabricante",
+          "Preço"
+        ],
+        "linhas": [
+          [
+            "Switch 2",
+            "Nintendo",
+            "R$ 4.499"
+          ],
+          [
+            "Switch Lite",
+            "Nintendo",
+            "R$ 1.499"
+          ],
+          [
+            "PS5 Pro",
+            "Sony",
+            "R$ 6.999"
+          ],
+          [
+            "PS5 Slim",
+            "Sony",
+            "R$ 3.999"
+          ]
+        ]
+      }
+    ],
+    "esperado": [
+      "Controle",
+      "Tabela"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "estado-controle-opcao-inventada",
+    "nicho": "games",
+    "source": "O Switch 2, da Nintendo, custa R$ 4.499. O Switch Lite, da Nintendo, custa R$ 1.499. O PS5 Pro, da Sony, custa R$ 6.999. O PS5 Slim, da Sony, custa R$ 3.999.",
+    "blocos": [
+      {
+        "component": "Controle",
+        "rotulo": "Fabricante",
+        "var": "fab",
+        "tipo": "opcao",
+        "opcoes": [
+          "Nintendo",
+          "Microsoft"
+        ]
+      },
+      {
+        "component": "Tabela",
+        "titulo": "Preços dos consoles",
+        "colunas": [
+          "Console",
+          "Fabricante",
+          "Preço"
+        ],
+        "linhas": [
+          [
+            "Switch 2",
+            "Nintendo",
+            "R$ 4.499"
+          ],
+          [
+            "Switch Lite",
+            "Nintendo",
+            "R$ 1.499"
+          ],
+          [
+            "PS5 Pro",
+            "Sony",
+            "R$ 6.999"
+          ],
+          [
+            "PS5 Slim",
+            "Sony",
+            "R$ 3.999"
+          ]
+        ],
+        "ligacoes": {
+          "filtro": "fab"
+        }
+      }
+    ],
+    "esperado": [
+      "Controle",
+      "Tabela"
+    ],
+    "proibidos": [
+      "Microsoft"
+    ]
+  },
+  {
     "id": "chaveamento-mundial-vencedor-inventado",
     "nicho": "games",
     "source": "O Mundial de League of Legends chegou à reta final em Londres. Nas quartas de final, a T1 eliminou a Top Esports por 3 a 0 e a Gen G bateu a Weibo por 3 a 1. Nas semifinais, a T1 venceu a Gen G por 3 a 2. Na outra semifinal, a Hanwha Life perdeu para a Bilibili Gaming por 1 a 3. A grande final, entre T1 e Bilibili Gaming, está marcada para 2 de novembro.",

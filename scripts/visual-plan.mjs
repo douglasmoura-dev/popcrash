@@ -3,6 +3,8 @@
 // sem redundância (mesmos dados em dois blocos), sem excesso, e posicionados perto do parágrafo que fala daquilo.
 // A validação de fatos contra a fonte continua em a2ui.mjs (buildSurface).
 
+import { ligaEstado } from './a2ui-state.mjs';
+import { rotuloPainel } from './a2ui.mjs';
 import { NICHES, nicheComponents, valueOf, intentsOf, CONTAINERS, containerOf, isNav, leaves as leavesOf } from './a2ui-catalog.mjs';
 
 // Componentes por nicho, vindos do registro do catálogo (A2UI_NICHES escolhe quais nichos recebem blocos).
@@ -67,7 +69,8 @@ function place(b, paras, i, count) {
 export function planBlocks(blocks, { niche = '', content = '' } = {}) {
   const allowed = new Set(NICHE_COMPONENTS[niche] || []);
   const paras = paragraphs(content);
-  const candidates = (Array.isArray(blocks) ? blocks : [])
+  // #208: ligações conferidas antes de planejar (Controle da IA com opção inventada sai e o filtro automático entra).
+  const candidates = ligaEstado(Array.isArray(blocks) ? blocks : [], rotuloPainel)
     .map((b) => (CONTAINERS.has(b?.component) ? containerFor(b, allowed) : b))
     .filter((b) => b && (allowed.has(b.component) || CONTAINERS.has(b.component)))
     .filter((b) => !repeteTexto(b, paras));
@@ -77,7 +80,8 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
   for (const b of ordered) if (fitsPlan(b, kept, max)) kept.push(b);
   // Destaques com impacto por público (#138) já é informação própria, não só complemento.
   if (leavesOf(kept).every((b) => EXTRA.has(b.component) && !b.impactos?.length)) return [];
-  return ritmo(kept.map((b, i) => ({ ...b, apos: place(b, paras, i, kept.length) })), paras.length);
+  const comControle = filtroAuto(kept);
+  return ritmo(comControle.map((b, i) => ({ ...b, apos: place(b, paras, i, comControle.length) })), paras.length);
 }
 
 // Abas de informação (#197): 3 ou mais blocos de referência sobre a mesma obra (sinopse, elenco, onde assistir,
@@ -99,6 +103,29 @@ function emAbas(blocks) {
   const abas = { component: 'Abas', titulo: nome ? `Sobre ${nome}` : 'Saiba mais', filhos: info, ...(apos.length ? { apos: Math.min(...apos) } : {}) };
   const first = Math.min(...info.map((b) => blocks.indexOf(b)));
   return blocks.flatMap((b, i) => (i === first ? [abas] : info.includes(b) ? [] : [b]));
+}
+
+// Filtro automático (#208): Tabela com 4+ linhas e uma coluna de categoria (2 a 4 valores, cada um em 2+ linhas)
+// ganha um Controle de opção ligado ao filtro, numa Secao em pilha (controle em cima da tabela). As opções são células
+// já conferidas na fonte; a coluna é refeita pelo código em ligaEstado. Só um por matéria e só sem Controle da IA.
+export const FILTRO_VAR = 'filtro_tabela';
+function filtroAuto(kept) {
+  if (leavesOf(kept).some((b) => b.component === 'Controle')) return kept;
+  let feito = false;
+  return kept.map((b) => {
+    if (feito || b.component !== 'Tabela' || (b.linhas || []).length < 4) return b;
+    const col = (b.colunas || []).findIndex((_, j) => {
+      if (j === 0) return false;
+      const vals = b.linhas.map((l) => l[j]).filter((x) => x && x !== '—');
+      const conta = new Map(vals.map((v) => [norm(v), vals.filter((x) => norm(x) === norm(v)).length]));
+      return vals.length === b.linhas.length && conta.size >= 2 && conta.size <= 4 && [...conta.values()].every((n) => n >= 2);
+    });
+    if (col < 0) return b;
+    feito = true;
+    const opcoes = [...new Map(b.linhas.map((l) => [norm(l[col]), l[col]])).values()];
+    const controle = { component: 'Controle', rotulo: b.colunas[col], var: FILTRO_VAR, tipo: 'opcao', opcoes };
+    return { component: 'Secao', titulo: '', layout: 'lista', filhos: [controle, { ...b, ligacoes: { filtro: FILTRO_VAR } }], ...(Number.isInteger(b.apos) ? { apos: b.apos } : {}) };
+  });
 }
 
 // Competição (#204): Chaveamento e Draft soltos na mesma matéria viram Abas ("o torneio" e "o jogo"), no lugar do

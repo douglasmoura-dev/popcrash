@@ -8,12 +8,18 @@ import { createLimiter } from '@/lib/rate-limit';
 const searchLimiter = createLimiter(30, 60_000);
 // Inscrição na newsletter: 5 por minuto por IP (cada uma manda um e-mail).
 const newsletterLimiter = createLimiter(5, 60_000);
+// API pública de posts (leitura): 60 por minuto por IP (por instância). O cache da CDN absorve o resto.
+const apiLimiter = createLimiter(60, 60_000);
 const clientIp = (req: NextRequest) =>
   req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
 
 // Todo o /admin exige sessão completa (senha + passkey), menos as telas de login.
 const PUBLIC = new Set(['/admin/login', '/admin/login/passkey']);
 export async function middleware(req: NextRequest) {
+  if (req.nextUrl.pathname.startsWith('/api/posts') && req.method === 'GET') {
+    if (apiLimiter.hit(clientIp(req))) return NextResponse.next();
+    return NextResponse.json({ error: 'muitas requisições' }, { status: 429, headers: { 'Retry-After': '60' } });
+  }
   if (req.nextUrl.pathname === '/api/newsletter/inscrever') {
     if (newsletterLimiter.hit(clientIp(req))) return NextResponse.next();
     return new NextResponse('Muitas tentativas. Tente de novo em um minuto.', {
@@ -36,4 +42,4 @@ export async function middleware(req: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-export const config = { matcher: ['/admin', '/admin/:path*', '/busca', '/api/newsletter/inscrever'] };
+export const config = { matcher: ['/api/posts', '/api/posts/:path*', '/admin', '/admin/:path*', '/busca', '/api/newsletter/inscrever'] };

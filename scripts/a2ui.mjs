@@ -13,6 +13,7 @@ import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTa
 import { parseDataBr, fusoOk } from './datas.mjs';
 import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount, MEDIA_SLOT, abaRotulo, containerOf, podeConter, isNav, leaves, visibleLeaves } from './a2ui-catalog.mjs';
 import { visualRequest, resolvedImage } from './visual/contracts.mjs';
+import { comEstado, ligaEstado, VAR_ID } from './a2ui-state.mjs';
 
 export { CATALOG_V1, CATALOG_ID, CODE_ONLY, leaves, visibleLeaves };
 
@@ -1073,11 +1074,34 @@ function ondeAssistir(c, source, ev) {
   return { component: 'OndeAssistir', titulo: str(c.titulo, 60) || 'Onde assistir', ...(obra && inSource(obra, source) ? { obra } : {}), itens };
 }
 
+// Controle (#208): escolha do leitor que outro bloco lê (runtime de estado). Número: premissa com faixa; opção: 2 a 6
+// rótulos curtos. Não é fato da notícia: a ligação (ligaEstado) só fica se as opções baterem com o leitor (coluna da
+// Tabela, rótulos das Abas) e o número couber na entrada do Simulador. Sem leitor, o Controle some.
+const numOuPadrao = (x, d) => (x === undefined || x === null || x === '' || !Number.isFinite(toNum(x)) ? d : toNum(x));
+function controleNumero(base, c) {
+  const [inicial, min, max, passo] = [numOuPadrao(c.inicial, NaN), numOuPadrao(c.min, 0), numOuPadrao(c.max, NaN), numOuPadrao(c.passo, 1)];
+  const faixaOk = Number.isFinite(inicial) && Number.isFinite(max) && min <= inicial && inicial <= max && max - min <= 1e9 && passo > 0;
+  if (!faixaOk) return null;
+  const unidade = str(c.unidade, 24);
+  return { ...base, tipo: 'numero', inicial, min, max, passo, ...(unidade ? { unidade } : {}) };
+}
+function controleOpcao(base, c) {
+  const opcoes = list(c.opcoes, 6, 40);
+  if (opcoes.length < 2) return null;
+  return { ...base, tipo: 'opcao', inicial: opcoes.find((o) => norm(o) === norm(str(c.inicial, 40))) || '', opcoes };
+}
+function controle(c) {
+  const base = { component: 'Controle', rotulo: str(c.rotulo, 60), var: typeof c.var === 'string' && VAR_ID.test(c.var) ? c.var : '' };
+  if (!base.rotulo || !base.var) return null;
+  if (c.tipo === 'numero') return controleNumero(base, c);
+  return c.tipo === 'opcao' ? controleOpcao(base, c) : null;
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
-  Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama, Sinopse: sinopse, OndeAssistir: ondeAssistir, Chaveamento: chaveamento, Draft: draft,
+  Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama, Sinopse: sinopse, OndeAssistir: ondeAssistir, Controle: controle, Chaveamento: chaveamento, Draft: draft,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -1113,7 +1137,7 @@ const VEICULOS_CS = /\b(IGN|Reuters|Bloomberg)\b/;
 const META = /\b(publica[çc][ãa]o|divulga[çc][ãa]o|lan[çc]amento)\s+d[aoe]s?\s+(mat[ée]ria|reportagem|not[íi]cia|artigo|texto|post)\b|\b(mat[ée]ria|reportagem|artigo)\s+(publicad|do site|do portal|do jornal)/i;
 // Notas (#78/#143) é crítica agregada: ali o veículo avaliador é o dado, então só a publicação da matéria cai.
 export const citaFonte = (t, veiculoOk = false) => typeof t === 'string' && (META.test(t) || (!veiculoOk && (VEICULOS.test(t) || VEICULOS_CS.test(t))));
-const INTOCAVEIS = new Set(['imagem', 'evidencias', '@metadata', 'id', 'url', 'src', 'slug', 'videoId', 'children', 'component', 'filhos']);
+const INTOCAVEIS = new Set(['imagem', 'evidencias', '@metadata', 'id', 'url', 'src', 'slug', 'videoId', 'children', 'component', 'filhos', 'var', 'ligacoes']);
 const textoDe = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ? Object.entries(v).filter(([k]) => !INTOCAVEIS.has(k)).map(([, x]) => textoDe(x)).join(' ') : '');
 function semFonte(c, veiculoOk = c?.component === 'Notas') {
   if (!c || typeof c !== 'object' || Array.isArray(c)) return c;
@@ -1129,7 +1153,7 @@ function semFonte(c, veiculoOk = c?.component === 'Notas') {
 
 function block(c, source, depth = 0) {
   c = semFonte(c);
-  if (CONTAINERS.has(c?.component)) return withPlacement(container(c, source, depth), c);
+  if (CONTAINERS.has(c?.component)) return withPlacement(comEstado(container(c, source, depth), c), c);
   const validate = Object.hasOwn(VALIDATORS, c?.component) ? VALIDATORS[c.component] : null;
   const ev = proofCtx(source);
   const out = validate ? validate(c, source, ev) : null;
@@ -1137,7 +1161,7 @@ function block(c, source, depth = 0) {
   // Sem fonte (releitura/reconstrução da superfície), mantém as já gravadas, em @metadata ou já extraídas.
   const kept = ev ? (ev.got.length ? ev.got : null) : (c?.['@metadata']?.evidencias ?? c?.evidencias);
   if (out && Array.isArray(kept)) out.evidencias = list(kept, 12, 200);
-  return withPlacement(withImagem(out, c, source), c);
+  return withPlacement(withImagem(comEstado(out, c), c, source), c);
 }
 
 // #148: imagem num slot. Na geração (com fonte), a IA só pede (entidade citada na fonte, enquadramento); o pedido
@@ -1248,7 +1272,7 @@ function withinBudget(valid) {
 }
 
 export function buildSurface(blocks, source = '') {
-  const unique = withinBudget(validBlocks(blocks, source));
+  const unique = ligaEstado(withinBudget(validBlocks(blocks, source)), rotuloPainel);
   if (!unique.length) return null;
   const components = [];
   let n = 0;
@@ -1292,7 +1316,7 @@ export function surfaceBlocks(surface) {
     return { ...c, filhos };
   };
   const top = root.children.filter((id) => !visto.has(id) && visto.add(id)).map((id) => byId.get(id)).filter(allowed);
-  return withinBudget(top.map((c) => resolve(c, 0)).filter(Boolean).map((c) => block(c)).filter(Boolean));
+  return ligaEstado(withinBudget(top.map((c) => resolve(c, 0)).filter(Boolean).map((c) => block(c)).filter(Boolean)), rotuloPainel);
 }
 
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64url');

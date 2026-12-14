@@ -4,6 +4,9 @@
 //   node scripts/posts-admin.mjs reset-covers [horas] -> tira a capa dos posts recentes; o fill-news põe outra na próxima rodada
 //   node scripts/posts-admin.mjs reset-cover <id> ... -> tira a capa só desses posts
 //   node scripts/posts-admin.mjs lock-public       -> liga RLS e tira anon/authenticated das tabelas e sequências do schema public
+//   node scripts/posts-admin.mjs app-role          -> cria/atualiza o papel popcrash_web do site (senha em APP_DB_PASSWORD, 32+):
+//                                                  sem BYPASSRLS, só DML nas tabelas do site, policy só para ele
+//   node scripts/posts-admin.mjs app-role-drop     -> desfaz o app-role (tira policies, grants e o papel)
 //   node scripts/posts-admin.mjs audit             -> só leitura: host, RLS por tabela, policies, roles e grants (sem senha)
 //   node scripts/posts-admin.mjs gj-doc <id> ...|auto [n] -> grava o documento da matéria generativa (#93) nesses posts
 //                                                  (auto: n publicados recentes com blocos A2UI, padrão 4, máx 10)
@@ -14,8 +17,65 @@ import { fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 const [cmd, ...args] = process.argv.slice(2);
 const db = postgres(process.env.DATABASE_URL);
 
+// Tabelas que o site (Vercel) usa e o acesso de cada uma. llm_runs só é lida pelo /admin/ia.
+const APP_ROLE = 'popcrash_web';
+const APP_TABLES = { posts: 'rw', admin_passkeys: 'rw', poll_votes: 'rw', llm_runs: 'r' };
+const POLICY = 'popcrash_web_app';
+
+async function existingAppTables(tx) {
+  const rows = await tx.unsafe(
+    "select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p') and c.relname = any($1::text[])",
+    [Object.keys(APP_TABLES)],
+  );
+  return rows.map((r) => r.relname);
+}
+
 try {
-  if (cmd === 'lock-public') {
+  if (cmd === 'app-role') {
+    const pw = process.env.APP_DB_PASSWORD ?? '';
+    if (!/^[A-Za-z0-9_-]{32,128}$/.test(pw)) throw new Error('APP_DB_PASSWORD precisa ter 32-128 caracteres [A-Za-z0-9_-]');
+    const done = await db.begin(async (tx) => {
+      const [{ exists }] = await tx.unsafe('select exists (select 1 from pg_roles where rolname = $1) as exists', [APP_ROLE]);
+      const lit = `'${pw}'`; // senha validada acima: só [A-Za-z0-9_-], sem aspas
+      await tx.unsafe(`${exists ? 'alter' : 'create'} role ${APP_ROLE} with login nosuperuser nobypassrls nocreaterole nocreatedb noinherit password ${lit}`);
+      await tx.unsafe(`grant usage on schema public to ${APP_ROLE}`);
+      const tables = await existingAppTables(tx);
+      for (const t of tables) {
+        const privs = APP_TABLES[t] === 'rw' ? 'select, insert, update, delete' : 'select';
+        await tx.unsafe(`grant ${privs} on public.${t} to ${APP_ROLE}`);
+        await tx.unsafe(`alter table public.${t} enable row level security`);
+        await tx.unsafe(`drop policy if exists ${POLICY} on public.${t}`);
+        await tx.unsafe(APP_TABLES[t] === 'rw'
+          ? `create policy ${POLICY} on public.${t} for all to ${APP_ROLE} using (true) with check (true)`
+          : `create policy ${POLICY} on public.${t} for select to ${APP_ROLE} using (true)`);
+      }
+      const seqs = await tx.unsafe(
+        "select s.relname from pg_depend d join pg_class s on s.oid = d.objid and s.relkind = 'S' join pg_class t on t.oid = d.refobjid join pg_namespace n on n.oid = t.relnamespace where n.nspname = 'public' and t.relname = any($1::text[])",
+        [tables.filter((t) => APP_TABLES[t] === 'rw')],
+      );
+      for (const { relname } of seqs) await tx.unsafe(`grant usage, select on sequence public."${relname.replace(/"/g, '""')}" to ${APP_ROLE}`);
+      return { tables, seqs: seqs.map((r) => r.relname) };
+    });
+    const url = new URL(process.env.DATABASE_URL);
+    const ref = decodeURIComponent(url.username).split('.')[1]; // pooler do Supabase: usuário = papel.ref_do_projeto
+    url.username = ref ? `${APP_ROLE}.${ref}` : APP_ROLE;
+    url.password = 'SENHA';
+    console.log(JSON.stringify({ role: APP_ROLE, ...done, app_database_url: url.toString() }, null, 1));
+  } else if (cmd === 'app-role-drop') {
+    await db.begin(async (tx) => {
+      for (const t of await existingAppTables(tx)) {
+        await tx.unsafe(`drop policy if exists ${POLICY} on public.${t}`);
+      }
+      const [{ exists }] = await tx.unsafe('select exists (select 1 from pg_roles where rolname = $1) as exists', [APP_ROLE]);
+      if (exists) {
+        await tx.unsafe(`revoke all on all tables in schema public from ${APP_ROLE}`);
+        await tx.unsafe(`revoke all on all sequences in schema public from ${APP_ROLE}`);
+        await tx.unsafe(`revoke usage on schema public from ${APP_ROLE}`);
+        await tx.unsafe(`drop role ${APP_ROLE}`);
+      }
+    });
+    console.log(`papel ${APP_ROLE} removido`);
+  } else if (cmd === 'lock-public') {
     // A API pública do Supabase (PostgREST) usa os papéis anon/authenticated. O site e o fill-news conectam
     // como postgres (bypassrls), então RLS sem policies + revoke não muda nada para eles.
     const done = await db.begin(async (tx) => {
