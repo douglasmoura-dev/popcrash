@@ -2,6 +2,7 @@
 // A imagem vai para o R2 (img.popcrash.com.br) e entra com crédito explícito de ilustração por IA.
 // Variáveis na Vercel: NVIDIA_API_KEY, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
 // R2_BUCKET (padrão popcrash), IMG_PUBLIC_URL (padrão https://img.popcrash.com.br), NVIDIA_IMAGE_MODEL, NVIDIA_MODEL.
+import sharp from 'sharp';
 import { r2Ready, uploadR2 } from './r2.ts';
 
 export const AI_CREDIT = 'Ilustração gerada por IA / PopCrash';
@@ -9,7 +10,8 @@ export const AI_LICENSE = 'ilustração, não é foto real';
 
 // Sem gente real, rosto, texto ou logo: ilustração não pode se passar por foto de quem está na notícia.
 const STYLE =
-  'editorial illustration, bold shapes, cinematic lighting, orange (#FF6A00) and amber accents, wide 16:9 composition, ' +
+  'detailed cinematic digital painting of a full scene with foreground, background and depth, rich textures, ' +
+  'dramatic lighting with warm orange highlights, wide 16:9 composition, ' +
   'no text, no letters, no logos, no brand marks, no real people, no recognizable faces, no photorealism';
 
 const IMAGE_MODELS = [process.env.NVIDIA_IMAGE_MODEL && process.env.NVIDIA_IMAGE_MODEL in { 'black-forest-labs/flux.2-klein-4b': 1, 'black-forest-labs/flux-3-image-klein': 1, 'black-forest-labs/flux.1-schnell': 1, 'black-forest-labs/flux.1-dev': 1 } ? process.env.NVIDIA_IMAGE_MODEL : '', 'black-forest-labs/flux.2-klein-4b', 'black-forest-labs/flux-3-image-klein', 'black-forest-labs/flux.1-schnell', 'black-forest-labs/flux.1-dev']
@@ -101,4 +103,15 @@ export async function pollImage(reqId: string): Promise<Step> {
 export async function saveAiImage(postId: number, img: { body: Buffer; type: string }): Promise<string> {
   if (!aiCoverReady()) throw new Error('geração por IA não configurada na Vercel (faltam chaves da NVIDIA/R2)');
   return uploadR2(`ai/${postId}-${Date.now()}.${img.type === 'image/png' ? 'png' : 'jpg'}`, img.body, img.type);
+}
+
+// Trava antes de salvar: modelo rápido às vezes devolve um borrão (fundo liso com uma mancha). Imagem com pouca
+// informação (entropia baixa em tons de cinza) ou quase toda de uma cor só não vira capa.
+export async function aiImageProblem(body: Buffer): Promise<string | null> {
+  const img = sharp(body).resize(256, 144, { fit: 'fill' });
+  const [{ entropy }, color] = await Promise.all([img.clone().greyscale().stats(), img.clone().removeAlpha().stats()]);
+  const spread = color.channels.reduce((a, c) => a + c.stdev, 0) / color.channels.length;
+  if (entropy < 4) return `imagem quase vazia (entropia ${entropy.toFixed(1)})`;
+  if (spread < 18) return `imagem chapada (variação ${spread.toFixed(0)})`;
+  return null;
 }

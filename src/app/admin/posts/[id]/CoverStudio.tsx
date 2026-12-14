@@ -206,7 +206,7 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
         {current ? <img src={current.url} alt="Capa atual" /> : <span className="adm-warn">Matéria sem capa.</span>}
         {current && <small>Atual · {current.credit || 'sem crédito'}</small>}
       </div>
-      {r2 && <FuseButton id={id} />}
+      {r2 && <FuseButton id={id} picks={slots.filter((p) => p.u && p.c).map((p) => ({ u: p.u, c: p.c, l: p.l, s: p.s }))} />}
 
       <details className="adm-acc">
         <summary>Gerar ilustração com IA (a partir do texto)</summary>

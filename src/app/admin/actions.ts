@@ -17,10 +17,12 @@ import { articleImages } from '../../../scripts/visual/article-images.mjs';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { composeCropped, downloadImage, montageCredit, montageUrl } from '@/lib/cover-montage';
 import { r2Ready, uploadR2 } from '@/lib/r2';
-import { searchSourcePage, type PagedResult } from '@/lib/cover-search';
+import { searchCovers, searchSourcePage, type PagedResult } from '@/lib/cover-search';
+import { coverKeywords } from '@/lib/cover-keywords';
+import { cleanPicks, currentPhoto, mergePicks, searchPicks } from '@/lib/fuse-picks';
 import { editContent, editText, editorialChecks } from '../../../scripts/editorial.mjs';
 import { cleanHtml } from '@/lib/html';
-import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage, startImage } from '@/lib/ai-cover';
+import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage, startImage, aiImageProblem } from '@/lib/ai-cover';
 import { composeCover, previewAll, seedFor, COVER_DIRECTIONS } from '../../../scripts/visual/cover-engine.mjs';
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
@@ -330,6 +332,8 @@ type AiResult = { done: true } | { pending: string } | { error: string };
 
 async function finishAi(id: number, step: Awaited<ReturnType<typeof startImage>>): Promise<AiResult> {
   if ('reqId' in step) return { pending: step.reqId };
+  const bad = await aiImageProblem(step.img.body);
+  if (bad) throw new Error(`a IA devolveu uma imagem ruim (${bad}); não troquei a capa, tente de novo`);
   const url = await saveAiImage(id, step.img);
   await writeCover(id, { url, credit: AI_CREDIT, license: AI_LICENSE, sourceUrl: null });
   console.info(`[admin] post ${id}: capa por IA gerada`);
@@ -414,8 +418,13 @@ async function artAsset(p: ArtPick, i: number) {
 async function artInput(id: number, rawPicks: unknown, rawKind: unknown) {
   const [post] = await db.unsafe('SELECT * FROM posts WHERE id = $1', [id]);
   if (!post) throw new Error('matéria não encontrada');
-  const picks = artPicks(rawPicks, post);
-  const assets = await Promise.all(picks.map(artAsset));
+  const tried = artPicks(rawPicks, post);
+  // Foto que não baixa (fora do ar, não é imagem) sai da lista em vez de derrubar a capa inteira.
+  const got = await Promise.allSettled(tried.map(artAsset));
+  const ok = got.flatMap((g, i) => (g.status === 'fulfilled' ? [{ p: tried[i], a: g.value }] : []));
+  if (!ok.length) throw (got[0] as PromiseRejectedResult).reason;
+  const picks = ok.map((x) => x.p);
+  const assets = ok.map((x) => x.a);
   const kind = typeof rawKind === 'string' && KINDS.has(rawKind) ? rawKind : NICHE_KIND[String(post.niche ?? '')] ?? '';
   return { post: { title: String(post.title ?? ''), niche: String(post.niche ?? '') }, picks, assets, entities: kind ? [{ kind }] : [] };
 }
@@ -482,28 +491,27 @@ async function heavyOnce<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-// "Fundir em uma arte": junta as fotos que já existem (montagem atual -> fotos da matéria; capa simples + fotos
-// da matéria) numa arte só, no estilo pôster (pessoa no centro, bordas que se dissolvem). Sem IA; créditos mantidos.
-function fusePicks(post: Record<string, unknown>): ArtPick[] {
+// "Fundir em uma arte": fotos marcadas > capa atual (se for foto) > fotos da matéria > fontes oficiais pelas
+// palavras-chave. Nunca pede para o editor buscar; só falha se nem a busca oficial achar 2 fotos.
+async function fusePicks(post: Record<string, unknown>, raw: unknown): Promise<ArtPick[]> {
   const own = (articleImages(String(post.content ?? '')).candidates as { url: string; credit: string; license: string; sourcePage: string }[])
-    .filter((c) => c.credit).map((c) => ({ u: c.url, c: c.credit, l: c.license, s: c.sourcePage }));
-  const cur = String(post.cover_url ?? '');
-  const base = cur && !cur.includes('/capa-montada') && !cur.includes('/capas/') ? artPicks([], post) : [];
-  const all = [...base, ...own.filter((o) => !base.some((b) => b.u === o.u))].slice(0, 3);
-  if (all.length < 2) throw new Error('preciso de pelo menos 2 fotos com crédito (capa ou matéria); marque na busca e use o diretor de arte');
+    .filter((c) => c.credit && /^https:\/\//.test(c.url)).map((c) => ({ u: c.url, c: c.credit, l: c.license, s: c.sourcePage }));
+  let all = mergePicks(cleanPicks(raw), currentPhoto(post, creditFromContent(String(post.content ?? ''))), own);
+  if (all.length < 3) all = mergePicks(all, searchPicks(await searchCovers(coverKeywords(post))));
+  if (all.length < 2) throw new Error('não achei 2 fotos do assunto nas fontes oficiais; escolha uma na busca abaixo');
   return all;
 }
 
-export async function fuseCover(postIdRaw: number): Promise<{ ok: true } | { error: string }> {
+export async function fuseCover(postIdRaw: number, picks: ArtPick[] = []): Promise<{ ok: true } | { error: string }> {
   await requireAdmin();
   const id = Number(postIdRaw);
   if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
   try {
     const [post] = await db.unsafe('SELECT * FROM posts WHERE id = $1', [id]);
     if (!post) throw new Error('matéria não encontrada');
-    const picks = fusePicks(post);
+    const chosen = await fusePicks(post, picks);
     // kind vazio: artInput deriva do nicho; a direção é fixa (collage), então não muda o ranking.
-    return await heavyOnce(() => approveArt(id, picks, '', 'collage', 0));
+    return await heavyOnce(() => approveArt(id, chosen, '', 'collage', 0));
   } catch (e) {
     return { error: (e instanceof Error ? e.message : 'não deu para fundir').slice(0, 200) };
   }
