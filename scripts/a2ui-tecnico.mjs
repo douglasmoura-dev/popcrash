@@ -110,10 +110,15 @@ const ANTES = new RegExp(['((?:', PAL, ')(?:\\s+(?:', PAL, '|\\d+\\p{L}*|mini)){
 const ARTIGO = /^(?:O|A|Os|As|Um|Uma|Esse|Essa|Este|Esta|Novo|Nova|Já|Ja|E)\s+/u;
 const nomeAntes = (trecho) => (trecho.match(ANTES)?.[1] || '').replace(ARTIGO, '').trim();
 const toNum = (s) => Number(String(s).replace(',', '.'));
+// Fonte vem de páginas de terceiros: corta o tamanho antes das regex (todas com quantificadores limitados) e só roda
+// cada uma se a palavra-chave aparece, para o custo ficar linear e pequeno mesmo com texto montado para travar.
+const MAX_FONTE = 30000;
+const textoFonte = (source) => String(source ?? '').slice(0, MAX_FONTE).replace(/\s+/g, ' ');
 
 /** Telas citadas com diagonal e resolução na mesma frase (até 4). Nome: o aparelho antes do verbo, ou a diagonal. */
 export function telasCandidates(source = '') {
-  const text = String(source).replace(/\s+/g, ' ');
+  const text = textoFonte(source);
+  if (!/polegada|pol\.?|"/iu.test(text) || !/\d{3,4}\s*[x×]\s*\d{3,4}/u.test(text)) return [];
   const itens = [];
   const add = (m, pol, w, h) => {
     const antes = text.slice(Math.max(0, m.index - 120), m.index);
@@ -130,7 +135,8 @@ export function telasCandidates(source = '') {
 const GAMUT = /(\d{2,3}(?:[.,]\d)?)\s*%\s*(?:d[oa]s?\s+)?(?:espaço de cores\s+|gama\s+|padrão\s+)?(sRGB|DCI[- ]?P3|Display P3|Adobe RGB|Rec\.?\s?2020|BT\.?\s?2020)/giu;
 /** Cobertura de espaço de cor citada ("100% do DCI-P3"). Produto: o que vem antes do verbo, se houver. */
 export function gamutCandidates(source = '') {
-  const text = String(source).replace(/\s+/g, ' ');
+  const text = textoFonte(source);
+  if (!/%/.test(text) || !/sRGB|P3|Adobe RGB|2020/iu.test(text)) return [];
   const itens = [];
   for (const m of text.matchAll(GAMUT)) {
     const espaco = espacoDe(m[2]);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validBlocks, buildSurface, surfaceBlocks, splitContent, withSurface, surfaceText, leaves } from '../../scripts/a2ui.mjs';
-import { diffLinhas, medidasTela, pixelsPorGrau, distanciaRetina, areaRelativa, usoMemoria, tokensIlustrativos, espacoDe, telasCandidates, gamutCandidates } from '../../scripts/a2ui-tecnico.mjs';
+import { diffLinhas, medidasTela, pixelsPorGrau, distanciaRetina, areaRelativa, usoMemoria, tokensIlustrativos, espacoDe, telasCandidates, gamutCandidates, tecnicoCandidates } from '../../scripts/a2ui-tecnico.mjs';
 import { planBlocks } from '../../scripts/visual-plan.mjs';
 import { selectComponents } from '../../scripts/prompts.mjs';
 import { fromText } from '../../scripts/quant-extract.mjs';
@@ -137,4 +137,12 @@ test('#203 guia do prompt e gatilhos do modo dinâmico', () => {
   const api = selectComponents({ niche: 'tech_ai', text: API, mode: 'dinamico' });
   assert.ok(api.includes('Terminal') && api.includes('Tokens'));
   assert.ok(!selectComponents({ niche: 'filmes', text: TELAS, mode: 'dinamico' }).includes('Telas'));
+});
+
+test('#203 fallbacks: fonte enorme ou montada para travar a regex roda rápido e sem bloco inventado', () => {
+  const ruim = ('6,1 polegadas ' + 'a'.repeat(79) + ' ').repeat(5000) + '99% ' + 'do '.repeat(20000);
+  const t0 = Date.now();
+  const out = tecnicoCandidates(ruim);
+  assert.ok(Date.now() - t0 < 1000);
+  assert.deepEqual(out, []);
 });
