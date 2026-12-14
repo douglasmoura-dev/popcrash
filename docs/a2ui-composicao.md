@@ -69,19 +69,25 @@ dono do #196 e passa por este documento.
 | #199 Mídia | thread própria | AnnotatedImage, ComparisonSlider, LayerExplorer, Storyboard, zoom, reusando Galeria/Cenas/Objetos e #145-#147 |
 | #200 DS | thread própria | `src/components/a2ui/ui.tsx` (Badge, Avatar, Chip, ProgressBar, Rating, Callout, Divider, Icon, EmptyState, StatCard, LinkCard) + tokens; troca o markup repetido dos renderizadores por eles sem mudar o HTML semântico |
 
-## 7. Comunicação entre componentes (#208, contrato a implementar)
+## 7. Comunicação entre componentes (#208)
 
-Nada de JS da IA. A superfície declara dados; um runtime único do site (hidratado em `A2uiInteractive.tsx`) interpreta.
+Nada de JS da IA. A superfície declara dados; um runtime único do site interpreta.
 
-- **Estado**: `@metadata.estado` no `root`: `{ "<id>": { tipo: number|string|enum|boolean, inicial, min?, max?, opcoes? } }`,
-  até 16 variáveis, escopo da superfície (nunca entre matérias nem entre visitas no servidor).
-- **Binding**: prop com `{ "$bind": "<id>" }`, só nas props que o registro lista em `bindable` do componente.
-- **Eventos e ações**: o componente declara `emite` no registro (ex.: `selecionar`, `alterar`). Ação é uma lista fechada:
-  `set`, `incrementar`, `alternar`, `resetar`, `irPara` (painel de navegação). Formato: `{ on, do, var, valor }`.
-- **Expressões**: só `formula.mjs` (+ − × ÷ e parênteses sobre ids de estado e constantes citadas). Grafo de dependência
-  sem ciclo, conferido na validação; orçamento de avaliações por evento.
-- **SSR**: renderiza com o estado inicial, que é determinístico; sem JS, o leitor vê o estado inicial completo.
-- Validação na gravação e na leitura (variável inexistente, ação fora da lista ou ciclo derrubam só o binding, não o bloco).
+- **Quem publica**: bloco com `estado.publica` no registro (ex.: `{ tipo: 'numero' }`) pode ter a prop `var` (id
+  `/^[a-z][a-z0-9_]{0,23}$/`). Ex.: Controle publica o valor escolhido, Checklist publica o total feito, Decisao publica o
+  resultado. A variável nasce do bloco que publica; não há estado solto na superfície. No máximo 16 variáveis por matéria.
+- **Quem lê**: bloco com `estado.liga` no registro (ex.: `{ entrada: 'numero', filtro: 'opcao' }`) pode ter a prop
+  `ligacoes: { <prop>: "<var>" }`. O tipo da variável tem que bater com o tipo da prop.
+- **Eventos**: o registro diz o que o bloco emite em `estado.emite` (ex.: `['alterar']`, `['escolher']`). A ação é sempre
+  `set` da variável do próprio bloco; ações extras (`resetar`, `irPara` painel) só pelo código do runtime.
+- **Validação** (`scripts/a2ui-state.mjs`, `ligaEstado(blocks)`, roda no fim de `buildSurface` e de `surfaceBlocks`):
+  variável sem quem publica, tipo errado, id repetido ou ciclo (A lê B que lê A) derrubam só a ligação, nunca o bloco.
+  Bloco que só existe para publicar (Controle) sem nenhum leitor some.
+- **Contas**: só `formula.mjs` (+ − × ÷ e parênteses). Sem `eval`/`Function`.
+- **Cliente**: `src/components/A2uiEstado.tsx` (client): `EstadoProvider` (envolve a matéria em `MateriaBody`),
+  `useVar(id)` (lê; `undefined` sem provider, ex.: /admin) e `usePublica(id, valor)` (publica). Estado só na página,
+  isolado por matéria, nada vai para o servidor.
+- **SSR**: tudo renderiza com o valor inicial; sem JS o leitor vê esse estado completo.
 
 ## 8. Issues #202 a #208: onde cada uma entra
 
