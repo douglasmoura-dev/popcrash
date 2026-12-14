@@ -22,7 +22,6 @@ import { composeCropped, downloadImage, montageCredit, montageUrl } from '@/lib/
 import { r2Ready, uploadR2 } from '@/lib/r2';
 import { searchCovers, type PagedResult } from '@/lib/cover-search';
 import { coverKeywords } from '@/lib/cover-keywords';
-import { cleanPicks, currentPhoto, mergePicks, searchPicks } from '@/lib/fuse-picks';
 import { editContent, editText, editorialChecks } from '../../../scripts/editorial.mjs';
 import { cleanHtml } from '@/lib/html';
 import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage, startImage, aiImageProblem } from '@/lib/ai-cover';
@@ -475,47 +474,6 @@ export async function approveArt(postIdRaw: number, picks: ArtPick[], kind: stri
     return { ok: true };
   } catch (e) {
     return { error: (e instanceof Error ? e.message : 'não deu para aprovar a capa').slice(0, 200) };
-  }
-}
-
-// Composição de capa pesa (sharp): uma por vez por instância e intervalo mínimo entre chamadas.
-const HEAVY_GAP_MS = 15_000;
-let heavyAt = 0;
-let heavyBusy = false;
-async function heavyOnce<T>(fn: () => Promise<T>): Promise<T> {
-  if (heavyBusy || Date.now() - heavyAt < HEAVY_GAP_MS) throw new Error('aguarde alguns segundos e tente de novo');
-  heavyBusy = true;
-  try {
-    return await fn();
-  } finally {
-    heavyBusy = false;
-    heavyAt = Date.now();
-  }
-}
-
-// "Fundir em uma arte": fotos marcadas > capa atual (se for foto) > fotos da matéria > fontes oficiais pelas
-// palavras-chave. Nunca pede para o editor buscar; só falha se nem a busca oficial achar 2 fotos.
-async function fusePicks(post: Record<string, unknown>, raw: unknown): Promise<ArtPick[]> {
-  const own = (articleImages(String(post.content ?? '')).candidates as { url: string; credit: string; license: string; sourcePage: string }[])
-    .filter((c) => c.credit && /^https:\/\//.test(c.url)).map((c) => ({ u: c.url, c: c.credit, l: c.license, s: c.sourcePage }));
-  let all = mergePicks(cleanPicks(raw), currentPhoto(post, creditFromContent(String(post.content ?? ''))), own);
-  if (all.length < 3) all = mergePicks(all, searchPicks(await searchCovers(coverKeywords(post))));
-  if (all.length < 2) throw new Error('não achei 2 fotos do assunto nas fontes oficiais; escolha uma na busca abaixo');
-  return all;
-}
-
-export async function fuseCover(postIdRaw: number, picks: ArtPick[] = []): Promise<{ ok: true } | { error: string }> {
-  await requireAdmin();
-  const id = Number(postIdRaw);
-  if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
-  try {
-    const [post] = await db.unsafe('SELECT * FROM posts WHERE id = $1', [id]);
-    if (!post) throw new Error('matéria não encontrada');
-    const chosen = await fusePicks(post, picks);
-    // kind vazio: artInput deriva do nicho; a direção é fixa (collage), então não muda o ranking.
-    return await heavyOnce(() => approveArt(id, chosen, '', 'collage', 0));
-  } catch (e) {
-    return { error: (e instanceof Error ? e.message : 'não deu para fundir').slice(0, 200) };
   }
 }
 

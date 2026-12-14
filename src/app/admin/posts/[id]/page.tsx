@@ -200,11 +200,14 @@ async function CoverPicker({ id, post, q: typed, erro }: { id: number; post: Pos
     .filter((c) => c.credit)
     .map((c) => ({ cover_url: c.url, cover_credit: c.credit, cover_license: c.license, cover_source_url: c.sourcePage || null, label: c.title || c.credit }));
   const url = safeUrl(post.cover_url);
+  // A capa atual entra primeiro na biblioteca: "fundir" parte do que já está na matéria, nunca de busca sem relação.
+  const credit = String(post.cover_credit ?? '') || creditFromContent(String(post.content ?? '')).credit;
+  if (url && credit) own.unshift({ cover_url: url, cover_credit: credit, cover_license: '', cover_source_url: null, label: 'Capa atual' });
   return (
     <>
       {erro && <p className="adm-error" role="alert">{erro}</p>}
       <CoverEditor id={id} q={q} own={own} groups={groups}
-        current={url ? { url, credit: String(post.cover_credit ?? '') || creditFromContent(String(post.content ?? '')).credit } : null} aiReady={aiCoverReady()} r2={r2Ready()} />
+        current={url ? { url, credit } : null} aiReady={aiCoverReady()} r2={r2Ready()} />
     </>
   );
 }
