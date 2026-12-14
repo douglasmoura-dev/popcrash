@@ -14,9 +14,11 @@
 //   node scripts/posts-admin.mjs dupes [dias]      -> só leitura: publicadas com título quase igual (fica a mais antiga)
 //   node scripts/posts-admin.mjs unpublish <id> ... -> volta a rascunho (como o Despublicar do /admin; desfaz no /admin)
 //   node scripts/posts-admin.mjs gj-undo <id> ...  -> tira o documento (volta ao visual legado; o HTML nunca muda)
+//   node scripts/posts-admin.mjs fuse-check <id> [nome no TMDB] -> só leitura: simula o "Fundir em uma arte" (nada é gravado)
 import postgres from 'postgres';
 import { fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 import { nearDuplicates } from './same-story.mjs';
+import { fuseCheck } from './fuse-check.mjs';
 import { surfaceBlocks, readSurface } from './a2ui.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -198,6 +200,8 @@ try {
     const rows = await db.unsafe("select id, content from posts where id::text = any($1::text[]) and content like '%<!--pcdoc:%'", [ids]);
     for (const r of rows) await db.unsafe('update posts set content = $1 where id = $2', [stripDoc(r.content), r.id]);
     console.log(`documento removido de ${rows.length} post(s):`, rows.map((r) => r.id).join(', '));
+  } else if (cmd === 'fuse-check') {
+    await fuseCheck(db, Number(args[0]), args.slice(1).join(' '));
   } else {
     console.error('uso: list [horas] | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
     process.exitCode = 1;
