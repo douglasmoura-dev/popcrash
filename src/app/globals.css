@@ -789,3 +789,59 @@ h1, h2, h3 { margin: 0; }
 .a2ui-skeleton span { display: block; height: var(--tap); border-radius: var(--radius); background: linear-gradient(90deg, var(--surface-2), var(--line), var(--surface-2)); background-size: 200% 100%; animation: a2ui-skeleton 1.2s ease-in-out infinite; }
 @keyframes a2ui-skeleton { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .a2ui-skeleton span { animation: none; } }
+
+/* ---------- #206 Narrativa e ao vivo: AoVivo, Spoiler, Perspectivas, Glossário, narrativa por rolagem, agenda, popover ---------- */
+/* AoVivo (LiveBlog): mais nova primeiro; aviso de novas entradas não empurra o que está sendo lido. */
+.a2ui-aovivo-on { border-left: 3px solid var(--danger); }
+.a2ui-aovivo .a2ui-title .a2ui-badge { margin-right: var(--space-1); vertical-align: middle; }
+.a2ui-aovivo-atualizado { margin: 0 0 var(--space-2); font-size: var(--fs-sm); color: var(--text-2); }
+.a2ui-aovivo-aviso:empty { display: none; }
+.a2ui-aovivo-aviso button { min-height: var(--tap); width: 100%; border: 1px solid var(--orange); border-radius: var(--radius); background: var(--fill-soft); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; margin-bottom: var(--space-3); }
+.a2ui-aovivo-aviso button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.a2ui-aovivo-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.a2ui-aovivo-lista li { border-top: 1px solid var(--line-soft); padding-top: var(--space-2); }
+.a2ui-aovivo-lista p { margin: 0; }
+.a2ui-aovivo-hora { display: flex; gap: var(--space-2); align-items: baseline; font-size: var(--fs-sm); color: var(--text-2); min-height: 1.4em; }
+.a2ui-aovivo-hora strong { font-family: var(--display); font-style: italic; font-weight: 800; font-size: 17px; color: var(--amber); }
+
+/* Spoiler: aviso visível, conteúdo só depois do toque (alvo de 44px). */
+.a2ui-spoiler-bloco .a2ui-title .a2ui-badge { vertical-align: middle; }
+.a2ui-spoiler-bloco .a2ui-spoiler summary { min-height: var(--tap); border: 1px dashed var(--line-strong); border-radius: var(--radius); padding: 0 var(--space-3); }
+.a2ui-spoiler summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.a2ui-spoiler-bloco .a2ui-spoiler p { margin: var(--space-3) 0 0; }
+
+/* Perspectivas: mesmas abas do Abas (#197); rótulos rolam na horizontal no celular. */
+.a2ui-perspectivas { min-width: 0; max-width: 100%; }
+.a2ui-perspectivas .a2ui-abas-rotulos { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; max-width: 100%; }
+.a2ui-perspectivas .a2ui-abas-rotulos label { white-space: nowrap; min-height: var(--tap); display: flex; align-items: center; }
+.a2ui-perspectivas .a2ui-aba-painel p { margin: 0; }
+
+/* Glossário: termo com âncora (#g-termo); :target destaca quem chegou por link. */
+.a2ui-glossario dl { margin: 0; display: grid; gap: var(--space-3); }
+.a2ui-glossario dt { font-weight: 800; color: var(--text); }
+.a2ui-glossario dfn { font-style: normal; }
+.a2ui-glossario dd { margin: 0; color: var(--text-2); }
+.a2ui-termo { scroll-margin-top: 80px; border-left: 3px solid transparent; padding-left: var(--space-2); }
+.a2ui-termo:target { border-left-color: var(--orange); background: var(--fill-soft); }
+
+/* Narrativa por rolagem (Cronologia modo narrativa): marcador fixo que não cobre o texto. */
+.a2ui-narrativa ol { gap: var(--space-4); }
+.a2ui-narrativa li span { font-size: 16px; line-height: 1.6; }
+.a2ui-narrativa-marca { position: sticky; top: 64px; z-index: 1; margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); background: var(--surface-2); border-radius: var(--radius); font-size: var(--fs-sm); color: var(--text-2); overflow: hidden; }
+.a2ui-narrativa-marca span:first-child { font-weight: 800; color: var(--orange); }
+.a2ui-narrativa-prog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--orange); transition: width .2s; }
+@media (prefers-reduced-motion: reduce) { .a2ui-narrativa-prog { transition: none; } }
+
+/* Agenda: item que já saiu fica mais apagado; botão da agenda com alvo de toque. */
+.a2ui-calendario li.a2ui-passou { opacity: .7; }
+.a2ui-agenda { justify-self: start; min-height: var(--tap-sm); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); padding: 0 var(--space-3); cursor: pointer; }
+.a2ui-agenda:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+
+/* Popover da citação (CitationPopover) sem JS. */
+.a2ui-popover { display: inline-block; margin-left: var(--space-2); font-size: var(--fs-sm); }
+.a2ui-popover summary { cursor: pointer; color: var(--orange); min-height: var(--tap-sm); display: inline-flex; align-items: center; list-style: none; }
+.a2ui-popover summary::-webkit-details-marker { display: none; }
+.a2ui-popover summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.a2ui-popover dl { margin: var(--space-1) 0 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--surface-2); display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); }
+.a2ui-popover dt { font-weight: 700; }
+.a2ui-popover dd { margin: 0; }

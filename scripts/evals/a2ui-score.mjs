@@ -3,6 +3,10 @@
 //   numeros  -> 3+ números no texto: espera Numeros, Barras ou Tabela
 //   trailer  -> notícia de trailer/teaser: espera Trailer
 //   multi    -> título cita 2-3 nomes: espera Comparacao, Tabela, Barras ou Destaques
+//   aovivo   -> cobertura ao vivo no título/resumo (#206): espera AoVivo
+//   spoiler  -> final/desfecho/spoiler no título ou resumo (#206): espera Spoiler
+//   explicar -> "entenda", "o que é", termos no título ou resumo (#206): espera Glossario ou Perspectivas
+//   historia -> 5+ anos diferentes no texto (retrospectiva, #206): espera Cronologia ou Calendario
 import { buildSurface, surfaceBlocks } from '../a2ui.mjs';
 import { isTrailerNews } from '../trailer.mjs';
 import { isMultiSubject, numberInText, blockNumbers } from './visual.mjs';
@@ -11,16 +15,29 @@ export const EXPECTED = {
   numeros: ['Numeros', 'Barras', 'Tabela'],
   trailer: ['Trailer'],
   multi: ['Comparacao', 'Tabela', 'Barras', 'Destaques'],
+  aovivo: ['AoVivo'],
+  historia: ['Cronologia', 'Calendario'],
+  spoiler: ['Spoiler'],
+  explicar: ['Glossario', 'Perspectivas'],
 };
+const SPOILER = /\bspoiler|desfecho|reviravolta|\bfinal d[aeo] (\d+ª )?(temporada|série|filme|jogo|história|saga|livro)/i;
+const EXPLICAR = /\bentenda\b|o que (é|são)\b|\btermos\b|glossário/i;
+const AO_VIVO = /\bao vivo\b|minuto a minuto|tempo real/i;
+const anos = (html) => new Set(plain(html).match(/\b(19[5-9]\d|20[0-4]\d)\b/g) || []).size;
 
 const plain = (html = '') => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const numbersIn = (text) => new Set((plain(text).match(/\d+(?:[.,]\d+)?/g) || []).filter((n) => n.replace(/\D/g, '').length >= 1));
 
 export function detectNeeds({ title = '', excerpt = '', html = '' }) {
   const needs = [];
-  if (numbersIn(html).size >= 3) needs.push('numeros');
+  // Ano (1950-2049) é data, não dado para gráfico: numa retrospectiva os anos pedem Cronologia, não Numeros (#206).
+  if ([...numbersIn(html)].filter((n) => !/^(19[5-9]\d|20[0-4]\d)$/.test(n)).length >= 3) needs.push('numeros');
   if (isTrailerNews(`${title} ${excerpt}`)) needs.push('trailer');
   if (isMultiSubject(title)) needs.push('multi');
+  if (AO_VIVO.test(`${title} ${excerpt}`)) needs.push('aovivo');
+  if (anos(html) >= 5) needs.push('historia');
+  if (SPOILER.test(`${title} ${excerpt}`)) needs.push('spoiler');
+  if (EXPLICAR.test(`${title} ${excerpt}`)) needs.push('explicar');
   return needs;
 }
 

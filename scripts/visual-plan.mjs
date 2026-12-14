@@ -13,7 +13,9 @@ const MAX_PLANNED = 5;
 // Mesma intenção editorial (ex.: comparar) no máximo 2 vezes: seleção por intenção, não por widget.
 const MAX_PER_INTENT = 2;
 // Blocos que só complementam (resumo, quiz): não justificam visual sozinhos.
-const EXTRA = new Set(['Destaques', 'Quiz', 'Enquete']);
+const EXTRA = new Set(['Destaques', 'Quiz', 'Enquete', 'Spoiler']);
+// #206: cobertura ao vivo é o assunto da matéria: entra no topo, logo depois do 1º parágrafo.
+const TOPO = new Set(['AoVivo']);
 
 const norm = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const nums = (v) => (String(v).match(/\d+(?:[.,]\d+)*/g) || []).map((n) => n.replace(/[.,]/g, ''));
@@ -54,6 +56,7 @@ export function paragraphs(html = '') {
 
 // Posição: o parágrafo onde o primeiro nome do bloco aparece; Destaques vai no fim; sem pista, espalha.
 function place(b, paras, i, count) {
+  if (TOPO.has(b.component)) return Math.min(1, paras.length);
   if (Number.isInteger(b.apos)) return b.apos;
   if (EXTRA.has(b.component)) return paras.length;
   const names = blockEntities(b).map(norm);
@@ -81,8 +84,20 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
   // Destaques com impacto por público (#138) já é informação própria, não só complemento.
   if (leavesOf(kept).every((b) => EXTRA.has(b.component) && !b.impactos?.length)) return [];
   const comControle = filtroAuto(kept);
-  return ritmo(comControle.map((b, i) => ({ ...b, apos: place(b, paras, i, comControle.length) })), paras.length);
+  return ritmo(comControle.map((b, i) => narrativa({ ...b, apos: place(b, paras, i, comControle.length) }, paras)), paras.length);
 }
+
+// #206 ScrollNarrative: a Cronologia vira leitura por rolagem (todos os eventos à vista, marcador fixo do capítulo)
+// quando a história é longa: 5+ eventos numa matéria de 5+ parágrafos (sem texto: só pelos eventos). Decisão do
+// código, igual para todas as matérias; com menos, a Cronologia fica navegável (lista + setas).
+export const NARRATIVA_MIN = { eventos: 5, paragrafos: 5 };
+function narrativa(b, paras) {
+  if (b.component !== 'Cronologia') return CONTAINERS.has(b.component) ? { ...b, filhos: (b.filhos || []).map((f) => (f.component === 'Cronologia' ? semModo(f) : f)) } : b;
+  const longa = b.eventos.length >= NARRATIVA_MIN.eventos && (!paras.length || paras.length >= NARRATIVA_MIN.paragrafos);
+  return longa ? { ...b, modo: 'narrativa' } : semModo(b);
+}
+// Dentro de Secao/Abas a Cronologia nunca é narrativa (o marcador fixo não cabe num painel).
+const semModo = ({ modo, ...b }) => b;
 
 // Abas de informação (#197): 3 ou mais blocos de referência sobre a mesma obra (sinopse, elenco, onde assistir,
 // ficha...) soltos no texto viram um bloco Abas (um painel por bloco, na ordem abaixo), no lugar do primeiro deles.
@@ -134,12 +149,12 @@ export const orcamento = (paras) => (paras.length ? Math.min(MAX_PLANNED, Math.m
 
 // Bloco que só repete o texto (#144): metade ou mais dos itens de texto (com 25+ caracteres) estão escritos iguais
 // na matéria. Citacao é cópia de propósito (fala entre aspas) e números/tabelas são dado estruturado: ficam.
-const TEXTUAIS = new Set(['Destaques', 'Comparacao', 'Personagens', 'Recomendacoes', 'Objetos', 'Sinopse']);
+const TEXTUAIS = new Set(['Destaques', 'Comparacao', 'Personagens', 'Recomendacoes', 'Objetos', 'Sinopse', 'Spoiler', 'Perspectivas', 'Glossario']);
 function repeteTexto(b, paras) {
   if (!paras.length || !TEXTUAIS.has(b.component)) return false;
   const texto = paras.join(' ');
   const sinopse = typeof b.texto === 'string' ? b.texto.split(/(?<=[.!?…])\s+/) : [];
-  const itens = [...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.descricao || i.motivo || '')), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...sinopse]
+  const itens = [...(b.itens || []).map((i) => (typeof i === 'string' ? i : i.descricao || i.motivo || '')), ...(b.esquerda?.itens || []), ...(b.direita?.itens || []), ...sinopse, ...(b.angulos || []).map((a) => a.texto), ...(b.termos || []).map((t) => t.definicao)]
     .map((t) => norm(t).replace(/[^\p{L}\p{N} ]/gu, '').trim()).filter((t) => t.length >= 25);
   const limpo = texto.replace(/[^\p{L}\p{N} ]/gu, '');
   return itens.length > 0 && itens.filter((t) => limpo.includes(t)).length * 2 >= itens.length;

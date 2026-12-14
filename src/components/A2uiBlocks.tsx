@@ -1,6 +1,6 @@
 import { isValidElement, type JSX, type ReactNode } from 'react';
-import { splitContent, rotuloPainel } from '../../scripts/a2ui.mjs';
-import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo } from './A2uiInteractive';
+import { splitContent, rotuloPainel, SPOILER_AVISO, ANGULOS } from '../../scripts/a2ui.mjs';
+import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, CalendarioInterativo, AoVivoInterativo, GlossarioInterativo, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
 import { textoVariacao, fmt as fmtNum } from '../../scripts/quant.mjs';
 import { CONTAINERS } from '../../scripts/a2ui-catalog.mjs';
@@ -247,7 +247,7 @@ function Episodios({ b }: { b: Block }) {
                 {e.data && <time>{e.data}</time>}
               </div>
               {e.resumo && (e.spoiler
-                ? <details className="a2ui-spoiler"><summary>Mostrar resumo (spoiler)</summary><p>{e.resumo}</p></details>
+                ? <SpoilerReveal aviso="Mostrar resumo (spoiler)"><p>{e.resumo}</p></SpoilerReveal>
                 : <p>{e.resumo}</p>)}
             </li>
           ))}
@@ -392,11 +392,24 @@ function Precos({ b }: { b: Block }) {
 }
 
 // Citação: fala real, copiada da fonte, com crédito.
+// #206 (CitationPopover): quem disse, cargo, ocasião e data num popover sem JS (<details>), conferidos na fonte.
 function Citacao({ b }: { b: Block }) {
+  const contexto = b.contexto || b.data;
   return (
     <figure className="a2ui-block a2ui-citacao">
       <blockquote><p>{b.texto}</p></blockquote>
-      <figcaption>{b.autor}{b.cargo ? `, ${b.cargo}` : ''}</figcaption>
+      <figcaption>
+        {b.autor}{b.cargo ? `, ${b.cargo}` : ''}
+        {contexto && (
+          <details className="a2ui-popover">
+            <summary aria-label={`Contexto da fala de ${b.autor}`}>Quando e onde</summary>
+            <dl>
+              {b.contexto && <><dt>Ocasião</dt><dd>{b.contexto}</dd></>}
+              {b.data && <><dt>Data</dt><dd>{b.iso ? <time dateTime={b.iso}>{b.data}</time> : b.data}</dd></>}
+            </dl>
+          </details>
+        )}
+      </figcaption>
     </figure>
   );
 }
@@ -660,26 +673,13 @@ function Personagens({ b }: { b: Block }) {
 }
 
 function Cronologia({ b }: { b: Block }) {
-  return <CronologiaInterativa titulo={b.titulo} eventos={b.eventos} />;
+  return <CronologiaInterativa titulo={b.titulo} eventos={b.eventos} modo={b.modo} />;
 }
 
+// #206: Calendar/ReleaseTimeline. SSR com <time datetime>; no navegador marca o que já saiu, mostra o horário no fuso
+// do leitor e oferece o arquivo .ics (gerado no próprio navegador, sem servidor).
 function Calendario({ b }: { b: Block }) {
-  return (
-    <section className="a2ui-block a2ui-calendario">
-      <h2 className="a2ui-title">{b.titulo}</h2>
-      <ul>
-        {b.itens.map((i: Block, k: number) => (
-          <li key={k} className={i.status === 'adiado' ? 'a2ui-adiado' : undefined}>
-            <time>{i.data}</time>
-            <strong>{i.nome}</strong>
-            {i.status === 'adiado' && <Badge as="em" tom="alerta" className="a2ui-status">Adiado</Badge>}
-            {i.horario && i.fuso && <span>{i.horario} ({i.fuso})</span>}
-            {i.onde && <span>{i.onde.join(', ')}</span>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+  return <CalendarioInterativo titulo={b.titulo} itens={b.itens} />;
 }
 
 function Maratona({ b }: { b: Block }) {
@@ -762,25 +762,49 @@ function OndeAssistir({ b }: { b: Block }) {
 // sem CSS, os painéis aparecem em sequência. Cada painel é um bloco ou uma Secao (composição completa).
 // Nome do grupo estável (hash do conteúdo) para o SSR e a hidratação.
 const hash = (t: string) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+// Abas de rádio + CSS (sem JS), compartilhadas por Abas (#197) e Perspectivas (#206): mesmo HTML e mesmo CSS.
+// extra: nó depois dos rádios (ex.: AbasLigadas do runtime #208, que troca a aba pelo estado).
+function RadioTabs({ nome, titulo, className, paineis, extra }: { nome: string; titulo?: string; className: string; paineis: { rotulo: string; node: ReactNode }[]; extra?: ReactNode }) {
+  return (
+    <section className={['a2ui-block a2ui-abas', className].filter(Boolean).join(' ')} aria-label={titulo || 'Informações'}>
+      {titulo && <h2 className="a2ui-title">{titulo}</h2>}
+      {paineis.map((_, i) => (
+        <input key={i} type="radio" className="a2ui-aba-radio" name={nome} id={`${nome}-${i}`} defaultChecked={i === 0} aria-controls={`${nome}-p${i}`} />
+      ))}
+      {extra}
+      <div className="a2ui-abas-rotulos">
+        {paineis.map((p, i) => <label key={i} htmlFor={`${nome}-${i}`}>{p.rotulo}</label>)}
+      </div>
+      <div className="a2ui-abas-paineis">
+        {paineis.map((p, i) => <div key={i} className="a2ui-aba-painel" id={`${nome}-p${i}`}>{p.node}</div>)}
+      </div>
+    </section>
+  );
+}
+
 function Abas({ b, slug }: { b: Block; slug?: string }) {
   const filhos = (b.filhos || []).map((f: Block) => ({ f, C: catalogo(f.component), rotulo: rotuloPainel(f) }))
     .filter((x: Block) => x.C && x.rotulo && x.f.component !== 'Abas');
   const nome = `abas-${hash(`${slug || ''}|${b.titulo || ''}|${JSON.stringify(b.filhos || [])}`)}`;
   return (
-    <section className="a2ui-block a2ui-abas" aria-label={b.titulo || 'Informações'}>
-      {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
-      {filhos.map((_: Block, i: number) => (
-        <input key={i} type="radio" className="a2ui-aba-radio" name={nome} id={`${nome}-${i}`} defaultChecked={i === 0} aria-controls={`${nome}-p${i}`} />
-      ))}
-      {b.ligacoes?.aba && <AbasLigadas v={b.ligacoes.aba} alvo={Object.fromEntries(filhos.map((x: Block, i: number) => [normEstado(x.rotulo), `${nome}-${i}`]))} />}
-      <div className="a2ui-abas-rotulos">
-        {filhos.map((x: Block, i: number) => <label key={i} htmlFor={`${nome}-${i}`}>{x.rotulo}</label>)}
-      </div>
-      <div className="a2ui-abas-paineis">
-        {filhos.map(({ f, C }: Block, i: number) => (
-          <div key={i} className="a2ui-aba-painel" id={`${nome}-p${i}`}>{CONTAINERS.has(f.component) ? <C b={f} slug={slug} /> : comImagem(f, <C b={f} slug={slug} />)}</div>
-        ))}
-      </div>
+    <RadioTabs nome={nome} titulo={b.titulo} className="" extra={b.ligacoes?.aba && <AbasLigadas v={b.ligacoes.aba} alvo={Object.fromEntries(filhos.map((x: Block, i: number) => [normEstado(x.rotulo), `${nome}-${i}`]))} />} paineis={filhos.map(({ f, C, rotulo }: Block) => ({
+      rotulo, node: CONTAINERS.has(f.component) ? <C b={f} slug={slug} /> : comImagem(f, <C b={f} slug={slug} />),
+    }))} />
+  );
+}
+
+// ---- #206: narrativa editorial e cobertura ao vivo ----
+
+// Spoiler opt-in sem JS (<details>), usado pelo bloco Spoiler e pelos resumos de Episodios.
+function SpoilerReveal({ aviso, children }: { aviso: string; children: ReactNode }) {
+  return <details className="a2ui-spoiler"><summary>{aviso}</summary>{children}</details>;
+}
+function Spoiler({ b }: { b: Block }) {
+  const aviso = Object.hasOwn(SPOILER_AVISO, b.tipo) ? SPOILER_AVISO[b.tipo as keyof typeof SPOILER_AVISO] : SPOILER_AVISO.trama;
+  return (
+    <section className="a2ui-block a2ui-spoiler-bloco" aria-label={`Spoiler${b.obra ? ` de ${b.obra}` : ''}`}>
+      <h2 className="a2ui-title"><Badge tom="alerta">Spoiler</Badge> {b.obra || 'Contém revelações'}</h2>
+      <SpoilerReveal aviso={`${aviso}: toque para ler`}><p>{b.texto}</p></SpoilerReveal>
     </section>
   );
 }
@@ -788,6 +812,26 @@ function Abas({ b, slug }: { b: Block; slug?: string }) {
 // Controle (#208): escolha do leitor lida por outros blocos (Tabela, Simulador, Abas) pelo runtime de estado.
 function Controle({ b }: { b: Block }) {
   return <ControleInterativo rotulo={b.rotulo} v={b.var} tipo={b.tipo} inicial={b.inicial} min={b.min} max={b.max} passo={b.passo} unidade={b.unidade} opcoes={b.opcoes} />;
+}
+
+// Perspectivas (StoryExplorer): ângulos pré-produzidos na geração, nas mesmas abas de rádio do Abas.
+function Perspectivas({ b, slug }: { b: Block; slug?: string }) {
+  const nome = `persp-${hash(`${slug || ''}|${JSON.stringify(b.angulos || [])}`)}`;
+  return (
+    <RadioTabs nome={nome} titulo={b.titulo} className="a2ui-perspectivas" paineis={(b.angulos || []).map((a: Block) => ({
+      rotulo: Object.hasOwn(ANGULOS, a.angulo) ? ANGULOS[a.angulo as keyof typeof ANGULOS] : a.angulo, node: <p>{a.texto}</p>,
+    }))} />
+  );
+}
+
+// Glossário: <dl> com âncora por termo (#g-<termo>); com JS, busca quando há 5+ termos.
+function Glossario({ b }: { b: Block }) {
+  return <GlossarioInterativo titulo={b.titulo} termos={b.termos} />;
+}
+
+// AoVivo (LiveBlog): entradas gravadas no SSR (mais nova primeiro); com a página aberta, a ilha busca as novas.
+function AoVivo({ b, slug }: { b: Block; slug?: string }) {
+  return <AoVivoInterativo slug={slug} titulo={b.titulo} evento={b.evento} status={b.status} atualizado={b.atualizado} entradas={b.entradas} />;
 }
 
 function Secao({ b, slug }: { b: Block; slug?: string }) {
@@ -806,7 +850,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Controle,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Controle, AoVivo, Spoiler, Perspectivas, Glossario,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 

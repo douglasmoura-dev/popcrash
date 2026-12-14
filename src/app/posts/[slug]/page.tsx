@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { safeUrl } from '@/lib/html';
 import { renderContent } from '@/lib/render';
 import { MateriaBody, splitContent } from '@/components/A2uiBlocks';
+import { leaves } from '../../../../scripts/a2ui-catalog.mjs';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 import { NicheTag, PostCard, toCard } from '@/components/PostCard';
 import { formatDate, isoDate, nicheByKey, nichePath } from '@/components/niches';
@@ -87,7 +88,7 @@ export default async function PostPage(props: { params: Promise<{ slug: string }
 
   return (
     <>
-      <JsonLd data={articleLd(post, sourceUrl)} />
+      <JsonLd data={articleLd(post, sourceUrl, leaves(body.blocks).find((b: Record<string, any>) => b.component === 'AoVivo'))} />
       <SiteHeader active={niche} />
       <main className="container page">
         <article className="article">
