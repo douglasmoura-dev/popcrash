@@ -16,19 +16,25 @@ const regra = (name) => (Object.hasOwn(COMPONENTS, name) ? COMPONENTS[name].esta
 export const varOk = (v) => typeof v === 'string' && VAR_ID.test(v);
 
 /** O que o bloco publica: { var, tipo, inicial, opcoes? } ou null. Tipo fixo no registro ou lido de uma prop do bloco. */
+// Formato estrito: opções só texto (até 6, até 40 caracteres); inicial do tipo certo e, em opção, uma das opções ou ''.
+const opcoesOk = (o) => Array.isArray(o) && o.length <= 6 && o.every((x) => typeof x === 'string' && x.length <= 40);
+const numeroOk = (v) => typeof v === 'number' && Number.isFinite(v);
+function inicialOk(tipo, inicial, opcoes) {
+  if (tipo === 'numero') return numeroOk(inicial);
+  if (typeof inicial !== 'string') return false;
+  return tipo !== 'opcao' || inicial === '' || (opcoes || []).includes(inicial);
+}
+const tipoDe = (p, b) => (p.tipoDe ? b[p.tipoDe] : p.tipo);
+const inicialDe = (p, b, tipo) => (p.inicialDe && b[p.inicialDe] !== undefined ? b[p.inicialDe] : tipo === 'numero' ? 0 : '');
+
 export function publicacao(b) {
   const p = regra(b?.component)?.publica;
   if (!p || !varOk(b.var)) return null;
-  const tipo = p.tipoDe ? b[p.tipoDe] : p.tipo;
-  if (!TIPOS.has(tipo)) return null;
-  // Formato estrito: opções só texto (até 6, até 40 caracteres); inicial do tipo certo e, em opção, uma das opções ou ''.
-  const bruto = p.opcoesDe ? b[p.opcoesDe] : undefined;
-  if (bruto !== undefined && !(Array.isArray(bruto) && bruto.length <= 6 && bruto.every((o) => typeof o === 'string' && o.length <= 40))) return null;
-  const opcoes = Array.isArray(bruto) ? bruto : undefined;
-  const padrao = tipo === 'numero' ? 0 : '';
-  const inicial = p.inicialDe && b[p.inicialDe] !== undefined ? b[p.inicialDe] : padrao;
-  if (tipo === 'numero' ? !(typeof inicial === 'number' && Number.isFinite(inicial)) : typeof inicial !== 'string') return null;
-  if (tipo === 'opcao' && inicial !== '' && !(opcoes || []).includes(inicial)) return null;
+  const tipo = tipoDe(p, b);
+  const opcoes = p.opcoesDe ? b[p.opcoesDe] : undefined;
+  if (!TIPOS.has(tipo) || (opcoes !== undefined && !opcoesOk(opcoes))) return null;
+  const inicial = inicialDe(p, b, tipo);
+  if (!inicialOk(tipo, inicial, opcoes)) return null;
   return { var: b.var, tipo, inicial, ...(opcoes ? { opcoes } : {}) };
 }
 
