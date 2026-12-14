@@ -7,10 +7,12 @@
 //   spoiler  -> final/desfecho/spoiler no título ou resumo (#206): espera Spoiler
 //   explicar -> "entenda", "o que é", termos no título ou resumo (#206): espera Glossario ou Perspectivas
 //   historia -> 5+ anos diferentes no texto (retrospectiva, #206): espera Cronologia ou Calendario
+//   competicao -> título fala de fase de torneio ou draft (#204): espera Chaveamento ou Draft
+//   relacoes -> título fala de quem é quem, hierarquia ou árvore (#204): espera Diagrama ou Personagens
 //   escolha  -> (anotação, #205) edições/planos/versões para o leitor escolher: espera Decisao, Comparacao ou Tabela
 //   preparo  -> (anotação, #205) o que fazer/levar/instalar antes: espera Checklist ou Guia
 //   colecao  -> (anotação, #205) itens que o fã coleciona: espera Objetos (coleção) ou TierList
-import { buildSurface, surfaceBlocks } from '../a2ui.mjs';
+import { buildSurface, surfaceBlocks, leaves } from '../a2ui.mjs';
 import { isTrailerNews } from '../trailer.mjs';
 import { isMultiSubject, numberInText, blockNumbers } from './visual.mjs';
 
@@ -22,6 +24,8 @@ export const EXPECTED = {
   historia: ['Cronologia', 'Calendario'],
   spoiler: ['Spoiler'],
   explicar: ['Glossario', 'Perspectivas'],
+  competicao: ['Chaveamento', 'Draft'],
+  relacoes: ['Diagrama', 'Personagens'],
   escolha: ['Decisao', 'Comparacao', 'Tabela'],
   preparo: ['Checklist', 'Guia'],
   colecao: ['Objetos', 'TierList'],
@@ -30,6 +34,9 @@ const SPOILER = /\bspoiler|desfecho|reviravolta|\bfinal d[aeo] (\d+ª )?(tempora
 const EXPLICAR = /\bentenda\b|o que (é|são)\b|\btermos\b|glossário/i;
 const AO_VIVO = /\bao vivo\b|minuto a minuto|tempo real/i;
 const anos = (html) => new Set(plain(html).match(/\b(19[5-9]\d|20[0-4]\d)\b/g) || []).size;
+// "trailer final" e "temporada final" não são competição: final só como fase ("a final", "grande final", começo do título).
+const COMPETICAO = /\b(semifinal|semifinais|quartas de final|oitavas de final|playoffs?|chaveamento|mata-mata|draft)\b|\b(a|na|da|grande) final\b|^final\b/i;
+const RELACOES = /quem é quem|árvore de (talentos|habilidades)|hierarquia|organograma|alianças|rivalidades/i;
 
 const norm205 = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const plain = (html = '') => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -45,6 +52,8 @@ export function detectNeeds({ title = '', excerpt = '', html = '' }) {
   if (anos(html) >= 5) needs.push('historia');
   if (SPOILER.test(`${title} ${excerpt}`)) needs.push('spoiler');
   if (EXPLICAR.test(`${title} ${excerpt}`)) needs.push('explicar');
+  if (COMPETICAO.test(title)) needs.push('competicao');
+  if (RELACOES.test(title)) needs.push('relacoes');
   // #205: escolha, preparo e coleção pelo título e resumo (o leitor decide, se prepara ou coleciona).
   const chamada = norm205(`${title} ${excerpt}`);
   if (/\b(\d|duas|tres|quatro|cinco) (edicoes|planos|versoes)\b|qual (edicao|plano|versao)/.test(chamada)) needs.push('escolha');
@@ -66,7 +75,8 @@ export function duplicated(blocks, html) {
 export function scoreItem(item) {
   const needs = item.needs ?? detectNeeds(item);
   const visual = (item.blocks || []).filter((b) => b.component !== 'Trailer' || needs.includes('trailer'));
-  const kinds = new Set((item.blocks || []).map((b) => b.component));
+  // Folhas contam (Chaveamento dentro de Abas cobre a necessidade de competição).
+  const kinds = new Set([...(item.blocks || []), ...leaves(item.blocks || [])].map((b) => b.component));
   const eligible = needs.length > 0;
   const nums = blockNumbers(item.blocks || []);
   return {

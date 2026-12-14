@@ -908,6 +908,68 @@ h1, h2, h3 { margin: 0; }
 .a2ui-enquete-duelo ol { grid-template-columns: 1fr 1fr; gap: var(--space-4); position: relative; }
 .a2ui-enquete-duelo ol > li:first-child::after { content: 'VS' / ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--orange); color: var(--black); font-weight: 900; font-size: var(--fs-xs); border-radius: var(--radius-pill); padding: .2rem .45rem; pointer-events: none; }
 .a2ui-enquete-duelo ol button, .a2ui-enquete-duelo ol label { justify-content: center; text-align: center; min-height: 72px; font-weight: 800; font-size: 1.05rem; }
+
+/* ---------- #204 Grafos, hierarquias e competições (Diagrama hierarquia/rede/habilidades, Chaveamento, Draft) ----------
+   Só tokens. Tipo de relação: traço diferente + texto na aresta e na lista (nunca só cor). */
+.a2ui-grafo { display: block; width: 100%; height: auto; max-height: 420px; margin: 0 0 var(--space-3); }
+.a2ui-grafo-estreito { display: none; max-height: none; }
+@media (max-width: 640px) { .a2ui-grafo-largo { display: none; } .a2ui-grafo-estreito { display: block; } }
+.a2ui-grafo-no rect { fill: var(--surface-2); stroke: var(--orange); stroke-width: 1.5; }
+.a2ui-grafo-no text { fill: var(--text); font: 600 13px var(--body); }
+.a2ui-grafo-aresta line { stroke: var(--line-3); stroke-width: 1.6; }
+.a2ui-grafo-aresta text { fill: var(--text-2); font: 11px var(--body); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+.a2ui-grafo-ponta { fill: var(--line-3); }
+.a2ui-rel-rival line { stroke: var(--danger); stroke-dasharray: 6 4; }
+.a2ui-rel-aliado line { stroke: var(--success); }
+.a2ui-rel-parente line { stroke: var(--amber); stroke-dasharray: 2 3; }
+.a2ui-rel-pertence line { stroke: var(--orange); stroke-width: 2.4; }
+.a2ui-rel-depende line { stroke: var(--text-2); stroke-dasharray: 10 3 2 3; }
+.a2ui-grafo-legenda text { fill: var(--text-2); font: 11px var(--body); }
+.a2ui-rede-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font-size: 14px; color: var(--text); }
+.a2ui-rede-lista .a2ui-icon { color: var(--amber); }
+.a2ui-rede-detalhes { margin: var(--space-3) 0 0; display: grid; gap: var(--space-2); font-size: 14px; }
+.a2ui-rede-detalhes dt { font-weight: 700; color: var(--text); }
+.a2ui-rede-detalhes dd { margin: 0; color: var(--text-2); }
+.a2ui-arvore-rel { color: var(--text-2); font-size: var(--fs-sm); }
+.a2ui-arvore-qtd { color: var(--muted); font-size: var(--fs-sm); }
+.a2ui-arvore ul { list-style: none; margin: 0; padding: 0 0 0 var(--space-4); border-left: 1px solid var(--line-strong); }
+.a2ui-arvore > ul { border-left: 0; padding-left: 0; }
+.a2ui-arvore li { position: relative; padding: var(--space-1) 0 var(--space-1) var(--space-2); color: var(--text); }
+.a2ui-arvore ul ul > li::before { content: ''; position: absolute; left: calc(-1 * var(--space-4)); top: 1.05em; width: calc(var(--space-4) + var(--space-1)); border-top: 1px solid var(--line-strong); }
+.a2ui-arvore summary { cursor: pointer; min-height: var(--tap-sm); display: list-item; }
+.a2ui-arvore summary:focus-visible, .a2ui-hab-marca input:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.a2ui-arvore p { margin: var(--space-1) 0 0; color: var(--text-2); font-size: 14px; }
+.a2ui-hab-marca { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--tap-sm); cursor: pointer; }
+.a2ui-hab-marca input { width: 20px; height: 20px; accent-color: var(--orange); }
+.a2ui-hab-marca input:disabled + strong { color: var(--muted); }
+.a2ui-chave-fases { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(180px, 1fr); gap: var(--space-4); overflow-x: auto; }
+.a2ui-chave-fases > li > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); align-content: space-around; height: calc(100% - 28px); }
+.a2ui-chave-jogo { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); padding: var(--space-2) var(--space-3); position: relative; }
+.a2ui-chave-fases > li:not(:last-child) .a2ui-chave-jogo::after { content: ''; position: absolute; right: calc(-1 * var(--space-4)); top: 50%; width: var(--space-4); border-top: 1px solid var(--line-strong); }
+.a2ui-chave-jogo p { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 26px; color: var(--text); }
+.a2ui-chave-perdeu span { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-3); }
+.a2ui-chave-venceu strong { color: var(--white); }
+.a2ui-chave-meta { margin-top: var(--space-1) !important; justify-content: flex-start !important; font-size: var(--fs-sm); color: var(--text-2) !important; flex-wrap: wrap; }
+.a2ui-draft-quadro { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); margin: 0 0 var(--space-3); }
+.a2ui-draft-quadro > div { border: 1px solid var(--line); border-top: 3px solid var(--orange); background: var(--surface-2); padding: var(--space-2) var(--space-3); }
+.a2ui-draft-quadro p { margin: 0; color: var(--text); font-size: 14px; }
+.a2ui-draft-vetos { color: var(--text-2) !important; font-size: var(--fs-sm) !important; margin-top: var(--space-1) !important; }
+.a2ui-draft-controles { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
+.a2ui-draft-controles .a2ui-chip { min-height: var(--tap); }
+.a2ui-draft-controles .a2ui-chip:disabled { opacity: .45; cursor: default; }
+.a2ui-draft-controles .a2ui-progresso { flex-basis: 100%; margin: 0; }
+.a2ui-draft-ordem { width: 100%; border-collapse: collapse; font-size: 14px; }
+.a2ui-draft-ordem th, .a2ui-draft-ordem td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); color: var(--text); }
+.a2ui-draft-ordem th { color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; }
+.a2ui-draft-ordem tr[aria-current] td { background: var(--fill-soft); }
+.a2ui-draft-ordem tr[aria-current] td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
+.a2ui-draft-futuro td { color: var(--muted); }
+@media (max-width: 640px) {
+  .a2ui-chave-fases { grid-auto-flow: row; }
+  .a2ui-chave-fases > li > ul { height: auto; }
+  .a2ui-chave-fases > li .a2ui-chave-jogo::after { display: none; }
+}
+.a2ui-hab-on { border-color: var(--orange); background: var(--fill-soft); }
 /* ---------- #198 Visualizações de dados (Linhas, Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma) ---------- */
 .a2ui-svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 8px auto; overflow: visible; }
 .a2ui-svg text { font-family: var(--body); font-size: 10px; fill: var(--text-2); }

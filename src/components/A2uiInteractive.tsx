@@ -4,6 +4,7 @@ import { sortRows, filterRows, recFilters, TIERS, encodeTiers, decodeTiers, filt
 import { percentages } from '../lib/poll-key';
 import { daysUntil, instanteUtc, icsEvento, tempoRelativo } from '../../scripts/datas.mjs';
 import { parseFormula, evalFormula } from '../../scripts/formula.mjs';
+import { alternaHabilidade, requisitos, custoNum, quadroDraft } from '../../scripts/grafos.mjs';
 import { useVar, useSetVar, EstadoCtxVals } from './A2uiEstado';
 import { normEstado } from '../../scripts/a2ui-state.mjs';
 import { Badge, BotaoReset, Callout, CampoBusca, Chip, EmptyState, LinkCard, Skeleton } from './a2ui/ui';
@@ -715,6 +716,119 @@ export function SimuladorInterativo({ titulo, constantes, entradas, formula, res
   );
 }
 
+// #204 SkillTree: habilidades por nível (pré-requisito à esquerda). Sem JS, a árvore com "requer: ..." em texto.
+// Com JS, o leitor monta a build: marcar exige os requisitos; desmarcar tira quem depende. Custo total só quando
+// todas as marcadas têm custo citado. Salvo só no navegador (localStorage), nada vai para o servidor.
+type Hab = { id: string; rotulo: string; detalhe?: string; custo?: string; nivel?: number };
+type Liga = { de: string; para: string; rotulo?: string };
+export function HabilidadesInterativa({ titulo, nos, conexoes }: { titulo: string; nos: Hab[]; conexoes: Liga[] }) {
+  const on = useHydrated();
+  const key = `popcrash:build:${nos.map((n) => n.id).join('|').slice(0, 300)}`;
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    try { const v = JSON.parse(localStorage.getItem(key) || '[]'); setMarcadas(new Set(Array.isArray(v) ? v.filter((x) => nos.some((n) => n.id === x)) : [])); } catch { /* sem storage */ }
+  }, [key, nos]);
+  const salva = (next: Set<string>) => {
+    setMarcadas(next);
+    try { localStorage.setItem(key, JSON.stringify([...next])); } catch { /* modo privado: só na tela */ }
+  };
+  const req = requisitos(conexoes) as Map<string, string[]>;
+  const nome = new Map(nos.map((n) => [n.id, n.rotulo]));
+  const total = Math.max(0, ...nos.map((n) => n.nivel ?? 0)) + 1;
+  const escolhidas = nos.filter((n) => marcadas.has(n.id));
+  const custos = escolhidas.map((n) => custoNum(n.custo));
+  const custo = escolhidas.length && custos.every(Number.isFinite) ? custos.reduce((a, b) => a + b, 0) : null;
+  // Unidade como a fonte escreve; no plural quando houver uma escrita no plural ("pontos").
+  const unidades = escolhidas.map((n) => (n.custo || '').replace(/^[\d.,\s]+/, '')).filter(Boolean);
+  const unidade = (custo !== 1 && unidades.find((u) => /s$/.test(u))) || unidades[0] || '';
+  return (
+    <figure className="a2ui-block a2ui-diagrama a2ui-habilidades">
+      <figcaption className="a2ui-title">{titulo}</figcaption>
+      <ol className="a2ui-diag-niveis">
+        {Array.from({ length: total }, (_, nv) => (
+          <li key={nv}>
+            <h3 className="a2ui-diag-etapa">Nível {nv + 1}</h3>
+            <ul>
+              {nos.filter((n) => (n.nivel ?? 0) === nv).map((n) => {
+                const precisa = req.get(n.id) || [];
+                const livre = precisa.every((r) => marcadas.has(r));
+                return (
+                  <li key={n.id} className={`a2ui-diag-no${on && marcadas.has(n.id) ? ' a2ui-hab-on' : ''}`}>
+                    {on ? (
+                      <label className="a2ui-hab-marca">
+                        <input type="checkbox" checked={marcadas.has(n.id)} disabled={!livre && !marcadas.has(n.id)} onChange={() => salva(alternaHabilidade(marcadas, n.id, conexoes) as Set<string>)} />
+                        <strong>{n.rotulo}</strong>
+                      </label>
+                    ) : <strong>{n.rotulo}</strong>}
+                    {n.custo && <> <Badge variante="contorno">{n.custo}</Badge></>}
+                    {precisa.length > 0 && <p className="a2ui-diag-saidas">Requer: {precisa.map((r) => nome.get(r)).join(', ')}</p>}
+                    {n.detalhe && <p className="a2ui-diag-saidas">{n.detalhe}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        ))}
+      </ol>
+      {on && (
+        <p className="a2ui-progresso" aria-live="polite">
+          Sua build: {escolhidas.length} de {nos.length} habilidades{custo !== null ? ` · custo total: ${custo}${unidade ? ` ${unidade}` : ''}` : ''}
+          {escolhidas.length > 0 && <> <button type="button" className="a2ui-chip" onClick={() => salva(new Set())}>Limpar</button></>}
+        </p>
+      )}
+    </figure>
+  );
+}
+
+// #204 DraftSimulator: replay do draft. Sem JS, a tabela completa na ordem. Com JS, o leitor avança e volta passo
+// a passo e vê o quadro de cada equipe naquele momento; o estado inicial após a hidratação é o draft completo.
+type Pick = { numero?: number; equipe: string; acao: 'escolha' | 'veto'; escolha: string };
+export function DraftInterativo({ titulo, evento, picks }: { titulo: string; evento?: string; picks: Pick[] }) {
+  const on = useHydrated();
+  const [k, setK] = useState(picks.length);
+  const quadro = quadroDraft(picks, k) as { equipe: string; escolhas: string[]; vetos: string[] }[];
+  const atual = picks[k - 1];
+  return (
+    <section className="a2ui-block a2ui-draft" aria-label={titulo}>
+      <h2 className="a2ui-title">{titulo}</h2>
+      {evento && <Callout>{evento}</Callout>}
+      <div className="a2ui-draft-quadro">
+        {quadro.map((q) => (
+          <div key={q.equipe}>
+            <h3 className="a2ui-diag-etapa">{q.equipe}</h3>
+            <p>{q.escolhas.length ? q.escolhas.join(', ') : '—'}</p>
+            {q.vetos.length > 0 && <p className="a2ui-draft-vetos">Vetos: {q.vetos.join(', ')}</p>}
+          </div>
+        ))}
+      </div>
+      {on && (
+        <div className="a2ui-draft-controles">
+          <button type="button" className="a2ui-chip" onClick={() => setK(0)} disabled={k === 0}>Do início</button>
+          <button type="button" className="a2ui-chip" onClick={() => setK(Math.max(0, k - 1))} disabled={k === 0}>Anterior</button>
+          <button type="button" className="a2ui-chip" onClick={() => setK(Math.min(picks.length, k + 1))} disabled={k === picks.length}>Próximo</button>
+          <button type="button" className="a2ui-chip" onClick={() => setK(picks.length)} disabled={k === picks.length}>Ver tudo</button>
+          <p aria-live="polite" className="a2ui-progresso">
+            {k === 0 ? 'Antes da primeira escolha' : `Passo ${k} de ${picks.length}: ${atual.equipe} ${atual.acao === 'veto' ? 'vetou' : 'escolheu'} ${atual.escolha}`}
+          </p>
+        </div>
+      )}
+      <table className="a2ui-draft-ordem">
+        <caption className="sr-only">Ordem do draft</caption>
+        <thead><tr><th scope="col">#</th><th scope="col">Equipe</th><th scope="col">Ação</th><th scope="col">Escolha</th></tr></thead>
+        <tbody>
+          {picks.map((p, i) => (
+            <tr key={i} aria-current={on && i === k - 1 ? 'step' : undefined} className={on && i >= k ? 'a2ui-draft-futuro' : undefined}>
+              <td>{p.numero ?? i + 1}</td>
+              <td>{p.equipe}</td>
+              <td>{p.acao === 'veto' ? <Badge tom="perigo" variante="contorno">veto</Badge> : 'escolha'}</td>
+              <td><strong>{p.escolha}</strong></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
 // Controle (#208): publica a escolha do leitor no runtime de estado. SSR/sem JS: mostra o valor inicial em texto.
 // Número: campo de faixa com valor visível; opção: grupo de botões com aria-pressed, mais "Todos" quando sem inicial.
 export function ControleInterativo({ rotulo, v, tipo, inicial, min = 0, max = 0, passo = 1, unidade, opcoes = [] }: {
