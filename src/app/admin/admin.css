@@ -131,3 +131,8 @@
 .adm-art-card em { color: #FFB000; font-style: normal; }
 .adm-warn-inline { color: #FFB000; }
 .adm-ok { color: #4cd17a; margin: 8px 0 0; }
+/* #199 editor de pontos da ImagemAnotada */
+.adm-pontos { margin-top: 10px; }
+.adm-pontos-img { position: relative; display: inline-block; max-width: 100%; cursor: crosshair; }
+.adm-pontos-img img { display: block; max-width: 100%; height: auto; }
+.adm-ponto { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; background: #ff6a00; color: #000; font-weight: 800; display: grid; place-items: center; pointer-events: none; }
