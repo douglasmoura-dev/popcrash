@@ -1,4 +1,4 @@
-// Juiz da capa pronta (meta do Douglas, 14/12: 99% de capas adequadas). A mesma régua da visual-eval (#150) roda
+// Juiz da capa pronta (meta do Douglas, 14/12: 99% de capas adequadas). A mesma régua da visual-eval, issue #150, roda
 // no pipeline antes de gravar: identidade (o assunto aparece?) e relevância (serve de capa?). Sem rede aqui: o
 // modelo de visão entra por injeção (ask). Resposta do modelo que falhou = null (não medido), nunca reprovação.
 
