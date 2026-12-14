@@ -16,7 +16,9 @@ Este documento é o contrato que todas as frentes seguem. Quem muda o contrato m
 
 - Registro: `scripts/a2ui-catalog.mjs`. Container = componente com `container: { kind, min, max, contem, layouts? }`.
   - `kind: 'layout'` (tudo visível): `Secao`. Layout novo (#196) entra em `container.layouts` da Secao, **não** vira componente novo.
-  - `kind: 'navegacao'` (um painel por vez): `Abas`. Accordion, Carousel, Stepper etc. (#197) entram como containers de navegação.
+  - `kind: 'navegacao'` (um painel por vez): `Abas` (4), `Acordeao` (5, tudo fechado, `<details>`), `Carrossel` (6, só folhas, scroll-snap) e `Passos` (8, rádios numerados com "Próximo").
+    `container.visivel` diz o que conta como visível (`primeiro` ou `nenhum`, via `painelVisivel`); `container.rotulo` diz de onde vem o rótulo do painel (`codigo` = `ABA_ROTULO`, `titulo` = título do filho, com fallback no código; `rotuloNoContainer`). Rótulo repetido cai.
+    SegmentedControl e FilterChips = `Controle` (#208); Popover/Tooltip ficam no #206; Drawer não entra (sem JS não tem ganho sobre o acordeão).
   - `contem`: `folha`, `layout`. Regra fixa: layout só contém folha; navegação contém folha ou layout; navegação nunca aninha.
 - Helpers: `leaves`, `visibleLeaves`, `mapLeaves`, `podeConter`, `containerOf`, `isNav` (registro) e `rotuloPainel` (a2ui.mjs).
   Nada de `component === 'Secao'` novo no código: use `CONTAINERS.has(...)` / `isNav(...)`.
@@ -34,6 +36,7 @@ Este documento é o contrato que todas as frentes seguem. Quem muda o contrato m
 | filhos por container | 3 | do registro (`Secao` 3, `Abas` 4) | cada container diz o seu |
 
 No plano visual (`visual-plan.mjs`), um container de navegação ocupa **1 lugar** do orçamento por parágrafos.
+Blocos que só estouraram o orçamento (não repetidos nem redundantes; até 4, mínimo 2, sem Destaques/Quiz/Enquete) vão para um `Acordeao` "Mais detalhes" no fim da matéria, em vez de sumir.
 
 ## 4. Regras para todo componente novo
 
