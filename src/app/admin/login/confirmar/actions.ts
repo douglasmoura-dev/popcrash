@@ -12,7 +12,8 @@ import { ORIGINS, RP_ID, RP_NAME, firstRegistrationOpen, savePasskey, storedPass
 
 const FIVE_MIN = 5 * 60_000;
 const secure = process.env.NODE_ENV === 'production';
-const cookieOpts = (maxAge: number) => ({ httpOnly: true, secure, sameSite: 'strict' as const, path: '/admin', maxAge });
+// path '/': no subdomínio do backoffice as URLs não têm /admin (o middleware reescreve), então cookie em /admin nunca voltava.
+const cookieOpts = (maxAge: number) => ({ httpOnly: true, secure, sameSite: 'strict' as const, path: '/', maxAge });
 
 // Em produção o Next esconde a mensagem de erro lançado em server action; por isso as chamadas do cliente
 // recebem o erro como valor ({ error }) em vez de exceção.
@@ -27,13 +28,13 @@ async function asResult<T>(fn: () => Promise<T>): Promise<Result<T>> {
 
 async function takeChallenge(kind: 'chal-auth' | 'chal-reg') {
   const challenge = await readToken(kind, (await cookies()).get(CHALLENGE_COOKIE)?.value);
-  (await cookies()).delete({ name: CHALLENGE_COOKIE, path: '/admin' }); // desafio de uso único
+  (await cookies()).delete({ name: CHALLENGE_COOKIE, path: '/' }); // desafio de uso único
   if (!challenge) throw new Error('Tempo esgotado, tente de novo.');
   return challenge;
 }
 
 async function startSession() {
-  (await cookies()).delete({ name: PRE_COOKIE, path: '/admin' });
+  (await cookies()).delete({ name: PRE_COOKIE, path: '/' });
   (await cookies()).set(SESSION_COOKIE, await signToken('session', 'admin', SESSION_DAYS * 86_400_000), {
     httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge: SESSION_DAYS * 86400,
   });

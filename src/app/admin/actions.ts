@@ -67,7 +67,7 @@ export async function login(_: string | null, form: FormData): Promise<string | 
   console.info(`[admin] usuário e senha ok (ip ${ip}), falta a passkey`);
   // Usuário e senha só liberam a etapa da passkey (5 min). A sessão de verdade sai só depois dela.
   (await cookies()).set(PRE_COOKIE, await signToken('pre', 'ok', 5 * 60_000), {
-    httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/admin', maxAge: 300,
+    httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/', maxAge: 300,
   });
   redirect('/admin/login/confirmar');
 }
