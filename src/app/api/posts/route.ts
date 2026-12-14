@@ -4,9 +4,9 @@ import { db } from '@/lib/db';
 import slugify from 'slugify';
 import { cleanHtml, safeUrl } from '@/lib/html';
 
-// Cache na CDN da Vercel: 60 s fresco e até 5 min servindo a versão antiga enquanto revalida.
-// Só dado publicado e público; a maioria das leituras nem chega ao banco.
-const CACHE = { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' };
+// Cache só na CDN da Vercel (o navegador não guarda): 60 s fresco e até 5 min servindo a versão antiga
+// enquanto revalida. Só dado publicado e público, sem nada de sessão; a maioria das leituras nem chega ao banco.
+const CACHE = { 'Vercel-CDN-Cache-Control': 'max-age=60, stale-while-revalidate=300' };
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
