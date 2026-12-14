@@ -84,7 +84,8 @@ export async function composeScreens(base: string, screens: Screen[]): Promise<s
     if (!l[i + 3]) continue;
     const a = keyAlpha(b[i], b[i + 1], b[i + 2], top) * (l[i + 3] / 255);
     if (!a) continue;
-    b[i + 1] = Math.min(b[i + 1], Math.max(b[i], b[i + 2])); // tira o reflexo verde da borda
+    // De propósito: muda só a cópia de saída (getImageData), para tirar o reflexo verde da borda da tela.
+    b[i + 1] = Math.min(b[i + 1], Math.max(b[i], b[i + 2]));
     for (let k = 0; k < 3; k++) b[i + k] = b[i + k] * (1 - a) + l[i + k] * a;
   }
   ctx.putImageData(bp, 0, 0);

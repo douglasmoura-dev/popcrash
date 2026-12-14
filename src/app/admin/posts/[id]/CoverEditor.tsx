@@ -77,6 +77,12 @@ function shade(ctx: CanvasRenderingContext2D) {
   ctx.fillRect(0, 0, W, H);
 }
 
+// Solta da memória as fotos que não estão mais em nenhuma camada.
+function pruneCache(layers: Layer[]) {
+  const keep = new Set(layers.flatMap((l) => [l.src, l.base ?? '']));
+  for (const k of cache.keys()) if (!keep.has(k)) cache.delete(k);
+}
+
 function render(canvas: HTMLCanvasElement, layers: Layer[], look: Look, sel: string | null, guides: boolean, redraw: () => void, armed: number | null = null) {
   const ctx = canvas.getContext('2d')!;
   const els = layers.map((l) => img(l.src, redraw));
@@ -352,6 +358,7 @@ export function CoverEditor({ id, current, own, groups, q, aiReady, r2 }: {
   now.current = layers;
 
   useEffect(() => {
+    pruneCache(layers);
     if (canvas.current) render(canvas.current, layers, look, sel, true, () => setTick((t) => t + 1), armed);
   }, [layers, look, sel, tick, armed]);
   useEffect(() => setArmed(null), [sel]);
@@ -382,7 +389,7 @@ export function CoverEditor({ id, current, own, groups, q, aiReady, r2 }: {
       set(l.id, { base: src, screens });
       setArmed(0);
       setMsg({ ok: `Achei ${screens.length} tela(s) verde(s). Escolha uma imagem para a tela 1.` });
-    }).catch(() => {});
+    }).catch(() => setMsg({ error: 'Não consegui procurar telas verdes nesta imagem (a camada continua normal).' }));
   }
   async function addItem(it: Item) {
     setBusy('add'); setMsg({});
