@@ -92,3 +92,11 @@ test('#208 leitor que some ao desfazer o container leva junto o Controle', () =>
   ]);
   assert.deepEqual(tree.map((b: { component: string }) => b.component), ['Secao']);
 });
+
+test('#208 publicação com formato errado não publica (inicial de outro tipo, opção fora da lista)', async () => {
+  const { publicacao } = await import('../../scripts/a2ui-state.mjs');
+  assert.equal(publicacao({ component: 'Controle', var: 'a', tipo: 'numero', inicial: '5' }), null);
+  assert.equal(publicacao({ component: 'Controle', var: 'a', tipo: 'opcao', inicial: 'X', opcoes: ['A', 'B'] }), null);
+  assert.equal(publicacao({ component: 'Controle', var: 'a', tipo: 'opcao', inicial: '', opcoes: [{}, 'B'] }), null);
+  assert.deepEqual(publicacao({ component: 'Controle', var: 'a', tipo: 'opcao', inicial: 'A', opcoes: ['A', 'B'] }), { var: 'a', tipo: 'opcao', inicial: 'A', opcoes: ['A', 'B'] });
+});

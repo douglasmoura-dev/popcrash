@@ -21,9 +21,15 @@ export function publicacao(b) {
   if (!p || !varOk(b.var)) return null;
   const tipo = p.tipoDe ? b[p.tipoDe] : p.tipo;
   if (!TIPOS.has(tipo)) return null;
-  const opcoes = p.opcoesDe && Array.isArray(b[p.opcoesDe]) ? b[p.opcoesDe] : undefined;
-  const inicial = p.inicialDe ? b[p.inicialDe] : tipo === 'numero' ? 0 : '';
-  return { var: b.var, tipo, inicial: inicial ?? (tipo === 'numero' ? 0 : ''), ...(opcoes ? { opcoes } : {}) };
+  // Formato estrito: opções só texto (até 6, até 40 caracteres); inicial do tipo certo e, em opção, uma das opções ou ''.
+  const bruto = p.opcoesDe ? b[p.opcoesDe] : undefined;
+  if (bruto !== undefined && !(Array.isArray(bruto) && bruto.length <= 6 && bruto.every((o) => typeof o === 'string' && o.length <= 40))) return null;
+  const opcoes = Array.isArray(bruto) ? bruto : undefined;
+  const padrao = tipo === 'numero' ? 0 : '';
+  const inicial = p.inicialDe && b[p.inicialDe] !== undefined ? b[p.inicialDe] : padrao;
+  if (tipo === 'numero' ? !(typeof inicial === 'number' && Number.isFinite(inicial)) : typeof inicial !== 'string') return null;
+  if (tipo === 'opcao' && inicial !== '' && !(opcoes || []).includes(inicial)) return null;
+  return { var: b.var, tipo, inicial, ...(opcoes ? { opcoes } : {}) };
 }
 
 /** Tipo esperado para a chave de ligação do componente (`$<lista>` = qualquer id dos itens da lista). */
