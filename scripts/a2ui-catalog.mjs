@@ -78,8 +78,9 @@ export const COMPONENTS = {
     prompt: '{"component":"Destaques","titulo":"Em resumo","itens":["2 a 5 frases curtas com os pontos principais, com suas palavras"],"impactos":[{"publico":"quem é afetado, como a notícia diz (ex.: assinantes do Game Pass)","muda":"o que muda para esse público, com suas palavras","limitacao":"restrição citada (só, exceto, a partir de), se houver"}]} (impactos opcionais, 2 a 4, só consequências que a notícia diz; não repita os itens)' },
   Quiz: { primitive: 'form', intents: ['interagir'], niches: ALL, origem: 'ia', interactive: true, value: 11,
     props: { titulo: 'string', perguntas: 'object[]{pergunta,opcoes:string[],correta:number,explicacao}' } },
+  // #205 (PollBattle): com exatamente 2 opções o código marca formato "duelo" (frente a frente); votos reais em poll_votes.
   Enquete: { primitive: 'form', intents: ['interagir'], niches: ALL, origem: 'ia', interactive: true, value: 12,
-    props: { pergunta: 'string', opcoes: 'string[]' } },
+    props: { pergunta: 'string', opcoes: 'string[]', formato: 'lista|duelo (só código)' } },
   Ranking: { primitive: 'chart', intents: ['ordenar'], niches: ALL, origem: 'ia', interactive: false, value: 2.5,
     props: { titulo: 'string', itens: 'object[]{nome,valor?}' } },
   // #143: escala, tipo (agregador/veículo), dimensões de um avaliador citado e média só com pesos da fonte (código).
@@ -117,8 +118,18 @@ export const COMPONENTS = {
   TierList: { primitive: 'selector', intents: ['interagir'], niches: ALL, origem: 'ia', interactive: true, value: 12.5,
     props: { titulo: 'string', itens: 'string[]' } },
   // #83: objetos de um universo (armaduras, naves, equipamentos); dono e aparição só na mesma frase da fonte.
-  Objetos: { primitive: 'grid', intents: ['ficha', 'pessoas'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 7.5,
-    props: { titulo: 'string', universo: 'string', itens: 'object[]{nome,tipo?,descricao,dono?,aparece?}' } },
+  // #205 (CollectibleTracker): com "colecao", o leitor marca o que tem (progresso só no navegador), busca e filtra por tipo.
+  Objetos: { primitive: 'grid', intents: ['ficha', 'pessoas'], niches: ['games', ...MIDIA], origem: 'ia', interactive: true, value: 7.5,
+    props: { titulo: 'string', universo: 'string', colecao: 'boolean', itens: 'object[]{nome,tipo?,descricao,dono?,aparece?}' }, },
+  // #205 (Checklist): coisas a fazer ou ter, citadas na notícia, em qualquer nicho; progresso e reset só no navegador.
+  Checklist: { primitive: 'form', intents: ['interagir', 'ordenar'], niches: ALL, origem: 'ia', interactive: true, value: 6.3,
+    props: { titulo: 'string', contexto: 'string', itens: 'object[]{nome,detalhe?}' },
+    prompt: '{"component":"Checklist","titulo":"Antes de jogar","contexto":"jogo, evento ou produto citado","itens":[{"nome":"tarefa, item ou requisito como a notícia diz","detalhe":"por que importa, com suas palavras"}]} (3 a 12 itens que a notícia manda fazer, levar, instalar ou conferir; passo de missão de jogo vai no Guia)' },
+  // #205 (DecisionTree): perguntas com opções levam a uma resposta citada na notícia. Regras visíveis (caminho de cada
+  // resposta) e árvore sem ciclo garantida pelo código: opção só aponta para pergunta posterior ou para um resultado.
+  Decisao: { primitive: 'selector', intents: ['recomendar', 'interagir'], niches: ALL, origem: 'ia', interactive: true, value: 6.1,
+    props: { titulo: 'string', perguntas: 'object[]{id,texto,opcoes:object[]{rotulo,proxima?:id,resultado?:number}}', resultados: 'object[]{nome,motivo}' },
+    prompt: '{"component":"Decisao","titulo":"Qual edição escolher?","perguntas":[{"id":"p1","texto":"pergunta curta ao leitor","opcoes":[{"rotulo":"Sim","proxima":"p2"},{"rotulo":"Não","resultado":0}]},{"id":"p2","texto":"...","opcoes":[{"rotulo":"...","resultado":1},{"rotulo":"...","resultado":2}]}],"resultados":[{"nome":"edição, plano, versão ou obra citada","motivo":"por que serve para quem respondeu assim, com suas palavras"}]} (quando a notícia apresenta 2 a 6 opções que o leitor escolhe: edições, planos, versões, consoles ou por onde começar; 1 a 4 perguntas na ordem em que o leitor responde: opção leva a uma pergunta que vem DEPOIS na lista ou a um resultado (pergunta fora de ordem é descartada); nunca preço ou conteúdo que a notícia não diga)' },
   // #84: momentos de trailer/episódio com minutagem citada; tipo rotula o que é detalhe confirmado e o que é leitura/teoria.
   Cenas: { primitive: 'timeline', intents: ['mostrar', 'cronologia'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 6.8,
     props: { titulo: 'string', obra: 'string', itens: 'object[]{tempo,descricao,tipo:detalhe|easter-egg|referencia|teoria}' } },
@@ -221,6 +232,7 @@ export const ABA_ROTULO = {
   Barras: 'Gráfico', Serie: 'Evolução', Tabela: 'Tabela', Comparacao: 'Comparação', Ranking: 'Ranking', Variacao: 'Variação',
   Proporcao: 'Proporção', Simulador: 'Simulador', Diagrama: 'Como funciona', Guia: 'Guia', TierList: 'Tier list', Cenas: 'Cenas',
   HistoricoPrecos: 'Histórico de preço', Contagem: 'Contagem', Quiz: 'Teste', Enquete: 'Enquete', Galeria: 'Imagens', Trailer: 'Trailer',
+  Checklist: 'Checklist', Decisao: 'Qual escolher',
 };
 export const abaRotulo = (component) => (Object.hasOwn(ABA_ROTULO, component) ? ABA_ROTULO[component] : '');
 
@@ -234,7 +246,7 @@ export const intentsOf = (name) => COMPONENTS[name]?.intents ?? [];
 
 // Quantos itens um bloco consome do orçamento.
 export const itemCount = (b) =>
-  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos']
+  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'resultados']
     .reduce((n, k) => n + (Array.isArray(b?.[k]) ? b[k].length : 0), 0);
 
 // Descrição pública do catálogo (servida em /a2ui/catalog/v2): versão, limites, primitivos e props.
