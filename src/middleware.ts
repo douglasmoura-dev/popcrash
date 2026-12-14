@@ -24,7 +24,7 @@ const hostOf = (req: NextRequest) => (req.headers.get('host') || '').split(':')[
 // No subdomínio, "/x" é servido por "/admin/x" (rewrite; a URL fica sem /admin).
 async function backoffice(req: NextRequest) {
   const path = req.nextUrl.pathname;
-  const internal = path === '/admin' || path.startsWith('/admin/') ? path : `/admin${path === '/' ? '' : path}`;
+  const internal = isAdminPath(path) ? path : `/admin${path === '/' ? '' : path}`;
   if (!PUBLIC.has(internal) && !(await validSession(req.cookies.get(SESSION_COOKIE)?.value))) {
     const url = req.nextUrl.clone();
     url.pathname = '/login';
@@ -37,41 +37,36 @@ async function backoffice(req: NextRequest) {
   return NextResponse.rewrite(url);
 }
 
+const tooMany = (msg: string) =>
+  new NextResponse(msg, { status: 429, headers: { 'Retry-After': '60', 'Content-Type': 'text/plain; charset=utf-8' } });
+const tooManyJson = () => NextResponse.json({ error: 'muitas requisições' }, { status: 429, headers: { 'Retry-After': '60' } });
+
+// Limite por rota pública: [casa o caminho?, limitador, resposta quando estoura].
+const LIMITS: [(req: NextRequest) => boolean, ReturnType<typeof createLimiter>, () => NextResponse][] = [
+  [(r) => r.nextUrl.pathname.startsWith('/api/posts') && r.method === 'GET', apiLimiter, tooManyJson],
+  [(r) => r.nextUrl.pathname.startsWith('/api/ao-vivo/'), aoVivoLimiter, tooManyJson],
+  [(r) => r.nextUrl.pathname === '/api/newsletter/inscrever', newsletterLimiter, () => tooMany('Muitas tentativas. Tente de novo em um minuto.')],
+  [(r) => r.nextUrl.pathname === '/busca', searchLimiter, () => tooMany('Muitas buscas seguidas. Tente de novo em um minuto.')],
+];
+
+const isAdminPath = (p: string) => p === '/admin' || p.startsWith('/admin/');
+
+// /admin no domínio público: 404 (o backoffice mora no subdomínio). ADMIN_ON_MAIN=1 libera em dev.
+async function adminOnMain(req: NextRequest) {
+  if (process.env.ADMIN_ON_MAIN !== '1') return new NextResponse(null, { status: 404 });
+  const path = req.nextUrl.pathname;
+  if (PUBLIC.has(path) || (await validSession(req.cookies.get(SESSION_COOKIE)?.value))) return NextResponse.next();
+  const url = req.nextUrl.clone();
+  url.pathname = '/admin/login';
+  url.search = '';
+  return NextResponse.redirect(url);
+}
+
 export async function middleware(req: NextRequest) {
   if (hostOf(req) === BACKOFFICE_HOST) return backoffice(req);
-  if (req.nextUrl.pathname.startsWith('/api/posts') && req.method === 'GET') {
-    if (apiLimiter.hit(clientIp(req))) return NextResponse.next();
-    return NextResponse.json({ error: 'muitas requisições' }, { status: 429, headers: { 'Retry-After': '60' } });
-  }
-  if (req.nextUrl.pathname.startsWith('/api/ao-vivo/')) {
-    if (aoVivoLimiter.hit(clientIp(req))) return NextResponse.next();
-    return NextResponse.json({ error: 'muitas requisições' }, { status: 429, headers: { 'Retry-After': '60' } });
-  }
-  if (req.nextUrl.pathname === '/api/newsletter/inscrever') {
-    if (newsletterLimiter.hit(clientIp(req))) return NextResponse.next();
-    return new NextResponse('Muitas tentativas. Tente de novo em um minuto.', {
-      status: 429,
-      headers: { 'Retry-After': '60', 'Content-Type': 'text/plain; charset=utf-8' },
-    });
-  }
-  if (req.nextUrl.pathname === '/busca') {
-    if (searchLimiter.hit(clientIp(req))) return NextResponse.next();
-    return new NextResponse('Muitas buscas seguidas. Tente de novo em um minuto.', {
-      status: 429,
-      headers: { 'Retry-After': '60', 'Content-Type': 'text/plain; charset=utf-8' },
-    });
-  }
-  const path = req.nextUrl.pathname;
-  if (path === '/admin' || path.startsWith('/admin/')) {
-    // Fora do subdomínio o backoffice não existe (local/dev: ADMIN_ON_MAIN=1 libera).
-    if (process.env.ADMIN_ON_MAIN !== '1') return new NextResponse(null, { status: 404 });
-    if (PUBLIC.has(path)) return NextResponse.next();
-    if (await validSession(req.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next();
-    const url = req.nextUrl.clone();
-    url.pathname = '/admin/login';
-    url.search = '';
-    return NextResponse.redirect(url);
-  }
+  const limit = LIMITS.find(([match]) => match(req));
+  if (limit) return limit[1].hit(clientIp(req)) ? NextResponse.next() : limit[2]();
+  if (isAdminPath(req.nextUrl.pathname)) return adminOnMain(req);
   return NextResponse.next();
 }
 

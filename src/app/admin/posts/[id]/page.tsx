@@ -213,64 +213,98 @@ const SECTION: Record<string, 'pendentes' | 'publicadas' | 'reprovadas'> = {
   published: 'publicadas', draft: 'pendentes', pending: 'pendentes', archived: 'reprovadas', rejected: 'reprovadas',
 };
 
-export default async function PreviewPage(
-  props: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; q?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string }> }
-) {
+type Search = { aba?: string; q?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string };
+
+// Aba aberta: a pedida, ou a do erro que voltou da ação (capa, bloco, texto), ou Revisar.
+function pickAba(sp: Search): Aba {
+  const asked = ABAS.find((a) => a.key === sp.aba)?.key;
+  if (asked) return asked;
+  if (sp.erro || sp.q) return 'capa';
+  if (sp.erro_bloco) return 'blocos';
+  return sp.erro_texto ? 'texto' : 'revisar';
+}
+
+// Próxima pendente (a mais nova depois desta): depois de aprovar/reprovar, segue para ela.
+async function nextPending(id: number, post: Post): Promise<number | null> {
+  const pending = pendingStatus(await postsSchema());
+  if (!pending) return null;
+  const [row] = await db.unsafe(
+    `SELECT id FROM posts WHERE status::text = $1 AND id <> $2
+     ORDER BY (created_at < $3) DESC, created_at DESC LIMIT 1`,
+    [pending, id, post.created_at],
+  );
+  return row ? Number(row.id) : null;
+}
+
+const SECTION_LABEL = { pendentes: 'Para revisar', publicadas: 'Publicadas', reprovadas: 'Reprovadas' } as const;
+
+function CheckPill({ post }: { post: Post }) {
+  const { ok, issues } = editorialChecks(post);
+  if (!ok) return <span className="adm-pill-bad">Falta coisa</span>;
+  return issues.length ? <span className="adm-pill-warn">{issues.length} aviso(s)</span> : <span className="adm-pill-ok">Pronta</span>;
+}
+
+function TabLabel({ aba, post }: { aba: Aba; post: Post }) {
+  const label = ABAS.find((a) => a.key === aba)!.label;
+  if (aba === 'blocos') {
+    const n = splitContent(post.content).blocks.length;
+    return <>{label}{n ? ` (${n})` : ''}</>;
+  }
+  return <>{label}{aba === 'capa' && !post.cover_url ? ' ⚠' : ''}</>;
+}
+
+// Cabeçalho fixo: volta para a fila, status, checagem, título, abas e ações.
+async function PostHeader({ id, post, aba, section }: { id: number; post: Post; aba: Aba; section: keyof typeof SECTION_LABEL }) {
+  const status = String(post.status ?? '');
+  const nextId = section === 'pendentes' ? await nextPending(id, post) : null;
+  const next = nextId ? `/admin/posts/${nextId}` : '/admin?s=pendentes';
+  return (
+    <div className="adm-post-head">
+      <div className="adm-crumbs">
+        <Link href={`/admin?s=${section}`} className="adm-link">← {SECTION_LABEL[section]}</Link>
+        <span className={`adm-status adm-status-${status}`}>{LABEL[status] ?? status}</span>
+        <CheckPill post={post} />
+        {nextId && <Link href={next} className="adm-link adm-next">Pular para a próxima →</Link>}
+      </div>
+      <h1 className="adm-post-title">{post.title}</h1>
+      <div className="adm-post-bar">
+        <nav className="adm-tabs" aria-label="Partes da matéria">
+          {ABAS.map((a) => (
+            <Link key={a.key} href={`/admin/posts/${id}?aba=${a.key}`} className={a.key === aba ? 'is-active' : ''}>
+              <TabLabel aba={a.key} post={post} />
+            </Link>
+          ))}
+        </nav>
+        <StatusBar id={id} post={post} next={section === 'pendentes' ? next : `/admin/posts/${id}`} />
+      </div>
+    </div>
+  );
+}
+
+function TabBody({ id, post, aba, sp }: { id: number; post: Post; aba: Aba; sp: Search }) {
+  const err = (e?: string) => e?.slice(0, 200);
+  switch (aba) {
+    case 'capa': return <CoverPicker id={id} post={post} q={sp.q} erro={err(sp.erro)} />;
+    case 'texto': return <TextEditor id={id} post={post} erro={err(sp.erro_texto)} />;
+    case 'blocos': return <BlockEditor id={id} post={post} erro={err(sp.erro_bloco)} />;
+    default: return <Preview post={post} />;
+  }
+}
+
+export default async function PreviewPage(props: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   const searchParams = await props.searchParams;
-  const params = await props.params;
-  const id = Number(params.id);
+  const id = Number((await props.params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const [post] = await db.unsafe('SELECT *, status::text AS status, md5(content) AS content_version FROM posts WHERE id = $1', [id]);
   if (!post) notFound();
-  const status = String(post.status ?? '');
-  const section = SECTION[status] ?? 'pendentes';
-  const aba: Aba = ABAS.find((a) => a.key === searchParams.aba)?.key
-    ?? (searchParams.erro || searchParams.q ? 'capa' : searchParams.erro_bloco ? 'blocos' : searchParams.erro_texto ? 'texto' : 'revisar');
-
-  // Próxima pendente (a mais nova depois desta): depois de aprovar/reprovar, segue para ela.
-  const pending = pendingStatus(await postsSchema());
-  const [nextRow] = pending
-    ? await db.unsafe(
-        `SELECT id FROM posts WHERE status::text = $1 AND id <> $2
-         ORDER BY (created_at < $3) DESC, created_at DESC LIMIT 1`,
-        [pending, id, post.created_at],
-      )
-    : [];
-  const next = nextRow ? `/admin/posts/${nextRow.id}` : '/admin?s=pendentes';
-  const nBlocks = splitContent(post.content).blocks.length;
-  const { ok, issues } = editorialChecks(post);
-
+  const section = SECTION[String(post.status ?? '')] ?? 'pendentes';
+  const aba = pickAba(searchParams);
   return (
     <AdminShell active={section}>
-      <div className="adm-post-head">
-        <div className="adm-crumbs">
-          <Link href={`/admin?s=${section}`} className="adm-link">← {section === 'pendentes' ? 'Para revisar' : section === 'publicadas' ? 'Publicadas' : 'Reprovadas'}</Link>
-          <span className={`adm-status adm-status-${status}`}>{LABEL[status] ?? status}</span>
-          <span className={ok ? (issues.length ? 'adm-pill-warn' : 'adm-pill-ok') : 'adm-pill-bad'}>
-            {ok ? (issues.length ? `${issues.length} aviso(s)` : 'Pronta') : 'Falta coisa'}
-          </span>
-          {section === 'pendentes' && nextRow && <Link href={next} className="adm-link adm-next">Pular para a próxima →</Link>}
-        </div>
-        <h1 className="adm-post-title">{post.title}</h1>
-        <div className="adm-post-bar">
-          <nav className="adm-tabs" aria-label="Partes da matéria">
-            {ABAS.map((a) => (
-              <Link key={a.key} href={`/admin/posts/${id}?aba=${a.key}`} className={a.key === aba ? 'is-active' : ''}>
-                {a.label}{a.key === 'blocos' && nBlocks ? ` (${nBlocks})` : ''}{a.key === 'capa' && !post.cover_url ? ' ⚠' : ''}
-              </Link>
-            ))}
-          </nav>
-          <StatusBar id={id} post={post} next={section === 'pendentes' ? next : `/admin/posts/${id}`} />
-        </div>
-      </div>
+      <PostHeader id={id} post={post} aba={aba} section={section} />
       {searchParams.erro_status && <p className="adm-error" role="alert">{searchParams.erro_status.slice(0, 200)}</p>}
       <div className="adm-layout">
-        <div className="adm-main">
-          {aba === 'revisar' && <Preview post={post} />}
-          {aba === 'capa' && <CoverPicker id={id} post={post} q={searchParams.q} erro={searchParams.erro?.slice(0, 200)} />}
-          {aba === 'texto' && <TextEditor id={id} post={post} erro={searchParams.erro_texto?.slice(0, 200)} />}
-          {aba === 'blocos' && <BlockEditor id={id} post={post} erro={searchParams.erro_bloco?.slice(0, 200)} />}
-        </div>
+        <div className="adm-main"><TabBody id={id} post={post} aba={aba} sp={searchParams} /></div>
         <aside className="adm-side">
           <Checks post={post} />
           <Structure post={post} />
