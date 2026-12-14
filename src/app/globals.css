@@ -789,3 +789,31 @@ h1, h2, h3 { margin: 0; }
 .a2ui-skeleton span { display: block; height: var(--tap); border-radius: var(--radius); background: linear-gradient(90deg, var(--surface-2), var(--line), var(--surface-2)); background-size: 200% 100%; animation: a2ui-skeleton 1.2s ease-in-out infinite; }
 @keyframes a2ui-skeleton { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .a2ui-skeleton span { animation: none; } }
+
+/* ---------- #205 Descoberta e coleções: Checklist, Decisao, coleção no Objetos, duelo na Enquete, reset ---------- */
+.a2ui-reset { border: 1px solid var(--line-strong); background: transparent; color: inherit; border-radius: var(--radius-pill); padding: .25rem .8rem; font: inherit; font-size: var(--fs-sm); cursor: pointer; min-height: var(--tap); margin-top: var(--space-2); }
+.a2ui-reset:focus-visible, .a2ui-decisao button:focus-visible, .a2ui-tenho input:focus-visible, .a2ui-checklist input:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.a2ui-checklist ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.a2ui-checklist li { border-bottom: 1px solid var(--line-soft); padding: 0 0 var(--space-2); }
+.a2ui-checklist li input { margin-right: .5rem; width: 20px; height: 20px; vertical-align: middle; }
+.a2ui-checklist li p { margin: .25rem 0 0; font-size: var(--fs-sm); }
+.a2ui-tenho { display: inline-flex; align-items: center; gap: .4rem; min-height: var(--tap); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.a2ui-tenho input { width: 20px; height: 20px; }
+.a2ui-colecao li.a2ui-visto { border-color: var(--success); }
+.a2ui-colecao li.a2ui-visto h3 { text-decoration: none; }
+.a2ui-decisao fieldset { border: 0; margin: 0; padding: 0; }
+.a2ui-decisao legend { font-weight: 800; font-size: 1.05rem; margin-bottom: var(--space-2); }
+.a2ui-decisao-opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-2); }
+.a2ui-decisao-opcoes button { min-height: var(--tap); padding: .5rem .8rem; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.a2ui-decisao-opcoes button:disabled { cursor: default; opacity: .75; }
+.a2ui-decisao-resultado { border-left: 4px solid var(--orange); background: var(--fill-soft); border-radius: var(--radius-sm); padding: var(--space-3); }
+.a2ui-decisao-resultado strong { font-size: 1.15rem; }
+.a2ui-decisao-resultado p { margin: .3rem 0 0; }
+.a2ui-decisao-regras { margin-top: var(--space-3); }
+.a2ui-decisao-regras summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; font-weight: 700; }
+.a2ui-decisao-regras ol { margin: 0; padding-left: 1.2rem; display: grid; gap: var(--space-2); }
+.a2ui-decisao-regras p { margin: .2rem 0; }
+.a2ui-decisao-regras ul { margin: 0; padding-left: 1rem; font-size: var(--fs-sm); color: var(--muted); }
+.a2ui-enquete-duelo ol { grid-template-columns: 1fr 1fr; gap: var(--space-4); position: relative; }
+.a2ui-enquete-duelo ol > li:first-child::after { content: 'VS' / ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--orange); color: var(--black); font-weight: 900; font-size: var(--fs-xs); border-radius: var(--radius-pill); padding: .2rem .45rem; pointer-events: none; }
+.a2ui-enquete-duelo ol button, .a2ui-enquete-duelo ol label { justify-content: center; text-align: center; min-height: 72px; font-weight: 800; font-size: 1.05rem; }

@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { sortRows, filterRows, recFilters, TIERS, encodeTiers, decodeTiers, filterRecs, type Rec, step, quizScore, FILTER_MIN_ROWS, type SortDir } from '../lib/interactive';
+import { sortRows, filterRows, recFilters, TIERS, encodeTiers, decodeTiers, filterRecs, type Rec, step, quizScore, FILTER_MIN_ROWS, type SortDir, buscaItens, BUSCA_MIN_ITENS, decisaoCaminhos, decisaoPasso, type DecPergunta, type DecResultado } from '../lib/interactive';
 import { percentages } from '../lib/poll-key';
 import { daysUntil } from '../../scripts/datas.mjs';
 import { parseFormula, evalFormula } from '../../scripts/formula.mjs';
 import { useVar, useSetVar, EstadoCtxVals } from './A2uiEstado';
 import { normEstado } from '../../scripts/a2ui-state.mjs';
-import { Callout, Chip, EmptyState, LinkCard, Skeleton } from './a2ui/ui';
+import { Badge, BotaoReset, Callout, CampoBusca, Chip, EmptyState, LinkCard, Skeleton } from './a2ui/ui';
 
 // Ilhas interativas dos blocos A2UI (#53). O primeiro render (servidor e cliente) é igual ao bloco estático:
 // todo o conteúdo no HTML, indexável e legível sem JS. Os controles só aparecem depois da hidratação.
@@ -16,6 +16,22 @@ const useHydrated = () => {
   return on;
 };
 
+// Progresso guardado só neste navegador (#80, #87, #205): Maratona, Guia, Checklist e coleção do Objetos.
+// Chave pelo conteúdo (não pela URL), para a mesma lista em outra matéria lembrar o progresso. Modo privado: só na tela.
+const useProgressoLocal = (key: string, total: number) => {
+  const [marcados, setMarcados] = useState<boolean[]>([]);
+  useEffect(() => {
+    try { const v = JSON.parse(localStorage.getItem(key) || '[]'); setMarcados(Array.isArray(v) ? v.map(Boolean) : []); } catch { setMarcados([]); }
+  }, [key]);
+  const grava = (next: boolean[]) => {
+    setMarcados(next);
+    try { if (next.some(Boolean)) localStorage.setItem(key, JSON.stringify(next)); else localStorage.removeItem(key); } catch { /* modo privado */ }
+  };
+  const alterna = (i: number) => grava(Array.from({ length: total }, (_, k) => (k === i ? !marcados[k] : !!marcados[k])));
+  const feitos = Array.from({ length: total }, (_, k) => !!marcados[k]).filter(Boolean).length;
+  return { marcados, alterna, feitos, reset: () => grava([]) };
+};
+
 // Análise da tabela (#140), calculada na geração: colunas iguais, maior/menor por coluna, variação contra a referência.
 type Analise = { iguais?: boolean[]; extremos?: Record<string, { max: number; min: number }>; deltas?: Record<string, (Record<string, any> | null)[]> };
 const fmtPct = (d: Record<string, any> | null | undefined) => {
@@ -23,6 +39,27 @@ const fmtPct = (d: Record<string, any> | null | undefined) => {
   if (d.tipo === 'pontos') return `${d.diferenca > 0 ? '+' : ''}${String(d.diferenca).replace('.', ',')} p.p.`;
   return typeof d.percentual === 'number' ? `${d.percentual > 0 ? '+' : ''}${String(d.percentual).replace('.', ',')}%` : '';
 };
+
+// Controles da tabela (#53, #140, #205): filtro, só diferenças e restaurar.
+function TabelaCtrl({ busca, temIguais, q, setQ, soDif, setSoDif, mudou, reset }: {
+  busca: boolean; temIguais: boolean; q: string; setQ: (v: string) => void; soDif: boolean; setSoDif: (f: (v: boolean) => boolean) => void; mudou: boolean; reset: () => void;
+}) {
+  if (!busca && !temIguais) return null;
+  return (
+    <div className="a2ui-tabela-ctrl">
+      {busca && <CampoBusca valor={q} onChange={setQ} />}
+      {temIguais && (
+        <button type="button" className="a2ui-sort" aria-pressed={soDif} onClick={() => setSoDif((v) => !v)}>
+          {soDif ? 'Mostrar tudo' : 'Só diferenças'}
+        </button>
+      )}
+      {mudou && <BotaoReset onClick={reset}>Restaurar tabela</BotaoReset>}
+    </div>
+  );
+}
+const FiltroInfo = ({ q, achados, total }: { q: string; achados: number; total: number }) => (achados
+  ? <p className="a2ui-filtro-info" aria-live="polite">{achados} de {total} linhas</p>
+  : <EmptyState aoVivo>Nenhuma linha com “{q}”.</EmptyState>);
 
 export function TabelaInterativa({ titulo, colunas, linhas: todas, analise = {}, baseline, filtro, filtroColuna }: { titulo?: string; colunas: string[]; linhas: string[][]; analise?: Analise; baseline?: string; filtro?: string; filtroColuna?: number }) {
   const on = useHydrated();
@@ -58,21 +95,8 @@ export function TabelaInterativa({ titulo, colunas, linhas: todas, analise = {},
   return (
     <figure className="a2ui-block a2ui-tabela">
       {titulo && <figcaption className="a2ui-title">{titulo}</figcaption>}
-      {on && (linhas.length >= FILTER_MIN_ROWS || temIguais) && (
-        <div className="a2ui-tabela-ctrl">
-          {linhas.length >= FILTER_MIN_ROWS && (
-            <label className="a2ui-filtro">
-              <span>Filtrar</span>
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Digite para filtrar" />
-            </label>
-          )}
-          {temIguais && (
-            <button type="button" className="a2ui-sort" aria-pressed={soDif} onClick={() => setSoDif((v) => !v)}>
-              {soDif ? 'Mostrar tudo' : 'Só diferenças'}
-            </button>
-          )}
-        </div>
-      )}
+      {on && <TabelaCtrl busca={linhas.length >= FILTER_MIN_ROWS} temIguais={temIguais} q={q} setQ={setQ} soDif={soDif} setSoDif={setSoDif}
+        mudou={!!(sort || q || soDif)} reset={() => { setSort(null); setQ(''); setSoDif(false); }} />}
       <div className="a2ui-scroll">
         <table>
           <thead>
@@ -100,7 +124,7 @@ export function TabelaInterativa({ titulo, colunas, linhas: todas, analise = {},
           </tbody>
         </table>
       </div>
-      {on && q && <p className="a2ui-filtro-info" aria-live="polite">{rows.length} de {linhas.length} linhas</p>}
+      {on && q && <FiltroInfo q={q} achados={rows.length} total={linhas.length} />}
       {temIguais && <Callout>Iguais em todos: {colunas.filter((_, j) => iguais[j]).join(', ')}. Maior/menor e variações calculados pelo PopCrash.</Callout>}
     </figure>
   );
@@ -236,20 +260,8 @@ async function pollCounts(req: Promise<Response | null>): Promise<number[] | nul
   return Array.isArray(data?.counts) ? data.counts : null;
 }
 
-// Corpo da enquete: resultado, esqueleto enquanto o resultado chega (assíncrono) ou as opções para votar.
-function EnqueteCorpo({ opcoes, counts, busy, on, disabled, send }: { opcoes: string[]; counts: number[] | null; busy: boolean; on: boolean; disabled: boolean; send: (i: number) => void }) {
-  if (counts && counts.some((c) => c > 0)) return <EnqueteResultado opcoes={opcoes} counts={counts} />;
-  if (busy && !counts) return <Skeleton linhas={opcoes.length} rotulo="Carregando resultado da enquete" />;
-  return (
-    <>
-      {counts && <EmptyState aoVivo>Ainda sem votos. Seja o primeiro!</EmptyState>}
-      <EnqueteOpcoes opcoes={opcoes} on={on} disabled={disabled} send={send} />
-    </>
-  );
-}
-
-export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: string; poll: string; pergunta: string; opcoes: string[] }) {
-  const on = useHydrated();
+// Estado da enquete (votar, ver resultado), separado do markup.
+function useEnquete(slug: string | undefined, poll: string) {
   const [counts, setCounts] = useState<number[] | null>(null);
   const [erro, setErro] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -261,24 +273,46 @@ export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: str
     if (c) setCounts(c);
     setBusy(false);
   };
-  const opts = { signal: AbortSignal.timeout(10_000) };
-  const send = (opcao: number) => load(fetch('/api/enquete', { ...opts, method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, poll, opcao }) }).catch(() => null));
+  const opts = () => ({ signal: AbortSignal.timeout(10_000) });
+  const send = (opcao: number) => load(fetch('/api/enquete', { ...opts(), method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, poll, opcao }) }).catch(() => null));
   // Ver o resultado sem votar (#81).
-  const peek = () => load(fetch(`/api/enquete?${new URLSearchParams({ slug: slug ?? '', poll })}`, opts).catch(() => null));
-  const total = counts ? counts.reduce((a, b) => a + b, 0) : 0;
-  const voted = total > 0;
+  const peek = () => load(fetch(`/api/enquete?${new URLSearchParams({ slug: slug ?? '', poll })}`, opts()).catch(() => null));
+  const voted = !!counts && counts.reduce((a, b) => a + b, 0) > 0;
+  return { counts, erro, busy, send, peek, voted };
+}
+
+// Miolo: resultado, esqueleto enquanto carrega ou as opções.
+function EnqueteMiolo({ opcoes, on, slug, e }: { opcoes: string[]; on: boolean; slug?: string; e: ReturnType<typeof useEnquete> }) {
+  if (e.voted) return <EnqueteResultado opcoes={opcoes} counts={e.counts!} />;
+  // Resultado chegando (assíncrono): esqueleto no lugar das opções, com rótulo para leitor de tela.
+  if (e.busy && !e.counts) return <Skeleton linhas={opcoes.length} rotulo="Carregando resultado da enquete" />;
+  return <EnqueteOpcoes opcoes={opcoes} on={on} disabled={!slug || e.busy} send={e.send} />;
+}
+
+// #205: duelo (2 opções frente a frente) ou lista; o formato vem gravado pelo código.
+const ENQUETE_ESTILO = {
+  duelo: { cls: 'a2ui-block a2ui-enquete a2ui-enquete-duelo', kicker: 'Duelo' },
+  lista: { cls: 'a2ui-block a2ui-enquete', kicker: 'Enquete' },
+};
+
+export function EnqueteInterativa({ slug, poll, pergunta, opcoes, formato }: { slug?: string; poll: string; pergunta: string; opcoes: string[]; formato?: string }) {
+  const estilo = ENQUETE_ESTILO[formato === 'duelo' && opcoes.length === 2 ? 'duelo' : 'lista'];
+  const on = useHydrated();
+  const e = useEnquete(slug, poll);
+  const podeVer = on && !!slug && !e.voted;
   return (
-    <section className="a2ui-block a2ui-enquete" id="enquete">
-      <p className="a2ui-kicker">Enquete</p>
+    <section className={estilo.cls} id="enquete">
+      <p className="a2ui-kicker">{estilo.kicker}</p>
       <form method="post" action="/api/enquete">
         <fieldset>
           <legend className="a2ui-title">{pergunta}</legend>
           <input type="hidden" name="slug" value={slug ?? ''} />
           <input type="hidden" name="poll" value={poll} />
-          <EnqueteCorpo opcoes={opcoes} counts={counts} busy={busy} on={on} disabled={!slug || busy} send={send} />
-          {on && slug && !voted && <button type="button" className="a2ui-enquete-ver" onClick={peek} disabled={busy}>{counts ? 'Atualizar' : 'Ver resultado'}</button>}
+          {e.counts && !e.voted && <EmptyState aoVivo>Ainda sem votos. Seja o primeiro!</EmptyState>}
+          <EnqueteMiolo opcoes={opcoes} on={on} slug={slug} e={e} />
+          {podeVer && <button type="button" className="a2ui-enquete-ver" onClick={e.peek} disabled={e.busy}>{e.counts ? 'Atualizar' : 'Ver resultado'}</button>}
           {!on && slug && <button type="submit" className="a2ui-enquete-votar">Votar</button>}
-          {erro && <p role="alert">Não deu para carregar a enquete agora.</p>}
+          {e.erro && <p role="alert">Não deu para carregar a enquete agora.</p>}
         </fieldset>
       </form>
     </section>
@@ -306,17 +340,7 @@ export function ContagemInterativa({ titulo, nome, data, iso, horario, fuso }: {
 type ItemMaratona = { nome: string; ano?: string; onde?: string; slug?: string };
 export function MaratonaInterativa({ titulo, ordem, itens }: { titulo: string; ordem: string; itens: ItemMaratona[] }) {
   const on = useHydrated();
-  const key = `popcrash:maratona:${itens.map((i) => i.nome).join('|').slice(0, 300)}`;
-  const [vistos, setVistos] = useState<boolean[]>([]);
-  useEffect(() => {
-    try { setVistos(JSON.parse(localStorage.getItem(key) || '[]')); } catch { setVistos([]); }
-  }, [key]);
-  const toggle = (i: number) => {
-    const next = itens.map((_, k) => (k === i ? !vistos[k] : !!vistos[k]));
-    setVistos(next);
-    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* modo privado: só na tela */ }
-  };
-  const feitos = itens.filter((_, k) => vistos[k]).length;
+  const { marcados: vistos, alterna: toggle, feitos } = useProgressoLocal(`popcrash:maratona:${itens.map((i) => i.nome).join('|').slice(0, 300)}`, itens.length);
   return (
     <section className="a2ui-block a2ui-maratona" aria-label={titulo}>
       <h2 className="a2ui-title">{titulo}</h2>
@@ -340,8 +364,9 @@ export function MaratonaInterativa({ titulo, ordem, itens }: { titulo: string; o
 export function RecomendacoesInterativa({ titulo, base, itens }: { titulo: string; base?: string; itens: Rec[] }) {
   const on = useHydrated();
   const [filtro, setFiltro] = useState('');
+  const [q, setQ] = useState('');
   const opcoes = recFilters(itens);
-  const shown = filterRecs(itens, filtro);
+  const shown = buscaItens(filterRecs(itens, filtro), q, (r) => [r.nome, r.motivo, r.genero, ...(r.plataformas || [])]);
   return (
     <section className="a2ui-block a2ui-recomendacoes" aria-label={titulo}>
       <h2 className="a2ui-title">{titulo}</h2>
@@ -353,13 +378,17 @@ export function RecomendacoesInterativa({ titulo, base, itens }: { titulo: strin
           ))}
         </div>
       )}
+      {on && itens.length >= BUSCA_MIN_ITENS && <CampoBusca valor={q} onChange={setQ} rotulo="Buscar" placeholder="Nome, gênero ou plataforma" />}
       <ul>
         {shown.map((r) => (
           <LinkCard key={r.nome} href={`/busca?q=${encodeURIComponent(r.nome)}`} titulo={r.nome} descricao={r.motivo}
             meta={[r.genero, r.duracao, r.plataformas?.join(', ')].filter(Boolean).join(' · ') || undefined} />
         ))}
       </ul>
-      {on && filtro && <p className="a2ui-filtro-info" aria-live="polite">{shown.length} de {itens.length}</p>}
+      {on && (filtro || q) && (shown.length
+        ? <p className="a2ui-filtro-info" aria-live="polite">{shown.length} de {itens.length}</p>
+        : <EmptyState aoVivo>Nada com esse filtro.</EmptyState>)}
+      {on && (filtro || q) && <BotaoReset onClick={() => { setFiltro(''); setQ(''); }}>Limpar filtros</BotaoReset>}
       <Callout>Títulos citados na notícia; o motivo é um resumo do PopCrash. Clique para ver matérias sobre cada um.</Callout>
     </section>
   );
@@ -369,17 +398,7 @@ export function RecomendacoesInterativa({ titulo, base, itens }: { titulo: strin
 type Passo = { nome: string; dica?: string; spoiler?: boolean };
 export function GuiaInterativo({ titulo, jogo, versao, plataforma, passos }: { titulo: string; jogo?: string; versao?: string; plataforma?: string; passos: Passo[] }) {
   const on = useHydrated();
-  const key = `popcrash:guia:${passos.map((p) => p.nome).join('|').slice(0, 300)}`;
-  const [feitos, setFeitos] = useState<boolean[]>([]);
-  useEffect(() => {
-    try { const v = JSON.parse(localStorage.getItem(key) || '[]'); setFeitos(Array.isArray(v) ? v.map(Boolean) : []); } catch { setFeitos([]); }
-  }, [key]);
-  const toggle = (i: number) => {
-    const next = passos.map((_, k) => (k === i ? !feitos[k] : !!feitos[k]));
-    setFeitos(next);
-    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* modo privado: só na tela */ }
-  };
-  const total = passos.filter((_, k) => feitos[k]).length;
+  const { marcados: feitos, alterna: toggle, feitos: total, reset } = useProgressoLocal(`popcrash:guia:${passos.map((p) => p.nome).join('|').slice(0, 300)}`, passos.length);
   const meta = [jogo, versao && `versão ${versao}`, plataforma].filter(Boolean).join(' · ');
   return (
     <section className="a2ui-block a2ui-guia" aria-label={titulo}>
@@ -397,6 +416,7 @@ export function GuiaInterativo({ titulo, jogo, versao, plataforma, passos }: { t
         ))}
       </ol>
       {on && <p aria-live="polite" className="a2ui-progresso">{total} de {passos.length} feitos</p>}
+      {on && total > 0 && <BotaoReset onClick={reset}>Desmarcar tudo</BotaoReset>}
     </section>
   );
 }
@@ -444,6 +464,7 @@ export function TierListInterativa({ titulo, itens }: { titulo: string; itens: s
               </div>
             )}
           {!vazia && <button type="button" className="a2ui-tier-share" onClick={share}>{copiado ? 'Link copiado' : 'Copiar link da minha lista'}</button>}
+          {!vazia && <BotaoReset onClick={() => { setEscolha(itens.map(() => '')); setCopiado(false); try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch { /* só na tela */ } }}>Limpar lista</BotaoReset>}
         </>
       )}
       <Callout>Sua lista fica só no seu navegador e no link que você compartilhar. Itens citados na notícia.</Callout>
@@ -542,4 +563,168 @@ export function AbasLigadas({ v, alvo }: { v: string; alvo: Record<string, strin
     if (el instanceof HTMLInputElement) el.checked = true;
   }, [atual, alvo]);
   return null;
+}
+
+// Checklist (#205): itens citados na notícia, no HTML (SSR) como lista; com JS, caixas marcam o progresso (só neste
+// navegador), busca em listas longas e "Desmarcar tudo". Mesma base do Guia (useProgressoLocal).
+type ItemChecklist = { nome: string; detalhe?: string };
+export function ChecklistInterativo({ titulo, contexto, itens }: { titulo: string; contexto?: string; itens: ItemChecklist[] }) {
+  const on = useHydrated();
+  const [q, setQ] = useState('');
+  const { marcados, alterna, feitos, reset } = useProgressoLocal(`popcrash:checklist:${itens.map((i) => i.nome).join('|').slice(0, 300)}`, itens.length);
+  const visiveis = new Set(buscaItens(itens, q, (i) => [i.nome, i.detalhe]));
+  return (
+    <section className="a2ui-block a2ui-checklist" aria-label={titulo}>
+      <h2 className="a2ui-title">{titulo}</h2>
+      {contexto && <Callout>{contexto}</Callout>}
+      {on && itens.length >= BUSCA_MIN_ITENS && <CampoBusca valor={q} onChange={setQ} rotulo="Buscar" />}
+      <ul>
+        {itens.map((it, k) => visiveis.has(it) && (
+          <li key={k} className={on && marcados[k] ? 'a2ui-visto' : undefined}>
+            {on && <input type="checkbox" id={`ck-${k}-${it.nome.length}`} checked={!!marcados[k]} onChange={() => alterna(k)} aria-label={`Marcar ${it.nome}`} />}
+            <strong>{it.nome}</strong>
+            {it.detalhe && <p>{it.detalhe}</p>}
+          </li>
+        ))}
+      </ul>
+      {on && q && visiveis.size === 0 && <EmptyState aoVivo>Nenhum item com “{q}”.</EmptyState>}
+      {on && <p aria-live="polite" className="a2ui-progresso">{feitos} de {itens.length} feitos</p>}
+      {on && feitos > 0 && <BotaoReset onClick={reset}>Desmarcar tudo</BotaoReset>}
+    </section>
+  );
+}
+
+// Objetos (#83) com coleção (#205, CollectibleTracker): cartões no HTML (SSR); com JS, busca, filtro por tipo e, quando
+// é coleção, "Tenho" com progresso só neste navegador. Sem JS, os mesmos cartões.
+const OBJ_LABEL: Record<string, string> = { armadura: 'Armadura', nave: 'Nave', arma: 'Arma', veiculo: 'Veículo', equipamento: 'Equipamento', artefato: 'Artefato', lugar: 'Lugar', traje: 'Traje', colecionavel: 'Colecionável', figura: 'Figura', carta: 'Carta', skin: 'Skin' };
+type Objeto = { nome: string; tipo?: string; descricao: string; dono?: string; aparece?: string };
+function ObjetoCartao({ o, colecao, marcado, alterna }: { o: Objeto; colecao: boolean; marcado: boolean; alterna: () => void }) {
+  const rodape = [o.dono && `De ${o.dono}`, o.aparece && `Aparece em ${o.aparece}`].filter(Boolean).join(' · ');
+  return (
+    <li className={marcado ? 'a2ui-visto' : undefined}>
+      {o.tipo && OBJ_LABEL[o.tipo] && <Badge variante="texto" tom="alerta" className="a2ui-obj-tipo">{OBJ_LABEL[o.tipo]}</Badge>}
+      <h3>{o.nome}</h3>
+      <p>{o.descricao}</p>
+      {rodape && <small>{rodape}</small>}
+      {colecao && <label className="a2ui-tenho"><input type="checkbox" checked={marcado} onChange={alterna} /> Tenho</label>}
+    </li>
+  );
+}
+
+function ObjetosFiltros({ itens, tipos, q, setQ, tipo, setTipo }: { itens: Objeto[]; tipos: string[]; q: string; setQ: (v: string) => void; tipo: string; setTipo: (v: string) => void }) {
+  const busca = itens.length >= BUSCA_MIN_ITENS;
+  if (tipos.length < 2 && !busca) return null;
+  return (
+    <div className="a2ui-tabela-ctrl">
+      {busca && <CampoBusca valor={q} onChange={setQ} rotulo="Buscar" />}
+      {tipos.length >= 2 && (
+        <div className="a2ui-rec-filtros" role="group" aria-label="Filtrar por tipo">
+          {['', ...tipos].map((t) => <Chip key={t || 'todos'} ativo={tipo === t} onClick={() => setTipo(t)}>{t ? OBJ_LABEL[t] : 'Todos'}</Chip>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ColecaoRodape({ feitos, total, reset }: { feitos: number; total: number; reset: () => void }) {
+  return (
+    <>
+      <p aria-live="polite" className="a2ui-progresso">{feitos} de {total} na sua coleção</p>
+      {feitos > 0 && <BotaoReset onClick={reset}>Zerar coleção</BotaoReset>}
+    </>
+  );
+}
+
+export function ObjetosInterativo({ titulo, universo, colecao = false, itens }: { titulo: string; universo?: string; colecao?: boolean; itens: Objeto[] }) {
+  const on = useHydrated();
+  const [q, setQ] = useState('');
+  const [tipo, setTipo] = useState('');
+  const { marcados, alterna, feitos, reset } = useProgressoLocal(`popcrash:colecao:${itens.map((i) => i.nome).join('|').slice(0, 300)}`, colecao ? itens.length : 0);
+  const tipos = [...new Set(itens.map((i) => i.tipo).filter((t): t is string => !!t && !!OBJ_LABEL[t]))];
+  const visiveis = new Set(buscaItens(itens.filter((i) => !tipo || i.tipo === tipo), q, (i) => [i.nome, i.descricao, i.dono, i.aparece]));
+  const filtrando = on && !!(q || tipo);
+  const rastreia = on && colecao;
+  return (
+    <section className={colecao ? 'a2ui-block a2ui-objetos a2ui-colecao' : 'a2ui-block a2ui-objetos'} aria-label={titulo}>
+      <h2 className="a2ui-title">{titulo}{universo ? ` · ${universo}` : ''}</h2>
+      {on && <ObjetosFiltros itens={itens} tipos={tipos} q={q} setQ={setQ} tipo={tipo} setTipo={setTipo} />}
+      <ul>
+        {itens.map((o, i) => visiveis.has(o) && <ObjetoCartao key={i} o={o} colecao={rastreia} marcado={rastreia && !!marcados[i]} alterna={() => alterna(i)} />)}
+      </ul>
+      {filtrando && visiveis.size === 0 && <EmptyState aoVivo>Nenhum item com esse filtro.</EmptyState>}
+      {filtrando && <BotaoReset onClick={() => { setQ(''); setTipo(''); }}>Limpar filtros</BotaoReset>}
+      {rastreia && <ColecaoRodape feitos={feitos} total={itens.length} reset={reset} />}
+      {colecao && <Callout>Itens citados na notícia. O que você marca fica só neste navegador.</Callout>}
+    </section>
+  );
+}
+
+// Decisao (#205, DecisionTree): sem JS, a lista de respostas com o caminho que leva a cada uma (regras visíveis);
+// com JS, o leitor responde uma pergunta por vez, volta e recomeça. Nada vai para o servidor; nenhuma IA na visita.
+export function DecisaoInterativa({ titulo, perguntas, resultados }: { titulo: string; perguntas: DecPergunta[]; resultados: DecResultado[] }) {
+  const on = useHydrated();
+  const [trilha, setTrilha] = useState<{ id: string; opcao: number }[]>([]);
+  const [resultado, setResultado] = useState<number | null>(null);
+  const caminhos = useMemo(() => decisaoCaminhos(perguntas, resultados.length), [perguntas, resultados.length]);
+  const atualId = trilha.length ? (decisaoPasso(perguntas, trilha[trilha.length - 1].id, trilha[trilha.length - 1].opcao)?.proxima ?? '') : perguntas[0]?.id;
+  const atual = resultado === null ? perguntas.find((p) => p.id === atualId) : undefined;
+  const responde = (opcao: number) => {
+    if (!atual) return;
+    const passo = decisaoPasso(perguntas, atual.id, opcao);
+    if (!passo) return;
+    const t = [...trilha, { id: atual.id, opcao }];
+    setTrilha(t);
+    if (passo.resultado !== undefined) setResultado(passo.resultado);
+  };
+  const volta = () => { setResultado(null); setTrilha((t) => t.slice(0, -1)); };
+  const reset = () => { setResultado(null); setTrilha([]); };
+  const respostas = trilha.map(({ id, opcao }) => { const p = perguntas.find((x) => x.id === id); return p ? `${p.texto} ${p.opcoes[opcao]?.rotulo}` : ''; });
+  return (
+    <section className="a2ui-block a2ui-decisao" aria-label={titulo}>
+      <h2 className="a2ui-title">{titulo}</h2>
+      {/* 1ª pergunta já no HTML do servidor (sem salto de layout ao hidratar); botões só funcionam com JS. */}
+      {(
+        <div className="a2ui-decisao-passo" aria-live="polite">
+          {atual && (
+            <fieldset>
+              <legend>{atual.texto}</legend>
+              <div className="a2ui-decisao-opcoes">
+                {atual.opcoes.map((o, k) => <button key={k} type="button" disabled={!on} onClick={() => responde(k)}>{o.rotulo}</button>)}
+              </div>
+            </fieldset>
+          )}
+          {resultado !== null && resultados[resultado] && (
+            <div className="a2ui-decisao-resultado">
+              <p className="a2ui-kicker">Para você</p>
+              <strong>{resultados[resultado].nome}</strong>
+              <p>{resultados[resultado].motivo}</p>
+            </div>
+          )}
+          {respostas.length > 0 && <p className="a2ui-filtro-info">Suas respostas: {respostas.join(' · ')}</p>}
+          {trilha.length > 0 && (
+            <div className="a2ui-tabela-ctrl">
+              <button type="button" className="a2ui-reset" onClick={volta}>Voltar</button>
+              <BotaoReset onClick={reset} />
+            </div>
+          )}
+        </div>
+      )}
+      {/* Regras visíveis e conteúdo completo no HTML do servidor: cada resposta com os caminhos que levam a ela. */}
+      <details className="a2ui-decisao-regras">
+        <summary>Ver todas as respostas e como chegamos a elas</summary>
+        <ol>
+          {resultados.map((r, i) => (
+            <li key={i}>
+              <strong>{r.nome}</strong>
+              <p>{r.motivo}</p>
+              {caminhos[i]?.length > 0 && (
+                <ul>{caminhos[i].map((c, k) => <li key={k}>{c.map((p) => `${p.pergunta} ${p.resposta}`).join(' → ')}</li>)}</ul>
+              )}
+            </li>
+          ))}
+        </ol>
+      </details>
+      <Callout>Opções citadas na notícia; as perguntas e os motivos são um resumo do PopCrash. Suas respostas ficam só na tela.</Callout>
+    </section>
+  );
 }
