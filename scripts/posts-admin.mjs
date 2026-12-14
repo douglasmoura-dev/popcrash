@@ -37,7 +37,10 @@ try {
     const done = await db.begin(async (tx) => {
       const [{ exists }] = await tx.unsafe('select exists (select 1 from pg_roles where rolname = $1) as exists', [APP_ROLE]);
       const lit = `'${pw}'`; // senha validada acima: só [A-Za-z0-9_-], sem aspas
-      await tx.unsafe(`${exists ? 'alter' : 'create'} role ${APP_ROLE} with login nosuperuser nobypassrls nocreaterole nocreatedb noinherit password ${lit}`);
+      // No Supabase o postgres não pode ALTER com NOSUPERUSER/NOBYPASSRLS; ao reexecutar só troca a senha.
+      await tx.unsafe(exists
+        ? `alter role ${APP_ROLE} with login password ${lit}`
+        : `create role ${APP_ROLE} with login nosuperuser nobypassrls nocreaterole nocreatedb noinherit password ${lit}`);
       await tx.unsafe(`grant usage on schema public to ${APP_ROLE}`);
       // poll_votes nasce no primeiro voto, mas o papel do site não tem CREATE: cria aqui (mesma DDL de src/lib/poll.ts).
       await tx.unsafe(`create table if not exists poll_votes (
