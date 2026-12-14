@@ -2,7 +2,6 @@
 
 import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
-import { rateWindow } from '@/lib/rate-window';
 import { lookup } from 'node:dns/promises';
 import { BlockList } from 'node:net';
 import { cookies, headers } from 'next/headers';
@@ -548,18 +547,22 @@ export async function editTextAction(form: FormData) {
 
 // Editor de capa (arrastar/zoom/degradê no navegador). A foto vem por aqui (mesma origem) para o canvas
 // poder exportar: host público conferido, reduzida a 1600 px e reprocessada pelo sharp.
-// Freios das ações externas (download, busca, upload):
-// - rateWindow: teto por minuto, mas só por instância (no serverless cada instância conta a sua parte);
-// - globalSlot: limite GLOBAL de execuções simultâneas, por trava do Postgres (vale para todas as instâncias).
-const LIMIT = { load: rateWindow(60), search: rateWindow(30), save: rateWindow(10) };
-const SLOW = 'muitas ações seguidas; espere um minuto e tente de novo';
+// Freio GLOBAL das ações externas (download, busca, upload), valendo para todas as instâncias da Vercel:
+// N vagas por trava do Postgres, e cada vaga fica presa no mínimo `minMs`. Teto = vagas x 60s / minMs por minuto
+// (load: 3 x 1s = 180/min; search: 2 x 2s = 60/min; save: 1 x 3s = 20/min).
+const SLOTS = { load: [3, 1000], search: [2, 2000], save: [1, 3000] } as const;
 const MAX_PIXELS = 50_000_000; // sharp recusa "bomba de descompressão" acima disso
 
-async function globalSlot<T>(name: string, slots: number, fn: () => Promise<T>): Promise<T> {
+async function globalSlot<T>(name: keyof typeof SLOTS, fn: () => Promise<T>): Promise<T> {
+  const [slots, minMs] = SLOTS[name];
   return (await db.begin(async (tx) => {
     for (let k = 0; k < slots; k++) {
       const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS got', [LOCK_NS, `editor-${name}-${k}`]);
-      if (got) return fn();
+      if (!got) continue;
+      const t0 = Date.now();
+      const out = await fn();
+      await new Promise((ok) => setTimeout(ok, Math.max(0, minMs - (Date.now() - t0))));
+      return out;
     }
     throw new Error('o editor está ocupado com outras imagens; tente em alguns segundos');
   })) as T;
@@ -567,10 +570,9 @@ async function globalSlot<T>(name: string, slots: number, fn: () => Promise<T>):
 
 export async function loadImage(raw: string): Promise<{ data: string } | { error: string }> {
   await requireAdmin();
-  if (!LIMIT.load()) return { error: SLOW };
   try {
     const url = await assertImage(parseCoverUrl(String(raw ?? '').slice(0, 2000)));
-    return await globalSlot('load', 3, async () => {
+    return await globalSlot('load', async () => {
       const img = sharp(await downloadImage(url.toString()), { limitInputPixels: MAX_PIXELS }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true });
       // Logo com fundo transparente continua PNG (vira camada sem caixa preta); foto vira JPEG.
       const alpha = (await img.clone().metadata()).hasAlpha;
@@ -588,7 +590,6 @@ const EDITOR_MAX = 1_500_000;
 // Aplica exatamente a arte que o editor mostrou: só pixels (sharp reprocessa), 1200x630, crédito de cada camada.
 export async function saveEditorCover(postIdRaw: number, dataUrl: string, credits: EditorCredit[]): Promise<{ ok: true } | { error: string }> {
   await requireAdmin();
-  if (!LIMIT.save()) return { error: SLOW };
   const id = Number(postIdRaw);
   if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
   try {
@@ -598,7 +599,7 @@ export async function saveEditorCover(postIdRaw: number, dataUrl: string, credit
     const list = (Array.isArray(credits) ? credits.slice(0, 6) : []).map((c) => ({ c: str(c?.c, 300), l: str(c?.l, 120), s: str(c?.s, 2000) }));
     if (!list.length || list.some((c) => !c.c)) throw new Error('toda imagem da arte precisa de crédito');
     // O editor exporta 1200x630: qualquer coisa muito maior que isso não veio dele.
-    const url = await globalSlot('save', 1, async () => {
+    const url = await globalSlot('save', async () => {
       const jpg = await sharp(Buffer.from(m[2], 'base64'), { limitInputPixels: 2400 * 1260 }).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
       return uploadR2(`admin/${id}-${Date.now()}-${randomUUID().slice(0, 8)}.jpg`, jpg, 'image/jpeg');
     });
@@ -616,13 +617,12 @@ export async function saveEditorCover(postIdRaw: number, dataUrl: string, credit
 // Busca do editor sem recarregar a página (a arte em edição fica na tela). "A + B" busca cada assunto.
 export async function findCovers(raw: string): Promise<PagedResult[]> {
   await requireAdmin();
-  if (!LIMIT.search()) return [{ source: 'Busca', error: SLOW, items: [], page: 0, hasMore: false }];
   const terms = [...new Set(String(raw ?? '').slice(0, 200).split(/\s*[+;]\s*/).map((t) => t.trim()).filter(Boolean))].slice(0, 4);
   try {
-    const all = await globalSlot('search', 2, () => Promise.all(terms.map(async (t) => (await searchCovers(t)).map((r) => ({ ...r, source: terms.length > 1 ? `${t} · ${r.source}` : r.source })))));
+    const all = await globalSlot('search', () => Promise.all(terms.map(async (t) => (await searchCovers(t)).map((r) => ({ ...r, source: terms.length > 1 ? `${t} · ${r.source}` : r.source })))));
     return all.flat();
   } catch (e) {
-    return [{ source: 'Busca', error: e instanceof Error ? e.message.slice(0, 200) : SLOW, items: [], page: 0, hasMore: false }];
+    return [{ source: 'Busca', error: e instanceof Error ? e.message.slice(0, 200) : 'busca falhou', items: [], page: 0, hasMore: false }];
   }
 }
 
