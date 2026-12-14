@@ -2,6 +2,8 @@
 // frases do tipo "X passou de A para B" e monta um bloco Variacao. Nada é inventado: a candidata passa pelo
 // mesmo validador dos blocos da IA (valores na fonte e no texto da matéria, mesma unidade), e o cálculo é do código.
 
+import { chaveamentoCandidates } from './grafos.mjs';
+
 const NUM = /\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?/.source;
 const CUR = /(?:R\$|US\$|\$|€|£)/.source;
 const UNIT = /%|mil(?:h(?:ão|ões|oes))?|bilh(?:ão|ões|oes)|trilh(?:ão|ões|oes)|fps|ms|segundos?|minutos?|horas?|dias?|GB|TB|MB|GHz|MHz|W|tokens?(?:\/s)?|pontos|anos?/.source;
@@ -98,9 +100,10 @@ export function simuladorCandidates(source = '') {
  * Quem chama valida (validBlocks com a fonte) e planeja (planBlocks); aqui só se propõe.
  * @param {{ source?: string, html?: string, title?: string, niche?: string }} input
  */
+// #204: confrontos com vencedor por fase viram Chaveamento sem depender da IA (scripts/grafos.mjs).
 export function fromText({ source = '', html = '' } = {}) {
   const text = source || String(html).replace(/<[^>]+>/g, ' ');
-  return [...variacaoCandidates(text), ...serieCandidates(text), ...simuladorCandidates(text)];
+  return [...variacaoCandidates(text), ...serieCandidates(text), ...simuladorCandidates(text), ...chaveamentoCandidates(text)];
 }
 
 // Blocos da IA + fallbacks do motor. A IA vem primeiro: se o bloco dela passar na validação, o plano fica com ele

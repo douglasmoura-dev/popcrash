@@ -71,7 +71,7 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
     .map((b) => (CONTAINERS.has(b?.component) ? containerFor(b, allowed) : b))
     .filter((b) => b && (allowed.has(b.component) || CONTAINERS.has(b.component)))
     .filter((b) => !repeteTexto(b, paras));
-  const ordered = emAbas(candidates).sort((a, b) => rank(a) - rank(b));
+  const ordered = emAbasCompeticao(emAbas(candidates)).sort((a, b) => rank(a) - rank(b));
   const max = orcamento(paras);
   const kept = [];
   for (const b of ordered) if (fitsPlan(b, kept, max)) kept.push(b);
@@ -99,6 +99,19 @@ function emAbas(blocks) {
   const abas = { component: 'Abas', titulo: nome ? `Sobre ${nome}` : 'Saiba mais', filhos: info, ...(apos.length ? { apos: Math.min(...apos) } : {}) };
   const first = Math.min(...info.map((b) => blocks.indexOf(b)));
   return blocks.flatMap((b, i) => (i === first ? [abas] : info.includes(b) ? [] : [b]));
+}
+
+// Competição (#204): Chaveamento e Draft soltos na mesma matéria viram Abas ("o torneio" e "o jogo"), no lugar do
+// primeiro deles: um lugar do orçamento em vez de dois, e o leitor alterna entre o caminho até a final e o draft.
+const COMPETICAO = ['Chaveamento', 'Draft'];
+function emAbasCompeticao(blocks) {
+  if (blocks.some((b) => isNav(b.component))) return blocks;
+  const comp = COMPETICAO.map((c) => blocks.find((b) => b.component === c)).filter(Boolean);
+  if (comp.length < 2) return blocks;
+  const apos = comp.map((b) => b.apos).filter(Number.isInteger);
+  const abas = { component: 'Abas', titulo: comp[0].torneio || 'O torneio', filhos: comp, ...(apos.length ? { apos: Math.min(...apos) } : {}) };
+  const first = Math.min(...comp.map((b) => blocks.indexOf(b)));
+  return blocks.flatMap((b, i) => (i === first ? [abas] : comp.includes(b) ? [] : [b]));
 }
 
 // Orçamento visual (#144): matéria curta pede poucos blocos. 1 bloco a cada 2 parágrafos, entre 2 e MAX_PLANNED.

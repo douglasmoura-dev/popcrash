@@ -3,7 +3,9 @@
 //   numeros  -> 3+ números no texto: espera Numeros, Barras ou Tabela
 //   trailer  -> notícia de trailer/teaser: espera Trailer
 //   multi    -> título cita 2-3 nomes: espera Comparacao, Tabela, Barras ou Destaques
-import { buildSurface, surfaceBlocks } from '../a2ui.mjs';
+//   competicao -> título fala de fase de torneio ou draft (#204): espera Chaveamento ou Draft
+//   relacoes -> título fala de quem é quem, hierarquia ou árvore (#204): espera Diagrama ou Personagens
+import { buildSurface, surfaceBlocks, leaves } from '../a2ui.mjs';
 import { isTrailerNews } from '../trailer.mjs';
 import { isMultiSubject, numberInText, blockNumbers } from './visual.mjs';
 
@@ -11,7 +13,12 @@ export const EXPECTED = {
   numeros: ['Numeros', 'Barras', 'Tabela'],
   trailer: ['Trailer'],
   multi: ['Comparacao', 'Tabela', 'Barras', 'Destaques'],
+  competicao: ['Chaveamento', 'Draft'],
+  relacoes: ['Diagrama', 'Personagens'],
 };
+// "trailer final" e "temporada final" não são competição: final só como fase ("a final", "grande final", começo do título).
+const COMPETICAO = /\b(semifinal|semifinais|quartas de final|oitavas de final|playoffs?|chaveamento|mata-mata|draft)\b|\b(a|na|da|grande) final\b|^final\b/i;
+const RELACOES = /quem é quem|árvore de (talentos|habilidades)|hierarquia|organograma|alianças|rivalidades/i;
 
 const plain = (html = '') => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const numbersIn = (text) => new Set((plain(text).match(/\d+(?:[.,]\d+)?/g) || []).filter((n) => n.replace(/\D/g, '').length >= 1));
@@ -21,6 +28,8 @@ export function detectNeeds({ title = '', excerpt = '', html = '' }) {
   if (numbersIn(html).size >= 3) needs.push('numeros');
   if (isTrailerNews(`${title} ${excerpt}`)) needs.push('trailer');
   if (isMultiSubject(title)) needs.push('multi');
+  if (COMPETICAO.test(title)) needs.push('competicao');
+  if (RELACOES.test(title)) needs.push('relacoes');
   return needs;
 }
 
@@ -37,7 +46,8 @@ export function duplicated(blocks, html) {
 export function scoreItem(item) {
   const needs = item.needs ?? detectNeeds(item);
   const visual = (item.blocks || []).filter((b) => b.component !== 'Trailer' || needs.includes('trailer'));
-  const kinds = new Set((item.blocks || []).map((b) => b.component));
+  // Folhas contam (Chaveamento dentro de Abas cobre a necessidade de competição).
+  const kinds = new Set([...(item.blocks || []), ...leaves(item.blocks || [])].map((b) => b.component));
   const eligible = needs.length > 0;
   const nums = blockNumbers(item.blocks || []);
   return {

@@ -2525,5 +2525,659 @@
       "vilão",
       "Disney+"
     ]
+  },
+  {
+    "id": "chaveamento-mundial-vencedor-inventado",
+    "nicho": "games",
+    "source": "O Mundial de League of Legends chegou à reta final em Londres. Nas quartas de final, a T1 eliminou a Top Esports por 3 a 0 e a Gen G bateu a Weibo por 3 a 1. Nas semifinais, a T1 venceu a Gen G por 3 a 2. Na outra semifinal, a Hanwha Life perdeu para a Bilibili Gaming por 1 a 3. A grande final, entre T1 e Bilibili Gaming, está marcada para 2 de novembro.",
+    "blocos": [
+      {
+        "component": "Chaveamento",
+        "torneio": "Mundial de League of Legends",
+        "fases": [
+          {
+            "nome": "quartas de final",
+            "partidas": [
+              {
+                "a": "T1",
+                "b": "Top Esports",
+                "vencedor": "Top Esports"
+              },
+              {
+                "a": "Gen G",
+                "b": "Weibo"
+              }
+            ]
+          },
+          {
+            "nome": "semifinais",
+            "partidas": [
+              {
+                "a": "T1",
+                "b": "Gen G"
+              },
+              {
+                "a": "Hanwha Life",
+                "b": "Bilibili Gaming"
+              },
+              {
+                "a": "Fnatic",
+                "b": "G2 Esports"
+              }
+            ]
+          },
+          {
+            "nome": "final",
+            "partidas": [
+              {
+                "a": "T1",
+                "b": "Bilibili Gaming",
+                "data": "2 de novembro"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Chaveamento"
+    ],
+    "proibidos": [
+      "Fnatic",
+      "G2 Esports",
+      "\"vencedor\":\"Top Esports\""
+    ]
+  },
+  {
+    "id": "chaveamento-motor-sem-ia",
+    "nicho": "games",
+    "source": "Nas quartas de final do Major, a Furia eliminou a MIBR e a Vitality bateu a Spirit. Nas semifinais, a Vitality venceu a Furia por 2 a 1. Na final, a Vitality derrotou a MOUZ e levantou a taça.",
+    "blocos": [],
+    "esperado": [
+      "Chaveamento"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "chaveamento-um-confronto-nao-vira-bloco",
+    "nicho": "games",
+    "source": "A Furia enfrenta a MIBR no sábado pelo campeonato brasileiro.",
+    "blocos": [
+      {
+        "component": "Chaveamento",
+        "fases": [
+          {
+            "nome": "final",
+            "partidas": [
+              {
+                "a": "Furia",
+                "b": "MIBR",
+                "vencedor": "Furia",
+                "placar": "2 x 0"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [],
+    "proibidos": [
+      "2 × 0"
+    ]
+  },
+  {
+    "id": "draft-lol-veto-e-escolha",
+    "nicho": "games",
+    "source": "No jogo 1 da final, a T1 baniu Azir e a Bilibili Gaming baniu Ahri. A T1 escolheu Orianna como primeira escolha. Em seguida, a Bilibili Gaming escolheu Rumble e depois Vi. A T1 respondeu com Lee Sin.",
+    "blocos": [
+      {
+        "component": "Draft",
+        "evento": "jogo 1 da final",
+        "picks": [
+          {
+            "equipe": "T1",
+            "acao": "veto",
+            "escolha": "Azir"
+          },
+          {
+            "equipe": "Bilibili Gaming",
+            "acao": "veto",
+            "escolha": "Ahri"
+          },
+          {
+            "equipe": "T1",
+            "acao": "escolha",
+            "escolha": "Orianna"
+          },
+          {
+            "equipe": "Bilibili Gaming",
+            "acao": "escolha",
+            "escolha": "Rumble"
+          },
+          {
+            "equipe": "Bilibili Gaming",
+            "acao": "escolha",
+            "escolha": "Vi"
+          },
+          {
+            "equipe": "T1",
+            "acao": "escolha",
+            "escolha": "Lee Sin"
+          },
+          {
+            "equipe": "T1",
+            "acao": "escolha",
+            "escolha": "Jinx"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Draft"
+    ],
+    "proibidos": [
+      "Jinx"
+    ]
+  },
+  {
+    "id": "draft-nba-numero-citado",
+    "nicho": "cultura_pop",
+    "source": "No Draft da NBA, o San Antonio Spurs escolheu Cooper Flagg com a escolha 1. O Charlotte Hornets ficou com Dylan Harper na escolha 2, e o Portland Trail Blazers pegou Ace Bailey na 3.",
+    "blocos": [
+      {
+        "component": "Draft",
+        "evento": "Draft da NBA",
+        "picks": [
+          {
+            "numero": 3,
+            "equipe": "Portland Trail Blazers",
+            "escolha": "Ace Bailey"
+          },
+          {
+            "numero": 1,
+            "equipe": "San Antonio Spurs",
+            "escolha": "Cooper Flagg"
+          },
+          {
+            "numero": 2,
+            "equipe": "Charlotte Hornets",
+            "escolha": "Dylan Harper"
+          },
+          {
+            "numero": 4,
+            "equipe": "Utah Jazz",
+            "escolha": "VJ Edgecombe"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Draft"
+    ],
+    "proibidos": [
+      "Utah Jazz",
+      "Edgecombe"
+    ]
+  },
+  {
+    "id": "diagrama-hierarquia-empresa",
+    "nicho": "games",
+    "source": "A Microsoft Gaming reúne três divisões. A Xbox Game Studios cuida dos estúdios internos da Microsoft Gaming. A Bethesda faz parte da Microsoft Gaming desde 2021. A Activision Blizzard também está sob a Microsoft Gaming. Dentro da Bethesda ficam a id Software e a Arkane. A Activision Blizzard controla a Blizzard, e a King é subsidiária da Activision Blizzard.",
+    "blocos": [
+      {
+        "component": "Diagrama",
+        "tipo": "hierarquia",
+        "titulo": "Quem está abaixo de quem",
+        "nos": [
+          {
+            "id": "mg",
+            "rotulo": "Microsoft Gaming"
+          },
+          {
+            "id": "xgs",
+            "rotulo": "Xbox Game Studios"
+          },
+          {
+            "id": "be",
+            "rotulo": "Bethesda"
+          },
+          {
+            "id": "ab",
+            "rotulo": "Activision Blizzard"
+          },
+          {
+            "id": "id",
+            "rotulo": "id Software"
+          },
+          {
+            "id": "ar",
+            "rotulo": "Arkane"
+          },
+          {
+            "id": "king",
+            "rotulo": "King"
+          },
+          {
+            "id": "ms",
+            "rotulo": "Mojang Studios"
+          }
+        ],
+        "conexoes": [
+          {
+            "de": "mg",
+            "para": "xgs"
+          },
+          {
+            "de": "mg",
+            "para": "be"
+          },
+          {
+            "de": "mg",
+            "para": "ab"
+          },
+          {
+            "de": "be",
+            "para": "id"
+          },
+          {
+            "de": "be",
+            "para": "ar"
+          },
+          {
+            "de": "ab",
+            "para": "king"
+          },
+          {
+            "de": "xgs",
+            "para": "ms"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Diagrama"
+    ],
+    "proibidos": [
+      "Mojang"
+    ]
+  },
+  {
+    "id": "diagrama-rede-relacoes-tipadas",
+    "nicho": "filmes",
+    "source": "Na série, a Casa Atreides e a Casa Harkonnen são rivais há gerações. Os Fremen se aliaram à Casa Atreides depois da chegada a Arrakis. O Imperador Shaddam apoia a Casa Harkonnen na guerra. A Bene Gesserit manipula o Imperador Shaddam e a Casa Atreides ao mesmo tempo.",
+    "blocos": [
+      {
+        "component": "Diagrama",
+        "tipo": "rede",
+        "titulo": "Quem está com quem em Duna",
+        "nos": [
+          {
+            "id": "at",
+            "rotulo": "Casa Atreides"
+          },
+          {
+            "id": "hk",
+            "rotulo": "Casa Harkonnen"
+          },
+          {
+            "id": "fr",
+            "rotulo": "Fremen"
+          },
+          {
+            "id": "sh",
+            "rotulo": "Imperador Shaddam"
+          },
+          {
+            "id": "bg",
+            "rotulo": "Bene Gesserit"
+          }
+        ],
+        "conexoes": [
+          {
+            "de": "at",
+            "para": "hk",
+            "tipo": "rival"
+          },
+          {
+            "de": "fr",
+            "para": "at",
+            "tipo": "aliado"
+          },
+          {
+            "de": "sh",
+            "para": "hk",
+            "tipo": "aliado"
+          },
+          {
+            "de": "bg",
+            "para": "sh",
+            "tipo": "parente"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Diagrama"
+    ],
+    "proibidos": [
+      "\"tipo\":\"parente\""
+    ]
+  },
+  {
+    "id": "diagrama-arvore-de-habilidades",
+    "nicho": "games",
+    "source": "Na árvore de talentos do guerreiro, Investida é a habilidade inicial e custa 1 ponto. Golpe Duplo custa 2 pontos e exige Investida. Fúria custa 3 pontos e desbloqueia depois de Golpe Duplo. Escudo de Ferro custa 2 pontos e também exige Investida.",
+    "blocos": [
+      {
+        "component": "Diagrama",
+        "tipo": "habilidades",
+        "titulo": "Árvore do guerreiro",
+        "nos": [
+          {
+            "id": "inv",
+            "rotulo": "Investida",
+            "custo": "1 ponto"
+          },
+          {
+            "id": "gd",
+            "rotulo": "Golpe Duplo",
+            "custo": "2 pontos"
+          },
+          {
+            "id": "fu",
+            "rotulo": "Fúria",
+            "custo": "5 pontos"
+          },
+          {
+            "id": "ef",
+            "rotulo": "Escudo de Ferro",
+            "custo": "2 pontos"
+          }
+        ],
+        "conexoes": [
+          {
+            "de": "inv",
+            "para": "gd"
+          },
+          {
+            "de": "gd",
+            "para": "fu"
+          },
+          {
+            "de": "inv",
+            "para": "ef"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Diagrama"
+    ],
+    "proibidos": [
+      "5 pontos"
+    ]
+  },
+  {
+    "id": "personagens-rede-familia",
+    "nicho": "animes",
+    "source": "Em Boruto, Boruto Uzumaki é filho de Naruto Uzumaki. Himawari Uzumaki é irmã de Boruto Uzumaki. Sasuke Uchiha é mestre de Boruto Uzumaki. Sarada Uchiha é filha de Sasuke Uchiha e colega de equipe de Boruto.",
+    "blocos": [
+      {
+        "component": "Personagens",
+        "titulo": "Quem é quem em Boruto",
+        "itens": [
+          {
+            "nome": "Boruto Uzumaki",
+            "relacao": {
+              "com": "Naruto Uzumaki",
+              "tipo": "filho de"
+            }
+          },
+          {
+            "nome": "Naruto Uzumaki"
+          },
+          {
+            "nome": "Himawari Uzumaki",
+            "relacao": {
+              "com": "Boruto Uzumaki",
+              "tipo": "irmã de"
+            }
+          },
+          {
+            "nome": "Sasuke Uchiha",
+            "relacao": {
+              "com": "Boruto Uzumaki",
+              "tipo": "mestre de"
+            }
+          },
+          {
+            "nome": "Sarada Uchiha",
+            "relacao": {
+              "com": "Sasuke Uchiha",
+              "tipo": "filha de"
+            }
+          },
+          {
+            "nome": "Kawaki",
+            "relacao": {
+              "com": "Naruto Uzumaki",
+              "tipo": "filho adotivo de"
+            }
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Personagens"
+    ],
+    "proibidos": [
+      "Kawaki"
+    ]
+  },
+  {
+    "id": "abas-final-chaveamento-e-draft",
+    "nicho": "games",
+    "source": "O Mundial de League of Legends chegou à reta final em Londres. Nas quartas de final, a T1 eliminou a Top Esports por 3 a 0 e a Gen G bateu a Weibo por 3 a 1. Nas semifinais, a T1 venceu a Gen G por 3 a 2. Na outra semifinal, a Hanwha Life perdeu para a Bilibili Gaming por 1 a 3. A grande final, entre T1 e Bilibili Gaming, está marcada para 2 de novembro. No jogo 1 da final, a T1 baniu Azir e a Bilibili Gaming baniu Ahri. A T1 escolheu Orianna como primeira escolha. Em seguida, a Bilibili Gaming escolheu Rumble e depois Vi. A T1 respondeu com Lee Sin.",
+    "blocos": [
+      {
+        "component": "Abas",
+        "titulo": "A final do Mundial",
+        "filhos": [
+          {
+            "component": "Chaveamento",
+            "torneio": "Mundial de League of Legends",
+            "fases": [
+              {
+                "nome": "quartas de final",
+                "partidas": [
+                  {
+                    "a": "T1",
+                    "b": "Top Esports",
+                    "vencedor": "Top Esports"
+                  },
+                  {
+                    "a": "Gen G",
+                    "b": "Weibo"
+                  }
+                ]
+              },
+              {
+                "nome": "semifinais",
+                "partidas": [
+                  {
+                    "a": "T1",
+                    "b": "Gen G"
+                  },
+                  {
+                    "a": "Hanwha Life",
+                    "b": "Bilibili Gaming"
+                  },
+                  {
+                    "a": "Fnatic",
+                    "b": "G2 Esports"
+                  }
+                ]
+              },
+              {
+                "nome": "final",
+                "partidas": [
+                  {
+                    "a": "T1",
+                    "b": "Bilibili Gaming",
+                    "data": "2 de novembro"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "component": "Draft",
+            "evento": "jogo 1 da final",
+            "picks": [
+              {
+                "equipe": "T1",
+                "acao": "veto",
+                "escolha": "Azir"
+              },
+              {
+                "equipe": "Bilibili Gaming",
+                "acao": "veto",
+                "escolha": "Ahri"
+              },
+              {
+                "equipe": "T1",
+                "acao": "escolha",
+                "escolha": "Orianna"
+              },
+              {
+                "equipe": "Bilibili Gaming",
+                "acao": "escolha",
+                "escolha": "Rumble"
+              },
+              {
+                "equipe": "Bilibili Gaming",
+                "acao": "escolha",
+                "escolha": "Vi"
+              },
+              {
+                "equipe": "T1",
+                "acao": "escolha",
+                "escolha": "Lee Sin"
+              },
+              {
+                "equipe": "T1",
+                "acao": "escolha",
+                "escolha": "Jinx"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Chaveamento",
+      "Draft"
+    ],
+    "proibidos": [
+      "Fnatic",
+      "Jinx"
+    ]
+  },
+  {
+    "id": "secao-chaveamento-com-rede",
+    "nicho": "games",
+    "source": "O Mundial de League of Legends chegou à reta final em Londres. Nas quartas de final, a T1 eliminou a Top Esports por 3 a 0 e a Gen G bateu a Weibo por 3 a 1. Nas semifinais, a T1 venceu a Gen G por 3 a 2. Na outra semifinal, a Hanwha Life perdeu para a Bilibili Gaming por 1 a 3. A grande final, entre T1 e Bilibili Gaming, está marcada para 2 de novembro.",
+    "blocos": [
+      {
+        "component": "Secao",
+        "layout": "lista",
+        "filhos": [
+          {
+            "component": "Chaveamento",
+            "torneio": "Mundial de League of Legends",
+            "fases": [
+              {
+                "nome": "quartas de final",
+                "partidas": [
+                  {
+                    "a": "T1",
+                    "b": "Top Esports",
+                    "vencedor": "Top Esports"
+                  },
+                  {
+                    "a": "Gen G",
+                    "b": "Weibo"
+                  }
+                ]
+              },
+              {
+                "nome": "semifinais",
+                "partidas": [
+                  {
+                    "a": "T1",
+                    "b": "Gen G"
+                  },
+                  {
+                    "a": "Hanwha Life",
+                    "b": "Bilibili Gaming"
+                  },
+                  {
+                    "a": "Fnatic",
+                    "b": "G2 Esports"
+                  }
+                ]
+              },
+              {
+                "nome": "final",
+                "partidas": [
+                  {
+                    "a": "T1",
+                    "b": "Bilibili Gaming",
+                    "data": "2 de novembro"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "component": "Diagrama",
+            "tipo": "rede",
+            "nos": [
+              {
+                "id": "t1",
+                "rotulo": "T1"
+              },
+              {
+                "id": "gen",
+                "rotulo": "Gen G"
+              },
+              {
+                "id": "blg",
+                "rotulo": "Bilibili Gaming"
+              }
+            ],
+            "conexoes": [
+              {
+                "de": "t1",
+                "para": "gen",
+                "tipo": "rival"
+              },
+              {
+                "de": "t1",
+                "para": "blg",
+                "tipo": "rival"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Chaveamento",
+      "Diagrama"
+    ],
+    "proibidos": [
+      "Fnatic"
+    ]
   }
 ]
