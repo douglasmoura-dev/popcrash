@@ -94,6 +94,12 @@ const back = (form: FormData, id: number) => {
   return /^\/admin(\/|\?|$)/.test(to) && !to.includes('//') ? to : `/admin/posts/${id}`;
 };
 
+// Next 15/React 19 não manda o botão clicado no FormData quando o JS está ligado:
+// cada botão usa formAction com a ação já fixada.
+export async function approvePost(form: FormData) { form.set('action', 'approve'); return setStatus(form); }
+export async function rejectPost(form: FormData) { form.set('action', 'reject'); return setStatus(form); }
+export async function unpublishPost(form: FormData) { form.set('action', 'pending'); return setStatus(form); }
+
 export async function setStatus(form: FormData) {
   await requireAdmin();
   const id = postId(form);

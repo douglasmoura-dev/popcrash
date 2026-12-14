@@ -15,7 +15,7 @@ import { PontosEditor } from './PontosEditor';
 import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
 import { aiCoverReady } from '@/lib/ai-cover';
 import { r2Ready } from '@/lib/r2';
-import { editBlock, editTextAction, setStatus } from '../../actions';
+import { approvePost, editBlock, editTextAction, rejectPost, setStatus, unpublishPost } from '../../actions';
 import { bodyForEdit, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
 import { paragraphs } from '../../../../../scripts/visual-plan.mjs';
 import '../../admin.css';
@@ -38,9 +38,9 @@ async function StatusBar({ id, post }: { id: number; post: Post }) {
   return (
     <form action={setStatus} className="adm-actions adm-bar">
       <input type="hidden" name="id" value={id} />
-      {!isPublished && <button name="action" value="approve" className="adm-btn adm-approve">Aprovar e publicar</button>}
-      {rejected && status !== rejected && <button name="action" value="reject" className="adm-btn adm-reject">Reprovar</button>}
-      {isPublished && pending && <button name="action" value="pending" className="adm-btn">Despublicar (volta a pendente)</button>}
+      {!isPublished && <button formAction={approvePost} className="adm-btn adm-approve">Aprovar e publicar</button>}
+      {rejected && status !== rejected && <button formAction={rejectPost} className="adm-btn adm-reject">Reprovar</button>}
+      {isPublished && pending && <button formAction={unpublishPost} className="adm-btn">Despublicar (volta a pendente)</button>}
       {isPublished && <a href={`/posts/${post.slug}`} target="_blank" rel="noopener noreferrer" className="adm-btn">Ver no site</a>}
     </form>
   );
@@ -133,7 +133,8 @@ function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="version" value={version} />
       <input type="hidden" name="index" value={i} />
-      <button name="op" value={op} className={`adm-btn${op === 'remove' ? ' adm-reject' : ''}`} disabled={disabled}>{label}</button>
+      <input type="hidden" name="op" value={op} />
+      <button className={`adm-btn${op === 'remove' ? ' adm-reject' : ''}`} disabled={disabled}>{label}</button>
     </form>
   );
   return (
@@ -164,7 +165,8 @@ function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string
                   <label>Depois do parágrafo{' '}
                     <input name="value" type="number" min={0} max={total} defaultValue={Number.isInteger(b.apos) ? b.apos : ''} required />
                   </label>
-                  <button name="op" value="apos" className="adm-btn">Mover</button>
+                  <input type="hidden" name="op" value="apos" />
+                  <button className="adm-btn">Mover</button>
                 </form>
                 <Op i={i} op="remove" label="Remover" />
               </div>

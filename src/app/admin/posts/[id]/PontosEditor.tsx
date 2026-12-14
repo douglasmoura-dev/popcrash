@@ -37,7 +37,8 @@ export function PontosEditor({ id, version, index, url, alt, pontos, action }: {
           </li>
         ))}
       </ol>
-      <button name="op" value="pontos" className="adm-btn">Salvar pontos</button>
+      <input type="hidden" name="op" value="pontos" />
+      <button className="adm-btn">Salvar pontos</button>
     </form>
   );
 }
