@@ -6,6 +6,8 @@
 //    Na dúvida, deixa pendente.
 // Variáveis: AUTO_APPROVE=0 desliga; APPROVE_MAX (padrão 5) matérias por rodada; APPROVE_MIN_CONF (padrão 0.8).
 import { aiCliches } from './ai-style.mjs';
+import { titleSubject } from './trailer.mjs';
+import { sourcePageFromUrl, creditFromText } from './evals/visual-pipeline-score.mjs';
 
 export const MIN_CONF = Number(process.env.APPROVE_MIN_CONF || 0.8);
 export const REJECT_MIN_CONF = Math.max(MIN_CONF, 0.9);
@@ -98,14 +100,43 @@ const SUBJECTS_PROMPT = (safe) =>
 
 // Capa genérica: busca foto real (1 a 3 assuntos). Devolve true se a matéria ficou com capa real.
 // orSemAssunto: sem assunto da IA, ainda tenta a capa (o agente usa as imagens da matéria e a capa atual).
-export async function fixGenericCover(post, { db, ask, fallbackPrefix, realCover, withCredit, columns, orSemAssunto = false }) {
-  const subjects = parseSubjects(await ask(SUBJECTS_PROMPT(clean(`${post.title}. ${post.excerpt || ''}`, 400))));
-  if (subjects.length === 0) {
-    console.log(`[capas] post ${post.id}: IA não listou assuntos para a busca${orSemAssunto ? '; tentando as imagens da matéria' : ''}`);
-    if (!orSemAssunto) return false;
+// Assunto pelo título sem IA: corte do trailer.mjs (antes de ":" ou do verbo) e, dele, só a sequência inicial de
+// nomes próprios ("Gov.br atinge 300 milhões..." -> "Gov.br").
+const LINK = /^(de|do|da|dos|das|of|the|e|&|and|x|vs\.?)$/i;
+export function subjectFromTitle(title = '') {
+  const words = titleSubject(title).split(/\s+/).filter(Boolean);
+  const out = [];
+  for (const w of words) {
+    if (/^[\p{Lu}\p{N}]/u.test(w) || (out.length && LINK.test(w))) out.push(w);
+    else break;
   }
-  const currentCover = post.cover_url && !isGenericCover(post.cover_url, fallbackPrefix)
-    ? { url: post.cover_url, credit: post.cover_credit, license: post.cover_license, sourcePage: post.cover_source_url } : null;
+  while (out.length && LINK.test(out.at(-1))) out.pop();
+  return out.join(' ');
+}
+
+// Capa atual como candidata (o motor recompõe em 16:9). Matéria antiga não tem cover_source_url nem cover_credit:
+// a página vem do endereço (Commons, Flickr, Steam) e o crédito do "Imagem: ..." no fim do texto.
+export function currentCoverOf(post, fallbackPrefix) {
+  if (!post.cover_url || isGenericCover(post.cover_url, fallbackPrefix)) return null;
+  const inText = creditFromText(post.content || '');
+  return {
+    url: post.cover_url,
+    credit: post.cover_credit || inText.credit,
+    license: post.cover_license || inText.license,
+    sourcePage: post.cover_source_url || sourcePageFromUrl(post.cover_url),
+  };
+}
+
+export async function fixGenericCover(post, { db, ask, fallbackPrefix, realCover, withCredit, columns, orSemAssunto = false }) {
+  let subjects = parseSubjects(await ask(SUBJECTS_PROMPT(clean(`${post.title}. ${post.excerpt || ''}`, 400))).catch(() => ''));
+  if (subjects.length === 0) {
+    // IA fora (429) ou sem resposta: na troca por ids, o assunto do título ainda dá uma busca.
+    const fromTitle = orSemAssunto ? subjectFromTitle(post.title) : '';
+    console.log(`[capas] post ${post.id}: IA não listou assuntos para a busca${fromTitle ? `; usando o assunto do título ("${fromTitle}") e as imagens da matéria` : ''}`);
+    if (!orSemAssunto) return false;
+    if (fromTitle) subjects = [fromTitle];
+  }
+  const currentCover = currentCoverOf(post, fallbackPrefix);
   const cover = await realCover(
     { title: post.title, excerpt: post.excerpt, content: post.content, image_query: subjects[0], image_query_2: subjects[1], image_query_3: subjects[2], currentCover }, post.niche,
   );
