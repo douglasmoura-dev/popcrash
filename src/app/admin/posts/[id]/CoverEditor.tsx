@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { findCovers, loadImage, pollAi, saveEditorCover, startAi } from '../../actions';
-import { H, W, TONE_FILTER, applyPreset, box, hit, visibleCredits, type Fade, type Layer, type Look, type Preset } from '@/lib/cover-editor';
+import { H, W, TONE_FILTER, applyPreset, logoQuery, box, hit, visibleCredits, type Fade, type Layer, type Look, type Preset } from '@/lib/cover-editor';
 
 type Item = { cover_url: string; cover_credit: string; cover_license: string; cover_source_url?: string | null; label?: string };
 type Group = { source: string; error?: string; items: Item[] };
@@ -122,15 +122,19 @@ function Tile({ it, onAdd, busy }: { it: Item; onAdd: (it: Item) => void; busy: 
   );
 }
 
-function SearchTab({ q0, groups0, onAdd, busy }: { q0: string; groups0: Group[]; onAdd: (it: Item) => void; busy: boolean }) {
+function SearchTab({ q0, groups0, auto, onAdd, busy }: { q0: string; groups0: Group[]; auto: boolean; onAdd: (it: Item) => void; busy: boolean }) {
   const [q, setQ] = useState(q0);
   const [groups, setGroups] = useState(groups0);
   const [loading, setLoading] = useState(false);
-  async function go(e: React.FormEvent) {
-    e.preventDefault();
+  async function run(term: string) {
     setLoading(true);
-    setGroups(await findCovers(q));
+    setGroups(await findCovers(term));
     setLoading(false);
+  }
+  useEffect(() => { if (auto) run(q0); }, [auto, q0]);
+  function go(e: React.FormEvent) {
+    e.preventDefault();
+    run(q);
   }
   const withItems = groups.filter((g) => g.items.length);
   return (
@@ -179,11 +183,13 @@ function FileTab({ onLayer }: { onLayer: (src: string, meta: { c: string; l: str
   );
 }
 
-function AiTab({ id, onLayer }: { id: number; onLayer: (src: string, meta: { c: string; l: string; s: string; label: string }) => void }) {
+function AiTab({ id, onLayer, onSearch }: { id: number; onLayer: (src: string, meta: { c: string; l: string; s: string; label: string }) => void; onSearch: (q: string) => void }) {
   const [hint, setHint] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const logos = logoQuery(hint);
   async function run() {
+    if (logos) return onSearch(logos);
     setBusy(true);
     const t0 = Date.now();
     let r = await startAi(id, hint);
@@ -202,7 +208,8 @@ function AiTab({ id, onLayer }: { id: number; onLayer: (src: string, meta: { c: 
   return (
     <div className="ce-form">
       <textarea rows={3} maxLength={300} value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Direção para a IA (ex.: praia ao pôr do sol, clima de anos 90, torre de salva-vidas)" />
-      <button type="button" className="adm-btn adm-approve" disabled={busy} onClick={run}>{busy ? 'Gerando…' : 'Gerar ilustração'}</button>
+      {logos && <p className="adm-hint">A IA não desenha logos de marca. Vou buscar os logos oficiais (com crédito) para você pôr como camadas.</p>}
+      <button type="button" className="adm-btn adm-approve" disabled={busy} onClick={run}>{busy ? 'Gerando…' : logos ? 'Buscar logos' : 'Gerar ilustração'}</button>
       <small className="adm-hint">Sem pessoas reais, rostos, texto ou logos. Não troca a capa: entra no editor para você ver antes.</small>
       {msg && <p className="adm-hint" role="status">{msg}</p>}
     </div>
@@ -261,14 +268,16 @@ function Library({ id, own, groups, q, aiReady, busy, onAdd, onLayer }: {
   id: number; own: Item[]; groups: Group[]; q: string; aiReady: boolean; busy: boolean; onAdd: (it: Item) => void; onLayer: (src: string, meta: Meta) => void;
 }) {
   const [tab, setTab] = useState<Tab>(own.length ? 'materia' : 'busca');
+  const [sq, setSq] = useState({ q, auto: false });
+  const search = (term: string) => { setSq({ q: term, auto: true }); setTab('busca'); };
   const tabs: [Tab, string][] = [['materia', `Da matéria (${own.length})`], ['busca', 'Buscar'], ['arquivo', 'Link ou arquivo'], ['ia', 'Ilustração IA']];
   const body: Record<Tab, () => React.ReactNode> = {
     materia: () => (own.length
       ? <div className="ce-tiles">{own.map((it) => <Tile key={it.cover_url} it={it} onAdd={onAdd} busy={busy} />)}</div>
       : <p className="adm-hint">A matéria não tem fotos com crédito. Use a busca.</p>),
-    busca: () => <SearchTab q0={q} groups0={groups} onAdd={onAdd} busy={busy} />,
+    busca: () => <SearchTab key={sq.q} q0={sq.q} auto={sq.auto} groups0={groups} onAdd={onAdd} busy={busy} />,
     arquivo: () => <FileTab onLayer={onLayer} />,
-    ia: () => (aiReady ? <AiTab id={id} onLayer={onLayer} /> : <p className="adm-hint">Falta configurar as chaves da NVIDIA e do R2 na Vercel.</p>),
+    ia: () => (aiReady ? <AiTab id={id} onLayer={onLayer} onSearch={search} /> : <p className="adm-hint">Falta configurar as chaves da NVIDIA e do R2 na Vercel.</p>),
   };
   return (
     <aside className="ce-lib">

@@ -51,8 +51,9 @@ export async function promptFor(post: { title?: unknown; excerpt?: unknown; cont
 // Sem esse cabeçalho a espera padrão é longa e a função da Vercel morria no timeout. Agora o /admin dispara,
 // recebe o reqId e o navegador pergunta de novo a cada poucos segundos (cada chamada cabe folgada no limite).
 const BODY: Record<string, (p: string) => object> = {
-  'black-forest-labs/flux.2-klein-4b': (prompt) => ({ prompt, width: 1344, height: 768, steps: 4 }),
-  'black-forest-labs/flux-3-image-klein': (prompt) => ({ prompt, width: 1344, height: 768, steps: 4 }),
+  // A NVIDIA só aceita 1024x1024 no klein (outros tamanhos saem chapados); o editor recorta para 1200x630.
+  'black-forest-labs/flux.2-klein-4b': (prompt) => ({ prompt, width: 1024, height: 1024, steps: 4, cfg_scale: 0, seed: 0 }),
+  'black-forest-labs/flux-3-image-klein': (prompt) => ({ prompt, width: 1024, height: 1024, steps: 4, seed: 0 }),
   'black-forest-labs/flux.1-schnell': (prompt) => ({ prompt, width: 1344, height: 768, steps: 4, seed: 0 }),
   'black-forest-labs/flux.1-dev': (prompt) => ({ prompt, width: 1344, height: 768, steps: 20, seed: 0 }),
 };

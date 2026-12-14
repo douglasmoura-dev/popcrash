@@ -99,3 +99,13 @@ export const TONE_FILTER: Record<Look['tone'], string> = {
   pb: 'grayscale(1) contrast(1.15)',
   dramatico: 'contrast(1.25) saturate(1.1) brightness(0.9)',
 };
+
+// IA não desenha logos: um pedido "logos da Amazon, do Google e Netflix" vira busca "Amazon logo + Google logo + Netflix logo".
+export function logoQuery(hint: string): string {
+  const m = /\b(?:logos?|logotipos?|marcas?)\b\s*(?:d[aoe]s?\s+)?(.+)/i.exec(hint);
+  if (!m) return '';
+  const names = m[1].split(/\s*(?:,|;|\+|\be\b|\band\b)\s*/i)
+    .map((n) => n.replace(/^(?:d[aoe]s?|the)\s+/i, '').replace(/[.!?]+$/, '').trim())
+    .filter((n) => n.length > 1);
+  return [...new Set(names)].slice(0, 4).map((n) => `${n} logo`).join(' + ');
+}

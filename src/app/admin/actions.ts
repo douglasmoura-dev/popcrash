@@ -592,8 +592,11 @@ export async function loadImage(raw: string): Promise<{ data: string } | { error
   await requireAdmin();
   try {
     const url = await assertImage(parseCoverUrl(String(raw ?? '').slice(0, 2000)));
-    const buf = await sharp(await downloadImage(url.toString())).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer();
-    return { data: `data:image/jpeg;base64,${buf.toString('base64')}` };
+    const img = sharp(await downloadImage(url.toString())).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true });
+    // Logo com fundo transparente continua PNG (vira camada sem caixa preta); foto vira JPEG.
+    const alpha = (await img.clone().metadata()).hasAlpha;
+    const buf = alpha ? await img.png().toBuffer() : await img.jpeg({ quality: 88 }).toBuffer();
+    return { data: `data:image/${alpha ? 'png' : 'jpeg'};base64,${buf.toString('base64')}` };
   } catch (e) {
     return { error: (e instanceof Error ? e.message : 'não deu para abrir a imagem').slice(0, 200) };
   }
@@ -629,7 +632,7 @@ export async function saveEditorCover(postIdRaw: number, dataUrl: string, credit
 // Busca do editor sem recarregar a página (a arte em edição fica na tela). "A + B" busca cada assunto.
 export async function findCovers(raw: string): Promise<PagedResult[]> {
   await requireAdmin();
-  const terms = [...new Set(String(raw ?? '').slice(0, 200).split(/\s*[+;]\s*/).map((t) => t.trim()).filter(Boolean))].slice(0, 3);
+  const terms = [...new Set(String(raw ?? '').slice(0, 200).split(/\s*[+;]\s*/).map((t) => t.trim()).filter(Boolean))].slice(0, 4);
   const all = await Promise.all(terms.map(async (t) => (await searchCovers(t)).map((r) => ({ ...r, source: terms.length > 1 ? `${t} · ${r.source}` : r.source }))));
   return all.flat();
 }

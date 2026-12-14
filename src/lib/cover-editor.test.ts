@@ -56,3 +56,9 @@ test('visibleCredits: ignora escondidas e repete crédito só uma vez', () => {
   const out = visibleCredits([mk('a'), mk('b', 1, 1, { c: 'cred a' }), mk('c', 1, 1, { opacity: 0 })]);
   assert.deepEqual(out.map((c) => c.c), ['cred a']);
 });
+
+test('logoQuery: pedido de logos vira busca por marca', async () => {
+  const { logoQuery } = await import('./cover-editor.ts');
+  assert.equal(logoQuery('Logos da Amazon, do Google, Facebook e Netflix'), 'Amazon logo + Google logo + Facebook logo + Netflix logo');
+  assert.equal(logoQuery('praia ao pôr do sol'), '');
+});
