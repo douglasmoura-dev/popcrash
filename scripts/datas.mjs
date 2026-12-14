@@ -49,7 +49,7 @@ export function instanteUtc(isoDate, horario, fuso) {
   return new Date(Date.UTC(y, m - 1, d, hm[0] - off, hm[1]));
 }
 
-const icsTexto = (t) => String(t).replace(/[\;,]/g, (c) => `\\${c}`).replace(/[\r\n]+/g, ' ');
+const icsTexto = (t) => String(t).replace(/[\\;,]/g, (c) => `\\${c}`).replace(/[\r\n]+/g, ' ');
 const icsUtc = (dt) => dt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 // Arquivo .ics (RFC 5545) de um item do calendário: com horário e fuso conhecidos, evento de 2 h; senão, dia inteiro.
 /** @param {{ nome: string, iso: string, horario?: string, fuso?: string, onde?: string[] }} item @param {string} [uid] */

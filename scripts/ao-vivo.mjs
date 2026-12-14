@@ -46,7 +46,8 @@ function mesmaEntrada(a, b) {
 export function mesclarAoVivo(gravado, novo, agora = new Date()) {
   const t = agora.toISOString();
   const novas = (novo?.entradas || []).filter((e) => !(gravado.entradas || []).some((g) => mesmaEntrada(g, e))).map((e) => ({ ...e, em: t }));
-  const inicio = gravado.inicio || t;
+  // inicio ausente ou corrompido: a cobertura passa a contar de agora.
+  const inicio = Number.isFinite(Date.parse(gravado.inicio)) ? gravado.inicio : t;
   const venceu = agora.getTime() - Date.parse(inicio) > HORAS * 3_600_000;
   const status = gravado.status === 'encerrado' || novo?.status === 'encerrado' || venceu ? 'encerrado' : 'ao-vivo';
   const mudou = novas.length > 0 || status !== gravado.status;
