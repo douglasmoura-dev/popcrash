@@ -3,7 +3,7 @@ import { splitContent, rotuloPainel } from '../../scripts/a2ui.mjs';
 import { TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
 import { textoVariacao, fmt as fmtNum } from '../../scripts/quant.mjs';
-import { CONTAINERS, LAYOUTS, normLayout } from '../../scripts/a2ui-catalog.mjs';
+import { CONTAINERS, slotsDe, normLayout } from '../../scripts/a2ui-catalog.mjs';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
 // Renderiza no servidor, com HTML semântico e só com o DS (classes .a2ui-*): bom para SEO.
@@ -816,7 +816,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
   const pedido = normLayout(b.layout) || 'grid';
   const overlay = pedido === 'overlay' && Boolean(b.imagem?.url);
   const layout = pedido === 'overlay' && !overlay ? 'stack' : pedido;
-  const filhos = <SecaoFilhos b={b} slug={slug} slots={(LAYOUTS as Record<string, { slots: string[] }>)[layout]?.slots || []} />;
+  const filhos = <SecaoFilhos b={b} slug={slug} slots={slotsDe(layout)} />;
   return (
     <section className={classesSecao(b, layout)} aria-label={b.titulo || undefined}>
       {b.titulo && <h3>{b.titulo}</h3>}

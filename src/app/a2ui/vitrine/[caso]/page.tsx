@@ -9,10 +9,11 @@ import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default async function Vitrine({ params }: { params: { caso: string } }) {
+export default async function Vitrine({ params }: { params: Promise<{ caso: string }> }) {
   if (process.env.A2UI_VITRINE !== '1') notFound();
+  const { caso } = await params;
   const { materiaDoCaso } = await import('../../../../../scripts/evals/a2ui-vitrine.mjs');
-  const m = materiaDoCaso(params.caso);
+  const m = materiaDoCaso(caso);
   if (!m) notFound();
   const body = splitContent(m.content);
   return (

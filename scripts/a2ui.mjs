@@ -1126,7 +1126,7 @@ export function numerosDaMateria(blocks, materia = '') {
   return blocks.flatMap((b) => {
     if (CONTAINERS.has(b.component)) {
       const filhos = numerosDaMateria(b.filhos, texto);
-      return filhos.length >= 2 ? [b.layout ? ajustaLayout({ ...b, filhos }) : { ...b, filhos }] : filhos.map((f) => ({ ...f, ...(b.apos === undefined ? {} : { apos: b.apos }) }));
+      return filhos.length >= 2 ? [{ ...b, filhos }] : filhos.map((f) => ({ ...f, ...(b.apos === undefined ? {} : { apos: b.apos }) }));
     }
     if (b.component === 'Variacao') {
       const itens = b.itens.filter((i) => numInSource(i.antes, texto) && numInSource(i.depois, texto));

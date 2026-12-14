@@ -50,6 +50,8 @@ export const LAYOUTS = {
 export const LAYOUT_ALIAS = { lista: 'stack' }; // superfícies antigas (#82) gravaram "lista"
 export const QUEBRAS = { estreita: 420, media: 560, larga: 720 };
 export const ALINHAMENTOS = ['inicio', 'centro', 'esticar'];
+/** @param {string} layout @returns {string[]} */
+export const slotsDe = (layout) => (Object.hasOwn(LAYOUTS, layout) ? LAYOUTS[layout].slots : []);
 export const normLayout = (l) => (Object.hasOwn(LAYOUT_ALIAS, l) ? LAYOUT_ALIAS[l] : Object.hasOwn(LAYOUTS, l) ? l : '');
 
 // Peso visual de cada folha: 'largo' (gráfico, tabela, mídia, lista longa) pede a largura toda ou o slot principal;
