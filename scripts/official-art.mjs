@@ -124,6 +124,18 @@ export async function tmdbStills(name) {
       pagina: `https://www.themoviedb.org/${m.media_type}/${m.id}` }));
 }
 
+// Galeria de vários títulos (Douglas, 14/12): uma imagem oficial (backdrop do TMDB) de cada filme/série citado,
+// só quando o nome bate com o título do TMDB (pt-BR ou original). Legenda = nome do título.
+export async function tmdbImagemDoTitulo(name) {
+  const data = await tmdbSearch('multi', name);
+  const m = (data.results || []).find((r) => r.backdrop_path && /^\/[\w-]+\.jpg$/.test(r.backdrop_path) && ['movie', 'tv'].includes(r.media_type)
+    && [r.title, r.name, r.original_title, r.original_name].some((t) => t && sameTitle(name, t)));
+  if (!m) return null;
+  const title = m.title || m.name;
+  return { url: `https://image.tmdb.org/t/p/w780${m.backdrop_path}`, alt: `Imagem de ${title}`, legenda: title, credito: `${title} / TMDB`,
+    licenca: 'Divulgação', pagina: `https://www.themoviedb.org/${m.media_type}/${m.id}` };
+}
+
 // Filmes e séries juntos (search/multi).
 async function tmdb(query) {
   const data = await tmdbSearch('multi', query);

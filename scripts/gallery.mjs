@@ -1,18 +1,60 @@
-// Galeria das matérias (#77): montada pelo código a partir da ficha já validada (a IA nunca escolhe imagem).
-// Jogo (FichaJogo): capturas da Steam. Filme/série/anime (FichaTitulo): cenas do TMDB. Sem 3+ imagens, sem galeria.
-import { steamScreenshots, tmdbStills } from './official-art.mjs';
+// Galeria das matérias (#77): montada pelo código (a IA nunca escolhe imagem).
+// Matéria de vários filmes/séries (Douglas, 14/12): uma imagem oficial do TMDB de cada título em negrito no texto,
+// com o nome na legenda; vale quando 3+ títulos batem no TMDB e substitui a galeria de um título só.
+// Senão, pela ficha: jogo (FichaJogo) = capturas da Steam; filme/série/anime (FichaTitulo) = cenas do TMDB.
+import { steamScreenshots, tmdbStills, tmdbImagemDoTitulo } from './official-art.mjs';
 import { buildSurface, surfaceBlocks, leaves } from './a2ui.mjs';
 
 const MIN = 3;
+const MAX_TITULOS = 8;
+const NICHOS_TITULOS = new Set(['filmes', 'animes', 'cultura_pop']);
 
-export async function withGallery(surface, fetchers = { steam: steamScreenshots, tmdb: tmdbStills }) {
+/** Títulos em negrito no texto da matéria, na ordem, sem repetir. */
+export function titulosDoTexto(html = '') {
+  const vistos = new Set();
+  return [...String(html).matchAll(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi)]
+    .map((m) => m[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim())
+    .filter((t) => t.length >= 3 && t.length <= 80 && !/^\d/.test(t))
+    .filter((t) => !vistos.has(t.toLowerCase()) && vistos.add(t.toLowerCase()));
+}
+
+async function galeriaDeTitulos(content, buscar) {
+  const titulos = titulosDoTexto(content).slice(0, MAX_TITULOS);
+  if (titulos.length < MIN) return null;
+  const imagens = [];
+  for (const t of titulos) {
+    const im = await buscar(t).catch(() => null);
+    if (im && !imagens.some((x) => x.url === im.url)) imagens.push(im);
+  }
+  return imagens.length >= MIN ? { component: 'Galeria', titulo: 'Os títulos da matéria', imagens } : null;
+}
+
+// Galeria já gravada com imagens de um título só (mesmo crédito).
+const deUmTitulo = (g) => new Set(g.imagens.map((i) => i.credito)).size === 1;
+
+const PADRAO = { steam: steamScreenshots, tmdb: tmdbStills, titulo: tmdbImagemDoTitulo };
+/**
+ * @param {any} surface
+ * @param {{ steam?: (n: string) => Promise<any[]>, tmdb?: (n: string) => Promise<any[]>, titulo?: (n: string) => Promise<any> }} [fetchers]
+ * @param {{ content?: string, niche?: string }} [ctx]
+ */
+export async function withGallery(surface, fetchers = PADRAO, { content = '', niche = '' } = {}) {
   const blocks = surfaceBlocks(surface);
   const all = leaves(blocks);
-  if (!blocks.length || all.some((b) => b.component === 'Galeria')) return surface;
+  if (!blocks.length) return surface;
+  const atual = all.find((b) => b.component === 'Galeria');
+  if (content && fetchers.titulo && (!niche || NICHOS_TITULOS.has(niche)) && (!atual || deUmTitulo(atual))) {
+    const multi = await galeriaDeTitulos(content, fetchers.titulo);
+    if (multi && multi.imagens.length > new Set((atual?.imagens || []).map((i) => i.credito)).size) {
+      const semGaleria = blocks.filter((b) => b.component !== 'Galeria');
+      return buildSurface([...semGaleria, { ...multi, ...(Number.isInteger(atual?.apos) ? { apos: atual.apos } : {}) }]) ?? surface;
+    }
+  }
+  if (atual) return surface;
   const jogo = all.find((b) => b.component === 'FichaJogo');
   const titulo = all.find((b) => b.component === 'FichaTitulo');
-  const imagens = jogo ? await fetchers.steam(jogo.nome).catch(() => [])
-    : titulo ? await fetchers.tmdb(titulo.nome).catch(() => []) : [];
+  const imagens = jogo && fetchers.steam ? await fetchers.steam(jogo.nome).catch(() => [])
+    : titulo && fetchers.tmdb ? await fetchers.tmdb(titulo.nome).catch(() => []) : [];
   if (imagens.length < MIN) return surface;
   const nome = (jogo || titulo).nome;
   return buildSurface([...blocks, { component: 'Galeria', titulo: `Imagens de ${nome}`, imagens }]) ?? surface;

@@ -45,3 +45,21 @@ test('#77 página de crédito: só https Steam/TMDB, sem usuário, query ou frag
   assert.equal(pag('http://store.steampowered.com/app/1/'), undefined);
   assert.equal(pag('https://www.themoviedb.org/person/1#x'), undefined);
 });
+
+// 14/12: matéria de vários filmes/séries ganha uma imagem oficial de cada título em negrito, com o nome na legenda.
+const capa = (t: string) => ({ url: `https://image.tmdb.org/t/p/w780/${t.replace(/\W/g, '')}.jpg`, alt: `Imagem de ${t}`, legenda: t, credito: `${t} / TMDB`, licenca: 'Divulgação', pagina: 'https://www.themoviedb.org/tv/1' });
+const html = '<p>A Netflix estreia <strong>Ray Gunn</strong>, <strong>Terra Descansada</strong>, <strong>Quiztopia</strong> e <strong>Título Sem Imagem</strong>.</p>';
+
+test('galeria de vários títulos: uma imagem por título, troca a galeria de um título só', async () => {
+  const titulo = { component: 'FichaTitulo', nome: 'Ray Gunn' };
+  const umTitulo = { component: 'Galeria', titulo: 'Imagens de Ray Gunn', imagens: [1, 2, 3].map((i) => ({ ...capa('Ray Gunn'), url: `https://image.tmdb.org/t/p/w780/rg${i}.jpg` })), apos: 2 };
+  const s = buildSurface([titulo, umTitulo]);
+  const busca = async (t: string) => (t === 'Título Sem Imagem' ? null : capa(t));
+  const out = await withGallery(s, { titulo: busca }, { content: html, niche: 'filmes' });
+  const g = surfaceBlocks(out).find((b: any) => b.component === 'Galeria');
+  assert.deepEqual(g.imagens.map((i: any) => i.legenda), ['Ray Gunn', 'Terra Descansada', 'Quiztopia']);
+  assert.equal(g.apos, 2);
+  // Games não usa a galeria de títulos; com menos de 3 achados, fica a de antes.
+  assert.equal(await withGallery(s, { titulo: busca }, { content: html, niche: 'games' }), s);
+  assert.equal(await withGallery(s, { titulo: async () => null }, { content: html, niche: 'filmes' }), s);
+});

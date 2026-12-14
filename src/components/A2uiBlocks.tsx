@@ -780,38 +780,55 @@ function Contagem({ b }: { b: Block }) {
   return <ContagemInterativa titulo={b.titulo} nome={b.nome} data={b.data} iso={b.iso} horario={b.horario} fuso={b.fuso} />;
 }
 
-// Galeria: com 2+ imagens vira carrossel (scroll-snap, mesmo HTML/CSS do Carrossel #197, sem JS), pedido do
-// Douglas 14/12: no celular as fotos empilhadas ocupavam a tela toda. Vale para todas as matérias (só render).
+// Galeria (Douglas, 14/12): carrossel de verdade, uma imagem grande por vez, setas e miniaturas, sem barra de
+// rolagem. Rádios + CSS (mesmo padrão das Abas, sem JS): setas e miniaturas são <label> do rádio da imagem;
+// no teclado, as setas do teclado trocam o rádio focado. Legenda = nome do título (galeria de vários títulos).
 function Galeria({ b, slug }: { b: Block; slug?: string }) {
   const imagens: Block[] = b.imagens;
-  const figura = (im: Block) => (
-    <figure>
-      <ZoomFigura i={{ url: im.url, alt: im.alt, width: 400, height: 225 }} />
-      <figcaption>
-        {im.pagina ? <a href={im.pagina} rel="nofollow noopener" target="_blank">{im.credito}</a> : im.credito} · {im.licenca}
-      </figcaption>
-    </figure>
+  const n = imagens.length;
+  const nome = `galeria-${hash(`${slug || ''}|${b.titulo || ''}|${imagens.map((im) => im.url).join('|')}`)}`;
+  const credito = (im: Block) => (
+    <>{im.pagina ? <a href={im.pagina} rel="nofollow noopener" target="_blank">{im.credito}</a> : im.credito} · {im.licenca}</>
   );
-  if (imagens.length < 2) {
+  if (n < 2) {
     return (
       <section className="a2ui-block a2ui-galeria">
         {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
-        {imagens[0] && figura(imagens[0])}
+        {imagens[0] && <figure className="a2ui-gal-slide"><ZoomFigura i={{ url: imagens[0].url, alt: imagens[0].alt, width: 780, height: 439 }} /><figcaption>{credito(imagens[0])}</figcaption></figure>}
       </section>
     );
   }
-  const nome = `galeria-${hash(`${slug || ''}|${b.titulo || ''}|${imagens.map((im) => im.url).join('|')}`)}`;
+  const id = (i: number) => `${nome}-${(i + n) % n}`;
   return (
-    <section className="a2ui-block a2ui-galeria a2ui-carrossel" aria-label={b.titulo || 'Imagens'} aria-roledescription="carrossel">
+    <section className="a2ui-block a2ui-galeria a2ui-gal" aria-label={b.titulo || 'Imagens'} aria-roledescription="carrossel">
       {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
-      <ol className="a2ui-carrossel-trilho" tabIndex={0} aria-label={`${imagens.length} imagens; role para o lado`}>
+      {imagens.map((im, i) => (
+        <input key={i} type="radio" className="a2ui-gal-radio" name={nome} id={id(i)} defaultChecked={i === 0} aria-label={`Imagem ${i + 1} de ${n}${im.legenda ? `: ${im.legenda}` : ''}`} />
+      ))}
+      <div className="a2ui-gal-palco">
         {imagens.map((im, i) => (
-          <li key={i} id={`${nome}-${i}`} className="a2ui-carrossel-item" aria-label={`${i + 1} de ${imagens.length}`}>{figura(im)}</li>
+          <figure key={i} className="a2ui-gal-slide" aria-roledescription="slide" aria-label={`${i + 1} de ${n}`}>
+            <div className="a2ui-gal-quadro">
+              <ZoomFigura i={{ url: im.url, alt: im.alt, width: 780, height: 439 }} priority={i === 0} />
+              <label className="a2ui-gal-seta a2ui-gal-ant" htmlFor={id(i - 1)} aria-label="Imagem anterior"><span aria-hidden="true">‹</span></label>
+              <label className="a2ui-gal-seta a2ui-gal-prox" htmlFor={id(i + 1)} aria-label="Próxima imagem"><span aria-hidden="true">›</span></label>
+              <span className="a2ui-gal-contador" aria-hidden="true">{i + 1} / {n}</span>
+            </div>
+            <figcaption>
+              {im.legenda && <strong className="a2ui-gal-legenda">{im.legenda}</strong>}
+              <span className="a2ui-gal-credito">{credito(im)}</span>
+            </figcaption>
+          </figure>
         ))}
-      </ol>
-      <nav className="a2ui-carrossel-pontos" aria-label="Ir para a imagem">
-        {imagens.map((_, i) => <a key={i} href={`#${nome}-${i}`} aria-label={`Imagem ${i + 1}`}>{i + 1}</a>)}
-      </nav>
+      </div>
+      <div className="a2ui-gal-miniaturas">
+        {imagens.map((im, i) => (
+          <label key={i} htmlFor={id(i)} className="a2ui-gal-mini" title={im.legenda || im.alt}>
+            <img src={im.url} alt="" width={120} height={68} loading="lazy" decoding="async" />
+            <span className="sr-only">{`Ver imagem ${i + 1}${im.legenda ? `: ${im.legenda}` : ''}`}</span>
+          </label>
+        ))}
+      </div>
     </section>
   );
 }

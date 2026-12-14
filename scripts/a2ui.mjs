@@ -403,11 +403,11 @@ const paginaOk = (u) => {
 };
 function galeria(c) {
   const imagens = (Array.isArray(c.imagens) ? c.imagens : [])
-    .map((i) => ({ url: imageUrl(i?.url), alt: str(i?.alt, 120), credito: str(i?.credito, 120), licenca: str(i?.licenca, 40), pagina: paginaOk(i?.pagina) }))
+    .map((i) => ({ url: imageUrl(i?.url), alt: str(i?.alt, 120), credito: str(i?.credito, 120), licenca: str(i?.licenca, 40), pagina: paginaOk(i?.pagina), legenda: str(i?.legenda, 80) }))
     .filter((i) => i.url && i.alt && i.credito && i.licenca)
-    .map(({ pagina, ...i }) => (pagina ? { ...i, pagina } : i))
+    .map(({ pagina, legenda, ...i }) => ({ ...i, ...(pagina ? { pagina } : {}), ...(legenda ? { legenda } : {}) }))
     .filter(firstOf)
-    .slice(0, 6);
+    .slice(0, 8);
   return imagens.length >= 2 ? { component: 'Galeria', titulo: str(c.titulo, 60), imagens } : null;
 }
 

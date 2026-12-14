@@ -334,6 +334,42 @@ h1, h2, h3 { margin: 0; }
 .a2ui-galeria figure { margin: 0; }
 .a2ui-galeria img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
 .a2ui-galeria figcaption { font-size: 12px; color: var(--muted); padding-top: 6px; }
+/* Galeria em carrossel (14/12): 1 imagem grande por vez, setas e miniaturas; rádios + CSS, sem barra de rolagem. */
+.a2ui-gal-radio { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.a2ui-gal-slide { display: none; margin: 0; }
+.a2ui-gal-quadro { position: relative; border-radius: var(--radius); overflow: hidden; background: var(--surface-2); }
+.a2ui-gal-quadro .a2ui-zoom > img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+.a2ui-gal-seta { position: absolute; top: 50%; transform: translateY(-50%); width: var(--tap); height: var(--tap); display: flex; align-items: center; justify-content: center; border-radius: var(--radius-pill); background: var(--scrim-70); color: var(--white); font-size: 28px; line-height: 1; cursor: pointer; }
+.a2ui-gal-seta:hover { background: var(--orange); }
+.a2ui-gal-ant { left: 10px; }
+.a2ui-gal-prox { right: 10px; }
+.a2ui-gal-contador { position: absolute; left: 10px; bottom: 10px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--scrim-70); color: var(--white); font-size: 12px; font-weight: 700; }
+.a2ui-gal .a2ui-gal-slide figcaption { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding-top: 8px; }
+.a2ui-gal-legenda { color: var(--white); font-size: 15px; }
+.a2ui-gal-miniaturas { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+.a2ui-gal-miniaturas::-webkit-scrollbar { display: none; }
+.a2ui-gal-mini { flex: 1 1 0; min-width: 80px; max-width: 120px; border-radius: 6px; overflow: hidden; border: 2px solid transparent; opacity: .6; cursor: pointer; }
+.a2ui-gal-mini:hover { opacity: 1; }
+.a2ui-gal-mini img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+.a2ui-gal-radio:focus-visible ~ .a2ui-gal-palco .a2ui-gal-quadro { outline: var(--focus-ring); outline-offset: 2px; }
+.a2ui-gal-radio:nth-of-type(1):checked ~ .a2ui-gal-palco > .a2ui-gal-slide:nth-child(1),
+.a2ui-gal-radio:nth-of-type(2):checked ~ .a2ui-gal-palco > .a2ui-gal-slide:nth-child(2),
+.a2ui-gal-radio:nth-of-type(3):checked ~ .a2ui-gal-palco > .a2ui-gal-slide:nth-child(3),
+.a2ui-gal-radio:nth-of-type(4):checked ~ .a2ui-gal-palco > .a2ui-gal-slide:nth-child(4),
+.a2ui-gal-radio:nth-of-type(5):checked ~ .a2ui-gal-palco > .a2ui-gal-slide:nth-child(5),
+.a2ui-gal-radio:nth-of-type(6):checked ~ .a2ui-gal-palco > .a2ui-gal-slide:nth-child(6),
+.a2ui-gal-radio:nth-of-type(7):checked ~ .a2ui-gal-palco > .a2ui-gal-slide:nth-child(7),
+.a2ui-gal-radio:nth-of-type(8):checked ~ .a2ui-gal-palco > .a2ui-gal-slide:nth-child(8) { display: block; }
+.a2ui-gal-radio:nth-of-type(1):checked ~ .a2ui-gal-miniaturas > .a2ui-gal-mini:nth-child(1),
+.a2ui-gal-radio:nth-of-type(2):checked ~ .a2ui-gal-miniaturas > .a2ui-gal-mini:nth-child(2),
+.a2ui-gal-radio:nth-of-type(3):checked ~ .a2ui-gal-miniaturas > .a2ui-gal-mini:nth-child(3),
+.a2ui-gal-radio:nth-of-type(4):checked ~ .a2ui-gal-miniaturas > .a2ui-gal-mini:nth-child(4),
+.a2ui-gal-radio:nth-of-type(5):checked ~ .a2ui-gal-miniaturas > .a2ui-gal-mini:nth-child(5),
+.a2ui-gal-radio:nth-of-type(6):checked ~ .a2ui-gal-miniaturas > .a2ui-gal-mini:nth-child(6),
+.a2ui-gal-radio:nth-of-type(7):checked ~ .a2ui-gal-miniaturas > .a2ui-gal-mini:nth-child(7),
+.a2ui-gal-radio:nth-of-type(8):checked ~ .a2ui-gal-miniaturas > .a2ui-gal-mini:nth-child(8) { opacity: 1; border-color: var(--orange); }
+@media (min-width: 768px) { .a2ui-gal-seta { width: 52px; height: 52px; } }
+@media print { .a2ui-gal-slide { display: block; } .a2ui-gal-seta, .a2ui-gal-miniaturas, .a2ui-gal-contador { display: none; } }
 .a2ui-block { background: var(--surface); border: 1px solid var(--line); border-left: 6px solid var(--orange); padding: 20px 22px; margin: 0; }
 .a2ui-kicker {
   margin: 0 0 4px; font-family: var(--display); font-weight: 800; font-style: italic;

@@ -255,7 +255,8 @@ async function imagemDoBloco(req) {
   return (await findAssets(db, req, { limit: 1 }))[0] ?? null;
 }
 // #206: carimbo de hora (captura) nas entradas do AoVivo, feito pelo código ao gravar.
-const enrichSurface = async (surface) => carimbarAoVivo(await withWatchLinks(await withGallery(await withGeo(await withCastPhotos(await withImages(surface, imagemDoBloco)))), findPublishedSlug));
+// ctx { content, niche }: a galeria de vários títulos lê os nomes em negrito do texto da matéria.
+const enrichSurface = async (surface, ctx = {}) => carimbarAoVivo(await withWatchLinks(await withGallery(await withGeo(await withCastPhotos(await withImages(surface, imagemDoBloco))), undefined, ctx), findPublishedSlug));
 
 // IA sem blocos (ou com blocos inválidos) não deixa a matéria sem visual: o motor tenta o fallback determinístico.
 function surfaceFor(o, item) {
@@ -932,7 +933,7 @@ async function addBlocks(row) {
   const source = pageText(await res.text());
   const plan = async (strict) => {
     const { planned: p, content: c } = await blocksFor(row, source, strict);
-    return { planned: p, content: c, surface: p && await enrichSurface(p).catch(() => p) };
+    return { planned: p, content: c, surface: p && await enrichSurface(p, { content: c, niche: row.niche }).catch(() => p) };
   };
   let { planned, surface, content } = await plan(false);
   // Copiou a fonte: uma segunda tentativa pedindo palavras próprias. A trava continua valendo para ela.
@@ -1093,7 +1094,7 @@ for (const feed of feedOrder) {
         if (out.surface) out.surface = await withEmbeds(out.surface, await embedHtml(item)).catch(() => out.surface);
         // Fotos do elenco vêm do TMDB pelo código (#75); sem foto confiável, fica só o nome.
         // Fotos, galeria e links são extras: se falharem, fica a superfície já validada.
-        if (out.surface) out.surface = await enrichSurface(out.surface).catch(() => out.surface);
+        if (out.surface) out.surface = await enrichSurface(out.surface, { content: out.content, niche }).catch(() => out.surface);
         const cover = await coverFor(out, niche);
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');
