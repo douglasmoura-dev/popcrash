@@ -306,6 +306,7 @@ h1, h2, h3 { margin: 0; }
 
 /* ---------- Blocos A2UI (catálogo popcrash/v1): só tokens do DS ---------- */
 .a2ui { display: grid; gap: 22px; margin: 8px 0 34px; }
+.a2ui > * { min-width: 0; } /* item de grid não estica com o trilho do carrossel (Galeria/Carrossel no celular) */
 .a2ui + .prose { margin-top: 0; }
 .a2ui-evid { font-size: 13px; color: var(--muted); margin-top: -12px; }
 .a2ui-evid summary { cursor: pointer; }
