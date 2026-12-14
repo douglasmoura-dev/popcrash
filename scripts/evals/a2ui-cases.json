@@ -5351,6 +5351,264 @@
     ]
   },
   {
+    "id": "midia202-trailer-capitulos",
+    "nicho": "filmes",
+    "titulo": "Avatar: Fogo e Cinzas, o trailer final com capítulos",
+    "source": "O trailer final de Avatar: Fogo e Cinzas mostra o clã das cinzas aos 0:32 e Varang atacando a vila aos 1:05. Aos 2:10, Jake Sully convoca os Na'vi para a batalha. O filme estreia em 18 de dezembro.",
+    "conteudo": "<p>O último trailer saiu nesta semana.</p><p>Ele apresenta o clã das cinzas.</p><p>Jake Sully volta à guerra.</p><p>O filme chega em dezembro.</p>",
+    "codigo": [
+      {
+        "component": "Trailer",
+        "videoId": "nb_fFj_0rq8",
+        "titulo": "Avatar: Fogo e Cinzas | Trailer final"
+      }
+    ],
+    "blocos": [
+      {
+        "component": "Cenas",
+        "obra": "trailer final",
+        "itens": [
+          {
+            "tempo": "0:32",
+            "descricao": "Trailer mostra o clã das cinzas",
+            "tipo": "detalhe"
+          },
+          {
+            "tempo": "1:05",
+            "descricao": "Varang ataca a vila",
+            "tipo": "detalhe"
+          },
+          {
+            "tempo": "2:10",
+            "descricao": "Jake Sully convoca os Na'vi para a batalha",
+            "tipo": "detalhe"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Trailer",
+      "Cenas"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "midia202-panorama",
+    "nicho": "cultura_pop",
+    "titulo": "Bernabéu recebe a NFL: veja o estádio em 360°",
+    "source": "O novo estádio do Real Madrid, o Santiago Bernabéu, recebe a NFL em novembro. A arena tem teto retrátil e telão de 360 graus. A partida reúne Dolphins e Commanders.",
+    "blocos": [
+      {
+        "component": "Panorama",
+        "titulo": "O Bernabéu por dentro",
+        "figura": {
+          "pedido": {
+            "entidade": "Santiago Bernabéu",
+            "tipo": "concept",
+            "enquadramento": "wide",
+            "alt": "Imagem de Santiago Bernabéu"
+          }
+        },
+        "legenda": "A arena tem teto retrátil e telão de 360 graus"
+      }
+    ],
+    "imagens": {
+      "Santiago Bernabéu": {
+        "url": "https://img.popcrash.com.br/fixtures/bernabeu-360.jpg",
+        "width": 4096,
+        "height": 2048,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      }
+    },
+    "esperado": [
+      "Panorama"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "midia202-panorama-nao-360",
+    "nicho": "cultura_pop",
+    "source": "O novo estádio do Real Madrid, o Santiago Bernabéu, recebe a NFL em novembro. A arena tem teto retrátil e telão de 360 graus. A partida reúne Dolphins e Commanders.",
+    "blocos": [
+      {
+        "component": "Panorama",
+        "figura": {
+          "pedido": {
+            "entidade": "Santiago Bernabéu",
+            "tipo": "concept",
+            "enquadramento": "wide",
+            "alt": "Imagem de Santiago Bernabéu"
+          }
+        }
+      }
+    ],
+    "imagens": {
+      "Santiago Bernabéu": {
+        "url": "https://img.popcrash.com.br/fixtures/bernabeu.jpg",
+        "width": 1920,
+        "height": 1080,
+        "credit": "Divulgação",
+        "license": "press kit",
+        "rights": "press_kit",
+        "sourcePage": "https://www.popcrash.com.br/"
+      }
+    },
+    "esperado": [],
+    "proibidos": []
+  },
+  {
+    "id": "midia202-quadrinhos",
+    "nicho": "animes",
+    "titulo": "Chainsaw Man ganha edição de luxo: leia a prévia",
+    "source": "A Panini lança no Brasil o primeiro volume de Chainsaw Man em edição de luxo, com páginas coloridas. O mangá de Tatsuki Fujimoto ganhou prévia oficial de quatro páginas.",
+    "blocos": [
+      {
+        "component": "Quadrinhos",
+        "obra": "Chainsaw Man",
+        "figura": {
+          "pedido": {
+            "entidade": "Chainsaw Man",
+            "tipo": "anime",
+            "enquadramento": "any",
+            "alt": "Imagem de Chainsaw Man",
+            "quantidade": 4
+          }
+        }
+      }
+    ],
+    "imagens": {
+      "Chainsaw Man": [
+        {
+          "url": "https://img.popcrash.com.br/fixtures/csm-p1.jpg",
+          "width": 1000,
+          "height": 1500,
+          "credit": "Divulgação",
+          "license": "press kit",
+          "rights": "press_kit",
+          "sourcePage": "https://www.popcrash.com.br/"
+        },
+        {
+          "url": "https://img.popcrash.com.br/fixtures/csm-p2.jpg",
+          "width": 1000,
+          "height": 1500,
+          "credit": "Divulgação",
+          "license": "press kit",
+          "rights": "press_kit",
+          "sourcePage": "https://www.popcrash.com.br/"
+        },
+        {
+          "url": "https://img.popcrash.com.br/fixtures/csm-p3.jpg",
+          "width": 1000,
+          "height": 1500,
+          "credit": "Divulgação",
+          "license": "press kit",
+          "rights": "press_kit",
+          "sourcePage": "https://www.popcrash.com.br/"
+        },
+        {
+          "url": "https://img.popcrash.com.br/fixtures/csm-capa.jpg",
+          "width": 1920,
+          "height": 1080,
+          "credit": "Divulgação",
+          "license": "press kit",
+          "rights": "press_kit",
+          "sourcePage": "https://www.popcrash.com.br/"
+        }
+      ]
+    },
+    "esperado": [
+      "Quadrinhos"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "midia202-quadrinhos-sem-licenca",
+    "nicho": "animes",
+    "source": "A Panini lança no Brasil o primeiro volume de Chainsaw Man em edição de luxo, com páginas coloridas. O mangá de Tatsuki Fujimoto ganhou prévia oficial de quatro páginas.",
+    "blocos": [
+      {
+        "component": "Quadrinhos",
+        "obra": "Chainsaw Man",
+        "figura": {
+          "pedido": {
+            "entidade": "Chainsaw Man",
+            "tipo": "anime",
+            "enquadramento": "any",
+            "alt": "Imagem de Chainsaw Man",
+            "quantidade": 4
+          }
+        }
+      }
+    ],
+    "imagens": {
+      "Chainsaw Man": [
+        {
+          "url": "https://img.popcrash.com.br/fixtures/csm-p1.jpg",
+          "width": 1000,
+          "height": 1500,
+          "credit": "Divulgação",
+          "license": "press kit",
+          "rights": "unknown",
+          "sourcePage": "https://www.popcrash.com.br/"
+        },
+        {
+          "url": "https://img.popcrash.com.br/fixtures/csm-p2.jpg",
+          "width": 1000,
+          "height": 1500,
+          "credit": "Divulgação",
+          "license": "press kit",
+          "rights": "press_kit",
+          "sourcePage": "https://www.popcrash.com.br/"
+        }
+      ]
+    },
+    "esperado": [],
+    "proibidos": []
+  },
+  {
+    "id": "midia202-audio-3d",
+    "nicho": "filmes",
+    "titulo": "The Last of Us: ouça o podcast e gire o modelo 3D",
+    "source": "O podcast oficial de The Last of Us estreou o episódio sobre a segunda temporada, com Craig Mazin e Neil Druckmann. A HBO também publicou o modelo 3D do vagalume usado nas gravações.",
+    "codigo": [
+      {
+        "component": "Audio",
+        "provedor": "spotify",
+        "tipo": "episode",
+        "midia": "4rOoJ6Egrf8K2IrywzwOMk",
+        "titulo": "The Last of Us Podcast: temporada 2",
+        "autor": "HBO",
+        "capa": "https://i.scdn.co/image/ab6765630000ba8a"
+      },
+      {
+        "component": "Modelo3D",
+        "provedor": "sketchfab",
+        "midia": "0123456789abcdef0123456789abcdef",
+        "titulo": "Vagalume",
+        "autor": "HBO",
+        "capa": "https://media.sketchfab.com/models/0123/thumbnails/abc/1024x576.jpeg"
+      },
+      {
+        "component": "Audio",
+        "provedor": "spotify",
+        "tipo": "episode",
+        "midia": "curto",
+        "titulo": "inválido"
+      }
+    ],
+    "blocos": [],
+    "esperado": [
+      "Audio",
+      "Modelo3D"
+    ],
+    "proibidos": [
+      "inválido"
+    ]
+  },
+  {
     "id": "layout-games-bento",
     "titulo": "Hades II vende 1 milhão no PC (bento)",
     "nicho": "games",

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { sortRows, filterRows, recFilters, TIERS, encodeTiers, decodeTiers, filterRecs, type Rec, step, quizScore, FILTER_MIN_ROWS, type SortDir, buscaItens, BUSCA_MIN_ITENS, decisaoCaminhos, decisaoPasso, type DecPergunta, type DecResultado } from '../lib/interactive';
 import { percentages } from '../lib/poll-key';
 import { daysUntil } from '../../scripts/datas.mjs';
@@ -906,4 +906,98 @@ export function SliderComparacao({ antes, depois }: { antes: string; depois: str
       aria-label={`Comparar ${antes} e ${depois}: à esquerda, ${antes}; à direita, ${depois}`}
       onInput={(e) => mover(Number((e.target as HTMLInputElement).value))} />
   );
+}
+
+// #202 Player do trailer sob demanda: o SSR é a miniatura com link para o YouTube (sem JS, abre lá). Com JS, o clique
+// troca a miniatura pelo player (youtube-nocookie) na mesma caixa 16:9 (sem CLS). Capítulos: minutagens de Cenas e
+// Storyboard da mesma matéria disparam `a2ui:video` ({ videoId, t }) e o player abre naquele segundo.
+const EVENTO_VIDEO = 'a2ui:video';
+// Defesa em profundidade: o validador só grava videoId do código; aqui o id ainda é conferido antes de virar URL/seletor.
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+export function PlayerVideo({ videoId, titulo }: { videoId: string; titulo: string }) {
+  const [inicio, setInicio] = useState<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const ouvir = (e: Event) => {
+      const d = (e as CustomEvent<{ videoId: string; t: number }>).detail;
+      if (d?.videoId !== videoId) return;
+      setInicio(Math.max(0, Math.floor(d.t)));
+      box.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    window.addEventListener(EVENTO_VIDEO, ouvir);
+    return () => window.removeEventListener(EVENTO_VIDEO, ouvir);
+  }, [videoId]);
+  const url = `https://www.youtube.com/watch?v=${videoId}`;
+  if (!YT_ID.test(videoId)) return null;
+  return (
+    <div ref={box} className="a2ui-player" data-player={videoId}>
+      {inicio === null ? (
+        <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Assistir: ${titulo}`} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); setInicio(0); }}>
+          <img src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`} alt={titulo} loading="lazy" width={480} height={360} />
+          <span className="a2ui-play" aria-hidden="true">▶</span>
+        </a>
+      ) : (
+        <iframe key={inicio} src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&start=${inicio}`} title={titulo}
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" />
+      )}
+    </div>
+  );
+}
+
+// Minutagem (VideoTimestamp): link para o momento no YouTube; com o player na página, abre nele (capítulo).
+export function TempoLink({ videoId, tempo }: { videoId: string; tempo: string }) {
+  const t = /^\d{1,2}(:\d{2}){1,2}$/.test(tempo) ? tempo.split(':').map(Number).reduce((s, n) => s * 60 + n, 0) : NaN;
+  if (!YT_ID.test(videoId) || !Number.isFinite(t)) return <time className="a2ui-cena-tempo">{tempo}</time>;
+  return (
+    <a className="a2ui-cena-tempo" href={`https://www.youtube.com/watch?v=${videoId}&t=${t}s`} target="_blank" rel="noopener noreferrer" aria-label={`Ver no trailer em ${tempo}`}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || !document.querySelector(`[data-player="${videoId}"]`)) return;
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent(EVENTO_VIDEO, { detail: { videoId, t } }));
+      }}>{tempo}</a>
+  );
+}
+
+// #202 Player de terceiro sob demanda (Spotify, Sketchfab): o SSR é um cartão com capa, título, crédito e link oficial
+// (sem JS, abre no provedor). O iframe só carrega no clique, na mesma caixa de tamanho fixo (sem CLS, sem peso na visita).
+export function EmbedSobDemanda({ src, titulo, rotulo, classe, children }: { src: string; titulo: string; rotulo: string; classe: string; children: ReactNode }) {
+  const [on, setOn] = useState(false);
+  const hidratado = useHydrated();
+  return (
+    <div className={`a2ui-embed ${classe}`}>
+      {on ? (
+        <iframe src={src} title={titulo} loading="lazy" allow="autoplay; encrypted-media; fullscreen; xr-spatial-tracking" referrerPolicy="strict-origin-when-cross-origin" />
+      ) : (
+        <>
+          {children}
+          {hidratado && <button type="button" className="a2ui-embed-btn" onClick={() => setOn(true)}>{rotulo}</button>}
+        </>
+      )}
+    </div>
+  );
+}
+
+// #202 Panorama: rolagem lateral (sem JS, com teclado pelo foco); com JS, começa no centro e arrasta com o mouse.
+export function ArrastePanorama() {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const vista = ref.current?.closest<HTMLElement>('.a2ui-panorama-vista');
+    if (!vista) {
+      if (process.env.NODE_ENV !== 'production') console.warn('[ArrastePanorama] fora de .a2ui-panorama-vista: sem arraste (a rolagem continua)');
+      return;
+    }
+    const centro = () => { vista.scrollLeft = (vista.scrollWidth - vista.clientWidth) / 2; };
+    const img = vista.querySelector('img');
+    if (img && !img.complete) img.addEventListener('load', centro, { once: true }); else centro();
+    let x0 = 0, s0 = 0, arrastando = false;
+    const down = (e: PointerEvent) => { if (e.pointerType !== 'mouse') return; arrastando = true; x0 = e.clientX; s0 = vista.scrollLeft; vista.setPointerCapture(e.pointerId); };
+    const move = (e: PointerEvent) => { if (arrastando) vista.scrollLeft = s0 - (e.clientX - x0); };
+    const up = () => { arrastando = false; };
+    vista.addEventListener('pointerdown', down);
+    vista.addEventListener('pointermove', move);
+    vista.addEventListener('pointerup', up);
+    vista.classList.add('a2ui-panorama-js');
+    return () => { vista.removeEventListener('pointerdown', down); vista.removeEventListener('pointermove', move); vista.removeEventListener('pointerup', up); };
+  }, []);
+  return <span ref={ref} hidden />;
 }

@@ -30,7 +30,8 @@ const forma = (b) => (!b.filhos ? b.component : b.layout ? `${b.component}:${b.l
 // nenhum pedido resolve (como em produção com VISUAL_AGENT=off) e bloco de mídia sem figura cai.
 export const fixture = (c) => (p) => c.imagens?.[`${p.entidade}|${p.versao || ''}`] ?? c.imagens?.[p.entidade] ?? null;
 export function runCase(c, plan = planned) {
-  const built = buildSurface(plan(c), c.source);
+  // Blocos só do código (Trailer, Audio, Modelo3D) entram depois do plano, como no fill-news.
+  const built = buildSurface([...(c.codigo || []), ...plan(c)], c.source);
   const surface = built ? aplicarImagens(built, fixture(c)) : built;
   const blocks = surface ? splitContent(withSurface('<p>x</p>', surface)).blocks : [];
   // Secao (#82) conta pelos filhos; a posição é a do bloco de topo que contém o componente.
