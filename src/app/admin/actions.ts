@@ -1,6 +1,7 @@
 'use server';
 
 import sharp from 'sharp';
+import { randomUUID } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { BlockList } from 'node:net';
 import { cookies, headers } from 'next/headers';
@@ -617,7 +618,7 @@ export async function saveEditorCover(postIdRaw: number, dataUrl: string, credit
     const list = (Array.isArray(credits) ? credits.slice(0, 6) : []).map((c) => ({ c: str(c?.c, 300), l: str(c?.l, 120), s: str(c?.s, 2000) }));
     if (!list.length || list.some((c) => !c.c)) throw new Error('toda imagem da arte precisa de crédito');
     const jpg = await sharp(Buffer.from(m[2], 'base64')).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
-    const url = await uploadR2(`admin/${id}-${Date.now()}.jpg`, jpg, 'image/jpeg');
+    const url = await uploadR2(`admin/${id}-${Date.now()}-${randomUUID().slice(0, 8)}.jpg`, jpg, 'image/jpeg');
     const ai = list.every((c) => c.c === AI_CREDIT);
     const credit = montageCredit(list.map((c) => ({ cover_credit: c.c, cover_license: c.l, cover_source_url: /^https?:\/\//.test(c.s) ? c.s : null })));
     await writeCover(id, ai ? { url, credit: AI_CREDIT, license: AI_LICENSE, sourceUrl: null }

@@ -188,12 +188,14 @@ function AiTab({ id, onLayer, onSearch }: { id: number; onLayer: (src: string, m
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const logos = logoQuery(hint);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
   async function run() {
     if (logos) return onSearch(logos);
     setBusy(true);
     const t0 = Date.now();
     let r = await startAi(id, hint);
-    while ('pending' in r && Date.now() - t0 < 180_000) {
+    while ('pending' in r && alive.current && Date.now() - t0 < 180_000) {
       setMsg(`Desenhando… ${Math.round((Date.now() - t0) / 1000)} s`);
       await new Promise((ok) => setTimeout(ok, 2000));
       r = await pollAi(id, r.pending);
