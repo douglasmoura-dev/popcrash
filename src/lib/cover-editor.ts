@@ -4,6 +4,9 @@ export const W = 1200;
 export const H = 630;
 
 export type Fade = 'none' | 'left' | 'right' | 'both' | 'round';
+export type Fill = { src: string; c: string; l: string; s: string; label: string };
+// Tela verde achada na foto: cantos (px da foto original), o que vai dentro e o giro (0..3).
+export type Screen = { q: [number, number][]; fill?: Fill; rot: number };
 export type Layer = {
   id: string;
   src: string; // data URL (mesma origem: o canvas pode exportar)
@@ -19,6 +22,8 @@ export type Layer = {
   l: string; // licença
   s: string; // página de origem
   label: string;
+  base?: string; // foto original com as telas verdes
+  screens?: Screen[];
 };
 export type Look = { bg: 'blur' | 'dark'; shade: boolean; tone: 'original' | 'quente' | 'frio' | 'pb' | 'dramatico' };
 export type Preset = 'single' | 'split' | 'poster';
@@ -88,7 +93,9 @@ export function applyPreset(p: Preset, layers: Layer[]): Layer[] {
 // Crédito só das camadas que aparecem na arte.
 export function visibleCredits(layers: Layer[]) {
   const seen = new Set<string>();
-  return layers.filter((l) => l.opacity > 0.05).map((l) => ({ c: l.c.trim(), l: l.l.trim(), s: l.s }))
+  return layers.filter((l) => l.opacity > 0.05)
+    .flatMap((l) => [l, ...(l.screens ?? []).flatMap((sc) => (sc.fill ? [sc.fill] : []))])
+    .map((l) => ({ c: l.c.trim(), l: l.l.trim(), s: l.s }))
     .filter((c) => (seen.has(c.c) ? false : (seen.add(c.c), true)));
 }
 

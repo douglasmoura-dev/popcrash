@@ -228,3 +228,11 @@
 .ce-search input, .ce-form input, .ce-form textarea { flex: 1; width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font: inherit; }
 .ce-form { display: grid; gap: 8px; }
 .ce-upload { text-align: center; }
+.ce-screens { margin-top: 10px; padding: 10px; border: 1px dashed #ff6a00; border-radius: 6px; font-size: 13px; }
+.ce-screens p { margin: 0 0 8px; color: var(--text-2); }
+.ce-slots { display: flex; flex-wrap: wrap; gap: 6px; }
+.ce-slot { display: flex; gap: 2px; }
+.ce-slot button { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; font: inherit; }
+.ce-slot button:disabled { opacity: .35; cursor: default; }
+.ce-slot.is-on button:first-child { border-color: #ff6a00; background: #ff6a00; color: #fff; }
+.ce-slot img { width: 36px; height: 22px; object-fit: cover; border-radius: 2px; }

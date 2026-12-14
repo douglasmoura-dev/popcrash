@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { findCovers, loadImage, pollAi, saveEditorCover, startAi } from '../../actions';
-import { H, W, TONE_FILTER, applyPreset, logoQuery, box, hit, visibleCredits, type Fade, type Layer, type Look, type Preset } from '@/lib/cover-editor';
+import { composeScreens, detectScreens } from './screens';
+import { H, W, TONE_FILTER, applyPreset, logoQuery, box, hit, visibleCredits, type Fade, type Fill, type Layer, type Look, type Preset, type Screen } from '@/lib/cover-editor';
 
 type Item = { cover_url: string; cover_credit: string; cover_license: string; cover_source_url?: string | null; label?: string };
 type Group = { source: string; error?: string; items: Item[] };
@@ -76,7 +77,7 @@ function shade(ctx: CanvasRenderingContext2D) {
   ctx.fillRect(0, 0, W, H);
 }
 
-function render(canvas: HTMLCanvasElement, layers: Layer[], look: Look, sel: string | null, guides: boolean, redraw: () => void) {
+function render(canvas: HTMLCanvasElement, layers: Layer[], look: Look, sel: string | null, guides: boolean, redraw: () => void, armed: number | null = null) {
   const ctx = canvas.getContext('2d')!;
   const els = layers.map((l) => img(l.src, redraw));
   background(ctx, look, els.find((e, i) => e && layers[i].opacity > 0.05) ?? null);
@@ -88,7 +89,28 @@ function render(canvas: HTMLCanvasElement, layers: Layer[], look: Look, sel: str
     ctx.strokeStyle = '#ff6a00'; ctx.lineWidth = 3; ctx.setLineDash([12, 8]);
     ctx.strokeRect(b.left, b.top, b.w, b.h);
     ctx.setLineDash([]);
+    drawSlots(ctx, s, armed);
   }
+}
+
+// Contorno e número de cada tela verde da camada selecionada (a escolhida para receber a próxima imagem em laranja).
+function drawSlots(ctx: CanvasRenderingContext2D, l: Layer, armed: number | null) {
+  const b = box(l);
+  const at = ([x, y]: [number, number]) => [b.left + (x / l.iw) * b.w, b.top + (y / l.ih) * b.h] as const;
+  (l.screens ?? []).forEach((sc, i) => {
+    const pts = sc.q.map(at);
+    ctx.beginPath();
+    pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = i === armed ? '#ff6a00' : 'rgba(255,255,255,.85)';
+    ctx.stroke();
+    const cx = pts.reduce((a, p) => a + p[0], 0) / 4, cy = pts.reduce((a, p) => a + p[1], 0) / 4;
+    ctx.fillStyle = i === armed ? '#ff6a00' : 'rgba(0,0,0,.7)';
+    ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(i + 1), cx, cy);
+  });
 }
 
 // ---------- utilidades ----------
@@ -254,6 +276,25 @@ function Controls({ l, set }: { l: Layer; set: (p: Partial<Layer>) => void }) {
   );
 }
 
+function ScreensPanel({ l, armed, onArm, onChange }: { l: Layer; armed: number | null; onArm: (i: number | null) => void; onChange: (s: Screen[]) => void }) {
+  const list = l.screens ?? [];
+  const patch = (i: number, p: Partial<Screen>) => onChange(list.map((sc, k) => (k === i ? { ...sc, ...p } : sc)));
+  return (
+    <div className="ce-screens">
+      <p><b>Telas verdes: {list.length}</b> · clique numa tela e depois numa imagem da biblioteca (logo, print, foto). A mão por cima continua por cima.</p>
+      <div className="ce-slots">
+        {list.map((sc, i) => (
+          <div key={i} className={`ce-slot${armed === i ? ' is-on' : ''}`}>
+            <button type="button" onClick={() => onArm(armed === i ? null : i)}>{sc.fill ? <img src={sc.fill.src} alt="" /> : null}Tela {i + 1}</button>
+            <button type="button" title="Girar" disabled={!sc.fill} onClick={() => patch(i, { rot: (sc.rot + 1) % 4 })}>↻</button>
+            <button type="button" title="Esvaziar" disabled={!sc.fill} onClick={() => patch(i, { fill: undefined })}>✕</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ApplyBar({ ready, saving, r2, msg, onApply }: { ready: boolean; saving: boolean; r2: boolean; msg: { ok?: string; error?: string }; onApply: () => void }) {
   return (
     <div className="ce-apply">
@@ -306,18 +347,42 @@ export function CoverEditor({ id, current, own, groups, q, aiReady, r2 }: {
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const [tick, setTick] = useState(0);
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
+  const [armed, setArmed] = useState<number | null>(null); // tela da camada selecionada que recebe a próxima imagem
+  const now = useRef(layers);
+  now.current = layers;
 
   useEffect(() => {
-    if (canvas.current) render(canvas.current, layers, look, sel, true, () => setTick((t) => t + 1));
-  }, [layers, look, sel, tick]);
+    if (canvas.current) render(canvas.current, layers, look, sel, true, () => setTick((t) => t + 1), armed);
+  }, [layers, look, sel, tick, armed]);
+  useEffect(() => setArmed(null), [sel]);
 
   const set = (lid: string, p: Partial<Layer>) => setLayers((ls) => ls.map((l) => (l.id === lid ? { ...l, ...p } : l)));
   const selected = layers.find((l) => l.id === sel);
 
+  async function updateScreens(lid: string, screens: Screen[]) {
+    const l = now.current.find((x) => x.id === lid);
+    if (!l?.base) return;
+    set(lid, { screens });
+    try { set(lid, { src: await composeScreens(l.base, screens) }); } catch { setMsg({ error: 'Não consegui montar as telas.' }); }
+  }
+  async function fillSlot(fill: Fill) {
+    const l = selected!;
+    const screens = (l.screens ?? []).map((sc, i) => (i === armed ? { ...sc, fill, rot: 0 } : sc));
+    const next = screens.findIndex((sc, i) => !sc.fill && i !== armed);
+    setArmed(next >= 0 ? next : null);
+    await updateScreens(l.id, screens);
+  }
   async function addLayer(src: string, meta: { c: string; l: string; s: string; label: string }) {
+    if (selected?.screens && armed !== null) return fillSlot({ src, ...meta });
     const l = await newLayer(src, meta);
     setLayers((ls) => [...ls, l]);
     setSel(l.id);
+    detectScreens(src).then((screens) => {
+      if (!screens.length) return;
+      set(l.id, { base: src, screens });
+      setArmed(0);
+      setMsg({ ok: `Achei ${screens.length} tela(s) verde(s). Escolha uma imagem para a tela 1.` });
+    }).catch(() => {});
   }
   async function addItem(it: Item) {
     setBusy('add'); setMsg({});
@@ -407,6 +472,7 @@ export function CoverEditor({ id, current, own, groups, q, aiReady, r2 }: {
           </div>
 
           {selected && <Controls l={selected} set={(p) => set(selected.id, p)} />}
+          {selected?.screens?.length ? <ScreensPanel l={selected} armed={armed} onArm={setArmed} onChange={(sc) => updateScreens(selected.id, sc)} /> : null}
 
           <ol className="ce-layers">
             {[...layers].map((l, i) => ({ l, i })).reverse().map(({ l, i }) => (
