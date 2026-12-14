@@ -13,6 +13,7 @@ import { checkCredentials } from '@/lib/admin-password';
 import { firstRegistrationOpen } from '@/lib/admin-passkey';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { creditFromContent } from '@/lib/cover-credit';
+import { articleImages } from '../../../scripts/visual/article-images.mjs';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { composeCropped, downloadImage, montageCredit, montageUrl } from '@/lib/cover-montage';
 import { r2Ready, uploadR2 } from '@/lib/r2';
@@ -390,7 +391,13 @@ function artPicks(rawPicks: unknown, post: Record<string, unknown>): ArtPick[] {
   if (picks.length) return picks;
   const cur = String(post.cover_url ?? '');
   if (!cur) throw new Error('a matéria não tem capa; escolha 1 a 3 imagens');
-  if (cur.includes('/capa-montada') || cur.includes('/capas/')) throw new Error('a capa atual já é uma montagem; escolha as fotos originais na busca');
+  if (cur.includes('/capa-montada') || cur.includes('/capas/')) {
+    // Remontar uma montagem piora a capa: usa as fotos que a própria matéria mostra (com crédito gravado).
+    const own = (articleImages(String(post.content ?? '')).candidates as { url: string; credit: string; license: string; sourcePage: string }[])
+      .filter((c) => c.credit).slice(0, 3).map((c) => ({ u: c.url, c: c.credit, l: c.license, s: c.sourcePage }));
+    if (own.length) return own;
+    throw new Error('a capa atual já é uma montagem e a matéria não tem fotos próprias; marque 1 a 3 imagens da busca');
+  }
   const tail = creditFromContent(String(post.content ?? ''));
   return [{ u: cur, c: String(post.cover_credit ?? '') || tail.credit, l: String(post.cover_license ?? '') || tail.license, s: String(post.cover_source_url ?? '') }];
 }
@@ -413,12 +420,12 @@ async function artInput(id: number, rawPicks: unknown, rawKind: unknown) {
   return { post: { title: String(post.title ?? ''), niche: String(post.niche ?? '') }, picks, assets, entities: kind ? [{ kind }] : [] };
 }
 
-export async function previewArt(postIdRaw: number, picks: ArtPick[], kind: string, only?: string, round = 0): Promise<{ cards: ArtCard[] } | { error: string }> {
+export async function previewArt(postIdRaw: number, picks: ArtPick[], kind: string, only?: string, round = 0): Promise<{ cards: ArtCard[]; picks: ArtPick[] } | { error: string }> {
   await requireAdmin();
   const id = Number(postIdRaw);
   if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
   try {
-    const { post, assets, entities } = await artInput(id, picks, kind);
+    const { post, assets, entities, picks: used } = await artInput(id, picks, kind);
     const dir = only && COVER_DIRECTIONS.includes(only) ? only : null;
     const r = Math.max(0, Math.min(99, Math.trunc(Number(round) || 0)));
     const list = await previewAll({ post, entities, assets, only: dir, seeds: dir ? { [dir]: r } : {} });
@@ -427,6 +434,8 @@ export async function previewArt(postIdRaw: number, picks: ArtPick[], kind: stri
         direction: x.direction, label: x.label, recommended: x.recommended, error: x.error, round: x.round ?? r,
         img: x.preview ? `data:image/jpeg;base64,${x.preview.toString('base64')}` : undefined, warnings: x.spec?.warnings,
       })),
+      // Fotos usadas de fato: o cliente reenvia estas no Aplicar/Outra variação (a capa atual pode mudar no meio).
+      picks: used,
     };
   } catch (e) {
     return { error: (e instanceof Error ? e.message : 'não deu para gerar as prévias').slice(0, 200) };
@@ -455,6 +464,48 @@ export async function approveArt(postIdRaw: number, picks: ArtPick[], kind: stri
     return { ok: true };
   } catch (e) {
     return { error: (e instanceof Error ? e.message : 'não deu para aprovar a capa').slice(0, 200) };
+  }
+}
+
+// Composição de capa pesa (sharp): uma por vez por instância e intervalo mínimo entre chamadas.
+const HEAVY_GAP_MS = 15_000;
+let heavyAt = 0;
+let heavyBusy = false;
+async function heavyOnce<T>(fn: () => Promise<T>): Promise<T> {
+  if (heavyBusy || Date.now() - heavyAt < HEAVY_GAP_MS) throw new Error('aguarde alguns segundos e tente de novo');
+  heavyBusy = true;
+  try {
+    return await fn();
+  } finally {
+    heavyBusy = false;
+    heavyAt = Date.now();
+  }
+}
+
+// "Fundir em uma arte": junta as fotos que já existem (montagem atual -> fotos da matéria; capa simples + fotos
+// da matéria) numa arte só, no estilo pôster (pessoa no centro, bordas que se dissolvem). Sem IA; créditos mantidos.
+function fusePicks(post: Record<string, unknown>): ArtPick[] {
+  const own = (articleImages(String(post.content ?? '')).candidates as { url: string; credit: string; license: string; sourcePage: string }[])
+    .filter((c) => c.credit).map((c) => ({ u: c.url, c: c.credit, l: c.license, s: c.sourcePage }));
+  const cur = String(post.cover_url ?? '');
+  const base = cur && !cur.includes('/capa-montada') && !cur.includes('/capas/') ? artPicks([], post) : [];
+  const all = [...base, ...own.filter((o) => !base.some((b) => b.u === o.u))].slice(0, 3);
+  if (all.length < 2) throw new Error('preciso de pelo menos 2 fotos com crédito (capa ou matéria); marque na busca e use o diretor de arte');
+  return all;
+}
+
+export async function fuseCover(postIdRaw: number): Promise<{ ok: true } | { error: string }> {
+  await requireAdmin();
+  const id = Number(postIdRaw);
+  if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
+  try {
+    const [post] = await db.unsafe('SELECT * FROM posts WHERE id = $1', [id]);
+    if (!post) throw new Error('matéria não encontrada');
+    const picks = fusePicks(post);
+    // kind vazio: artInput deriva do nicho; a direção é fixa (collage), então não muda o ranking.
+    return await heavyOnce(() => approveArt(id, picks, '', 'collage', 0));
+  } catch (e) {
+    return { error: (e instanceof Error ? e.message : 'não deu para fundir').slice(0, 200) };
   }
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { moreCovers, pollAi, setComposite, setCover, setMontage, startAi } from '../../actions';
 import { ArtDirector } from './ArtDirector';
+import { FuseButton } from './FuseButton';
 
 type Slot = { u: string; c: string; l: string; s: string; x: number; y: number; z: number; file?: File; preview?: string };
 type Item = { cover_url: string; cover_credit: string; cover_license: string; cover_source_url?: string | null; label?: string };
@@ -205,6 +206,7 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
         {current ? <img src={current.url} alt="Capa atual" /> : <span className="adm-warn">Matéria sem capa.</span>}
         {current && <small>Atual · {current.credit || 'sem crédito'}</small>}
       </div>
+      {r2 && <FuseButton id={id} />}
 
       <details className="adm-acc">
         <summary>Gerar ilustração com IA (a partir do texto)</summary>
