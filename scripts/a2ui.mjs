@@ -597,10 +597,22 @@ function rumores(c, source, ev) {
 // FPS e resolução só se a fonte diz; nada de benchmark estimado.
 const REQ_CAMPOS = ['so', 'cpu', 'gpu', 'ram', 'vram', 'armazenamento', 'resolucao', 'fps'];
 const NIVEL_OK = /^(minim|recomend|alt|ultra|medi|baix|maxim|ideal|4k|1080|1440)/;
+// Fonte em inglês: "Mínimos" acha "minimum", "Recomendados" acha "recommended" (a matéria é traduzida).
+const NIVEL_ALIAS = [[/^minim/, ['minim']], [/^recomend/, ['recomend', 'recommend']], [/^(alt|high)/, ['alt', 'high']],
+  [/^ultra/, ['ultra']], [/^(medi)/, ['medi']], [/^(baix|low)/, ['baix', 'low']], [/^(maxim|max)/, ['maxim', 'max ']]];
+function nivelPos(text, nome) {
+  const n = norm(nome);
+  const alts = [n, ...(NIVEL_ALIAS.find(([re]) => re.test(n))?.[1] || [])];
+  const ps = alts.map((a) => text.indexOf(a)).filter((p) => p >= 0);
+  return ps.length ? Math.min(...ps) : -1;
+}
 function nivelTrechos(text, nomes) {
-  const at = nomes.map((n) => ({ n, p: text.indexOf(norm(n)) })).filter((x) => x.p >= 0).sort((a, b) => a.p - b.p);
+  const at = nomes.map((n) => ({ n, p: nivelPos(text, n) })).filter((x) => x.p >= 0).sort((a, b) => a.p - b.p);
   return Object.fromEntries(at.map((x, i) => [norm(x.n), text.slice(x.p, at[i + 1]?.p ?? x.p + 600)]));
 }
+// "NVIDIA GeForce RTX 2060, AMD Radeon RX 6600 ou Intel Arc A580": cada opção tem que estar no trecho
+// (a fonte em inglês usa "or" ou "/"). "16 GB de RAM" confere como "16 GB".
+const opcoesReq = (v) => norm(v).replace(/\b(de ram|de vram|livres?|em ssd|ssd)\b/g, ' ').split(/\s*(?:,|\/|\bou\b|\bor\b)\s*/).map((x) => x.trim()).filter(Boolean);
 function requisitos(c, source) {
   const raw = (Array.isArray(c.niveis) ? c.niveis : []).slice(0, 4)
     .map((l) => ({ nome: str(l?.nome, 30), ...Object.fromEntries(REQ_CAMPOS.map((k) => [k, str(l?.[k], 80)])) }))
@@ -611,7 +623,7 @@ function requisitos(c, source) {
     .map((l) => {
       const t = trechos ? trechos[norm(l.nome)] : null;
       if (trechos && !t) return null;
-      const ok = (v) => v && (!t || (t.includes(norm(v)) && (!/\d/.test(v) || digitsInSource(v, t))));
+      const ok = (v) => v && (!t || (opcoesReq(v).length > 0 && opcoesReq(v).every((o) => t.includes(o)) && (!/\d/.test(v) || digitsInSource(v, t))));
       return Object.fromEntries([['nome', l.nome], ...REQ_CAMPOS.filter((k) => ok(l[k])).map((k) => [k, l[k]])]);
     })
     .filter((l) => l && (l.cpu || l.gpu) && Object.keys(l).length >= 3)
