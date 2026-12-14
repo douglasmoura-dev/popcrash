@@ -4,10 +4,6 @@ import { db } from '@/lib/db';
 import slugify from 'slugify';
 import { cleanHtml, safeUrl } from '@/lib/html';
 
-// Cache só na CDN da Vercel (o navegador não guarda): 60 s fresco e até 5 min servindo a versão antiga
-// enquanto revalida. Só dado publicado e público, sem nada de sessão; a maioria das leituras nem chega ao banco.
-const CACHE = { 'Vercel-CDN-Cache-Control': 'max-age=60, stale-while-revalidate=300' };
-
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const niche = searchParams.get('niche');
@@ -31,7 +27,7 @@ export async function GET(req: NextRequest) {
         LIMIT ${limit} OFFSET ${offset}
       `;
 
-  return NextResponse.json(posts, { headers: CACHE });
+  return NextResponse.json(posts);
 }
 
 // Limite global de escrita contado no próprio banco (vale para qualquer número de instâncias):
