@@ -18,9 +18,10 @@ import { isTrailerNews } from '../trailer.mjs';
 import { isMultiSubject, numberInText, blockNumbers } from './visual.mjs';
 
 export const EXPECTED = {
-  numeros: ['Numeros', 'Barras', 'Tabela'],
+  // #203: blocos técnicos com números citados (e o Simulador, que calcula a partir deles) também atendem.
+  numeros: ['Numeros', 'Barras', 'Tabela', 'Simulador', 'Formula', 'Telas', 'Memoria', 'Gamut', 'Especificacoes'],
   trailer: ['Trailer'],
-  multi: ['Comparacao', 'Tabela', 'Barras', 'Destaques'],
+  multi: ['Comparacao', 'Tabela', 'Barras', 'Destaques', 'Telas'],
   aovivo: ['AoVivo'],
   historia: ['Cronologia', 'Calendario'],
   spoiler: ['Spoiler'],

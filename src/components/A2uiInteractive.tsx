@@ -7,6 +7,7 @@ import { parseFormula, evalFormula } from '../../scripts/formula.mjs';
 import { alternaHabilidade, requisitos, custoNum, quadroDraft } from '../../scripts/grafos.mjs';
 import { useVar, useSetVar, EstadoCtxVals } from './A2uiEstado';
 import { normEstado } from '../../scripts/a2ui-state.mjs';
+import { FormulaMath } from './A2uiMath';
 import { vistaMapa, MUNDO } from '../../scripts/mapa-vista.mjs';
 import { Badge, BotaoReset, Callout, CampoBusca, Chip, EmptyState, LinkCard, Skeleton } from './a2ui/ui';
 
@@ -674,8 +675,8 @@ const fmtSim = (v: number | null, unidade?: string) => {
   const n = v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   return unidade ? (/^(R\$|US\$|\$|€|£)$/.test(unidade) ? `${unidade} ${n}` : `${n} ${unidade}`) : n;
 };
-export function SimuladorInterativo({ titulo, constantes, entradas, formula, resultado, premissas, fonte, ligacoes = {} }: {
-  titulo: string; constantes: SimConstante[]; entradas: SimEntrada[]; formula: string; resultado: { rotulo: string; unidade?: string }; premissas: string[]; fonte?: string; ligacoes?: Record<string, string>;
+export function SimuladorInterativo({ titulo, constantes, entradas, formula, resultado, premissas, fonte, ligacoes = {}, grafico }: {
+  titulo: string; constantes: SimConstante[]; entradas: SimEntrada[]; formula: string; resultado: { rotulo: string; unidade?: string }; premissas: string[]; fonte?: string; ligacoes?: Record<string, string>; grafico?: string;
 }) {
   const on = useHydrated();
   const [locais, setVals] = useState<Record<string, number>>(() => Object.fromEntries(entradas.map((e) => [e.id, e.padrao])));
@@ -709,11 +710,43 @@ export function SimuladorInterativo({ titulo, constantes, entradas, formula, res
         ))}
       </div>
       <p className="a2ui-sim-resultado" aria-live="polite">{resultado.rotulo}: <strong>{fmtSim(valor, resultado.unidade)}</strong></p>
+      {grafico && ast && <SimCurva ast={ast} env={env} entrada={entradas.find((e) => e.id === grafico)} resultado={resultado} />}
+      <details className="a2ui-sim-conta"><summary>Ver a conta</summary><FormulaMath expressao={formula} ids={[...constantes, ...entradas].map((x) => x.id)} /></details>
       <Callout>
         Valores da notícia{fonte ? ` (fonte: ${fonte})` : ''}; os campos são premissas suas. Conta feita no seu navegador, nada é enviado.
       </Callout>
       {premissas.length > 0 && <ul className="a2ui-sim-premissas">{premissas.map((p, i) => <li key={i}>{p}</li>)}</ul>}
     </section>
+  );
+}
+
+// #203 (InteractiveCanvas declarativo): curva do resultado ao longo de uma entrada, com as outras no valor atual.
+// Pontos calculados pela mesma fórmula (SSR com os padrões; no navegador, com a escolha do leitor). SVG sem lib.
+function SimCurva({ ast, env, entrada, resultado }: { ast: NonNullable<ReturnType<typeof parseFormula>>; env: Record<string, number>; entrada?: SimEntrada; resultado: { rotulo: string; unidade?: string } }) {
+  if (!entrada || !(entrada.max > entrada.min)) return null;
+  const N = 24;
+  const pts = Array.from({ length: N + 1 }, (_, k) => {
+    const x = entrada.min + ((entrada.max - entrada.min) * k) / N;
+    return { x, y: evalFormula(ast, { ...env, [entrada.id]: x }) };
+  }).filter((p): p is { x: number; y: number } => p.y !== null);
+  if (pts.length < 2) return null;
+  const ys = pts.map((p) => p.y);
+  const [y0, y1] = [Math.min(0, ...ys), Math.max(...ys)];
+  const W = 320;
+  const H = 120;
+  const px = (x: number) => 30 + ((x - entrada.min) / (entrada.max - entrada.min)) * (W - 40);
+  const py = (y: number) => H - 20 - (y1 === y0 ? 0 : ((y - y0) / (y1 - y0)) * (H - 30));
+  const atual = env[entrada.id];
+  const yAtual = evalFormula(ast, env);
+  return (
+    <svg className="a2ui-sim-curva" viewBox={`0 0 ${W} ${H}`} role="img"
+      aria-label={`${resultado.rotulo} conforme ${entrada.rotulo}: de ${fmtSim(pts[0].y, resultado.unidade)} a ${fmtSim(pts[pts.length - 1].y, resultado.unidade)}`}>
+      <line x1={30} y1={H - 20} x2={W - 10} y2={H - 20} className="a2ui-sim-eixo" />
+      <polyline points={pts.map((p) => `${px(p.x).toFixed(1)},${py(p.y).toFixed(1)}`).join(' ')} className="a2ui-sim-linha" />
+      {yAtual !== null && <circle cx={px(atual)} cy={py(yAtual)} r={5} className="a2ui-sim-ponto" />}
+      <text x={30} y={H - 4} className="a2ui-sim-eixo-txt">{fmtSim(entrada.min)}</text>
+      <text x={W - 10} y={H - 4} textAnchor="end" className="a2ui-sim-eixo-txt">{fmtSim(entrada.max)} {entrada.unidade || ''}</text>
+    </svg>
   );
 }
 
