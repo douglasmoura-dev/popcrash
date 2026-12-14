@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { hrefSeguro } from '../../lib/href-seguro';
 
 // Primitivas do Design System para os blocos A2UI (#200). Sem hooks nem estado: servem ao SSR (A2uiBlocks) e às
 // ilhas interativas (A2uiInteractive). Regra: cada primitiva gera o mesmo elemento HTML que o bloco já usava
@@ -7,6 +8,7 @@ import type { ReactNode } from 'react';
 
 type Cls = string | false | null | undefined;
 export const cx = (...c: Cls[]) => c.filter(Boolean).join(' ');
+
 
 // Badge: rótulo curto de status ou tipo. O significado sempre está no texto; a cor só reforça.
 export type Tom = 'neutro' | 'destaque' | 'alerta' | 'sucesso' | 'perigo';
@@ -25,7 +27,7 @@ export function Avatar({ src, alt, credito, pagina, width = 92, height = 138, cl
     <figure className={cx('a2ui-avatar', className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
-      <figcaption>{pagina ? <a href={pagina} rel="nofollow noopener" target="_blank">{credito}</a> : credito}</figcaption>
+      <figcaption>{hrefSeguro(pagina) ? <a href={hrefSeguro(pagina)} rel="nofollow noopener" target="_blank">{credito}</a> : credito}</figcaption>
     </figure>
   );
 }
@@ -95,7 +97,7 @@ export function StatCard({ valor, rotulo }: { valor: ReactNode; rotulo: ReactNod
 export function LinkCard({ href, titulo, descricao, meta }: { href: string; titulo: string; descricao?: ReactNode; meta?: string }) {
   return (
     <li className="a2ui-linkcard">
-      <a href={href}><strong>{titulo}</strong></a>
+      {hrefSeguro(href) ? <a href={hrefSeguro(href)}><strong>{titulo}</strong></a> : <strong>{titulo}</strong>}
       {descricao && <span>{descricao}</span>}
       {meta && <small>{meta}</small>}
     </li>
