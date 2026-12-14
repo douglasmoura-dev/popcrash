@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-import { creditFromText, sourcePageFromUrl, sourceOf, scoreVisual, aggregateVisual, checkVisualTargets, visualRegressions, compareVisual, dhash, hamming } from '../evals/visual-pipeline-score.mjs';
+import { creditFromText, sourcePageFromUrl, sourceOf, scoreVisual, identityByMetadata, aggregateVisual, checkVisualTargets, visualRegressions, compareVisual, dhash, hamming } from '../evals/visual-pipeline-score.mjs';
 import { selectCorpus } from '../evals/corpus-shared.mjs';
 import { buildSheet, summarize, renderHtml } from '../evals/cover-review.mjs';
 
@@ -144,4 +144,29 @@ test('crédito e licença no texto (banco sem colunas cover_*) e página de orig
   assert.equal(s.source, 'commons');
   assert.equal(s.checks.direito, true);
   assert.equal(scoreVisual({ ...base, cover_url: 'https://images.rawpixel.com/a.jpg', cover_credit: 'X' }).motivo_direito, 'fonte_desconhecida');
+});
+
+test('identidade pelos metadados da fonte: nome do assunto no crédito, na página ou no arquivo', () => {
+  const commons = { cover_url: 'https://upload.wikimedia.org/wikipedia/commons/9/97/Quentin_Tarantino_C%C3%A9sars_2011.jpg', cover_credit: 'Georges Biard' };
+  assert.equal(identityByMetadata('Quentin Tarantino', commons), true);
+  assert.equal(identityByMetadata('Deborah Secco', { cover_credit: 'Deborah Secco — Commons', cover_source_url: '' }), true);
+  assert.equal(identityByMetadata('Deborah Secco', { cover_credit: 'Fulano', cover_source_url: 'https://commons.wikimedia.org/wiki/File:Deborah_Secco_2019.jpg' }), true);
+  assert.equal(identityByMetadata('Taylor Swift', { cover_credit: 'Travis Kelce (Commons)' }), false);
+  assert.equal(identityByMetadata('Xuxa', { cover_credit: 'Xuxa' }), false, 'nome curto demais não prova nada');
+  assert.equal(identityByMetadata('Ana', { cover_credit: 'Banana' }), false);
+});
+
+test('capa adequada olha só a capa: blocos A2UI reprovados não derrubam a capa', () => {
+  const item = { niche: 'games', title: 'X', html: '', blocks: [], cover_url: 'https://upload.wikimedia.org/wikipedia/commons/a/a6/X.jpg',
+    cover_credit: 'Autor', cover_license: 'CC BY-SA 4.0', cover_source_url: 'https://commons.wikimedia.org/wiki/File:X.jpg' };
+  const ok = scoreVisual(item, { opens: true, width: 1600, height: 900, vision: { identidade: true, relevancia: true } });
+  assert.equal(ok.adequada_capa, true);
+  assert.deepEqual(ok.falhas_capa, []);
+  const small = scoreVisual(item, { opens: true, width: 460, height: 215, vision: { identidade: true, relevancia: true } });
+  assert.equal(small.adequada_capa, false);
+  assert.deepEqual(small.falhas_capa, ['resolucao']);
+  const agg = aggregateVisual([ok, small]);
+  assert.equal(agg.total.adequacao_capa.ok, 1);
+  assert.equal(agg.total.adequacao_capa.de, 2);
+  assert.equal(checkVisualTargets(agg.total).adequacao_capa, false);
 });

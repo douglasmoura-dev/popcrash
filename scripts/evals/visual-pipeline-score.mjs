@@ -64,6 +64,21 @@ export function sourcePageFromUrl(url = '') {
   return '';
 }
 
+const CAPA = ['capa', 'capa_real', 'capa_abre', 'direito', 'credito', 'resolucao', 'proporcao', 'sem_duplicata', 'identidade', 'relevancia'];
+
+// Identidade comprovada pelos metadados da fonte: o nome do assunto aparece no crédito, na página de origem ou no
+// endereço da imagem (mesma regra de 2 provas do agente; a visão não reconhece rosto).
+const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export function identityByMetadata(subject, item = {}) {
+  const name = norm(subject);
+  if (name.length < 4 || !name.includes(' ') && name.length < 6) return false;
+  let page = item.cover_source_url || '';
+  try { page = decodeURIComponent(page); } catch { /* mantém */ }
+  let file = item.cover_url || '';
+  try { file = decodeURIComponent(new URL(file).pathname); } catch { file = ''; }
+  return [item.cover_credit, page, file].some((t) => ` ${norm(t)} `.includes(` ${name} `));
+}
+
 /**
  * Pontua a parte visual de uma matéria.
  * item: { niche, title, html, blocks, needs, status, cover_url, cover_credit, cover_license, cover_source_url }
@@ -107,6 +122,9 @@ export function scoreVisual(item, ctx = {}) {
   const reprovou = ADEQ.some((k) => checks[k] === false);
   const medido = ESSENCIAIS.every((k) => checks[k] !== null) && (checks.identidade !== null || checks.relevancia !== null);
   const adequada = reprovou ? false : medido ? true : null;
+  // Capa adequada: só as checagens da capa (sem os blocos A2UI do corpo). Meta do Douglas (14/12): 99%.
+  const falhasCapa = CAPA.filter((k) => checks[k] === false);
+  const adequadaCapa = falhasCapa.length ? false : medido ? true : null;
   return {
     id: item.id,
     niche: item.niche || '?',
@@ -116,6 +134,8 @@ export function scoreVisual(item, ctx = {}) {
     motivo_direito: motivoDireito,
     checks,
     adequada,
+    adequada_capa: adequadaCapa,
+    falhas_capa: falhasCapa,
     // Imagem errada: juiz (visão ou humano) disse que não é a entidade ou não tem a ver com a matéria.
     incorreta: checks.identidade === false || checks.relevancia === false,
     sem_direito: checks.direito === false,
@@ -152,6 +172,7 @@ export function aggregateVisual(scores, { humano = null } = {}) {
     return {
       materias: rows.length,
       adequacao_visual: { ...rate(rows.filter((r) => r.adequada !== null), (r) => r.adequada), nao_medido: rows.filter((r) => r.adequada === null).length },
+      adequacao_capa: { ...rate(rows.filter((r) => r.adequada_capa != null), (r) => r.adequada_capa), nao_medido: rows.filter((r) => r.adequada_capa == null).length },
       imagens_incorretas: rows.filter((r) => r.incorreta).length,
       imagens_incorretas_publicadas: pub.filter((r) => r.incorreta).length,
       sem_direito: rows.filter((r) => r.sem_direito).length,
@@ -181,10 +202,11 @@ export function aggregateVisual(scores, { humano = null } = {}) {
 }
 
 // Metas da #150. Meta sem medição (ex.: sem juiz de identidade) NÃO conta como atingida.
-export const TARGETS = { adequacao_visual: 95, imagens_incorretas_publicadas: 0, sem_direito_publicadas: 0 };
+export const TARGETS = { adequacao_capa: 99, adequacao_visual: 95, imagens_incorretas_publicadas: 0, sem_direito_publicadas: 0 };
 export function checkVisualTargets(total) {
   const idMeasured = (total.checks.identidade?.de || 0) > 0 || (total.checks.relevancia?.de || 0) > 0;
   return {
+    adequacao_capa: total.adequacao_capa?.pct == null ? 'nao_medido' : total.adequacao_capa.pct >= TARGETS.adequacao_capa,
     adequacao_visual: total.adequacao_visual.pct == null ? 'nao_medido' : total.adequacao_visual.pct >= TARGETS.adequacao_visual,
     imagens_incorretas_publicadas: idMeasured ? total.imagens_incorretas_publicadas === 0 : 'nao_medido',
     sem_direito_publicadas: total.sem_direito_publicadas === 0,
@@ -194,7 +216,7 @@ export function checkVisualTargets(total) {
 // Diferença entre duas rodadas (ex.: atual x agente) nas métricas principais. Positivo = subiu.
 export function compareVisual(a, b) {
   const p = (x) => (x && typeof x === 'object' ? x.pct : x);
-  const keys = ['adequacao_visual', 'imagens_incorretas', 'sem_direito', 'abstencoes', 'falhas', 'cache_hit', 'custo_medio_usd'];
+  const keys = ['adequacao_capa', 'adequacao_visual', 'imagens_incorretas', 'sem_direito', 'abstencoes', 'falhas', 'cache_hit', 'custo_medio_usd'];
   const out = Object.fromEntries(keys.map((k) => [k, { antes: p(a[k]) ?? null, depois: p(b[k]) ?? null }]));
   for (const k of Object.keys(b.checks || {})) out[`check:${k}`] = { antes: a.checks?.[k]?.pct ?? null, depois: b.checks[k].pct };
   for (const v of Object.values(out)) v.delta = v.antes != null && v.depois != null ? Math.round((v.depois - v.antes) * 1000) / 1000 : null;
