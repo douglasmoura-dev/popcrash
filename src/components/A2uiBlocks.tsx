@@ -866,7 +866,20 @@ function Imagem({ i }: { i: Block }) {
     </figure>
   );
 }
-const comImagem = (b: Block, node: JSX.Element) => (b.imagem?.url ? <div className="a2ui-com-imagem"><Imagem i={b.imagem} />{node}</div> : node);
+// Ilustração: imagem do assunto no meio do texto, logo depois do parágrafo que fala dele (legenda + crédito).
+function Ilustracao({ b }: { b: Block }) {
+  const i = b.imagem;
+  return (
+    <figure className="a2ui-ilustracao">
+      <ZoomFigura i={{ url: i.url, alt: i.alt, width: 780, height: 439 }} />
+      <figcaption>
+        {b.legenda && <strong>{b.legenda}</strong>}
+        <span>{i.pagina ? <a href={i.pagina} rel="noopener nofollow" target="_blank">{i.credito}</a> : i.credito} · {i.licenca}</span>
+      </figcaption>
+    </figure>
+  );
+}
+const comImagem = (b: Block, node: JSX.Element) => (b.imagem?.url && b.component !== 'Ilustracao' ? <div className="a2ui-com-imagem"><Imagem i={b.imagem} />{node}</div> : node);
 
 // Sinopse e Onde assistir (abas de informação): texto da IA conferido na fonte e serviços citados.
 function Sinopse({ b }: { b: Block }) {
@@ -1203,7 +1216,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
   Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Mapa, Checklist, Decisao, Chaveamento, Draft, ImagemAnotada, ComparacaoImagens, Camadas, Storyboard, Panorama, Quadrinhos, Audio, Modelo3D,
   Codigo, Terminal, Formula, Telas, Gamut, Memoria, Tokens, Especificacoes, AoVivo, Spoiler, Perspectivas, Glossario,
-  FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
+  FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Ilustracao, Quiz, Enquete,
   Linhas, Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, CustoDetalhado, Fluxos, Produto, Download,
 };
 

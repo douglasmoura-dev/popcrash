@@ -1375,3 +1375,10 @@ a.a2ui-cena-tempo { text-decoration: underline; text-underline-offset: 2px; }
 /* Overlay: os blocos (opacos) sobem sobre a base da imagem, sem posição absoluta (nunca vazam nem cobrem o texto);
    no celular, imagem em cima e blocos abaixo, sem texto sobre foto. */
 @media print { .a2ui-secao-overlay .a2ui-secao-filhos { margin-top: 0; } }
+
+/* Ilustração (14/12): imagem do assunto no meio do texto, largura do texto, legenda e crédito embaixo. */
+.a2ui-ilustracao { margin: 20px 0; }
+.a2ui-ilustracao img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); background: var(--surface-2); }
+.a2ui-ilustracao figcaption { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+.a2ui-ilustracao figcaption strong { color: var(--text-2); font-weight: 600; }
+.a2ui-ilustracao figcaption a { color: var(--text-2); text-decoration: underline; }

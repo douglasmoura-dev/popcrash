@@ -421,6 +421,17 @@ function galeria(c) {
   return imagens.length >= 2 ? { component: 'Galeria', titulo: str(c.titulo, 60), imagens } : null;
 }
 
+// Ilustração: uma imagem do assunto no meio do texto (mesmas regras de host, crédito e licença da Galeria).
+function ilustracao(c) {
+  const i = c?.imagem;
+  const url = imageUrl(i?.url);
+  const imagem = { url, alt: str(i?.alt, 120), credito: str(i?.credito, 120), licenca: str(i?.licenca, 40) };
+  if (!url || !imagem.alt || !imagem.credito || !imagem.licenca) return null;
+  const pagina = paginaOk(i?.pagina);
+  const legenda = str(c.legenda ?? i?.legenda, 80);
+  return { component: 'Ilustracao', imagem: { ...imagem, ...(pagina ? { pagina } : {}) }, ...(legenda ? { legenda } : {}) };
+}
+
 function numeros(c, source, ev) {
   const itens = (Array.isArray(c.itens) ? c.itens : [])
     .map((i) => ({ valor: str(i?.valor, 24), rotulo: str(i?.rotulo, 90) }))
@@ -1912,7 +1923,7 @@ function mapa(c, source, ev) {
 
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
-  FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
+  FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Ilustracao: ilustracao, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
   Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama, Sinopse: sinopse, OndeAssistir: ondeAssistir, Controle: controle, Chaveamento: chaveamento, Draft: draft,
   AoVivo: aoVivo, Spoiler: spoilerBloco, Perspectivas: perspectivas, Glossario: glossario,
@@ -2089,8 +2100,10 @@ export const validBlocks = (blocks, source = '') => (Array.isArray(blocks) ? blo
 // Container que perde filhos e fica com 1 vira o próprio filho (na posição dele); sem filhos, some.
 function withinBudget(valid) {
   const seen = new Set();
-  const n = { leaves: 0, items: 0, visible: 0, visibleItems: 0, imagens: 0, figuras: 0 };
+  const n = { leaves: 0, items: 0, visible: 0, visibleItems: 0, imagens: 0, figuras: 0, ilustracoes: 0 };
   const fits = (b, vis) => {
+    // Ilustração: várias por matéria (uma por assunto), só no nível de cima e fora da conta de blocos.
+    if (b.component === 'Ilustracao') return vis && n.ilustracoes < LIMITS.maxIlustracoes && ++n.ilustracoes > 0;
     const k = itemCount(b);
     const figs = figurasOf(b).length;
     if (seen.has(b.component) || n.leaves >= LIMITS.maxLeaves || n.items + k > LIMITS.maxItems || n.figuras + figs > LIMITS.maxFiguras) return false;
@@ -2103,7 +2116,7 @@ function withinBudget(valid) {
     return true;
   };
   const semImagemDemais = (b) => {
-    if (!b?.imagem) return b;
+    if (!b?.imagem || b.component === 'Ilustracao') return b;
     if (n.imagens < LIMITS.maxImages) { n.imagens++; return b; }
     const { imagem, ...rest } = b;
     return rest;

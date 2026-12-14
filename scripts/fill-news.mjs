@@ -44,7 +44,7 @@ import { visualNiches } from './visual-plan.mjs';
 import { planSurface, planSurfaceComTexto } from './engine.mjs';
 import { withCastPhotos } from './cast-photos.mjs';
 import { withGeo } from './geo.mjs';
-import { withGallery, comImagensDosTrailers } from './gallery.mjs';
+import { withGallery, comImagensDosTrailers, comIlustracoes } from './gallery.mjs';
 import { withWatchLinks, likePattern } from './watch-links.mjs';
 import { withEmbeds, embedIds } from './embeds.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer, outrosTrailers, surfaceComOutrosTrailers, rotuloDoPrincipal, imagensDosTrailers } from './trailer.mjs';
@@ -929,12 +929,13 @@ async function blocksFor(row, source, strict = false) {
   // Trailer/Galeria já gravados ficam; sem eles, só os blocos planejados.
   return { planned: existing.length ? buildSurface([...existing, ...splitContentBlocks(planned)]) : planned, content };
 }
-// Capa oficial de cada trailer (thumbnail do YouTube) entra na galeria. Falha = fica como está.
-async function comTrailersNaGaleria(surface) {
+// Capa oficial de cada trailer (thumbnail do YouTube) entra na galeria; depois cada imagem com título vai para
+// o meio do texto, junto do parágrafo do assunto dela (Ilustracao). Falha = fica como está.
+async function comTrailersNaGaleria(surface, content = '') {
   const t = surfaceBlocks(surface).find((b) => b.component === 'Trailer');
-  if (!t) return surface;
-  const imagens = await imagensDosTrailers([t, ...(t.outros || [])]).catch(() => []);
-  return comImagensDosTrailers(surface, imagens);
+  const imagens = t ? await imagensDosTrailers([t, ...(t.outros || [])]).catch(() => []) : [];
+  const comTrailers = imagens.length ? comImagensDosTrailers(surface, imagens) : surface;
+  return comIlustracoes(comTrailers, content);
 }
 // Uma matéria: lê a fonte, planeja os blocos e grava. Lança erro se a fonte falhar (o chamador tenta de novo depois).
 async function addBlocks(row) {
@@ -961,7 +962,7 @@ async function addBlocks(row) {
     const outros = await outrosTrailers(content, t, youtubeIds(html)).catch(() => []);
     surface = surfaceComOutrosTrailers(surface, outros, rotuloDoPrincipal(content, t, titleSubject(row.title)));
   }
-  surface = await comTrailersNaGaleria(surface);
+  surface = await comTrailersNaGaleria(surface, content);
   await db.unsafe('update posts set content = $1 where id = $2', [withSurface(content, surface), row.id]);
   const names = surface.createSurface.components.slice(1).map((c) => c.component).join(', ');
   console.log(`[blocos] adicionados em "${row.title}": ${names}`);
@@ -1113,7 +1114,7 @@ for (const feed of feedOrder) {
         // Fotos do elenco vêm do TMDB pelo código (#75); sem foto confiável, fica só o nome.
         // Fotos, galeria e links são extras: se falharem, fica a superfície já validada.
         if (out.surface) out.surface = await enrichSurface(out.surface, { content: out.content, niche }).catch(() => out.surface);
-        if (out.surface) out.surface = await comTrailersNaGaleria(out.surface);
+        if (out.surface) out.surface = await comTrailersNaGaleria(out.surface, out.content);
         const cover = await coverFor(out, niche);
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');

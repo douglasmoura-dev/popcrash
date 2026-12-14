@@ -32,6 +32,7 @@ export const LIMITS = {
   maxItems: 120, // soma de itens/linhas/eventos/pessoas/perguntas/imagens da matéria (60 por vista)
   maxItemsVisible: 60,
   maxImages: 2, // #148: imagens em slots (fora Galeria/Trailer/Elenco), por matéria
+  maxIlustracoes: 4, // imagens no meio do texto (Ilustracao), uma por assunto
   maxFiguras: 8, // #199: figuras dos blocos de mídia (ImagemAnotada, ComparacaoImagens, Camadas, Storyboard), por matéria
 };
 
@@ -385,6 +386,10 @@ export const COMPONENTS = {
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,
     props: { titulo: 'string', imagens: 'object[]{url,alt,credito,licenca}' } },
+  // Ilustração (Douglas, 14/12): imagem oficial (TMDB, Steam, trailer) no meio do texto, logo depois do parágrafo
+  // que fala do assunto dela. Só código; até LIMITS.maxIlustracoes por matéria, fora da conta de blocos visíveis.
+  Ilustracao: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 0.1,
+    props: { imagem: 'object{url,alt,credito,licenca,pagina}', legenda: 'string' } },
   // Composição declarativa: agrupa 2 a 4 blocos num dos LAYOUTS (#196); quantos filhos, quem vai em cada slot e
   // em que largura os filhos ficam lado a lado é do layout. "lista" (#82) é lida como "stack".
   // container.kind: 'layout' (tudo visível) ou 'navegacao' (um painel por vez); contem: o que pode ir dentro.
@@ -435,7 +440,7 @@ export const ABA_ROTULO = {
   // #197: todo bloco tem rótulo de painel (acordeão e passos podem receber qualquer bloco).
   Barras: 'Gráfico', Serie: 'Evolução', Tabela: 'Tabela', Comparacao: 'Comparação', Ranking: 'Ranking', Variacao: 'Variação',
   Proporcao: 'Proporção', Simulador: 'Simulador', Diagrama: 'Como funciona', Guia: 'Guia', TierList: 'Tier list', Cenas: 'Cenas',
-  HistoricoPrecos: 'Histórico de preço', Mapa: 'Mapa', Contagem: 'Contagem', Quiz: 'Teste', Enquete: 'Enquete', Galeria: 'Imagens', Trailer: 'Trailer',
+  HistoricoPrecos: 'Histórico de preço', Mapa: 'Mapa', Contagem: 'Contagem', Quiz: 'Teste', Enquete: 'Enquete', Galeria: 'Imagens', Ilustracao: 'Imagem', Trailer: 'Trailer',
   Chaveamento: 'Chaveamento', Draft: 'Draft',
   Checklist: 'Checklist', Decisao: 'Qual escolher',
   // #198: painéis de dados (gráficos em Abas, ver chart-plan.mjs).

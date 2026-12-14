@@ -3,7 +3,8 @@
 // com o nome na legenda; vale quando 3+ títulos batem no TMDB e substitui a galeria de um título só.
 // Senão, pela ficha: jogo (FichaJogo) = capturas da Steam; filme/série/anime (FichaTitulo) = cenas do TMDB.
 import { steamScreenshots, tmdbStills, tmdbImagemDoTitulo } from './official-art.mjs';
-import { buildSurface, surfaceBlocks, leaves } from './a2ui.mjs';
+import { buildSurface, surfaceBlocks, leaves, stripSurface } from './a2ui.mjs';
+import { paragraphs } from './visual-plan.mjs';
 
 const MIN = 3;
 const MAX_TITULOS = 8;
@@ -73,4 +74,30 @@ export function comImagensDosTrailers(surface, imagens = []) {
   const titulo = imagens.length >= 2 ? 'Imagens dos trailers' : atual?.titulo || 'Imagens';
   const galeria = { component: 'Galeria', titulo, imagens: todas, ...(Number.isInteger(atual?.apos) ? { apos: atual.apos } : {}) };
   return buildSurface([...blocks.filter((b) => b.component !== 'Galeria'), galeria]) ?? surface;
+}
+
+// Imagens no meio do texto (Douglas, 14/12: "imagens ilustrando a matéria, não só capa"): cada imagem da galeria
+// que tem legenda (título do assunto) vai para logo depois do 1º parágrafo que cita esse título, uma por parágrafo,
+// até 4. O que sobra continua na galeria; galeria com menos de 2 imagens some. Sem título no texto, nada muda.
+const semAcento = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export function comIlustracoes(surface, content = '') {
+  const blocks = surfaceBlocks(surface);
+  const galeria = blocks.find((b) => b.component === 'Galeria');
+  if (!galeria || blocks.some((b) => b.component === 'Ilustracao')) return surface;
+  const paras = paragraphs(stripSurface(content));
+  const usados = new Set();
+  const ilustracoes = [];
+  for (const im of galeria.imagens) {
+    if (ilustracoes.length >= 4 || !im.legenda || im.legenda.length < 3) continue;
+    const at = paras.findIndex((p) => p.includes(semAcento(im.legenda)));
+    if (at < 0 || usados.has(at)) continue;
+    usados.add(at);
+    ilustracoes.push({ component: 'Ilustracao', imagem: im, legenda: im.legenda, apos: at + 1 });
+  }
+  if (!ilustracoes.length) return surface;
+  const fora = new Set(ilustracoes.map((i) => i.imagem.url));
+  const resto = galeria.imagens.filter((im) => !fora.has(im.url));
+  const novos = blocks.filter((b) => b !== galeria);
+  if (resto.length >= 2) novos.push({ ...galeria, imagens: resto });
+  return buildSurface([...novos, ...ilustracoes]) ?? surface;
 }
