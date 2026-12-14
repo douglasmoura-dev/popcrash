@@ -17,7 +17,8 @@ const MESSAGES: Record<string, { text: string; ok: boolean }> = {
   erro: { text: 'Algo deu errado do nosso lado. Tente de novo em alguns minutos.', ok: false },
 };
 
-export default function NewsletterPage({ searchParams }: { searchParams: { status?: string } }) {
+export default async function NewsletterPage(props: { searchParams: Promise<{ status?: string }> }) {
+  const searchParams = await props.searchParams;
   const msg = typeof searchParams.status === 'string' ? MESSAGES[searchParams.status] : undefined;
   return (
     <>

@@ -1,6 +1,7 @@
 'use client';
 
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { login } from '../actions';
 
 function Submit() {
@@ -9,7 +10,7 @@ function Submit() {
 }
 
 export function LoginForm() {
-  const [error, action] = useFormState(login, null);
+  const [error, action] = useActionState(login, null);
   return (
     <form action={action} className="adm-login">
       <label htmlFor="user">Usuário</label>

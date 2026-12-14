@@ -13,7 +13,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-export default async function SearchPage({ searchParams }: { searchParams: { q?: string | string[] } }) {
+export default async function SearchPage(props: { searchParams: Promise<{ q?: string | string[] }> }) {
+  const searchParams = await props.searchParams;
   const q = normalizeQuery(searchParams.q);
   const ok = q.length >= SEARCH_MIN;
   const pattern = likePattern(q);

@@ -16,7 +16,8 @@ const TABS = [
   { key: 'reprovadas', label: 'Reprovadas' },
 ] as const;
 
-export default async function AdminPage({ searchParams }: { searchParams: { s?: string; q?: string } }) {
+export default async function AdminPage(props: { searchParams: Promise<{ s?: string; q?: string }> }) {
+  const searchParams = await props.searchParams;
   const schema = await postsSchema();
   const statusOf = { pendentes: pendingStatus(schema), publicadas: PUBLISHED, reprovadas: rejectedStatus(schema) };
   const tab = TABS.find((t) => t.key === searchParams.s)?.key ?? 'pendentes';
