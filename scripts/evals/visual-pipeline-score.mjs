@@ -19,12 +19,17 @@ const HOSTS = [
   [/(^|\.)pexels\.com$/, 'pexels'],
   [/(^|\.)unsplash\.com$/, 'unsplash'],
 ];
+const OWN_HOST = /(^|\.)popcrash\.com\.br$/;
 export function sourceOf(url = '') {
   let u;
   try { u = new URL(url); } catch { return null; }
   if (MULTI_PATHS.test(url)) return 'composed';
   if (/\/fallback\//.test(u.pathname)) return 'r2_fallback';
   if (/\/(ia|ai)[-/]/.test(u.pathname)) return 'ai';
+  // Arte do PopCrash no R2: capas/ = motor de capas (#149), admin/ = recorte/montagem do /admin com crédito obrigatório.
+  // As duas são montagem própria com fotos validadas; ai_concept é ilustração gerada.
+  if (OWN_HOST.test(u.hostname) && /^\/capas\/[^/]*-ai_concept-/.test(u.pathname)) return 'ai';
+  if (OWN_HOST.test(u.hostname) && /^\/(capas|admin)\//.test(u.pathname)) return 'composed';
   return HOSTS.find(([re]) => re.test(u.hostname))?.[1] || null;
 }
 
