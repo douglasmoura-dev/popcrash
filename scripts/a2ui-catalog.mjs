@@ -15,7 +15,7 @@ export const CATALOG_VERSION = '3.3.0';
 export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media', 'diagram', 'code'];
 
 // Intenções editoriais: o plano visual escolhe por intenção, não por widget.
-export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'avaliar', 'citar', 'apurar', 'recomendar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir', 'explicar'];
+export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'avaliar', 'citar', 'apurar', 'recomendar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir', 'explicar', 'competir'];
 
 export const NICHES = ['games', 'filmes', 'animes', 'cultura_pop', 'tech_ai'];
 const ALL = NICHES;
@@ -147,9 +147,19 @@ export const COMPONENTS = {
     props: { titulo: 'string', constantes: 'object[]{id,rotulo,valor:number,unidade?}', entradas: 'object[]{id,rotulo,unidade?,padrao:number,min?,max?,passo?}', formula: 'string (+ - * / e parênteses sobre os ids)', resultado: 'object{rotulo,unidade?}', premissas: 'string[]', fonte: 'string', grafico: 'string (id da entrada no eixo x; curva calculada pelo código)' },
     prompt: '{"component":"Simulador","titulo":"Simule o custo","constantes":[{"id":"preco","rotulo":"preço por milhão de tokens","valor":3,"unidade":"US$"}],"entradas":[{"id":"milhoes","rotulo":"milhões de tokens por mês","padrao":10,"min":0,"max":1000}],"formula":"milhoes * preco","resultado":{"rotulo":"Custo por mês","unidade":"US$"},"premissas":["o que o leitor deve saber sobre a conta"],"grafico":"milhoes"} (no máximo 1; "grafico" = id da entrada para desenhar a curva do resultado, opcional; só quando a notícia dá preço, consumo ou taxa que o leitor multiplicaria; constantes com valor citado; fórmula só com + - * / e parênteses)' },
   // #142: nós e conexões citados; níveis calculados pelo código; sem JS vira lista por etapa com <details>.
-  Diagrama: { primitive: 'diagram', intents: ['explicar'], niches: ALL, origem: 'ia', interactive: false, value: 5.9,
-    props: { titulo: 'string', tipo: 'fluxo|arquitetura', nos: 'object[]{id,rotulo,detalhe?,nivel (só código)}', conexoes: 'object[]{de,para,rotulo?}' },
-    prompt: '{"component":"Diagrama","titulo":"Como funciona","tipo":"fluxo|arquitetura","nos":[{"id":"a","rotulo":"etapa ou parte citada na notícia","detalhe":"o que faz, com suas palavras"}],"conexoes":[{"de":"a","para":"b","rotulo":"verbo curto, opcional"}]} (3 a 10 nós e 2 a 15 conexões que a notícia descreve, como um processo, pipeline ou arquitetura; datas vão na Cronologia)' },
+  // #204: tipo hierarquia (TreeView, lista aninhada), rede (NetworkGraph, SVG + lista de relações tipadas) e
+  // habilidades (SkillTree, o leitor monta a build respeitando pré-requisitos). A forma final é decidida pelo código.
+  Diagrama: { primitive: 'diagram', intents: ['explicar'], niches: ALL, origem: 'ia', interactive: true, value: 5.9,
+    props: { titulo: 'string', tipo: 'fluxo|arquitetura|hierarquia|rede|habilidades', nos: 'object[]{id,rotulo,detalhe?,custo? (habilidades),nivel (só código)}', conexoes: 'object[]{de,para,rotulo?,tipo? (rede: parente|aliado|rival|pertence|depende)}' },
+    prompt: '{"component":"Diagrama","titulo":"Como funciona","tipo":"fluxo|arquitetura|hierarquia|rede|habilidades","nos":[{"id":"a","rotulo":"etapa, parte, empresa, personagem ou habilidade citada na notícia","detalhe":"o que faz, com suas palavras","custo":"só em habilidades: custo citado, ex.: 2 pontos"}],"conexoes":[{"de":"a","para":"b","rotulo":"verbo curto, opcional","tipo":"só em rede: parente|aliado|rival|pertence|depende"}]} (3 a 10 nós e 2 a 15 conexões que a notícia descreve; fluxo/arquitetura para processo ou pipeline; hierarquia para quem está abaixo de quem, como empresa e estúdios ou divisões, de = acima; rede para relações entre empresas, times ou facções; habilidades para árvore de talentos ou skills de um jogo, de = pré-requisito; datas vão na Cronologia)' },
+  // #204: chaveamento de torneio. Vencedor, placar, estado do confronto, eliminados e campeão são decididos pelo código.
+  Chaveamento: { primitive: 'diagram', intents: ['competir'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 5.2,
+    props: { titulo: 'string', torneio: 'string', fases: 'object[]{nome,partidas:object[]{a,b,placar? (só código),vencedor? (só código),data?,estado (só código)}}', campeao: 'string (só código)' },
+    prompt: '{"component":"Chaveamento","titulo":"Chaveamento","torneio":"campeonato citado","fases":[{"nome":"quartas de final, semifinal ou final, como a notícia diz","partidas":[{"a":"time ou jogador citado","b":"adversário citado","data":"se citada"}]}]} (2 ou mais confrontos de um torneio, na ordem das fases; o site decide vencedor e placar pela notícia; não complete confrontos que a notícia não cita)' },
+  // #204: draft (e-sports ou liga). Ordem e quadro por equipe pelo código; o leitor reproduz passo a passo.
+  Draft: { primitive: 'selector', intents: ['competir', 'ordenar'], niches: ['games', 'cultura_pop'], origem: 'ia', interactive: true, value: 6.3,
+    props: { titulo: 'string', evento: 'string', picks: 'object[]{numero?,equipe,acao:escolha|veto,escolha}' },
+    prompt: '{"component":"Draft","titulo":"Como foi o draft","evento":"partida, liga ou draft citado","picks":[{"numero":1,"equipe":"time citado","acao":"escolha|veto","escolha":"jogador, campeão, herói ou personagem citado"}]} (3 a 20 escolhas ou vetos que a notícia lista, com a equipe de cada um; número só se a notícia diz; veto só se a notícia diz que foi banido ou vetado)' },
   // Abas de informação (Secao layout "abas"): sinopse com as palavras da IA, cada frase sustentada por uma frase da fonte.
   Sinopse: { primitive: 'card', intents: ['resumir'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 4.1,
     props: { titulo: 'string', obra: 'string', texto: 'string (1 a 4 frases)' },
@@ -180,7 +190,7 @@ export const COMPONENTS = {
     estado: { publica: { tipoDe: 'tipo', inicialDe: 'inicial', opcoesDe: 'opcoes' }, emite: ['alterar'], soPublica: true },
     props: { rotulo: 'string', var: 'string (id)', tipo: 'numero|opcao', inicial: 'number|string', min: 'number', max: 'number', passo: 'number', unidade: 'string', opcoes: 'string[] (2 a 6)' },
     prompt: '{"component":"Controle","rotulo":"o que o leitor escolhe","var":"id_curto","tipo":"numero|opcao","inicial":10,"min":0,"max":100,"opcoes":["só no tipo opcao: 2 a 6 valores que aparecem numa coluna da Tabela ou nomes das Abas"]} (no máximo 1; só quando outro bloco lê o valor: na Tabela "ligacoes":{"filtro":"id_curto"}, no Simulador "ligacoes":{"<id da entrada>":"id_curto"}, nas Abas "ligacoes":{"aba":"id_curto"})' },
-  // #203 (contrato: docs/a2ui-composicao.md seção 11). Código e terminal são texto citado na fonte: nada é executado.
+  // #203 (contrato: docs/a2ui-composicao.md seção 12). Código e terminal são texto citado na fonte: nada é executado.
   // Diff, PPI, proporção, área de gamut, memória livre e resultado de fórmula são calculados pelo código.
   Codigo: { primitive: 'code', intents: ['explicar', 'mostrar'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: true, value: 5.6,
     props: { titulo: 'string', modo: 'bloco|abas|diff|passos', arquivos: 'object[]{nome?,linguagem?,codigo} (1 a 4; diff = antes e depois)', passos: 'object[]{linha:number,texto}', diff: 'object[]{tipo:igual|add|del,texto} (só código)' },
@@ -297,6 +307,7 @@ export const ABA_ROTULO = {
   Barras: 'Gráfico', Serie: 'Evolução', Tabela: 'Tabela', Comparacao: 'Comparação', Ranking: 'Ranking', Variacao: 'Variação',
   Proporcao: 'Proporção', Simulador: 'Simulador', Diagrama: 'Como funciona', Guia: 'Guia', TierList: 'Tier list', Cenas: 'Cenas',
   HistoricoPrecos: 'Histórico de preço', Contagem: 'Contagem', Quiz: 'Teste', Enquete: 'Enquete', Galeria: 'Imagens', Trailer: 'Trailer',
+  Chaveamento: 'Chaveamento', Draft: 'Draft',
   Checklist: 'Checklist', Decisao: 'Qual escolher',
   // #198: painéis de dados (gráficos em Abas, ver chart-plan.mjs).
   Barras: 'Por item', Serie: 'No tempo', Variacao: 'Antes e depois', Proporcao: 'Fatias', Tabela: 'Tabela', Ranking: 'Ranking',
@@ -315,8 +326,9 @@ export const intentsOf = (name) => COMPONENTS[name]?.intents ?? [];
 
 // Quantos itens um bloco consome do orçamento.
 export const itemCount = (b) =>
-  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'resultados', 'series', 'faixas', 'eixos', 'fluxos', 'especificacoes', 'grupos', 'arquivos', 'variaveis', 'comandos']
-    .reduce((n, k) => n + (Array.isArray(b?.[k]) ? b[k].length : 0), 0);
+  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'picks', 'resultados', 'series', 'faixas', 'eixos', 'fluxos', 'especificacoes', 'grupos', 'arquivos', 'variaveis', 'comandos']
+    .reduce((n, k) => n + (Array.isArray(b?.[k]) ? b[k].length : 0), 0)
+    + (Array.isArray(b?.fases) ? b.fases.reduce((n, f) => n + (Array.isArray(f?.partidas) ? f.partidas.length : 0), 0) : 0);
 
 // Descrição pública do catálogo (servida em /a2ui/catalog/v2): versão, limites, primitivos e props.
 export function catalogDocument() {

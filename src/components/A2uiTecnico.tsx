@@ -1,4 +1,4 @@
-// Renderizadores SSR dos blocos técnicos (#203; contrato em docs/a2ui-composicao.md seção 11). Tudo no HTML do servidor,
+// Renderizadores SSR dos blocos técnicos (#203; contrato em docs/a2ui-composicao.md seção 12). Tudo no HTML do servidor,
 // legível sem JS; interação só nas ilhas de A2uiTecnicoInterativo (passo a passo, reprodução do terminal, distância).
 // Código e comandos são texto (React escapa): nada roda. Números derivados (PPI, área, livre, resultado) vêm do código.
 import { FormulaMath } from './A2uiMath';

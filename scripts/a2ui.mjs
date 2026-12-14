@@ -7,6 +7,7 @@
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
 import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
+import { RELACAO_TIPOS, tipoRelacao, ehArvore, vencedorNaFrase, placarNaFrase, placarOrientado, estadoPartida, regrasChave, faseDaFrase, VETO, ordemDraft, temNome } from './grafos.mjs';
 import { parseFormula, idsOf, evalFormula } from './formula.mjs';
 import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE, niveis, escalaNota, mediaPonderada } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
@@ -987,32 +988,125 @@ function simulador(c, source, ev) {
 // fonte; o detalhe é da IA (anti-cópia) e precisa de uma frase da fonte que cite o nó. Cada conexão precisa de uma frase
 // com os dois nós. Os níveis (layout) são calculados pelo código; nó solto (sem conexão) cai. Sem JS: lista por etapa
 // com <details> (teclado nativo). Linha do tempo com datas continua em Cronologia; passos de jogo, em Guia.
-const DIAG_TIPOS = new Set(['fluxo', 'arquitetura']);
-function diagNo(n, source, ev) {
-  const x = { id: str(n?.id, 24), rotulo: str(n?.rotulo, 50), detalhe: str(n?.detalhe, 180) };
+// #204: o mesmo bloco cobre hierarquia (TreeView), rede de relações tipadas (NetworkGraph) e árvore de habilidades
+// (SkillTree). A forma final é do código: "hierarquia" que não é árvore (2 pais, ciclo) vira "rede"; "habilidades" com
+// ciclo vira "rede". Tipo de relação (lista fechada RELACOES) só com pista na frase que liga os dois nós. Custo de
+// habilidade só com o número na frase da habilidade.
+const DIAG_TIPOS = new Set(['fluxo', 'arquitetura', 'hierarquia', 'rede', 'habilidades']);
+function diagDetalheOk(x, ev) {
+  if (!x.detalhe || !ev) return !!x.detalhe;
+  const best = rumorSentence(ev, x.detalhe);
+  return !!best && publicoNaFrase(x.rotulo, best.t) && ev.keep(trecho(ev, best.s));
+}
+function diagCustoOk(x, source, ev, nomes) {
+  if (!/\d/.test(x.custo) || !digitsInSource(x.custo, source)) return false;
+  return !ev || ev.keep(supports(ev.src, x.rotulo, x.custo, [x.rotulo, ...nomes]));
+}
+function diagNo(n, source, ev, comCusto, nomes = []) {
+  const x = { id: str(n?.id, 24), rotulo: str(n?.rotulo, 50), detalhe: str(n?.detalhe, 180), custo: str(n?.custo, 24) };
   if (!SIM_ID.test(x.id) || !x.rotulo || !inSource(x.rotulo, source)) return null;
-  const best = x.detalhe && ev ? rumorSentence(ev, x.detalhe) : null;
-  const detalheOk = x.detalhe && (!ev || (best && publicoNaFrase(x.rotulo, best.t) && ev.keep(trecho(ev, best.s))));
-  return { id: x.id, rotulo: x.rotulo, ...(detalheOk ? { detalhe: x.detalhe } : {}) };
+  const custoOk = comCusto && diagCustoOk(x, source, ev, nomes);
+  return { id: x.id, rotulo: x.rotulo, ...(diagDetalheOk(x, ev) ? { detalhe: x.detalhe } : {}), ...(custoOk ? { custo: x.custo } : {}) };
 }
 function diagrama(c, source, ev) {
-  const nos = (Array.isArray(c.nos) ? c.nos : []).slice(0, 10).map((n) => diagNo(n, source, ev)).filter(Boolean)
+  const pedido = DIAG_TIPOS.has(c.tipo) ? c.tipo : 'fluxo';
+  const brutos = (Array.isArray(c.nos) ? c.nos : []).slice(0, 10);
+  const nomes = brutos.map((n) => str(n?.rotulo, 50)).filter(Boolean);
+  const nos = brutos.map((n) => diagNo(n, source, ev, pedido === 'habilidades', nomes)).filter(Boolean)
     .filter((n, i, a) => a.findIndex((m) => m.id === n.id || norm(m.rotulo) === norm(n.rotulo)) === i);
   const byId = new Map(nos.map((n) => [n.id, n]));
   const conexoes = (Array.isArray(c.conexoes) ? c.conexoes : []).slice(0, 15)
-    .map((k) => ({ de: str(k?.de, 24), para: str(k?.para, 24), rotulo: str(k?.rotulo, 40) }))
+    .map((k) => ({ de: str(k?.de, 24), para: str(k?.para, 24), rotulo: str(k?.rotulo, 40), tipo: str(k?.tipo, 12) }))
     .filter((k) => byId.has(k.de) && byId.has(k.para) && k.de !== k.para)
-    .filter((k) => !ev || ev.keep(together(ev.src, byId.get(k.de).rotulo, byId.get(k.para).rotulo)))
+    .map((k) => {
+      const frase = ev ? together(ev.src, byId.get(k.de).rotulo, byId.get(k.para).rotulo) : 'sem fonte';
+      return frase && (!ev || ev.keep(frase)) ? { ...k, tipo: ev ? tipoRelacao(k.tipo, frase) : (RELACAO_TIPOS.includes(k.tipo) ? k.tipo : '') } : null;
+    })
+    .filter(Boolean)
     .filter((k, i, a) => a.findIndex((m) => m.de === k.de && m.para === k.para) === i)
-    .map((k) => (k.rotulo ? k : { de: k.de, para: k.para }));
+    .map(({ tipo, rotulo, ...k }) => ({ ...k, ...(rotulo ? { rotulo } : {}), ...(pedido === 'rede' && tipo ? { tipo } : {}) }));
   const ligados = new Set(conexoes.flatMap((k) => [k.de, k.para]));
   const usados = nos.filter((n) => ligados.has(n.id));
   if (usados.length < 3 || conexoes.length < 2) return null;
-  const { nivel, ciclo } = niveis(usados.map((n) => n.id), conexoes);
+  const ids = usados.map((n) => n.id);
+  const { nivel, ciclo } = niveis(ids, conexoes);
+  const tipo = pedido === 'hierarquia' && !ehArvore(ids, conexoes) ? 'rede' : pedido === 'habilidades' && ciclo ? 'rede' : pedido;
   return {
-    component: 'Diagrama', titulo: str(c.titulo, 80) || 'Como funciona', tipo: DIAG_TIPOS.has(c.tipo) ? c.tipo : 'fluxo',
-    nos: usados.map((n) => ({ ...n, nivel: nivel[n.id] })), conexoes, ...(ciclo ? { ciclo: true } : {}),
+    component: 'Diagrama', titulo: str(c.titulo, 80) || 'Como funciona', tipo,
+    nos: usados.map(({ custo, ...n }) => ({ ...n, ...(tipo === 'habilidades' && custo ? { custo } : {}), nivel: nivel[n.id] })), conexoes, ...(ciclo && tipo !== 'rede' ? { ciclo: true } : {}),
   };
+}
+
+// Chaveamento (#204, TournamentBracket): fases e confrontos de um torneio. Times citados e na mesma frase; vencedor
+// só quando a frase diz quem venceu (vencedorNaFrase); placar orientado pelo vencedor; data na frase do confronto.
+// Estado de cada confronto, eliminados e campeão são do código (regrasChave). Fase: nome da fonte ou "Fase N".
+// Limites do Chaveamento e do Draft (por bloco; o orçamento da matéria continua em LIMITS).
+const CHAVE = { fases: 5, porFase: 8, total: 15 };
+const DRAFT = { entrada: 24, max: 20, min: 3 };
+const timesOk = (x, source) => x.a && x.b && norm(x.a) !== norm(x.b) && inSource(x.a, source) && inSource(x.b, source);
+// Na gravação: vencedor e placar da frase da fonte que diz quem venceu (sem outro time no meio).
+function confrontoNaFonte(x, ev, outros) {
+  const fs = ev.src.sentences.map((st) => ev.src.raw.slice(st.start, st.end).trim()).filter((f) => temNome(f, x.a) && temNome(f, x.b));
+  const comVencedor = fs.find((fr) => vencedorNaFrase(fr, x.a, x.b, outros));
+  const frase = comVencedor || fs[0];
+  if (!frase || !ev.keep(frase.slice(0, 200))) return null;
+  const v = comVencedor ? vencedorNaFrase(frase, x.a, x.b, outros) : '';
+  return { v, placar: placarOrientado(placarNaFrase(frase, x.a, x.b, outros), v ? norm(v) === norm(x.a) : null) };
+}
+// Na leitura (sem fonte): fica o que foi gravado, se for coerente.
+function confrontoGravado(x, p) {
+  const placar = str(p?.placar, 12);
+  return { v: [x.a, x.b].find((t) => norm(t) === norm(x.vencedor)) || '', placar: /^\d{1,3} × \d{1,3}$/.test(placar) ? placar : '' };
+}
+function partida(p, source, ev, todos) {
+  const x = { a: str(p?.a, 40), b: str(p?.b, 40), data: str(p?.data, 30), vencedor: str(p?.vencedor, 40) };
+  if (!timesOk(x, source)) return null;
+  const outros = todos.filter((t) => norm(t) !== norm(x.a) && norm(t) !== norm(x.b));
+  const r = ev ? confrontoNaFonte(x, ev, outros) : confrontoGravado(x, p);
+  if (!r) return null;
+  const dataOk = x.data && dateOk(x.data, source) && (!ev || ev.keep(together(ev.src, x.a, x.data)));
+  return { a: x.a, b: x.b, ...(r.placar ? { placar: r.placar } : {}), ...(r.v ? { vencedor: r.v } : {}), ...(dataOk ? { data: x.data } : {}) };
+}
+const partidasDe = (f) => (Array.isArray(f?.partidas) ? f.partidas : []).slice(0, CHAVE.porFase);
+function chaveamento(c, source, ev) {
+  const fasesIn = (Array.isArray(c.fases) ? c.fases : []).slice(0, CHAVE.fases);
+  const todos = fasesIn.flatMap((f) => partidasDe(f).flatMap((p) => [str(p?.a, 40), str(p?.b, 40)])).filter(Boolean);
+  let total = 0;
+  const fases = fasesIn.map((f, i) => {
+    const nome = str(f?.nome, 30);
+    const partidas = partidasDe(f).map((p) => partida(p, source, ev, todos)).filter(Boolean);
+    return { nome: nome && inSource(nome, source) ? nome : (faseDaFrase(nome) || `Fase ${i + 1}`), partidas };
+  }).filter((f) => f.partidas.length).filter((f) => (total += f.partidas.length) <= CHAVE.total);
+  const r = regrasChave(fases);
+  if (r.fases.reduce((n, f) => n + f.partidas.length, 0) < 2) return null;
+  const torneio = str(c.torneio, 80);
+  return {
+    component: 'Chaveamento', titulo: str(c.titulo, 80) || 'Chaveamento', ...(torneio && inSource(torneio, source) ? { torneio } : {}),
+    fases: r.fases.map((f) => ({ nome: f.nome, partidas: f.partidas.map((p) => ({ ...p, estado: estadoPartida(p) })) })),
+    ...(r.campeao ? { campeao: r.campeao } : {}),
+  };
+}
+
+// Draft (#204, DraftSimulator): ordem de escolhas e vetos de um draft (e-sports ou liga). Equipe e escolha citadas na
+// mesma frase; número da escolha só com o número na frase; veto só com pista de veto/ban na frase. Ordem do código
+// (número ou posição na fonte). O leitor reproduz o draft passo a passo (ilha), sem nada no servidor.
+const numeroPick = (n) => (Number.isInteger(n) && n > 0 && n < 1000 ? n : null);
+function pick(p, source, ev) {
+  const x = { equipe: str(p?.equipe, 40), escolha: str(p?.escolha, 50), numero: numeroPick(p?.numero) };
+  if (!x.equipe || !x.escolha || !inSource(x.equipe, source) || !inSource(x.escolha, source)) return null;
+  const frase = ev ? together(ev.src, x.equipe, x.escolha) : null;
+  if (ev && !ev.keep(frase)) return null;
+  const numeroOk = x.numero !== null && (!ev || numberIn(String(x.numero), norm(frase)));
+  const veto = p?.acao === 'veto' && (!ev || VETO.test(norm(frase)));
+  return { ...(numeroOk ? { numero: x.numero } : {}), equipe: x.equipe, acao: veto ? 'veto' : 'escolha', escolha: x.escolha };
+}
+function draft(c, source, ev) {
+  const picks = (Array.isArray(c.picks) ? c.picks : []).slice(0, DRAFT.entrada).map((p) => pick(p, source, ev)).filter(Boolean)
+    .filter((p, i, a) => a.findIndex((y) => norm(y.escolha) === norm(p.escolha)) === i);
+  const ordenados = ordemDraft(picks, source).slice(0, DRAFT.max);
+  if (ordenados.length < DRAFT.min || new Set(ordenados.map((p) => norm(p.equipe))).size < 2) return null;
+  const evento = str(c.evento, 80);
+  return { component: 'Draft', titulo: str(c.titulo, 80) || 'Draft', ...(evento && inSource(evento, source) ? { evento } : {}), picks: ordenados };
 }
 
 // Sinopse (abas de informação): 1 a 4 frases com as palavras da IA. Na gravação, cada frase precisa de uma frase da
@@ -1068,7 +1162,7 @@ function controle(c) {
   return c.tipo === 'opcao' ? controleOpcao(base, c) : null;
 }
 
-// ---------- #203: conteúdo técnico e simulações (contrato: docs/a2ui-composicao.md seção 11) ----------
+// ---------- #203: conteúdo técnico e simulações (contrato: docs/a2ui-composicao.md seção 12) ----------
 // Código e terminal são texto citado na fonte, exibido como texto (React escapa): nada é executado. Cada linha precisa
 // estar na fonte (espaços normalizados, como o texto da página chega). Contas (diff, PPI, memória livre, fórmula) são do
 // código e refeitas na leitura: o que vem gravado não é confiável.
@@ -1544,7 +1638,7 @@ const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
-  Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama, Sinopse: sinopse, OndeAssistir: ondeAssistir, Controle: controle,
+  Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama, Sinopse: sinopse, OndeAssistir: ondeAssistir, Controle: controle, Chaveamento: chaveamento, Draft: draft,
   Codigo: codigo, Terminal: terminal, Formula: formula, Telas: telas, Gamut: gamut, Memoria: memoria, Tokens: tokensBloco, Especificacoes: especificacoes,
   Checklist: checklist, Decisao: decisao,
   Linhas: linhas, Radar: radar, MapaCalor: mapaCalor, Treemap: treemapBloco, Dispersao: dispersao, Cascata: cascataBloco, Histograma: histogramaBloco,

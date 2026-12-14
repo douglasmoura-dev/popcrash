@@ -110,7 +110,7 @@ Nada de JS da IA. A superfície declara dados; um runtime único do site interpr
 | #202 Mídia audiovisual | BeforeAfter/Hotspot = #199; player, capítulos, 360, 3D, quadrinhos = folhas de mídia | thread #199 |
 | #206 Narrativa e ao vivo | reusa Calendario, Cronologia, Citacao, spoiler `<details>`; LiveBlog precisa de atualização com cache | thread nova |
 | #205 Descoberta e coleções | reusa Tabela, Guia, TierList, Recomendacoes, Enquete; filtros via runtime #208 | thread nova |
-| #204 Grafos e competições | reusa Personagens, Diagrama, Guia; SVG + alternativa textual | thread nova |
+| #204 Grafos e competições | **feito**: Diagrama ganhou `hierarquia` (TreeView), `rede` (NetworkGraph, relações tipadas) e `habilidades` (SkillTree, build com pré-requisitos); Personagens com 3+ relações desenha o grafo; folhas novas Chaveamento (TournamentBracket) e Draft (DraftSimulator). Ver seção 11 | thread #204 |
 | #203 Simulações e técnico | reusa Simulador, Diagrama; depende do runtime #208 | thread nova, depois do contrato #208 |
 
 ## 9. #205 Descoberta e coleções (auditoria e entrega)
@@ -137,7 +137,25 @@ Checklist publica `numero` (`alterar`).
 - Fallback de Serie por texto (`serieCandidates`) só com rótulos de período (antes "na China", "em arte" viravam série no tempo).
 - `ABA_ROTULO`: rótulo de aba para os gráficos (Por item, No tempo, Evolução, Perfil, Mapa de calor, Divisão, Relação, Distribuição...).
 
-## 11. Simulações e conteúdo técnico (#203)
+## 11. Grafos e competições (#204)
+
+- **Reuso, sem componente novo de grafo**: TreeView, NetworkGraph e SkillTree são tipos do `Diagrama`; a forma final é do
+  código (`scripts/grafos.mjs`): hierarquia que não é árvore vira rede; habilidades com ciclo vira rede. NetworkGraph de
+  personagens = `Personagens` (3+ relações citadas desenham o grafo). SVG compartilhado em `src/components/a2ui/grafo.tsx`
+  (paisagem no desktop, retrato no celular, trocados por CSS) e sempre seguido da lista em texto.
+- **Relação tipada**: lista fechada `RELACOES` (parente, aliado, rival, pertence, depende); o tipo só fica com pista na frase
+  da fonte que liga os dois nós. Traço diferente + texto (nunca só cor).
+- **Chaveamento**: a IA só diz quem enfrenta quem por fase. Vencedor ("A venceu B", "B perdeu para A", sem outro time no
+  meio da frase), placar (o primeiro depois dos dois nomes, orientado pelo vencedor), estado (encerrada, agendada, a definir),
+  eliminados e campeão são do código (`regrasChave`). Fallback do motor: `chaveamentoCandidates` (em `fromText`) monta o
+  bloco sozinho quando a fonte tem 2+ fases com confrontos decididos.
+- **Draft**: equipe + escolha na mesma frase; veto só com "baniu/vetou"; número só se citado; ordem pelo número ou pela
+  posição na fonte. Ilha de replay (`DraftInterativo`); sem JS, a tabela inteira.
+- **Plano visual**: Chaveamento e Draft soltos viram `Abas` (`emAbasCompeticao`), um lugar no orçamento.
+- **Evals**: 11 casos no `a2ui-cases.json`; matérias completas `games-final-mundial` e `animes-boruto-quem-e-quem` no
+  `articles.json` com as necessidades novas `competicao` e `relacoes` (`a2ui-score.mjs`).
+
+## 12. Simulações e conteúdo técnico (#203)
 
 Auditoria: **existe** Simulador (#141) e Diagrama (#142); **parcial** Requisitos/FichaJogo (specs), Proporcao (uso de memória),
 Abas (abas de código); **ausente** o resto. Para não duplicar, cada capacidade da issue virou folha nova só quando o dado é

@@ -326,6 +326,219 @@
  },
  {
   "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97, #204); não é matéria publicada.",
+  "id": "games-final-mundial",
+  "niche": "games",
+  "needs": [
+   "numeros",
+   "multi",
+   "competicao"
+  ],
+  "title": "Final do Mundial de LoL terá T1 contra Bilibili Gaming",
+  "excerpt": "Coreanos passaram pela Gen G em série de cinco jogos; chineses viraram contra a Hanwha Life e buscam o primeiro título.",
+  "cover_alt": "Jogadores da T1 comemoram no palco do Mundial em Londres",
+  "html": "<p>A final do Mundial de League of Legends está definida: a T1 encara a Bilibili Gaming em Londres no dia 2 de novembro. Os coreanos já têm 5 títulos mundiais e chegam como favoritos.</p><p>O caminho da T1 começou com uma vitória por 3 a 0 sobre a Top Esports nas quartas de final. Na semifinal, o time precisou dos cinco jogos para despachar a Gen G, por 3 a 2.</p><h2>Draft decidiu o primeiro jogo da semifinal</h2><p>No jogo 1 contra a Gen G, a T1 tirou Azir da mesa e garantiu Orianna logo na primeira escolha. A Gen G respondeu com Rumble e Vi, mas não conseguiu segurar o Lee Sin do adversário.</p><p>Do outro lado do chaveamento, a Bilibili Gaming perdeu o primeiro jogo para a Hanwha Life e virou a série para 3 a 1. É a primeira final mundial do time chinês.</p><p>Para quem acompanha do Brasil, a decisão deve começar de manhã, pelo horário de Brasília, com transmissão oficial nos canais da Riot Games.</p><p>Se vencer, a T1 amplia a vantagem como maior campeã do torneio. Se perder, a Bilibili Gaming conquista o primeiro título num torneio que começou com 20 times de 9 regiões.</p>",
+  "blocks": [
+   {
+    "component": "Abas",
+    "titulo": "Mundial de League of Legends",
+    "filhos": [
+     {
+      "component": "Chaveamento",
+      "titulo": "Chaveamento",
+      "torneio": "Mundial de League of Legends",
+      "fases": [
+       {
+        "nome": "quartas de final",
+        "partidas": [
+         {
+          "a": "T1",
+          "b": "Top Esports",
+          "placar": "3 × 0",
+          "vencedor": "T1",
+          "estado": "encerrada"
+         },
+         {
+          "a": "Gen G",
+          "b": "Weibo",
+          "placar": "3 × 1",
+          "vencedor": "Gen G",
+          "estado": "encerrada"
+         }
+        ]
+       },
+       {
+        "nome": "semifinais",
+        "partidas": [
+         {
+          "a": "T1",
+          "b": "Gen G",
+          "placar": "3 × 2",
+          "vencedor": "T1",
+          "estado": "encerrada"
+         },
+         {
+          "a": "Hanwha Life",
+          "b": "Bilibili Gaming",
+          "placar": "1 × 3",
+          "vencedor": "Bilibili Gaming",
+          "estado": "encerrada"
+         }
+        ]
+       },
+       {
+        "nome": "final",
+        "partidas": [
+         {
+          "a": "T1",
+          "b": "Bilibili Gaming",
+          "data": "2 de novembro",
+          "estado": "agendada"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "component": "Draft",
+      "titulo": "Draft do jogo 1 da semifinal",
+      "evento": "jogo 1 da semifinal",
+      "picks": [
+       {
+        "equipe": "T1",
+        "acao": "veto",
+        "escolha": "Azir"
+       },
+       {
+        "equipe": "Gen G",
+        "acao": "veto",
+        "escolha": "Ahri"
+       },
+       {
+        "equipe": "T1",
+        "acao": "escolha",
+        "escolha": "Orianna"
+       },
+       {
+        "equipe": "Gen G",
+        "acao": "escolha",
+        "escolha": "Rumble"
+       },
+       {
+        "equipe": "Gen G",
+        "acao": "escolha",
+        "escolha": "Vi"
+       },
+       {
+        "equipe": "T1",
+        "acao": "escolha",
+        "escolha": "Lee Sin"
+       }
+      ]
+     }
+    ],
+    "apos": 2
+   },
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "5",
+      "rotulo": "títulos mundiais da T1"
+     },
+     {
+      "valor": "20",
+      "rotulo": "times no Mundial"
+     },
+     {
+      "valor": "9",
+      "rotulo": "regiões representadas"
+     }
+    ],
+    "apos": 3
+   },
+   {
+    "component": "Destaques",
+    "titulo": "Em resumo",
+    "itens": [
+     "T1 joga a final atrás do sexto título mundial",
+     "Bilibili Gaming disputa a primeira final da história",
+     "Decisão em Londres, em 2 de novembro"
+    ],
+    "apos": 6
+   }
+  ],
+  "source": "O Mundial de League of Legends chegou à reta final em Londres. Nas quartas de final, a T1 eliminou a Top Esports por 3 a 0 e a Gen G bateu a Weibo por 3 a 1. Nas semifinais, a T1 venceu a Gen G por 3 a 2. Na outra semifinal, a Hanwha Life perdeu para a Bilibili Gaming por 1 a 3. A grande final, entre T1 e Bilibili Gaming, está marcada para 2 de novembro. No jogo 1 da semifinal, a T1 baniu Azir e a Gen G baniu Ahri. A T1 escolheu Orianna como primeira escolha. Em seguida, a Gen G escolheu Rumble e depois Vi. A T1 respondeu com Lee Sin. A T1 tem 5 títulos mundiais e busca o sexto; a Bilibili Gaming nunca venceu o torneio. O Mundial deste ano reuniu 20 times de 9 regiões."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97, #204); não é matéria publicada.",
+  "id": "animes-boruto-quem-e-quem",
+  "niche": "animes",
+  "needs": [
+   "relacoes"
+  ],
+  "title": "Boruto: quem é quem antes da volta do mangá",
+  "excerpt": "Guia rápido das relações entre Uzumaki e Uchiha para quem quer retomar Two Blue Vortex.",
+  "cover_alt": "Boruto Uzumaki em pose de luta na capa do mangá",
+  "html": "<p>O mangá Boruto: Two Blue Vortex volta em janeiro, e quem parou de ler pode se perder nas relações entre os clãs Uzumaki e Uchiha. O PopCrash resume quem é quem.</p><p>Boruto Uzumaki, o protagonista, é filho de Naruto e irmão mais velho de Himawari. Depois do salto temporal, ele vive como fugitivo da Vila da Folha.</p><p>Durante a fuga, Boruto ficou sob a tutela de Sasuke Uchiha, que passou a treinar o garoto. Sarada, filha de Sasuke, é colega de equipe de Boruto desde os tempos de genin.</p><p>Kawaki virou o grande rival do protagonista ao ocupar o lugar dele na vila. A disputa entre os dois é o eixo da nova fase.</p><p>A editora ainda não confirmou a data de lançamento do volume encadernado no Brasil.</p><p>Os capítulos novos saem mensalmente no Japão.</p>",
+  "blocks": [
+   {
+    "component": "Personagens",
+    "titulo": "Quem é quem em Boruto",
+    "itens": [
+     {
+      "nome": "Boruto Uzumaki",
+      "descricao": "Protagonista, vive como fugitivo da vila",
+      "relacao": {
+       "com": "Naruto Uzumaki",
+       "tipo": "filho de"
+      }
+     },
+     {
+      "nome": "Naruto Uzumaki",
+      "descricao": "Pai de Boruto e Himawari"
+     },
+     {
+      "nome": "Himawari Uzumaki",
+      "descricao": "Irmã mais nova do protagonista",
+      "relacao": {
+       "com": "Boruto Uzumaki",
+       "tipo": "irmã de"
+      }
+     },
+     {
+      "nome": "Sasuke Uchiha",
+      "descricao": "Treinou o garoto durante a fuga",
+      "relacao": {
+       "com": "Boruto Uzumaki",
+       "tipo": "mestre de"
+      }
+     },
+     {
+      "nome": "Sarada Uchiha",
+      "descricao": "Colega de equipe de Boruto",
+      "relacao": {
+       "com": "Sasuke Uchiha",
+       "tipo": "filha de"
+      }
+     },
+     {
+      "nome": "Kawaki",
+      "descricao": "Ocupou o lugar do protagonista na vila",
+      "relacao": {
+       "com": "Boruto Uzumaki",
+       "tipo": "rival de"
+      }
+     }
+    ],
+    "apos": 2
+   }
+  ],
+  "source": "Em Boruto: Two Blue Vortex, Boruto Uzumaki é filho de Naruto Uzumaki. Himawari Uzumaki é irmã de Boruto Uzumaki. Sasuke Uchiha é mestre de Boruto Uzumaki e treinou o garoto durante a fuga. Sarada Uchiha é filha de Sasuke Uchiha e colega de equipe de Boruto Uzumaki. Kawaki se tornou rival de Boruto Uzumaki depois de assumir o lugar dele na Vila da Folha. O mangá volta em janeiro."
+ },
+ {
+  "fixture": true,
   "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
   "id": "games-edicoes-beta",
   "niche": "games",
