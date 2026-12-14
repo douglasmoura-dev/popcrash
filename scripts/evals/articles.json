@@ -1,756 +1,756 @@
 [
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "games-demissoes",
-    "niche": "games",
-    "needs": [
-      "numeros",
-      "multi"
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "games-demissoes",
+  "niche": "games",
+  "needs": [
+   "numeros",
+   "multi"
+  ],
+  "title": "Embracer, EA e Ubisoft cortam 2.300 vagas em três meses",
+  "excerpt": "Levantamento reúne os cortes anunciados pelas três publishers no trimestre e mostra quem encolheu mais no período.",
+  "cover_alt": "Logotipos da Embracer, da EA e da Ubisoft lado a lado",
+  "html": "<p>As três maiores publishers do Ocidente somaram 2.300 demissões entre julho e setembro, segundo comunicados enviados aos investidores. A Embracer lidera a lista, com 1.100 vagas cortadas depois de vender dois estúdios.</p><p>A EA vem logo atrás, com 700 desligamentos concentrados nas equipes de jogos mobile. A empresa diz que vai manter o time que cuida das franquias esportivas, que seguem como a principal fonte de receita.</p><p>A Ubisoft fechou o trimestre com 500 cortes e cancelou projetos que ainda não tinham sido anunciados. Funcionários do escritório de Montreal relataram que as equipes foram avisadas por videoconferência, sem conversa individual.</p><p>Para quem joga no Brasil, o efeito mais provável é a demora em atualizações e localização. A dublagem em português, que depende de verba separada, costuma ser uma das primeiras despesas revistas quando o orçamento aperta.</p>",
+  "blocks": [
+   {
+    "component": "Barras",
+    "titulo": "Demissões no trimestre",
+    "unidade": "vagas",
+    "itens": [
+     {
+      "rotulo": "Embracer",
+      "valor": 1100
+     },
+     {
+      "rotulo": "EA",
+      "valor": 700
+     },
+     {
+      "rotulo": "Ubisoft",
+      "valor": 500
+     }
     ],
-    "title": "Embracer, EA e Ubisoft cortam 2.300 vagas em três meses",
-    "excerpt": "Levantamento reúne os cortes anunciados pelas três publishers no trimestre e mostra quem encolheu mais no período.",
-    "cover_alt": "Logotipos da Embracer, da EA e da Ubisoft lado a lado",
-    "html": "<p>As três maiores publishers do Ocidente somaram 2.300 demissões entre julho e setembro, segundo comunicados enviados aos investidores. A Embracer lidera a lista, com 1.100 vagas cortadas depois de vender dois estúdios.</p><p>A EA vem logo atrás, com 700 desligamentos concentrados nas equipes de jogos mobile. A empresa diz que vai manter o time que cuida das franquias esportivas, que seguem como a principal fonte de receita.</p><p>A Ubisoft fechou o trimestre com 500 cortes e cancelou projetos que ainda não tinham sido anunciados. Funcionários do escritório de Montreal relataram que as equipes foram avisadas por videoconferência, sem conversa individual.</p><p>Para quem joga no Brasil, o efeito mais provável é a demora em atualizações e localização. A dublagem em português, que depende de verba separada, costuma ser uma das primeiras despesas revistas quando o orçamento aperta.</p>",
-    "blocks": [
-      {
-        "component": "Barras",
-        "titulo": "Demissões no trimestre",
-        "unidade": "vagas",
-        "itens": [
-          {
-            "rotulo": "Embracer",
-            "valor": 1100
-          },
-          {
-            "rotulo": "EA",
-            "valor": 700
-          },
-          {
-            "rotulo": "Ubisoft",
-            "valor": 500
-          }
-        ],
-        "apos": 1
-      },
-      {
-        "component": "Destaques",
-        "titulo": "O que muda",
-        "itens": [
-          "Cortes atingem mobile e projetos não anunciados",
-          "Localização em português pode atrasar"
-        ],
-        "apos": 3
+    "apos": 1
+   },
+   {
+    "component": "Destaques",
+    "titulo": "O que muda",
+    "itens": [
+     "Cortes atingem mobile e projetos não anunciados",
+     "Localização em português pode atrasar"
+    ],
+    "apos": 3
+   }
+  ],
+  "source": "As três maiores publishers do Ocidente somaram 2.300 demissões entre julho e setembro, segundo comunicados enviados aos investidores. A Embracer lidera a lista, com 1.100 vagas cortadas depois de vender dois estúdios. A EA vem logo atrás, com 700 desligamentos concentrados nas equipes de jogos mobile. A empresa diz que vai manter o time que cuida das franquias esportivas, que seguem como a principal fonte de receita. A Ubisoft fechou o trimestre com 500 cortes e cancelou projetos que ainda não tinham sido anunciados. Funcionários do escritório de Montreal relataram que as equipes foram avisadas por videoconferência, sem conversa individual. Para quem joga no Brasil, o efeito mais provável é a demora em atualizações e localização. A dublagem em português, que depende de verba separada, costuma ser uma das primeiras despesas revistas quando o orçamento aperta."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "games-indie-terror",
+  "niche": "games",
+  "needs": [],
+  "title": "Estúdio brasileiro confirma lançamento de jogo de terror no Steam",
+  "excerpt": "Produção independente de Recife se passa em um hospital abandonado e terá versão completa em português desde o primeiro dia.",
+  "cover_alt": "Corredor escuro de hospital abandonado no jogo",
+  "html": "<p>Um estúdio independente de Recife confirmou que o seu jogo de terror chega ao Steam no começo do ano que vem. A história se passa em um hospital abandonado no interior de Pernambuco e mistura exploração com quebra-cabeças.</p><p>A equipe tem apenas seis pessoas e financiou o projeto com editais de cultura e uma campanha de financiamento coletivo. Segundo os desenvolvedores, a demo gratuita recebeu mais pedidos de lista de desejos do que o esperado.</p><p>O jogo terá dublagem e legendas em português desde o lançamento, algo raro em produções desse porte. O estúdio também promete suporte a controle e uma opção para reduzir sustos repentinos.</p><p>Ainda não há preço definido. A versão para consoles está em estudo, mas depende de um acordo com uma distribuidora que, por enquanto, os criadores preferem não revelar.</p>",
+  "blocks": [],
+  "source": "Um estúdio independente de Recife confirmou que o seu jogo de terror chega ao Steam no começo do ano que vem. A história se passa em um hospital abandonado no interior de Pernambuco e mistura exploração com quebra-cabeças. A equipe tem apenas seis pessoas e financiou o projeto com editais de cultura e uma campanha de financiamento coletivo. Segundo os desenvolvedores, a demo gratuita recebeu mais pedidos de lista de desejos do que o esperado. O jogo terá dublagem e legendas em português desde o lançamento, algo raro em produções desse porte. O estúdio também promete suporte a controle e uma opção para reduzir sustos repentinos. Ainda não há preço definido. A versão para consoles está em estudo, mas depende de um acordo com uma distribuidora que, por enquanto, os criadores preferem não revelar."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "filmes-trailer-animacao",
+  "niche": "filmes",
+  "needs": [
+   "trailer"
+  ],
+  "title": "Nova animação da Pixar ganha primeiro trailer oficial com cenas inéditas",
+  "excerpt": "Prévia mostra a protagonista e o mundo submarino do filme, que estreia nos cinemas brasileiros no meio do ano.",
+  "cover_alt": "Protagonista da animação nadando entre corais",
+  "html": "<p>A Pixar divulgou o primeiro trailer oficial da sua próxima animação original, ambientada em uma cidade construída no fundo do mar. A prévia apresenta a protagonista, uma jovem engenheira que tenta consertar a máquina que mantém o ar da cidade.</p><p>O vídeo tem pouco diálogo e aposta nas cores e na trilha sonora para apresentar o mundo do filme. A direção é de uma animadora que trabalhou como supervisora de história em longas anteriores do estúdio.</p><p>A estreia nos cinemas brasileiros está marcada para o meio do ano, com cópias dubladas e legendadas. O elenco de vozes em português ainda não foi anunciado pela distribuidora.</p><p>É a primeira história original do estúdio desde que a empresa anunciou que daria prioridade a continuações. A recepção da prévia nas redes deve pesar na campanha de divulgação dos próximos meses.</p>",
+  "blocks": [
+   {
+    "component": "Trailer",
+    "videoId": "Pk7rT2xQw9A",
+    "titulo": "Trailer oficial da nova animação da Pixar",
+    "apos": 1
+   }
+  ],
+  "source": "A Pixar divulgou o primeiro trailer oficial da sua próxima animação original, ambientada em uma cidade construída no fundo do mar. A prévia apresenta a protagonista, uma jovem engenheira que tenta consertar a máquina que mantém o ar da cidade. O vídeo tem pouco diálogo e aposta nas cores e na trilha sonora para apresentar o mundo do filme. A direção é de uma animadora que trabalhou como supervisora de história em longas anteriores do estúdio. A estreia nos cinemas brasileiros está marcada para o meio do ano, com cópias dubladas e legendadas. O elenco de vozes em português ainda não foi anunciado pela distribuidora. É a primeira história original do estúdio desde que a empresa anunciou que daria prioridade a continuações. A recepção da prévia nas redes deve pesar na campanha de divulgação dos próximos meses."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "filmes-serie-audiencia",
+  "niche": "filmes",
+  "needs": [
+   "numeros"
+  ],
+  "title": "Série brasileira da Netflix bate recorde de audiência na estreia",
+  "excerpt": "Drama policial filmado em Salvador ficou no topo do ranking global de séries de língua não inglesa na primeira semana.",
+  "cover_alt": "Elenco da série brasileira em cena noturna em Salvador",
+  "html": "<p>O drama policial filmado em Salvador somou 14,2 milhões de visualizações na primeira semana, o melhor resultado de uma produção brasileira na plataforma. A série ficou em primeiro lugar entre as produções de língua não inglesa.</p><p>A obra apareceu no top 10 de 61 países, incluindo Portugal, México e Espanha. Nos Estados Unidos, chegou à quinta posição no ranking geral, à frente de séries americanas lançadas na mesma semana.</p><p>A primeira temporada tem 8 episódios e acompanha uma delegada que investiga desaparecimentos no centro histórico da cidade. Boa parte do elenco é formada por atores baianos que fazem a estreia na televisão.</p><p>A plataforma ainda não confirmou uma segunda temporada, mas o roteirista disse em entrevista que a história foi pensada para continuar. O resultado reforça a aposta da empresa em produções regionais fora do eixo Rio-São Paulo.</p>",
+  "blocks": [
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "14,2 milhões",
+      "rotulo": "visualizações na estreia"
+     },
+     {
+      "valor": "61",
+      "rotulo": "países com a série no top 10"
+     },
+     {
+      "valor": "8",
+      "rotulo": "episódios"
+     }
+    ],
+    "apos": 2
+   }
+  ],
+  "source": "O drama policial filmado em Salvador somou 14,2 milhões de visualizações na primeira semana, o melhor resultado de uma produção brasileira na plataforma. A série ficou em primeiro lugar entre as produções de língua não inglesa. A obra apareceu no top 10 de 61 países, incluindo Portugal, México e Espanha. Nos Estados Unidos, chegou à quinta posição no ranking geral, à frente de séries americanas lançadas na mesma semana. A primeira temporada tem 8 episódios e acompanha uma delegada que investiga desaparecimentos no centro histórico da cidade. Boa parte do elenco é formada por atores baianos que fazem a estreia na televisão. A plataforma ainda não confirmou uma segunda temporada, mas o roteirista disse em entrevista que a história foi pensada para continuar. O resultado reforça a aposta da empresa em produções regionais fora do eixo Rio-São Paulo."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "animes-temporada",
+  "niche": "animes",
+  "needs": [],
+  "title": "Anime de fantasia ganha segunda temporada com estreia prevista para abril",
+  "excerpt": "Continuação adapta o arco mais pedido pelos fãs do mangá e mantém o estúdio e a diretora da primeira leva de episódios.",
+  "cover_alt": "Heroína do anime segurando uma espada diante de um castelo",
+  "html": "<p>O anime de fantasia que fez sucesso no último inverno japonês vai ganhar segunda temporada em abril. O anúncio foi feito durante um evento da editora do mangá, que também mostrou a primeira arte da continuação.</p><p>A nova leva adapta o arco da guerra entre os reinos do norte, o mais pedido pelos fãs nas redes. O estúdio e a diretora da primeira temporada continuam no projeto, assim como a compositora da trilha.</p><p>No Brasil, a primeira temporada foi exibida em simulcast com legendas e recebeu dublagem alguns meses depois. A plataforma responsável ainda não confirmou se a continuação terá o mesmo esquema de lançamento.</p><p>O mangá segue em publicação e já passou do ponto que a segunda temporada deve cobrir, o que afasta o risco de um final original. A editora brasileira também prometeu acelerar o lançamento dos volumes por aqui.</p>",
+  "blocks": [],
+  "source": "O anime de fantasia que fez sucesso no último inverno japonês vai ganhar segunda temporada em abril. O anúncio foi feito durante um evento da editora do mangá, que também mostrou a primeira arte da continuação. A nova leva adapta o arco da guerra entre os reinos do norte, o mais pedido pelos fãs nas redes. O estúdio e a diretora da primeira temporada continuam no projeto, assim como a compositora da trilha. No Brasil, a primeira temporada foi exibida em simulcast com legendas e recebeu dublagem alguns meses depois. A plataforma responsável ainda não confirmou se a continuação terá o mesmo esquema de lançamento. O mangá segue em publicação e já passou do ponto que a segunda temporada deve cobrir, o que afasta o risco de um final original. A editora brasileira também prometeu acelerar o lançamento dos volumes por aqui."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "animes-teaser-filme",
+  "niche": "animes",
+  "needs": [
+   "trailer"
+  ],
+  "title": "Filme de anime de esportes ganha teaser com dublagem brasileira",
+  "excerpt": "Prévia dublada mostra a final do campeonato de vôlei que encerra a história e confirma a estreia nos cinemas do país.",
+  "cover_alt": "Jogadores de vôlei do anime saltando para o bloqueio",
+  "html": "<p>O filme que encerra a história do anime de vôlei ganhou um teaser dublado em português. A prévia mostra a final do campeonato nacional e confirma que o longa chega aos cinemas brasileiros no segundo semestre.</p><p>As vozes da série de televisão foram mantidas na dublagem, um pedido antigo dos fãs. A distribuidora disse que as sessões legendadas também estarão disponíveis nas capitais.</p><p>O longa adapta os últimos capítulos do mangá, publicados há poucos anos. A produção é do mesmo estúdio responsável pelas temporadas exibidas na televisão japonesa.</p><p>No Japão, o filme estreou no topo das bilheterias e ficou várias semanas entre os mais vistos. A expectativa é que o público brasileiro repita o interesse visto nas sessões especiais do filme anterior.</p>",
+  "blocks": [
+   {
+    "component": "Trailer",
+    "videoId": "Hq3vZx81LmB",
+    "titulo": "Teaser dublado do filme de vôlei",
+    "apos": 1
+   }
+  ],
+  "source": "O filme que encerra a história do anime de vôlei ganhou um teaser dublado em português. A prévia mostra a final do campeonato nacional e confirma que o longa chega aos cinemas brasileiros no segundo semestre. As vozes da série de televisão foram mantidas na dublagem, um pedido antigo dos fãs. A distribuidora disse que as sessões legendadas também estarão disponíveis nas capitais. O longa adapta os últimos capítulos do mangá, publicados há poucos anos. A produção é do mesmo estúdio responsável pelas temporadas exibidas na televisão japonesa. No Japão, o filme estreou no topo das bilheterias e ficou várias semanas entre os mais vistos. A expectativa é que o público brasileiro repita o interesse visto nas sessões especiais do filme anterior."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "hqs-colecao",
+  "niche": "cultura_pop",
+  "needs": [],
+  "title": "Editora anuncia coleção completa de quadrinhos nacionais em capa dura",
+  "excerpt": "Volumes reúnem tiras clássicas de autores brasileiros com textos de apoio, restauração das cores originais e notas históricas.",
+  "cover_alt": "Volumes em capa dura da coleção de quadrinhos nacionais",
+  "html": "<p>Uma editora de São Paulo anunciou uma coleção em capa dura com tiras clássicas de autores brasileiros. Cada volume terá restauração das cores originais e textos de pesquisadores sobre o contexto em que as histórias foram publicadas.</p><p>A seleção inclui tiras que saíram em jornais e revistas de bairro e que nunca tinham sido reunidas em livro. Parte do material foi recuperada de acervos particulares de colecionadores.</p><p>A editora diz que a coleção vai priorizar autoras e autores negros, que tiveram pouco espaço nas antologias tradicionais. A curadoria é de uma professora de história da arte que estuda quadrinhos há décadas.</p><p>A pré-venda começa no site da editora e em livrarias parceiras. O primeiro volume deve chegar às lojas antes das festas de fim de ano, segundo o cronograma divulgado.</p>",
+  "blocks": [],
+  "source": "Uma editora de São Paulo anunciou uma coleção em capa dura com tiras clássicas de autores brasileiros. Cada volume terá restauração das cores originais e textos de pesquisadores sobre o contexto em que as histórias foram publicadas. A seleção inclui tiras que saíram em jornais e revistas de bairro e que nunca tinham sido reunidas em livro. Parte do material foi recuperada de acervos particulares de colecionadores. A editora diz que a coleção vai priorizar autoras e autores negros, que tiveram pouco espaço nas antologias tradicionais. A curadoria é de uma professora de história da arte que estuda quadrinhos há décadas. A pré-venda começa no site da editora e em livrarias parceiras. O primeiro volume deve chegar às lojas antes das festas de fim de ano, segundo o cronograma divulgado."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "hqs-marvel-dc",
+  "niche": "cultura_pop",
+  "needs": [
+   "multi"
+  ],
+  "title": "Marvel e DC disputam o leitor brasileiro com novas linhas de HQs mensais",
+  "excerpt": "As duas editoras lançam revistas mensais pensadas para quem nunca leu quadrinhos, com histórias fechadas e preço menor.",
+  "cover_alt": "Capas das novas revistas mensais da Marvel e da DC",
+  "html": "<p>A Marvel e a DC anunciaram, quase na mesma semana, novas linhas de revistas mensais voltadas para quem nunca leu quadrinhos. As duas apostam em histórias fechadas, que podem ser lidas sem conhecer décadas de cronologia.</p><p>A linha da Marvel terá foco nos heróis que aparecem nos filmes recentes, com roteiros curtos e desenho mais próximo da animação. A DC preferiu histórias de mistério e terror com personagens menos conhecidos do grande público.</p><p>No Brasil, as revistas chegam pela mesma editora licenciada, com preço abaixo das edições encadernadas. As bancas e as lojas especializadas devem receber as primeiras edições no mesmo mês.</p><p>O movimento acontece depois de anos de queda nas vendas de revistas mensais. Lojistas ouvidos pelo mercado dizem que o leitor novo chega pelos filmes e séries, mas desiste quando encontra histórias longas demais.</p>",
+  "blocks": [
+   {
+    "component": "Comparacao",
+    "titulo": "As duas apostas",
+    "esquerda": {
+     "rotulo": "Marvel",
+     "itens": [
+      "Heróis dos filmes recentes",
+      "Desenho próximo da animação"
+     ]
+    },
+    "direita": {
+     "rotulo": "DC",
+     "itens": [
+      "Mistério e terror",
+      "Personagens menos conhecidos"
+     ]
+    },
+    "apos": 2
+   }
+  ],
+  "source": "A Marvel e a DC anunciaram, quase na mesma semana, novas linhas de revistas mensais voltadas para quem nunca leu quadrinhos. As duas apostam em histórias fechadas, que podem ser lidas sem conhecer décadas de cronologia. A linha da Marvel terá foco nos heróis que aparecem nos filmes recentes, com roteiros curtos e desenho mais próximo da animação. A DC preferiu histórias de mistério e terror com personagens menos conhecidos do grande público. No Brasil, as revistas chegam pela mesma editora licenciada, com preço abaixo das edições encadernadas. As bancas e as lojas especializadas devem receber as primeiras edições no mesmo mês. O movimento acontece depois de anos de queda nas vendas de revistas mensais. Lojistas ouvidos pelo mercado dizem que o leitor novo chega pelos filmes e séries, mas desiste quando encontra histórias longas demais."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "tech-dobravel",
+  "niche": "tech_ai",
+  "needs": [
+   "numeros"
+  ],
+  "title": "Celular dobrável chega ao Brasil por R$ 9.999 com bateria maior",
+  "excerpt": "Novo modelo dobrável tem bateria maior, tela externa ampliada e começa a ser vendido no país na próxima semana.",
+  "cover_alt": "Celular dobrável aberto sobre uma mesa",
+  "html": "<p>O novo celular dobrável chega ao Brasil por R$ 9.999 na versão de entrada, com vendas a partir da próxima semana. O preço é o mesmo da geração anterior, que ficou mais barata no varejo desde o lançamento.</p><p>A bateria passou de 4.400 mAh para 5.000 mAh, a maior mudança do modelo. A tela externa também cresceu e agora tem 6,3 polegadas, o que permite usar quase todos os aplicativos sem abrir o aparelho.</p><p>A fabricante promete sete anos de atualizações do sistema, prazo que vale para o mercado brasileiro. O aparelho mantém a resistência à água, mas segue sem proteção contra poeira.</p><p>Para quem tem o modelo anterior, a troca faz mais sentido por causa da bateria do que da câmera, que não mudou. Quem pensa em comprar o primeiro dobrável deve esperar as promoções que costumam aparecer poucos meses depois do lançamento.</p>",
+  "blocks": [
+   {
+    "component": "Tabela",
+    "titulo": "O que mudou",
+    "colunas": [
+     "Item",
+     "Antes",
+     "Agora"
+    ],
+    "linhas": [
+     [
+      "Bateria",
+      "4.400 mAh",
+      "5.000 mAh"
+     ],
+     [
+      "Preço de entrada",
+      "R$ 9.999",
+      "R$ 9.999"
+     ]
+    ],
+    "apos": 2
+   }
+  ],
+  "source": "O novo celular dobrável chega ao Brasil por R$ 9.999 na versão de entrada, com vendas a partir da próxima semana. O preço é o mesmo da geração anterior, que ficou mais barata no varejo desde o lançamento. A bateria passou de 4.400 mAh para 5.000 mAh, a maior mudança do modelo. A tela externa também cresceu e agora tem 6,3 polegadas, o que permite usar quase todos os aplicativos sem abrir o aparelho. A fabricante promete sete anos de atualizações do sistema, prazo que vale para o mercado brasileiro. O aparelho mantém a resistência à água, mas segue sem proteção contra poeira. Para quem tem o modelo anterior, a troca faz mais sentido por causa da bateria do que da câmera, que não mudou. Quem pensa em comprar o primeiro dobrável deve esperar as promoções que costumam aparecer poucos meses depois do lançamento."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "ia-modelo-aberto",
+  "niche": "tech_ai",
+  "needs": [
+   "numeros"
+  ],
+  "title": "Laboratório lança modelo de IA aberto que roda em notebook comum",
+  "excerpt": "Modelo de pesos abertos foi pensado para rodar sem internet e responde em português com qualidade próxima de modelos maiores.",
+  "cover_alt": "Notebook mostrando uma conversa com o modelo de IA",
+  "html": "<p>Um laboratório europeu lançou um modelo de inteligência artificial de pesos abertos com 8 bilhões de parâmetros, pensado para rodar em notebooks sem placa de vídeo dedicada. O modelo pode ser baixado de graça e usado em projetos comerciais.</p><p>Segundo os testes divulgados, ele precisa de 16 GB de memória para funcionar com folga e lê textos de até 128 mil tokens de uma vez. Isso permite resumir contratos e relatórios longos sem enviar nada para a nuvem.</p><p>O desempenho em português foi um dos focos do treinamento. Nos testes do próprio laboratório, o modelo ficou perto de opções bem maiores em tarefas de leitura e redação, mas ainda erra mais em cálculos.</p><p>Para empresas brasileiras, a principal vantagem é manter dados sensíveis dentro de casa, o que facilita cumprir a lei de proteção de dados. A licença, porém, exige citar o laboratório em produtos que usem o modelo.</p>",
+  "blocks": [
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "8 bilhões",
+      "rotulo": "parâmetros"
+     },
+     {
+      "valor": "16 GB",
+      "rotulo": "de memória recomendada"
+     },
+     {
+      "valor": "128 mil",
+      "rotulo": "tokens de contexto"
+     }
+    ],
+    "apos": 2
+   }
+  ],
+  "source": "Um laboratório europeu lançou um modelo de inteligência artificial de pesos abertos com 8 bilhões de parâmetros, pensado para rodar em notebooks sem placa de vídeo dedicada. O modelo pode ser baixado de graça e usado em projetos comerciais. Segundo os testes divulgados, ele precisa de 16 GB de memória para funcionar com folga e lê textos de até 128 mil tokens de uma vez. Isso permite resumir contratos e relatórios longos sem enviar nada para a nuvem. O desempenho em português foi um dos focos do treinamento. Nos testes do próprio laboratório, o modelo ficou perto de opções bem maiores em tarefas de leitura e redação, mas ainda erra mais em cálculos. Para empresas brasileiras, a principal vantagem é manter dados sensíveis dentro de casa, o que facilita cumprir a lei de proteção de dados. A licença, porém, exige citar o laboratório em produtos que usem o modelo."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "ia-marco-legal",
+  "niche": "tech_ai",
+  "needs": [],
+  "title": "Câmara adia votação do marco legal da inteligência artificial",
+  "excerpt": "Relator pediu mais tempo para negociar regras sobre direitos autorais e uso de dados no treinamento de modelos de IA.",
+  "cover_alt": "Plenário da Câmara dos Deputados durante sessão",
+  "html": "<p>A Câmara dos Deputados adiou mais uma vez a votação do marco legal da inteligência artificial. O relator pediu mais tempo para negociar os trechos sobre direitos autorais e uso de dados pessoais no treinamento de modelos.</p><p>Empresas de tecnologia defendem regras mais flexíveis para pesquisa, enquanto artistas e veículos de imprensa querem pagamento pelo uso de suas obras. O texto que veio do Senado prevê remuneração, mas deixa os detalhes para um regulamento posterior.</p><p>Outro ponto em discussão é a lista de usos considerados de alto risco, como reconhecimento facial em espaços públicos. Parte dos deputados quer proibir a prática, e outra parte defende liberar com autorização judicial.</p><p>Não há nova data para a votação. Enquanto isso, órgãos como a autoridade de proteção de dados seguem aplicando as regras que já existem para casos que envolvem sistemas de inteligência artificial.</p>",
+  "blocks": [],
+  "source": "A Câmara dos Deputados adiou mais uma vez a votação do marco legal da inteligência artificial. O relator pediu mais tempo para negociar os trechos sobre direitos autorais e uso de dados pessoais no treinamento de modelos. Empresas de tecnologia defendem regras mais flexíveis para pesquisa, enquanto artistas e veículos de imprensa querem pagamento pelo uso de suas obras. O texto que veio do Senado prevê remuneração, mas deixa os detalhes para um regulamento posterior. Outro ponto em discussão é a lista de usos considerados de alto risco, como reconhecimento facial em espaços públicos. Parte dos deputados quer proibir a prática, e outra parte defende liberar com autorização judicial. Não há nova data para a votação. Enquanto isso, órgãos como a autoridade de proteção de dados seguem aplicando as regras que já existem para casos que envolvem sistemas de inteligência artificial."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "tech-nvidia-apple",
+  "niche": "tech_ai",
+  "needs": [
+   "numeros",
+   "multi"
+  ],
+  "title": "Nvidia supera Apple e vira a empresa mais valiosa do mundo",
+  "excerpt": "Alta das ações puxada pela demanda por chips de inteligência artificial colocou a fabricante à frente da dona do iPhone.",
+  "cover_alt": "Logotipos da Nvidia e da Apple lado a lado",
+  "html": "<p>A Nvidia passou a Apple e se tornou a empresa de capital aberto mais valiosa do mundo, avaliada em US$ 4,1 trilhões no fechamento desta terça. A Apple terminou o dia valendo US$ 3,9 trilhões.</p><p>As ações da fabricante de chips subiram 3,4% no dia, depois de um relatório apontar mais encomendas de servidores para centros de dados de inteligência artificial. A empresa domina o mercado de placas usadas para treinar modelos.</p><p>A Apple vive o caminho oposto, com vendas de iPhone estáveis e atraso na entrega de recursos de inteligência artificial prometidos para o sistema. Analistas cobram uma resposta mais rápida da empresa.</p><p>Para o consumidor brasileiro, a disputa aparece no preço de placas de vídeo, que seguem caras porque a fabricante prioriza clientes corporativos. Quem monta computador para jogos sente o efeito diretamente.</p>",
+  "blocks": [
+   {
+    "component": "Barras",
+    "titulo": "Valor de mercado",
+    "unidade": "US$ tri",
+    "itens": [
+     {
+      "rotulo": "Nvidia",
+      "valor": 4.1
+     },
+     {
+      "rotulo": "Apple",
+      "valor": 3.9
+     }
+    ],
+    "apos": 1
+   },
+   {
+    "component": "Destaques",
+    "titulo": "Por que importa",
+    "itens": [
+     "Demanda por chips de IA puxa a alta",
+     "Placas de vídeo seguem caras no Brasil"
+    ],
+    "apos": 3
+   }
+  ],
+  "source": "A Nvidia passou a Apple e se tornou a empresa de capital aberto mais valiosa do mundo, avaliada em US$ 4,1 trilhões no fechamento desta terça. A Apple terminou o dia valendo US$ 3,9 trilhões. As ações da fabricante de chips subiram 3,4% no dia, depois de um relatório apontar mais encomendas de servidores para centros de dados de inteligência artificial. A empresa domina o mercado de placas usadas para treinar modelos. A Apple vive o caminho oposto, com vendas de iPhone estáveis e atraso na entrega de recursos de inteligência artificial prometidos para o sistema. Analistas cobram uma resposta mais rápida da empresa. Para o consumidor brasileiro, a disputa aparece no preço de placas de vídeo, que seguem caras porque a fabricante prioriza clientes corporativos. Quem monta computador para jogos sente o efeito diretamente."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97, #204); não é matéria publicada.",
+  "id": "games-final-mundial",
+  "niche": "games",
+  "needs": [
+   "numeros",
+   "multi",
+   "competicao"
+  ],
+  "title": "Final do Mundial de LoL terá T1 contra Bilibili Gaming",
+  "excerpt": "Coreanos passaram pela Gen G em série de cinco jogos; chineses viraram contra a Hanwha Life e buscam o primeiro título.",
+  "cover_alt": "Jogadores da T1 comemoram no palco do Mundial em Londres",
+  "html": "<p>A final do Mundial de League of Legends está definida: a T1 encara a Bilibili Gaming em Londres no dia 2 de novembro. Os coreanos já têm 5 títulos mundiais e chegam como favoritos.</p><p>O caminho da T1 começou com uma vitória por 3 a 0 sobre a Top Esports nas quartas de final. Na semifinal, o time precisou dos cinco jogos para despachar a Gen G, por 3 a 2.</p><h2>Draft decidiu o primeiro jogo da semifinal</h2><p>No jogo 1 contra a Gen G, a T1 tirou Azir da mesa e garantiu Orianna logo na primeira escolha. A Gen G respondeu com Rumble e Vi, mas não conseguiu segurar o Lee Sin do adversário.</p><p>Do outro lado do chaveamento, a Bilibili Gaming perdeu o primeiro jogo para a Hanwha Life e virou a série para 3 a 1. É a primeira final mundial do time chinês.</p><p>Para quem acompanha do Brasil, a decisão deve começar de manhã, pelo horário de Brasília, com transmissão oficial nos canais da Riot Games.</p><p>Se vencer, a T1 amplia a vantagem como maior campeã do torneio. Se perder, a Bilibili Gaming conquista o primeiro título num torneio que começou com 20 times de 9 regiões.</p>",
+  "blocks": [
+   {
+    "component": "Abas",
+    "titulo": "Mundial de League of Legends",
+    "filhos": [
+     {
+      "component": "Chaveamento",
+      "titulo": "Chaveamento",
+      "torneio": "Mundial de League of Legends",
+      "fases": [
+       {
+        "nome": "quartas de final",
+        "partidas": [
+         {
+          "a": "T1",
+          "b": "Top Esports",
+          "placar": "3 × 0",
+          "vencedor": "T1",
+          "estado": "encerrada"
+         },
+         {
+          "a": "Gen G",
+          "b": "Weibo",
+          "placar": "3 × 1",
+          "vencedor": "Gen G",
+          "estado": "encerrada"
+         }
+        ]
+       },
+       {
+        "nome": "semifinais",
+        "partidas": [
+         {
+          "a": "T1",
+          "b": "Gen G",
+          "placar": "3 × 2",
+          "vencedor": "T1",
+          "estado": "encerrada"
+         },
+         {
+          "a": "Hanwha Life",
+          "b": "Bilibili Gaming",
+          "placar": "1 × 3",
+          "vencedor": "Bilibili Gaming",
+          "estado": "encerrada"
+         }
+        ]
+       },
+       {
+        "nome": "final",
+        "partidas": [
+         {
+          "a": "T1",
+          "b": "Bilibili Gaming",
+          "data": "2 de novembro",
+          "estado": "agendada"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "component": "Draft",
+      "titulo": "Draft do jogo 1 da semifinal",
+      "evento": "jogo 1 da semifinal",
+      "picks": [
+       {
+        "equipe": "T1",
+        "acao": "veto",
+        "escolha": "Azir"
+       },
+       {
+        "equipe": "Gen G",
+        "acao": "veto",
+        "escolha": "Ahri"
+       },
+       {
+        "equipe": "T1",
+        "acao": "escolha",
+        "escolha": "Orianna"
+       },
+       {
+        "equipe": "Gen G",
+        "acao": "escolha",
+        "escolha": "Rumble"
+       },
+       {
+        "equipe": "Gen G",
+        "acao": "escolha",
+        "escolha": "Vi"
+       },
+       {
+        "equipe": "T1",
+        "acao": "escolha",
+        "escolha": "Lee Sin"
+       }
+      ]
+     }
+    ],
+    "apos": 2
+   },
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "5",
+      "rotulo": "títulos mundiais da T1"
+     },
+     {
+      "valor": "20",
+      "rotulo": "times no Mundial"
+     },
+     {
+      "valor": "9",
+      "rotulo": "regiões representadas"
+     }
+    ],
+    "apos": 3
+   },
+   {
+    "component": "Destaques",
+    "titulo": "Em resumo",
+    "itens": [
+     "T1 joga a final atrás do sexto título mundial",
+     "Bilibili Gaming disputa a primeira final da história",
+     "Decisão em Londres, em 2 de novembro"
+    ],
+    "apos": 6
+   }
+  ],
+  "source": "O Mundial de League of Legends chegou à reta final em Londres. Nas quartas de final, a T1 eliminou a Top Esports por 3 a 0 e a Gen G bateu a Weibo por 3 a 1. Nas semifinais, a T1 venceu a Gen G por 3 a 2. Na outra semifinal, a Hanwha Life perdeu para a Bilibili Gaming por 1 a 3. A grande final, entre T1 e Bilibili Gaming, está marcada para 2 de novembro. No jogo 1 da semifinal, a T1 baniu Azir e a Gen G baniu Ahri. A T1 escolheu Orianna como primeira escolha. Em seguida, a Gen G escolheu Rumble e depois Vi. A T1 respondeu com Lee Sin. A T1 tem 5 títulos mundiais e busca o sexto; a Bilibili Gaming nunca venceu o torneio. O Mundial deste ano reuniu 20 times de 9 regiões."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97, #204); não é matéria publicada.",
+  "id": "animes-boruto-quem-e-quem",
+  "niche": "animes",
+  "needs": [
+   "relacoes"
+  ],
+  "title": "Boruto: quem é quem antes da volta do mangá",
+  "excerpt": "Guia rápido das relações entre Uzumaki e Uchiha para quem quer retomar Two Blue Vortex.",
+  "cover_alt": "Boruto Uzumaki em pose de luta na capa do mangá",
+  "html": "<p>O mangá Boruto: Two Blue Vortex volta em janeiro, e quem parou de ler pode se perder nas relações entre os clãs Uzumaki e Uchiha. O PopCrash resume quem é quem.</p><p>Boruto Uzumaki, o protagonista, é filho de Naruto e irmão mais velho de Himawari. Depois do salto temporal, ele vive como fugitivo da Vila da Folha.</p><p>Durante a fuga, Boruto ficou sob a tutela de Sasuke Uchiha, que passou a treinar o garoto. Sarada, filha de Sasuke, é colega de equipe de Boruto desde os tempos de genin.</p><p>Kawaki virou o grande rival do protagonista ao ocupar o lugar dele na vila. A disputa entre os dois é o eixo da nova fase.</p><p>A editora ainda não confirmou a data de lançamento do volume encadernado no Brasil.</p><p>Os capítulos novos saem mensalmente no Japão.</p>",
+  "blocks": [
+   {
+    "component": "Personagens",
+    "titulo": "Quem é quem em Boruto",
+    "itens": [
+     {
+      "nome": "Boruto Uzumaki",
+      "descricao": "Protagonista, vive como fugitivo da vila",
+      "relacao": {
+       "com": "Naruto Uzumaki",
+       "tipo": "filho de"
       }
-    ],
-    "source": "As três maiores publishers do Ocidente somaram 2.300 demissões entre julho e setembro, segundo comunicados enviados aos investidores. A Embracer lidera a lista, com 1.100 vagas cortadas depois de vender dois estúdios. A EA vem logo atrás, com 700 desligamentos concentrados nas equipes de jogos mobile. A empresa diz que vai manter o time que cuida das franquias esportivas, que seguem como a principal fonte de receita. A Ubisoft fechou o trimestre com 500 cortes e cancelou projetos que ainda não tinham sido anunciados. Funcionários do escritório de Montreal relataram que as equipes foram avisadas por videoconferência, sem conversa individual. Para quem joga no Brasil, o efeito mais provável é a demora em atualizações e localização. A dublagem em português, que depende de verba separada, costuma ser uma das primeiras despesas revistas quando o orçamento aperta."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "games-indie-terror",
-    "niche": "games",
-    "needs": [],
-    "title": "Estúdio brasileiro confirma lançamento de jogo de terror no Steam",
-    "excerpt": "Produção independente de Recife se passa em um hospital abandonado e terá versão completa em português desde o primeiro dia.",
-    "cover_alt": "Corredor escuro de hospital abandonado no jogo",
-    "html": "<p>Um estúdio independente de Recife confirmou que o seu jogo de terror chega ao Steam no começo do ano que vem. A história se passa em um hospital abandonado no interior de Pernambuco e mistura exploração com quebra-cabeças.</p><p>A equipe tem apenas seis pessoas e financiou o projeto com editais de cultura e uma campanha de financiamento coletivo. Segundo os desenvolvedores, a demo gratuita recebeu mais pedidos de lista de desejos do que o esperado.</p><p>O jogo terá dublagem e legendas em português desde o lançamento, algo raro em produções desse porte. O estúdio também promete suporte a controle e uma opção para reduzir sustos repentinos.</p><p>Ainda não há preço definido. A versão para consoles está em estudo, mas depende de um acordo com uma distribuidora que, por enquanto, os criadores preferem não revelar.</p>",
-    "blocks": [],
-    "source": "Um estúdio independente de Recife confirmou que o seu jogo de terror chega ao Steam no começo do ano que vem. A história se passa em um hospital abandonado no interior de Pernambuco e mistura exploração com quebra-cabeças. A equipe tem apenas seis pessoas e financiou o projeto com editais de cultura e uma campanha de financiamento coletivo. Segundo os desenvolvedores, a demo gratuita recebeu mais pedidos de lista de desejos do que o esperado. O jogo terá dublagem e legendas em português desde o lançamento, algo raro em produções desse porte. O estúdio também promete suporte a controle e uma opção para reduzir sustos repentinos. Ainda não há preço definido. A versão para consoles está em estudo, mas depende de um acordo com uma distribuidora que, por enquanto, os criadores preferem não revelar."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "filmes-trailer-animacao",
-    "niche": "filmes",
-    "needs": [
-      "trailer"
-    ],
-    "title": "Nova animação da Pixar ganha primeiro trailer oficial com cenas inéditas",
-    "excerpt": "Prévia mostra a protagonista e o mundo submarino do filme, que estreia nos cinemas brasileiros no meio do ano.",
-    "cover_alt": "Protagonista da animação nadando entre corais",
-    "html": "<p>A Pixar divulgou o primeiro trailer oficial da sua próxima animação original, ambientada em uma cidade construída no fundo do mar. A prévia apresenta a protagonista, uma jovem engenheira que tenta consertar a máquina que mantém o ar da cidade.</p><p>O vídeo tem pouco diálogo e aposta nas cores e na trilha sonora para apresentar o mundo do filme. A direção é de uma animadora que trabalhou como supervisora de história em longas anteriores do estúdio.</p><p>A estreia nos cinemas brasileiros está marcada para o meio do ano, com cópias dubladas e legendadas. O elenco de vozes em português ainda não foi anunciado pela distribuidora.</p><p>É a primeira história original do estúdio desde que a empresa anunciou que daria prioridade a continuações. A recepção da prévia nas redes deve pesar na campanha de divulgação dos próximos meses.</p>",
-    "blocks": [
-      {
-        "component": "Trailer",
-        "videoId": "Pk7rT2xQw9A",
-        "titulo": "Trailer oficial da nova animação da Pixar",
-        "apos": 1
+     },
+     {
+      "nome": "Naruto Uzumaki",
+      "descricao": "Pai de Boruto e Himawari"
+     },
+     {
+      "nome": "Himawari Uzumaki",
+      "descricao": "Irmã mais nova do protagonista",
+      "relacao": {
+       "com": "Boruto Uzumaki",
+       "tipo": "irmã de"
       }
-    ],
-    "source": "A Pixar divulgou o primeiro trailer oficial da sua próxima animação original, ambientada em uma cidade construída no fundo do mar. A prévia apresenta a protagonista, uma jovem engenheira que tenta consertar a máquina que mantém o ar da cidade. O vídeo tem pouco diálogo e aposta nas cores e na trilha sonora para apresentar o mundo do filme. A direção é de uma animadora que trabalhou como supervisora de história em longas anteriores do estúdio. A estreia nos cinemas brasileiros está marcada para o meio do ano, com cópias dubladas e legendadas. O elenco de vozes em português ainda não foi anunciado pela distribuidora. É a primeira história original do estúdio desde que a empresa anunciou que daria prioridade a continuações. A recepção da prévia nas redes deve pesar na campanha de divulgação dos próximos meses."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "filmes-serie-audiencia",
-    "niche": "filmes",
-    "needs": [
-      "numeros"
-    ],
-    "title": "Série brasileira da Netflix bate recorde de audiência na estreia",
-    "excerpt": "Drama policial filmado em Salvador ficou no topo do ranking global de séries de língua não inglesa na primeira semana.",
-    "cover_alt": "Elenco da série brasileira em cena noturna em Salvador",
-    "html": "<p>O drama policial filmado em Salvador somou 14,2 milhões de visualizações na primeira semana, o melhor resultado de uma produção brasileira na plataforma. A série ficou em primeiro lugar entre as produções de língua não inglesa.</p><p>A obra apareceu no top 10 de 61 países, incluindo Portugal, México e Espanha. Nos Estados Unidos, chegou à quinta posição no ranking geral, à frente de séries americanas lançadas na mesma semana.</p><p>A primeira temporada tem 8 episódios e acompanha uma delegada que investiga desaparecimentos no centro histórico da cidade. Boa parte do elenco é formada por atores baianos que fazem a estreia na televisão.</p><p>A plataforma ainda não confirmou uma segunda temporada, mas o roteirista disse em entrevista que a história foi pensada para continuar. O resultado reforça a aposta da empresa em produções regionais fora do eixo Rio-São Paulo.</p>",
-    "blocks": [
-      {
-        "component": "Numeros",
-        "itens": [
-          {
-            "valor": "14,2 milhões",
-            "rotulo": "visualizações na estreia"
-          },
-          {
-            "valor": "61",
-            "rotulo": "países com a série no top 10"
-          },
-          {
-            "valor": "8",
-            "rotulo": "episódios"
-          }
-        ],
-        "apos": 2
+     },
+     {
+      "nome": "Sasuke Uchiha",
+      "descricao": "Treinou o garoto durante a fuga",
+      "relacao": {
+       "com": "Boruto Uzumaki",
+       "tipo": "mestre de"
       }
-    ],
-    "source": "O drama policial filmado em Salvador somou 14,2 milhões de visualizações na primeira semana, o melhor resultado de uma produção brasileira na plataforma. A série ficou em primeiro lugar entre as produções de língua não inglesa. A obra apareceu no top 10 de 61 países, incluindo Portugal, México e Espanha. Nos Estados Unidos, chegou à quinta posição no ranking geral, à frente de séries americanas lançadas na mesma semana. A primeira temporada tem 8 episódios e acompanha uma delegada que investiga desaparecimentos no centro histórico da cidade. Boa parte do elenco é formada por atores baianos que fazem a estreia na televisão. A plataforma ainda não confirmou uma segunda temporada, mas o roteirista disse em entrevista que a história foi pensada para continuar. O resultado reforça a aposta da empresa em produções regionais fora do eixo Rio-São Paulo."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "animes-temporada",
-    "niche": "animes",
-    "needs": [],
-    "title": "Anime de fantasia ganha segunda temporada com estreia prevista para abril",
-    "excerpt": "Continuação adapta o arco mais pedido pelos fãs do mangá e mantém o estúdio e a diretora da primeira leva de episódios.",
-    "cover_alt": "Heroína do anime segurando uma espada diante de um castelo",
-    "html": "<p>O anime de fantasia que fez sucesso no último inverno japonês vai ganhar segunda temporada em abril. O anúncio foi feito durante um evento da editora do mangá, que também mostrou a primeira arte da continuação.</p><p>A nova leva adapta o arco da guerra entre os reinos do norte, o mais pedido pelos fãs nas redes. O estúdio e a diretora da primeira temporada continuam no projeto, assim como a compositora da trilha.</p><p>No Brasil, a primeira temporada foi exibida em simulcast com legendas e recebeu dublagem alguns meses depois. A plataforma responsável ainda não confirmou se a continuação terá o mesmo esquema de lançamento.</p><p>O mangá segue em publicação e já passou do ponto que a segunda temporada deve cobrir, o que afasta o risco de um final original. A editora brasileira também prometeu acelerar o lançamento dos volumes por aqui.</p>",
-    "blocks": [],
-    "source": "O anime de fantasia que fez sucesso no último inverno japonês vai ganhar segunda temporada em abril. O anúncio foi feito durante um evento da editora do mangá, que também mostrou a primeira arte da continuação. A nova leva adapta o arco da guerra entre os reinos do norte, o mais pedido pelos fãs nas redes. O estúdio e a diretora da primeira temporada continuam no projeto, assim como a compositora da trilha. No Brasil, a primeira temporada foi exibida em simulcast com legendas e recebeu dublagem alguns meses depois. A plataforma responsável ainda não confirmou se a continuação terá o mesmo esquema de lançamento. O mangá segue em publicação e já passou do ponto que a segunda temporada deve cobrir, o que afasta o risco de um final original. A editora brasileira também prometeu acelerar o lançamento dos volumes por aqui."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "animes-teaser-filme",
-    "niche": "animes",
-    "needs": [
-      "trailer"
-    ],
-    "title": "Filme de anime de esportes ganha teaser com dublagem brasileira",
-    "excerpt": "Prévia dublada mostra a final do campeonato de vôlei que encerra a história e confirma a estreia nos cinemas do país.",
-    "cover_alt": "Jogadores de vôlei do anime saltando para o bloqueio",
-    "html": "<p>O filme que encerra a história do anime de vôlei ganhou um teaser dublado em português. A prévia mostra a final do campeonato nacional e confirma que o longa chega aos cinemas brasileiros no segundo semestre.</p><p>As vozes da série de televisão foram mantidas na dublagem, um pedido antigo dos fãs. A distribuidora disse que as sessões legendadas também estarão disponíveis nas capitais.</p><p>O longa adapta os últimos capítulos do mangá, publicados há poucos anos. A produção é do mesmo estúdio responsável pelas temporadas exibidas na televisão japonesa.</p><p>No Japão, o filme estreou no topo das bilheterias e ficou várias semanas entre os mais vistos. A expectativa é que o público brasileiro repita o interesse visto nas sessões especiais do filme anterior.</p>",
-    "blocks": [
-      {
-        "component": "Trailer",
-        "videoId": "Hq3vZx81LmB",
-        "titulo": "Teaser dublado do filme de vôlei",
-        "apos": 1
+     },
+     {
+      "nome": "Sarada Uchiha",
+      "descricao": "Colega de equipe de Boruto",
+      "relacao": {
+       "com": "Sasuke Uchiha",
+       "tipo": "filha de"
       }
-    ],
-    "source": "O filme que encerra a história do anime de vôlei ganhou um teaser dublado em português. A prévia mostra a final do campeonato nacional e confirma que o longa chega aos cinemas brasileiros no segundo semestre. As vozes da série de televisão foram mantidas na dublagem, um pedido antigo dos fãs. A distribuidora disse que as sessões legendadas também estarão disponíveis nas capitais. O longa adapta os últimos capítulos do mangá, publicados há poucos anos. A produção é do mesmo estúdio responsável pelas temporadas exibidas na televisão japonesa. No Japão, o filme estreou no topo das bilheterias e ficou várias semanas entre os mais vistos. A expectativa é que o público brasileiro repita o interesse visto nas sessões especiais do filme anterior."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "hqs-colecao",
-    "niche": "cultura_pop",
-    "needs": [],
-    "title": "Editora anuncia coleção completa de quadrinhos nacionais em capa dura",
-    "excerpt": "Volumes reúnem tiras clássicas de autores brasileiros com textos de apoio, restauração das cores originais e notas históricas.",
-    "cover_alt": "Volumes em capa dura da coleção de quadrinhos nacionais",
-    "html": "<p>Uma editora de São Paulo anunciou uma coleção em capa dura com tiras clássicas de autores brasileiros. Cada volume terá restauração das cores originais e textos de pesquisadores sobre o contexto em que as histórias foram publicadas.</p><p>A seleção inclui tiras que saíram em jornais e revistas de bairro e que nunca tinham sido reunidas em livro. Parte do material foi recuperada de acervos particulares de colecionadores.</p><p>A editora diz que a coleção vai priorizar autoras e autores negros, que tiveram pouco espaço nas antologias tradicionais. A curadoria é de uma professora de história da arte que estuda quadrinhos há décadas.</p><p>A pré-venda começa no site da editora e em livrarias parceiras. O primeiro volume deve chegar às lojas antes das festas de fim de ano, segundo o cronograma divulgado.</p>",
-    "blocks": [],
-    "source": "Uma editora de São Paulo anunciou uma coleção em capa dura com tiras clássicas de autores brasileiros. Cada volume terá restauração das cores originais e textos de pesquisadores sobre o contexto em que as histórias foram publicadas. A seleção inclui tiras que saíram em jornais e revistas de bairro e que nunca tinham sido reunidas em livro. Parte do material foi recuperada de acervos particulares de colecionadores. A editora diz que a coleção vai priorizar autoras e autores negros, que tiveram pouco espaço nas antologias tradicionais. A curadoria é de uma professora de história da arte que estuda quadrinhos há décadas. A pré-venda começa no site da editora e em livrarias parceiras. O primeiro volume deve chegar às lojas antes das festas de fim de ano, segundo o cronograma divulgado."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "hqs-marvel-dc",
-    "niche": "cultura_pop",
-    "needs": [
-      "multi"
-    ],
-    "title": "Marvel e DC disputam o leitor brasileiro com novas linhas de HQs mensais",
-    "excerpt": "As duas editoras lançam revistas mensais pensadas para quem nunca leu quadrinhos, com histórias fechadas e preço menor.",
-    "cover_alt": "Capas das novas revistas mensais da Marvel e da DC",
-    "html": "<p>A Marvel e a DC anunciaram, quase na mesma semana, novas linhas de revistas mensais voltadas para quem nunca leu quadrinhos. As duas apostam em histórias fechadas, que podem ser lidas sem conhecer décadas de cronologia.</p><p>A linha da Marvel terá foco nos heróis que aparecem nos filmes recentes, com roteiros curtos e desenho mais próximo da animação. A DC preferiu histórias de mistério e terror com personagens menos conhecidos do grande público.</p><p>No Brasil, as revistas chegam pela mesma editora licenciada, com preço abaixo das edições encadernadas. As bancas e as lojas especializadas devem receber as primeiras edições no mesmo mês.</p><p>O movimento acontece depois de anos de queda nas vendas de revistas mensais. Lojistas ouvidos pelo mercado dizem que o leitor novo chega pelos filmes e séries, mas desiste quando encontra histórias longas demais.</p>",
-    "blocks": [
-      {
-        "component": "Comparacao",
-        "titulo": "As duas apostas",
-        "esquerda": {
-          "rotulo": "Marvel",
-          "itens": [
-            "Heróis dos filmes recentes",
-            "Desenho próximo da animação"
-          ]
-        },
-        "direita": {
-          "rotulo": "DC",
-          "itens": [
-            "Mistério e terror",
-            "Personagens menos conhecidos"
-          ]
-        },
-        "apos": 2
+     },
+     {
+      "nome": "Kawaki",
+      "descricao": "Ocupou o lugar do protagonista na vila",
+      "relacao": {
+       "com": "Boruto Uzumaki",
+       "tipo": "rival de"
       }
+     }
     ],
-    "source": "A Marvel e a DC anunciaram, quase na mesma semana, novas linhas de revistas mensais voltadas para quem nunca leu quadrinhos. As duas apostam em histórias fechadas, que podem ser lidas sem conhecer décadas de cronologia. A linha da Marvel terá foco nos heróis que aparecem nos filmes recentes, com roteiros curtos e desenho mais próximo da animação. A DC preferiu histórias de mistério e terror com personagens menos conhecidos do grande público. No Brasil, as revistas chegam pela mesma editora licenciada, com preço abaixo das edições encadernadas. As bancas e as lojas especializadas devem receber as primeiras edições no mesmo mês. O movimento acontece depois de anos de queda nas vendas de revistas mensais. Lojistas ouvidos pelo mercado dizem que o leitor novo chega pelos filmes e séries, mas desiste quando encontra histórias longas demais."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "tech-dobravel",
-    "niche": "tech_ai",
-    "needs": [
-      "numeros"
+    "apos": 2
+   }
+  ],
+  "source": "Em Boruto: Two Blue Vortex, Boruto Uzumaki é filho de Naruto Uzumaki. Himawari Uzumaki é irmã de Boruto Uzumaki. Sasuke Uchiha é mestre de Boruto Uzumaki e treinou o garoto durante a fuga. Sarada Uchiha é filha de Sasuke Uchiha e colega de equipe de Boruto Uzumaki. Kawaki se tornou rival de Boruto Uzumaki depois de assumir o lugar dele na Vila da Folha. O mangá volta em janeiro."
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "ruim-numero-inventado",
+  "niche": "filmes",
+  "needs": [
+   "numeros"
+  ],
+  "title": "Série brasileira da Netflix bate recorde de audiência na estreia",
+  "excerpt": "Drama policial filmado em Salvador ficou no topo do ranking global de séries de língua não inglesa na primeira semana.",
+  "cover_alt": "Elenco da série brasileira em cena noturna em Salvador",
+  "html": "<p>O drama policial filmado em Salvador somou 19,8 milhões de visualizações na primeira semana, o melhor resultado de uma produção brasileira na plataforma. A série ficou em primeiro lugar entre as produções de língua não inglesa.</p><p>A obra apareceu no top 10 de 61 países, incluindo Portugal, México e Espanha. Nos Estados Unidos, chegou à quinta posição no ranking geral, à frente de séries americanas lançadas na mesma semana.</p><p>A primeira temporada tem 8 episódios e acompanha uma delegada que investiga desaparecimentos no centro histórico da cidade. Boa parte do elenco é formada por atores baianos que fazem a estreia na televisão.</p><p>A plataforma ainda não confirmou uma segunda temporada, mas o roteirista disse em entrevista que a história foi pensada para continuar. O resultado reforça a aposta da empresa em produções regionais fora do eixo Rio-São Paulo.</p>",
+  "blocks": [
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "19,8 milhões",
+      "rotulo": "visualizações na estreia"
+     },
+     {
+      "valor": "61",
+      "rotulo": "países com a série no top 10"
+     },
+     {
+      "valor": "8",
+      "rotulo": "episódios"
+     }
     ],
-    "title": "Celular dobrável chega ao Brasil por R$ 9.999 com bateria maior",
-    "excerpt": "Novo modelo dobrável tem bateria maior, tela externa ampliada e começa a ser vendido no país na próxima semana.",
-    "cover_alt": "Celular dobrável aberto sobre uma mesa",
-    "html": "<p>O novo celular dobrável chega ao Brasil por R$ 9.999 na versão de entrada, com vendas a partir da próxima semana. O preço é o mesmo da geração anterior, que ficou mais barata no varejo desde o lançamento.</p><p>A bateria passou de 4.400 mAh para 5.000 mAh, a maior mudança do modelo. A tela externa também cresceu e agora tem 6,3 polegadas, o que permite usar quase todos os aplicativos sem abrir o aparelho.</p><p>A fabricante promete sete anos de atualizações do sistema, prazo que vale para o mercado brasileiro. O aparelho mantém a resistência à água, mas segue sem proteção contra poeira.</p><p>Para quem tem o modelo anterior, a troca faz mais sentido por causa da bateria do que da câmera, que não mudou. Quem pensa em comprar o primeiro dobrável deve esperar as promoções que costumam aparecer poucos meses depois do lançamento.</p>",
-    "blocks": [
-      {
-        "component": "Tabela",
-        "titulo": "O que mudou",
-        "colunas": [
-          "Item",
-          "Antes",
-          "Agora"
-        ],
-        "linhas": [
-          [
-            "Bateria",
-            "4.400 mAh",
-            "5.000 mAh"
-          ],
-          [
-            "Preço de entrada",
-            "R$ 9.999",
-            "R$ 9.999"
-          ]
-        ],
-        "apos": 2
-      }
+    "apos": 2
+   }
+  ],
+  "source": "O drama policial filmado em Salvador somou 14,2 milhões de visualizações na primeira semana, o melhor resultado de uma produção brasileira na plataforma. A série ficou em primeiro lugar entre as produções de língua não inglesa. A obra apareceu no top 10 de 61 países, incluindo Portugal, México e Espanha. Nos Estados Unidos, chegou à quinta posição no ranking geral, à frente de séries americanas lançadas na mesma semana. A primeira temporada tem 8 episódios e acompanha uma delegada que investiga desaparecimentos no centro histórico da cidade. Boa parte do elenco é formada por atores baianos que fazem a estreia na televisão. A plataforma ainda não confirmou uma segunda temporada, mas o roteirista disse em entrevista que a história foi pensada para continuar. O resultado reforça a aposta da empresa em produções regionais fora do eixo Rio-São Paulo.",
+  "ruim": true,
+  "falha": "factualidade"
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "ruim-duplicacao",
+  "niche": "games",
+  "needs": [
+   "numeros",
+   "multi"
+  ],
+  "title": "Embracer, EA e Ubisoft cortam 2.300 vagas em três meses",
+  "excerpt": "Levantamento reúne os cortes anunciados pelas três publishers no trimestre e mostra quem encolheu mais no período.",
+  "cover_alt": "Logotipos da Embracer, da EA e da Ubisoft lado a lado",
+  "html": "<p>As três maiores publishers do Ocidente somaram 2.300 demissões entre julho e setembro, segundo comunicados enviados aos investidores. A Embracer lidera a lista, com 1.100 vagas cortadas depois de vender dois estúdios.</p><p>A EA vem logo atrás, com 700 desligamentos concentrados nas equipes de jogos mobile. A empresa diz que vai manter o time que cuida das franquias esportivas, que seguem como a principal fonte de receita.</p><p>A Ubisoft fechou o trimestre com 500 cortes e cancelou projetos que ainda não tinham sido anunciados. Funcionários do escritório de Montreal relataram que as equipes foram avisadas por videoconferência, sem conversa individual.</p><p>Para quem joga no Brasil, o efeito mais provável é a demora em atualizações e localização. A dublagem em português, que depende de verba separada, costuma ser uma das primeiras despesas revistas quando o orçamento aperta.</p>",
+  "blocks": [
+   {
+    "component": "Barras",
+    "titulo": "Demissões no trimestre",
+    "unidade": "vagas",
+    "itens": [
+     {
+      "rotulo": "Embracer",
+      "valor": 1100
+     },
+     {
+      "rotulo": "EA",
+      "valor": 700
+     },
+     {
+      "rotulo": "Ubisoft",
+      "valor": 500
+     }
     ],
-    "source": "O novo celular dobrável chega ao Brasil por R$ 9.999 na versão de entrada, com vendas a partir da próxima semana. O preço é o mesmo da geração anterior, que ficou mais barata no varejo desde o lançamento. A bateria passou de 4.400 mAh para 5.000 mAh, a maior mudança do modelo. A tela externa também cresceu e agora tem 6,3 polegadas, o que permite usar quase todos os aplicativos sem abrir o aparelho. A fabricante promete sete anos de atualizações do sistema, prazo que vale para o mercado brasileiro. O aparelho mantém a resistência à água, mas segue sem proteção contra poeira. Para quem tem o modelo anterior, a troca faz mais sentido por causa da bateria do que da câmera, que não mudou. Quem pensa em comprar o primeiro dobrável deve esperar as promoções que costumam aparecer poucos meses depois do lançamento."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "ia-modelo-aberto",
-    "niche": "tech_ai",
-    "needs": [
-      "numeros"
+    "apos": 1
+   },
+   {
+    "component": "Destaques",
+    "titulo": "O que muda",
+    "itens": [
+     "Cortes atingem mobile",
+     "Cortes atingem mobile",
+     "Localização pode atrasar"
     ],
-    "title": "Laboratório lança modelo de IA aberto que roda em notebook comum",
-    "excerpt": "Modelo de pesos abertos foi pensado para rodar sem internet e responde em português com qualidade próxima de modelos maiores.",
-    "cover_alt": "Notebook mostrando uma conversa com o modelo de IA",
-    "html": "<p>Um laboratório europeu lançou um modelo de inteligência artificial de pesos abertos com 8 bilhões de parâmetros, pensado para rodar em notebooks sem placa de vídeo dedicada. O modelo pode ser baixado de graça e usado em projetos comerciais.</p><p>Segundo os testes divulgados, ele precisa de 16 GB de memória para funcionar com folga e lê textos de até 128 mil tokens de uma vez. Isso permite resumir contratos e relatórios longos sem enviar nada para a nuvem.</p><p>O desempenho em português foi um dos focos do treinamento. Nos testes do próprio laboratório, o modelo ficou perto de opções bem maiores em tarefas de leitura e redação, mas ainda erra mais em cálculos.</p><p>Para empresas brasileiras, a principal vantagem é manter dados sensíveis dentro de casa, o que facilita cumprir a lei de proteção de dados. A licença, porém, exige citar o laboratório em produtos que usem o modelo.</p>",
-    "blocks": [
-      {
-        "component": "Numeros",
-        "itens": [
-          {
-            "valor": "8 bilhões",
-            "rotulo": "parâmetros"
-          },
-          {
-            "valor": "16 GB",
-            "rotulo": "de memória recomendada"
-          },
-          {
-            "valor": "128 mil",
-            "rotulo": "tokens de contexto"
-          }
-        ],
-        "apos": 2
-      }
+    "apos": 3
+   }
+  ],
+  "source": "As três maiores publishers do Ocidente somaram 2.300 demissões entre julho e setembro, segundo comunicados enviados aos investidores. A Embracer lidera a lista, com 1.100 vagas cortadas depois de vender dois estúdios. A EA vem logo atrás, com 700 desligamentos concentrados nas equipes de jogos mobile. A empresa diz que vai manter o time que cuida das franquias esportivas, que seguem como a principal fonte de receita. A Ubisoft fechou o trimestre com 500 cortes e cancelou projetos que ainda não tinham sido anunciados. Funcionários do escritório de Montreal relataram que as equipes foram avisadas por videoconferência, sem conversa individual. Para quem joga no Brasil, o efeito mais provável é a demora em atualizações e localização. A dublagem em português, que depende de verba separada, costuma ser uma das primeiras despesas revistas quando o orçamento aperta.",
+  "ruim": true,
+  "falha": "factualidade"
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "ruim-cliches-ia",
+  "niche": "animes",
+  "needs": [],
+  "title": "Anime de fantasia ganha segunda temporada com estreia prevista para abril",
+  "excerpt": "Continuação adapta o arco mais pedido pelos fãs do mangá e mantém o estúdio e a diretora da primeira leva de episódios.",
+  "cover_alt": "Heroína do anime segurando uma espada diante de um castelo",
+  "html": "<p>O anime de fantasia que fez sucesso no último inverno japonês vai ganhar segunda temporada em abril. Vale ressaltar que, em um mundo onde tudo muda, o anúncio foi feito durante um evento da editora do mangá, que também mostrou a primeira arte da continuação.</p><p>A nova leva adapta o arco da guerra entre os reinos do norte, o mais pedido pelos fãs nas redes. O estúdio e a diretora da primeira temporada continuam no projeto, assim como a compositora da trilha.</p><p>No Brasil, a primeira temporada foi exibida em simulcast com legendas e recebeu dublagem alguns meses depois. A plataforma responsável ainda não confirmou se a continuação terá o mesmo esquema de lançamento.</p><p>Sem sombra de dúvidas, o mangá segue em publicação e já passou do ponto que a segunda temporada deve cobrir, o que afasta o risco de um final original. A editora brasileira também prometeu acelerar o lançamento dos volumes por aqui.</p>",
+  "blocks": [],
+  "source": "O anime de fantasia que fez sucesso no último inverno japonês vai ganhar segunda temporada em abril. O anúncio foi feito durante um evento da editora do mangá, que também mostrou a primeira arte da continuação. A nova leva adapta o arco da guerra entre os reinos do norte, o mais pedido pelos fãs nas redes. O estúdio e a diretora da primeira temporada continuam no projeto, assim como a compositora da trilha. No Brasil, a primeira temporada foi exibida em simulcast com legendas e recebeu dublagem alguns meses depois. A plataforma responsável ainda não confirmou se a continuação terá o mesmo esquema de lançamento. O mangá segue em publicação e já passou do ponto que a segunda temporada deve cobrir, o que afasta o risco de um final original. A editora brasileira também prometeu acelerar o lançamento dos volumes por aqui.",
+  "ruim": true,
+  "falha": "narrativa"
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "ruim-parede-de-widgets",
+  "niche": "tech_ai",
+  "needs": [
+   "numeros"
+  ],
+  "title": "Celular dobrável chega ao Brasil por R$ 9.999 com bateria maior",
+  "excerpt": "Novo modelo dobrável tem bateria maior, tela externa ampliada e começa a ser vendido no país na próxima semana.",
+  "cover_alt": "Celular dobrável aberto sobre uma mesa",
+  "html": "<p>O novo celular dobrável chega ao Brasil por R$ 9.999 na versão de entrada, com vendas a partir da próxima semana. O preço é o mesmo da geração anterior, que ficou mais barata no varejo desde o lançamento.</p><p>A bateria passou de 4.400 mAh para 5.000 mAh, a maior mudança do modelo. A tela externa também cresceu e agora tem 6,3 polegadas, o que permite usar quase todos os aplicativos sem abrir o aparelho.</p><p>A fabricante promete sete anos de atualizações do sistema, prazo que vale para o mercado brasileiro. O aparelho mantém a resistência à água, mas segue sem proteção contra poeira.</p><p>Para quem tem o modelo anterior, a troca faz mais sentido por causa da bateria do que da câmera, que não mudou. Quem pensa em comprar o primeiro dobrável deve esperar as promoções que costumam aparecer poucos meses depois do lançamento.</p>",
+  "blocks": [
+   {
+    "component": "Tabela",
+    "titulo": "O que mudou",
+    "colunas": [
+     "Item",
+     "Antes",
+     "Agora"
     ],
-    "source": "Um laboratório europeu lançou um modelo de inteligência artificial de pesos abertos com 8 bilhões de parâmetros, pensado para rodar em notebooks sem placa de vídeo dedicada. O modelo pode ser baixado de graça e usado em projetos comerciais. Segundo os testes divulgados, ele precisa de 16 GB de memória para funcionar com folga e lê textos de até 128 mil tokens de uma vez. Isso permite resumir contratos e relatórios longos sem enviar nada para a nuvem. O desempenho em português foi um dos focos do treinamento. Nos testes do próprio laboratório, o modelo ficou perto de opções bem maiores em tarefas de leitura e redação, mas ainda erra mais em cálculos. Para empresas brasileiras, a principal vantagem é manter dados sensíveis dentro de casa, o que facilita cumprir a lei de proteção de dados. A licença, porém, exige citar o laboratório em produtos que usem o modelo."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "ia-marco-legal",
-    "niche": "tech_ai",
-    "needs": [],
-    "title": "Câmara adia votação do marco legal da inteligência artificial",
-    "excerpt": "Relator pediu mais tempo para negociar regras sobre direitos autorais e uso de dados no treinamento de modelos de IA.",
-    "cover_alt": "Plenário da Câmara dos Deputados durante sessão",
-    "html": "<p>A Câmara dos Deputados adiou mais uma vez a votação do marco legal da inteligência artificial. O relator pediu mais tempo para negociar os trechos sobre direitos autorais e uso de dados pessoais no treinamento de modelos.</p><p>Empresas de tecnologia defendem regras mais flexíveis para pesquisa, enquanto artistas e veículos de imprensa querem pagamento pelo uso de suas obras. O texto que veio do Senado prevê remuneração, mas deixa os detalhes para um regulamento posterior.</p><p>Outro ponto em discussão é a lista de usos considerados de alto risco, como reconhecimento facial em espaços públicos. Parte dos deputados quer proibir a prática, e outra parte defende liberar com autorização judicial.</p><p>Não há nova data para a votação. Enquanto isso, órgãos como a autoridade de proteção de dados seguem aplicando as regras que já existem para casos que envolvem sistemas de inteligência artificial.</p>",
-    "blocks": [],
-    "source": "A Câmara dos Deputados adiou mais uma vez a votação do marco legal da inteligência artificial. O relator pediu mais tempo para negociar os trechos sobre direitos autorais e uso de dados pessoais no treinamento de modelos. Empresas de tecnologia defendem regras mais flexíveis para pesquisa, enquanto artistas e veículos de imprensa querem pagamento pelo uso de suas obras. O texto que veio do Senado prevê remuneração, mas deixa os detalhes para um regulamento posterior. Outro ponto em discussão é a lista de usos considerados de alto risco, como reconhecimento facial em espaços públicos. Parte dos deputados quer proibir a prática, e outra parte defende liberar com autorização judicial. Não há nova data para a votação. Enquanto isso, órgãos como a autoridade de proteção de dados seguem aplicando as regras que já existem para casos que envolvem sistemas de inteligência artificial."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "tech-nvidia-apple",
-    "niche": "tech_ai",
-    "needs": [
-      "numeros",
-      "multi"
+    "linhas": [
+     [
+      "Bateria",
+      "4.400 mAh",
+      "5.000 mAh"
+     ],
+     [
+      "Preço de entrada",
+      "R$ 9.999",
+      "R$ 9.999"
+     ]
     ],
-    "title": "Nvidia supera Apple e vira a empresa mais valiosa do mundo",
-    "excerpt": "Alta das ações puxada pela demanda por chips de inteligência artificial colocou a fabricante à frente da dona do iPhone.",
-    "cover_alt": "Logotipos da Nvidia e da Apple lado a lado",
-    "html": "<p>A Nvidia passou a Apple e se tornou a empresa de capital aberto mais valiosa do mundo, avaliada em US$ 4,1 trilhões no fechamento desta terça. A Apple terminou o dia valendo US$ 3,9 trilhões.</p><p>As ações da fabricante de chips subiram 3,4% no dia, depois de um relatório apontar mais encomendas de servidores para centros de dados de inteligência artificial. A empresa domina o mercado de placas usadas para treinar modelos.</p><p>A Apple vive o caminho oposto, com vendas de iPhone estáveis e atraso na entrega de recursos de inteligência artificial prometidos para o sistema. Analistas cobram uma resposta mais rápida da empresa.</p><p>Para o consumidor brasileiro, a disputa aparece no preço de placas de vídeo, que seguem caras porque a fabricante prioriza clientes corporativos. Quem monta computador para jogos sente o efeito diretamente.</p>",
-    "blocks": [
-      {
-        "component": "Barras",
-        "titulo": "Valor de mercado",
-        "unidade": "US$ tri",
-        "itens": [
-          {
-            "rotulo": "Nvidia",
-            "valor": 4.1
-          },
-          {
-            "rotulo": "Apple",
-            "valor": 3.9
-          }
-        ],
-        "apos": 1
-      },
-      {
-        "component": "Destaques",
-        "titulo": "Por que importa",
-        "itens": [
-          "Demanda por chips de IA puxa a alta",
-          "Placas de vídeo seguem caras no Brasil"
-        ],
-        "apos": 3
-      }
+    "apos": 2
+   },
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "R$ 9.999",
+      "rotulo": "preço"
+     },
+     {
+      "valor": "5.000 mAh",
+      "rotulo": "bateria"
+     },
+     {
+      "valor": "6,3",
+      "rotulo": "polegadas"
+     }
     ],
-    "source": "A Nvidia passou a Apple e se tornou a empresa de capital aberto mais valiosa do mundo, avaliada em US$ 4,1 trilhões no fechamento desta terça. A Apple terminou o dia valendo US$ 3,9 trilhões. As ações da fabricante de chips subiram 3,4% no dia, depois de um relatório apontar mais encomendas de servidores para centros de dados de inteligência artificial. A empresa domina o mercado de placas usadas para treinar modelos. A Apple vive o caminho oposto, com vendas de iPhone estáveis e atraso na entrega de recursos de inteligência artificial prometidos para o sistema. Analistas cobram uma resposta mais rápida da empresa. Para o consumidor brasileiro, a disputa aparece no preço de placas de vídeo, que seguem caras porque a fabricante prioriza clientes corporativos. Quem monta computador para jogos sente o efeito diretamente."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97, #204); não é matéria publicada.",
-    "id": "games-final-mundial",
-    "niche": "games",
-    "needs": [
-      "numeros",
-      "multi",
-      "competicao"
+    "apos": 2
+   },
+   {
+    "component": "Destaques",
+    "titulo": "Resumo",
+    "itens": [
+     "Bateria maior",
+     "Tela externa maior"
     ],
-    "title": "Final do Mundial de LoL terá T1 contra Bilibili Gaming",
-    "excerpt": "Coreanos passaram pela Gen G em série de cinco jogos; chineses viraram contra a Hanwha Life e buscam o primeiro título.",
-    "cover_alt": "Jogadores da T1 comemoram no palco do Mundial em Londres",
-    "html": "<p>A final do Mundial de League of Legends está definida: a T1 encara a Bilibili Gaming em Londres no dia 2 de novembro. Os coreanos já têm 5 títulos mundiais e chegam como favoritos.</p><p>O caminho da T1 começou com uma vitória por 3 a 0 sobre a Top Esports nas quartas de final. Na semifinal, o time precisou dos cinco jogos para despachar a Gen G, por 3 a 2.</p><h2>Draft decidiu o primeiro jogo da semifinal</h2><p>No jogo 1 contra a Gen G, a T1 tirou Azir da mesa e garantiu Orianna logo na primeira escolha. A Gen G respondeu com Rumble e Vi, mas não conseguiu segurar o Lee Sin do adversário.</p><p>Do outro lado do chaveamento, a Bilibili Gaming perdeu o primeiro jogo para a Hanwha Life e virou a série para 3 a 1. É a primeira final mundial do time chinês.</p><p>Para quem acompanha do Brasil, a decisão deve começar de manhã, pelo horário de Brasília, com transmissão oficial nos canais da Riot Games.</p><p>Se vencer, a T1 amplia a vantagem como maior campeã do torneio. Se perder, a Bilibili Gaming conquista o primeiro título num torneio que começou com 20 times de 9 regiões.</p>",
-    "blocks": [
-      {
-        "component": "Abas",
-        "titulo": "Mundial de League of Legends",
-        "filhos": [
-          {
-            "component": "Chaveamento",
-            "titulo": "Chaveamento",
-            "torneio": "Mundial de League of Legends",
-            "fases": [
-              {
-                "nome": "quartas de final",
-                "partidas": [
-                  {
-                    "a": "T1",
-                    "b": "Top Esports",
-                    "placar": "3 × 0",
-                    "vencedor": "T1",
-                    "estado": "encerrada"
-                  },
-                  {
-                    "a": "Gen G",
-                    "b": "Weibo",
-                    "placar": "3 × 1",
-                    "vencedor": "Gen G",
-                    "estado": "encerrada"
-                  }
-                ]
-              },
-              {
-                "nome": "semifinais",
-                "partidas": [
-                  {
-                    "a": "T1",
-                    "b": "Gen G",
-                    "placar": "3 × 2",
-                    "vencedor": "T1",
-                    "estado": "encerrada"
-                  },
-                  {
-                    "a": "Hanwha Life",
-                    "b": "Bilibili Gaming",
-                    "placar": "1 × 3",
-                    "vencedor": "Bilibili Gaming",
-                    "estado": "encerrada"
-                  }
-                ]
-              },
-              {
-                "nome": "final",
-                "partidas": [
-                  {
-                    "a": "T1",
-                    "b": "Bilibili Gaming",
-                    "data": "2 de novembro",
-                    "estado": "agendada"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "component": "Draft",
-            "titulo": "Draft do jogo 1 da semifinal",
-            "evento": "jogo 1 da semifinal",
-            "picks": [
-              {
-                "equipe": "T1",
-                "acao": "veto",
-                "escolha": "Azir"
-              },
-              {
-                "equipe": "Gen G",
-                "acao": "veto",
-                "escolha": "Ahri"
-              },
-              {
-                "equipe": "T1",
-                "acao": "escolha",
-                "escolha": "Orianna"
-              },
-              {
-                "equipe": "Gen G",
-                "acao": "escolha",
-                "escolha": "Rumble"
-              },
-              {
-                "equipe": "Gen G",
-                "acao": "escolha",
-                "escolha": "Vi"
-              },
-              {
-                "equipe": "T1",
-                "acao": "escolha",
-                "escolha": "Lee Sin"
-              }
-            ]
-          }
-        ],
-        "apos": 2
-      },
-      {
-        "component": "Numeros",
-        "itens": [
-          {
-            "valor": "5",
-            "rotulo": "títulos mundiais da T1"
-          },
-          {
-            "valor": "20",
-            "rotulo": "times no Mundial"
-          },
-          {
-            "valor": "9",
-            "rotulo": "regiões representadas"
-          }
-        ],
-        "apos": 3
-      },
-      {
-        "component": "Destaques",
-        "titulo": "Em resumo",
-        "itens": [
-          "T1 joga a final atrás do sexto título mundial",
-          "Bilibili Gaming disputa a primeira final da história",
-          "Decisão em Londres, em 2 de novembro"
-        ],
-        "apos": 6
-      }
+    "apos": 2
+   },
+   {
+    "component": "Destaques",
+    "titulo": "Mais",
+    "itens": [
+     "Sete anos de atualização",
+     "Sem proteção contra poeira"
     ],
-    "source": "O Mundial de League of Legends chegou à reta final em Londres. Nas quartas de final, a T1 eliminou a Top Esports por 3 a 0 e a Gen G bateu a Weibo por 3 a 1. Nas semifinais, a T1 venceu a Gen G por 3 a 2. Na outra semifinal, a Hanwha Life perdeu para a Bilibili Gaming por 1 a 3. A grande final, entre T1 e Bilibili Gaming, está marcada para 2 de novembro. No jogo 1 da semifinal, a T1 baniu Azir e a Gen G baniu Ahri. A T1 escolheu Orianna como primeira escolha. Em seguida, a Gen G escolheu Rumble e depois Vi. A T1 respondeu com Lee Sin. A T1 tem 5 títulos mundiais e busca o sexto; a Bilibili Gaming nunca venceu o torneio. O Mundial deste ano reuniu 20 times de 9 regiões."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97, #204); não é matéria publicada.",
-    "id": "animes-boruto-quem-e-quem",
-    "niche": "animes",
-    "needs": [
-      "relacoes"
+    "apos": 3
+   }
+  ],
+  "source": "O novo celular dobrável chega ao Brasil por R$ 9.999 na versão de entrada, com vendas a partir da próxima semana. O preço é o mesmo da geração anterior, que ficou mais barata no varejo desde o lançamento. A bateria passou de 4.400 mAh para 5.000 mAh, a maior mudança do modelo. A tela externa também cresceu e agora tem 6,3 polegadas, o que permite usar quase todos os aplicativos sem abrir o aparelho. A fabricante promete sete anos de atualizações do sistema, prazo que vale para o mercado brasileiro. O aparelho mantém a resistência à água, mas segue sem proteção contra poeira. Para quem tem o modelo anterior, a troca faz mais sentido por causa da bateria do que da câmera, que não mudou. Quem pensa em comprar o primeiro dobrável deve esperar as promoções que costumam aparecer poucos meses depois do lançamento.",
+  "ruim": true,
+  "falha": "composicao"
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "ruim-acessibilidade-seo",
+  "niche": "cultura_pop",
+  "needs": [],
+  "title": "Editora anuncia coleção completa de quadrinhos nacionais em capa dura",
+  "excerpt": "Volumes reúnem tiras clássicas de autores brasileiros com textos de apoio, restauração das cores originais e notas históricas.",
+  "cover_alt": "Volumes em capa dura da coleção de quadrinhos nacionais",
+  "html": "<h1>Coleção</h1><p>Uma editora de São Paulo anunciou uma coleção em capa dura com tiras clássicas de autores brasileiros. Cada volume terá restauração das cores originais e textos de pesquisadores sobre o contexto em que as histórias foram publicadas.</p><img src=\"https://img.popcrash.com.br/x.jpg\"><p>A seleção inclui tiras que saíram em jornais e revistas de bairro e que nunca tinham sido reunidas em livro. Parte do material foi recuperada de acervos particulares de colecionadores.</p><p>A editora diz que a coleção vai priorizar autoras e autores negros, que tiveram pouco espaço nas antologias tradicionais. A curadoria é de uma professora de história da arte que estuda quadrinhos há décadas.</p><p>A pré-venda começa no site da editora e em livrarias parceiras. O primeiro volume deve chegar às lojas antes das festas de fim de ano, segundo o cronograma divulgado.</p>",
+  "blocks": [],
+  "source": "Uma editora de São Paulo anunciou uma coleção em capa dura com tiras clássicas de autores brasileiros. Cada volume terá restauração das cores originais e textos de pesquisadores sobre o contexto em que as histórias foram publicadas. A seleção inclui tiras que saíram em jornais e revistas de bairro e que nunca tinham sido reunidas em livro. Parte do material foi recuperada de acervos particulares de colecionadores. A editora diz que a coleção vai priorizar autoras e autores negros, que tiveram pouco espaço nas antologias tradicionais. A curadoria é de uma professora de história da arte que estuda quadrinhos há décadas. A pré-venda começa no site da editora e em livrarias parceiras. O primeiro volume deve chegar às lojas antes das festas de fim de ano, segundo o cronograma divulgado.",
+  "ruim": true,
+  "falha": "acessibilidade"
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
+  "id": "ruim-visual-gratuito",
+  "niche": "tech_ai",
+  "needs": [],
+  "title": "Câmara adia votação do marco legal da inteligência artificial",
+  "excerpt": "Relator pediu mais tempo para negociar regras sobre direitos autorais e uso de dados no treinamento de modelos de IA.",
+  "cover_alt": "Plenário da Câmara dos Deputados durante sessão",
+  "html": "<p>A Câmara dos Deputados adiou mais uma vez a votação do marco legal da inteligência artificial. O relator pediu mais tempo para negociar os trechos sobre direitos autorais e uso de dados pessoais no treinamento de modelos.</p><p>Empresas de tecnologia defendem regras mais flexíveis para pesquisa, enquanto artistas e veículos de imprensa querem pagamento pelo uso de suas obras. O texto que veio do Senado prevê remuneração, mas deixa os detalhes para um regulamento posterior.</p><p>Outro ponto em discussão é a lista de usos considerados de alto risco, como reconhecimento facial em espaços públicos. Parte dos deputados quer proibir a prática, e outra parte defende liberar com autorização judicial.</p><p>Não há nova data para a votação. Enquanto isso, órgãos como a autoridade de proteção de dados seguem aplicando as regras que já existem para casos que envolvem sistemas de inteligência artificial.</p>",
+  "blocks": [
+   {
+    "component": "Destaques",
+    "titulo": "Em resumo",
+    "itens": [
+     "Votação adiada",
+     "Sem nova data"
     ],
-    "title": "Boruto: quem é quem antes da volta do mangá",
-    "excerpt": "Guia rápido das relações entre Uzumaki e Uchiha para quem quer retomar Two Blue Vortex.",
-    "cover_alt": "Boruto Uzumaki em pose de luta na capa do mangá",
-    "html": "<p>O mangá Boruto: Two Blue Vortex volta em janeiro, e quem parou de ler pode se perder nas relações entre os clãs Uzumaki e Uchiha. O PopCrash resume quem é quem.</p><p>Boruto Uzumaki, o protagonista, é filho de Naruto e irmão mais velho de Himawari. Depois do salto temporal, ele vive como fugitivo da Vila da Folha.</p><p>Durante a fuga, Boruto ficou sob a tutela de Sasuke Uchiha, que passou a treinar o garoto. Sarada, filha de Sasuke, é colega de equipe de Boruto desde os tempos de genin.</p><p>Kawaki virou o grande rival do protagonista ao ocupar o lugar dele na vila. A disputa entre os dois é o eixo da nova fase.</p><p>A editora ainda não confirmou a data de lançamento do volume encadernado no Brasil.</p><p>Os capítulos novos saem mensalmente no Japão.</p>",
-    "blocks": [
-      {
-        "component": "Personagens",
-        "titulo": "Quem é quem em Boruto",
-        "itens": [
-          {
-            "nome": "Boruto Uzumaki",
-            "descricao": "Protagonista, vive como fugitivo da vila",
-            "relacao": {
-              "com": "Naruto Uzumaki",
-              "tipo": "filho de"
-            }
-          },
-          {
-            "nome": "Naruto Uzumaki",
-            "descricao": "Pai de Boruto e Himawari"
-          },
-          {
-            "nome": "Himawari Uzumaki",
-            "descricao": "Irmã mais nova do protagonista",
-            "relacao": {
-              "com": "Boruto Uzumaki",
-              "tipo": "irmã de"
-            }
-          },
-          {
-            "nome": "Sasuke Uchiha",
-            "descricao": "Treinou o garoto durante a fuga",
-            "relacao": {
-              "com": "Boruto Uzumaki",
-              "tipo": "mestre de"
-            }
-          },
-          {
-            "nome": "Sarada Uchiha",
-            "descricao": "Colega de equipe de Boruto",
-            "relacao": {
-              "com": "Sasuke Uchiha",
-              "tipo": "filha de"
-            }
-          },
-          {
-            "nome": "Kawaki",
-            "descricao": "Ocupou o lugar do protagonista na vila",
-            "relacao": {
-              "com": "Boruto Uzumaki",
-              "tipo": "rival de"
-            }
-          }
-        ],
-        "apos": 2
-      }
-    ],
-    "source": "Em Boruto: Two Blue Vortex, Boruto Uzumaki é filho de Naruto Uzumaki. Himawari Uzumaki é irmã de Boruto Uzumaki. Sasuke Uchiha é mestre de Boruto Uzumaki e treinou o garoto durante a fuga. Sarada Uchiha é filha de Sasuke Uchiha e colega de equipe de Boruto Uzumaki. Kawaki se tornou rival de Boruto Uzumaki depois de assumir o lugar dele na Vila da Folha. O mangá volta em janeiro."
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "ruim-numero-inventado",
-    "niche": "filmes",
-    "needs": [
-      "numeros"
-    ],
-    "title": "Série brasileira da Netflix bate recorde de audiência na estreia",
-    "excerpt": "Drama policial filmado em Salvador ficou no topo do ranking global de séries de língua não inglesa na primeira semana.",
-    "cover_alt": "Elenco da série brasileira em cena noturna em Salvador",
-    "html": "<p>O drama policial filmado em Salvador somou 19,8 milhões de visualizações na primeira semana, o melhor resultado de uma produção brasileira na plataforma. A série ficou em primeiro lugar entre as produções de língua não inglesa.</p><p>A obra apareceu no top 10 de 61 países, incluindo Portugal, México e Espanha. Nos Estados Unidos, chegou à quinta posição no ranking geral, à frente de séries americanas lançadas na mesma semana.</p><p>A primeira temporada tem 8 episódios e acompanha uma delegada que investiga desaparecimentos no centro histórico da cidade. Boa parte do elenco é formada por atores baianos que fazem a estreia na televisão.</p><p>A plataforma ainda não confirmou uma segunda temporada, mas o roteirista disse em entrevista que a história foi pensada para continuar. O resultado reforça a aposta da empresa em produções regionais fora do eixo Rio-São Paulo.</p>",
-    "blocks": [
-      {
-        "component": "Numeros",
-        "itens": [
-          {
-            "valor": "19,8 milhões",
-            "rotulo": "visualizações na estreia"
-          },
-          {
-            "valor": "61",
-            "rotulo": "países com a série no top 10"
-          },
-          {
-            "valor": "8",
-            "rotulo": "episódios"
-          }
-        ],
-        "apos": 2
-      }
-    ],
-    "source": "O drama policial filmado em Salvador somou 14,2 milhões de visualizações na primeira semana, o melhor resultado de uma produção brasileira na plataforma. A série ficou em primeiro lugar entre as produções de língua não inglesa. A obra apareceu no top 10 de 61 países, incluindo Portugal, México e Espanha. Nos Estados Unidos, chegou à quinta posição no ranking geral, à frente de séries americanas lançadas na mesma semana. A primeira temporada tem 8 episódios e acompanha uma delegada que investiga desaparecimentos no centro histórico da cidade. Boa parte do elenco é formada por atores baianos que fazem a estreia na televisão. A plataforma ainda não confirmou uma segunda temporada, mas o roteirista disse em entrevista que a história foi pensada para continuar. O resultado reforça a aposta da empresa em produções regionais fora do eixo Rio-São Paulo.",
-    "ruim": true,
-    "falha": "factualidade"
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "ruim-duplicacao",
-    "niche": "games",
-    "needs": [
-      "numeros",
-      "multi"
-    ],
-    "title": "Embracer, EA e Ubisoft cortam 2.300 vagas em três meses",
-    "excerpt": "Levantamento reúne os cortes anunciados pelas três publishers no trimestre e mostra quem encolheu mais no período.",
-    "cover_alt": "Logotipos da Embracer, da EA e da Ubisoft lado a lado",
-    "html": "<p>As três maiores publishers do Ocidente somaram 2.300 demissões entre julho e setembro, segundo comunicados enviados aos investidores. A Embracer lidera a lista, com 1.100 vagas cortadas depois de vender dois estúdios.</p><p>A EA vem logo atrás, com 700 desligamentos concentrados nas equipes de jogos mobile. A empresa diz que vai manter o time que cuida das franquias esportivas, que seguem como a principal fonte de receita.</p><p>A Ubisoft fechou o trimestre com 500 cortes e cancelou projetos que ainda não tinham sido anunciados. Funcionários do escritório de Montreal relataram que as equipes foram avisadas por videoconferência, sem conversa individual.</p><p>Para quem joga no Brasil, o efeito mais provável é a demora em atualizações e localização. A dublagem em português, que depende de verba separada, costuma ser uma das primeiras despesas revistas quando o orçamento aperta.</p>",
-    "blocks": [
-      {
-        "component": "Barras",
-        "titulo": "Demissões no trimestre",
-        "unidade": "vagas",
-        "itens": [
-          {
-            "rotulo": "Embracer",
-            "valor": 1100
-          },
-          {
-            "rotulo": "EA",
-            "valor": 700
-          },
-          {
-            "rotulo": "Ubisoft",
-            "valor": 500
-          }
-        ],
-        "apos": 1
-      },
-      {
-        "component": "Destaques",
-        "titulo": "O que muda",
-        "itens": [
-          "Cortes atingem mobile",
-          "Cortes atingem mobile",
-          "Localização pode atrasar"
-        ],
-        "apos": 3
-      }
-    ],
-    "source": "As três maiores publishers do Ocidente somaram 2.300 demissões entre julho e setembro, segundo comunicados enviados aos investidores. A Embracer lidera a lista, com 1.100 vagas cortadas depois de vender dois estúdios. A EA vem logo atrás, com 700 desligamentos concentrados nas equipes de jogos mobile. A empresa diz que vai manter o time que cuida das franquias esportivas, que seguem como a principal fonte de receita. A Ubisoft fechou o trimestre com 500 cortes e cancelou projetos que ainda não tinham sido anunciados. Funcionários do escritório de Montreal relataram que as equipes foram avisadas por videoconferência, sem conversa individual. Para quem joga no Brasil, o efeito mais provável é a demora em atualizações e localização. A dublagem em português, que depende de verba separada, costuma ser uma das primeiras despesas revistas quando o orçamento aperta.",
-    "ruim": true,
-    "falha": "factualidade"
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "ruim-cliches-ia",
-    "niche": "animes",
-    "needs": [],
-    "title": "Anime de fantasia ganha segunda temporada com estreia prevista para abril",
-    "excerpt": "Continuação adapta o arco mais pedido pelos fãs do mangá e mantém o estúdio e a diretora da primeira leva de episódios.",
-    "cover_alt": "Heroína do anime segurando uma espada diante de um castelo",
-    "html": "<p>O anime de fantasia que fez sucesso no último inverno japonês vai ganhar segunda temporada em abril. Vale ressaltar que, em um mundo onde tudo muda, o anúncio foi feito durante um evento da editora do mangá, que também mostrou a primeira arte da continuação.</p><p>A nova leva adapta o arco da guerra entre os reinos do norte, o mais pedido pelos fãs nas redes. O estúdio e a diretora da primeira temporada continuam no projeto, assim como a compositora da trilha.</p><p>No Brasil, a primeira temporada foi exibida em simulcast com legendas e recebeu dublagem alguns meses depois. A plataforma responsável ainda não confirmou se a continuação terá o mesmo esquema de lançamento.</p><p>Sem sombra de dúvidas, o mangá segue em publicação e já passou do ponto que a segunda temporada deve cobrir, o que afasta o risco de um final original. A editora brasileira também prometeu acelerar o lançamento dos volumes por aqui.</p>",
-    "blocks": [],
-    "source": "O anime de fantasia que fez sucesso no último inverno japonês vai ganhar segunda temporada em abril. O anúncio foi feito durante um evento da editora do mangá, que também mostrou a primeira arte da continuação. A nova leva adapta o arco da guerra entre os reinos do norte, o mais pedido pelos fãs nas redes. O estúdio e a diretora da primeira temporada continuam no projeto, assim como a compositora da trilha. No Brasil, a primeira temporada foi exibida em simulcast com legendas e recebeu dublagem alguns meses depois. A plataforma responsável ainda não confirmou se a continuação terá o mesmo esquema de lançamento. O mangá segue em publicação e já passou do ponto que a segunda temporada deve cobrir, o que afasta o risco de um final original. A editora brasileira também prometeu acelerar o lançamento dos volumes por aqui.",
-    "ruim": true,
-    "falha": "narrativa"
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "ruim-parede-de-widgets",
-    "niche": "tech_ai",
-    "needs": [
-      "numeros"
-    ],
-    "title": "Celular dobrável chega ao Brasil por R$ 9.999 com bateria maior",
-    "excerpt": "Novo modelo dobrável tem bateria maior, tela externa ampliada e começa a ser vendido no país na próxima semana.",
-    "cover_alt": "Celular dobrável aberto sobre uma mesa",
-    "html": "<p>O novo celular dobrável chega ao Brasil por R$ 9.999 na versão de entrada, com vendas a partir da próxima semana. O preço é o mesmo da geração anterior, que ficou mais barata no varejo desde o lançamento.</p><p>A bateria passou de 4.400 mAh para 5.000 mAh, a maior mudança do modelo. A tela externa também cresceu e agora tem 6,3 polegadas, o que permite usar quase todos os aplicativos sem abrir o aparelho.</p><p>A fabricante promete sete anos de atualizações do sistema, prazo que vale para o mercado brasileiro. O aparelho mantém a resistência à água, mas segue sem proteção contra poeira.</p><p>Para quem tem o modelo anterior, a troca faz mais sentido por causa da bateria do que da câmera, que não mudou. Quem pensa em comprar o primeiro dobrável deve esperar as promoções que costumam aparecer poucos meses depois do lançamento.</p>",
-    "blocks": [
-      {
-        "component": "Tabela",
-        "titulo": "O que mudou",
-        "colunas": [
-          "Item",
-          "Antes",
-          "Agora"
-        ],
-        "linhas": [
-          [
-            "Bateria",
-            "4.400 mAh",
-            "5.000 mAh"
-          ],
-          [
-            "Preço de entrada",
-            "R$ 9.999",
-            "R$ 9.999"
-          ]
-        ],
-        "apos": 2
-      },
-      {
-        "component": "Numeros",
-        "itens": [
-          {
-            "valor": "R$ 9.999",
-            "rotulo": "preço"
-          },
-          {
-            "valor": "5.000 mAh",
-            "rotulo": "bateria"
-          },
-          {
-            "valor": "6,3",
-            "rotulo": "polegadas"
-          }
-        ],
-        "apos": 2
-      },
-      {
-        "component": "Destaques",
-        "titulo": "Resumo",
-        "itens": [
-          "Bateria maior",
-          "Tela externa maior"
-        ],
-        "apos": 2
-      },
-      {
-        "component": "Destaques",
-        "titulo": "Mais",
-        "itens": [
-          "Sete anos de atualização",
-          "Sem proteção contra poeira"
-        ],
-        "apos": 3
-      }
-    ],
-    "source": "O novo celular dobrável chega ao Brasil por R$ 9.999 na versão de entrada, com vendas a partir da próxima semana. O preço é o mesmo da geração anterior, que ficou mais barata no varejo desde o lançamento. A bateria passou de 4.400 mAh para 5.000 mAh, a maior mudança do modelo. A tela externa também cresceu e agora tem 6,3 polegadas, o que permite usar quase todos os aplicativos sem abrir o aparelho. A fabricante promete sete anos de atualizações do sistema, prazo que vale para o mercado brasileiro. O aparelho mantém a resistência à água, mas segue sem proteção contra poeira. Para quem tem o modelo anterior, a troca faz mais sentido por causa da bateria do que da câmera, que não mudou. Quem pensa em comprar o primeiro dobrável deve esperar as promoções que costumam aparecer poucos meses depois do lançamento.",
-    "ruim": true,
-    "falha": "composicao"
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "ruim-acessibilidade-seo",
-    "niche": "cultura_pop",
-    "needs": [],
-    "title": "Editora anuncia coleção completa de quadrinhos nacionais em capa dura",
-    "excerpt": "Volumes reúnem tiras clássicas de autores brasileiros com textos de apoio, restauração das cores originais e notas históricas.",
-    "cover_alt": "Volumes em capa dura da coleção de quadrinhos nacionais",
-    "html": "<h1>Coleção</h1><p>Uma editora de São Paulo anunciou uma coleção em capa dura com tiras clássicas de autores brasileiros. Cada volume terá restauração das cores originais e textos de pesquisadores sobre o contexto em que as histórias foram publicadas.</p><img src=\"https://img.popcrash.com.br/x.jpg\"><p>A seleção inclui tiras que saíram em jornais e revistas de bairro e que nunca tinham sido reunidas em livro. Parte do material foi recuperada de acervos particulares de colecionadores.</p><p>A editora diz que a coleção vai priorizar autoras e autores negros, que tiveram pouco espaço nas antologias tradicionais. A curadoria é de uma professora de história da arte que estuda quadrinhos há décadas.</p><p>A pré-venda começa no site da editora e em livrarias parceiras. O primeiro volume deve chegar às lojas antes das festas de fim de ano, segundo o cronograma divulgado.</p>",
-    "blocks": [],
-    "source": "Uma editora de São Paulo anunciou uma coleção em capa dura com tiras clássicas de autores brasileiros. Cada volume terá restauração das cores originais e textos de pesquisadores sobre o contexto em que as histórias foram publicadas. A seleção inclui tiras que saíram em jornais e revistas de bairro e que nunca tinham sido reunidas em livro. Parte do material foi recuperada de acervos particulares de colecionadores. A editora diz que a coleção vai priorizar autoras e autores negros, que tiveram pouco espaço nas antologias tradicionais. A curadoria é de uma professora de história da arte que estuda quadrinhos há décadas. A pré-venda começa no site da editora e em livrarias parceiras. O primeiro volume deve chegar às lojas antes das festas de fim de ano, segundo o cronograma divulgado.",
-    "ruim": true,
-    "falha": "acessibilidade"
-  },
-  {
-    "fixture": true,
-    "rotulo": "Fixture fictícia rotulada para eval (#97); não é matéria publicada.",
-    "id": "ruim-visual-gratuito",
-    "niche": "tech_ai",
-    "needs": [],
-    "title": "Câmara adia votação do marco legal da inteligência artificial",
-    "excerpt": "Relator pediu mais tempo para negociar regras sobre direitos autorais e uso de dados no treinamento de modelos de IA.",
-    "cover_alt": "Plenário da Câmara dos Deputados durante sessão",
-    "html": "<p>A Câmara dos Deputados adiou mais uma vez a votação do marco legal da inteligência artificial. O relator pediu mais tempo para negociar os trechos sobre direitos autorais e uso de dados pessoais no treinamento de modelos.</p><p>Empresas de tecnologia defendem regras mais flexíveis para pesquisa, enquanto artistas e veículos de imprensa querem pagamento pelo uso de suas obras. O texto que veio do Senado prevê remuneração, mas deixa os detalhes para um regulamento posterior.</p><p>Outro ponto em discussão é a lista de usos considerados de alto risco, como reconhecimento facial em espaços públicos. Parte dos deputados quer proibir a prática, e outra parte defende liberar com autorização judicial.</p><p>Não há nova data para a votação. Enquanto isso, órgãos como a autoridade de proteção de dados seguem aplicando as regras que já existem para casos que envolvem sistemas de inteligência artificial.</p>",
-    "blocks": [
-      {
-        "component": "Destaques",
-        "titulo": "Em resumo",
-        "itens": [
-          "Votação adiada",
-          "Sem nova data"
-        ],
-        "apos": 2
-      }
-    ],
-    "source": "A Câmara dos Deputados adiou mais uma vez a votação do marco legal da inteligência artificial. O relator pediu mais tempo para negociar os trechos sobre direitos autorais e uso de dados pessoais no treinamento de modelos. Empresas de tecnologia defendem regras mais flexíveis para pesquisa, enquanto artistas e veículos de imprensa querem pagamento pelo uso de suas obras. O texto que veio do Senado prevê remuneração, mas deixa os detalhes para um regulamento posterior. Outro ponto em discussão é a lista de usos considerados de alto risco, como reconhecimento facial em espaços públicos. Parte dos deputados quer proibir a prática, e outra parte defende liberar com autorização judicial. Não há nova data para a votação. Enquanto isso, órgãos como a autoridade de proteção de dados seguem aplicando as regras que já existem para casos que envolvem sistemas de inteligência artificial.",
-    "ruim": true,
-    "falha": "visual"
-  }
+    "apos": 2
+   }
+  ],
+  "source": "A Câmara dos Deputados adiou mais uma vez a votação do marco legal da inteligência artificial. O relator pediu mais tempo para negociar os trechos sobre direitos autorais e uso de dados pessoais no treinamento de modelos. Empresas de tecnologia defendem regras mais flexíveis para pesquisa, enquanto artistas e veículos de imprensa querem pagamento pelo uso de suas obras. O texto que veio do Senado prevê remuneração, mas deixa os detalhes para um regulamento posterior. Outro ponto em discussão é a lista de usos considerados de alto risco, como reconhecimento facial em espaços públicos. Parte dos deputados quer proibir a prática, e outra parte defende liberar com autorização judicial. Não há nova data para a votação. Enquanto isso, órgãos como a autoridade de proteção de dados seguem aplicando as regras que já existem para casos que envolvem sistemas de inteligência artificial.",
+  "ruim": true,
+  "falha": "visual"
+ }
 ]
