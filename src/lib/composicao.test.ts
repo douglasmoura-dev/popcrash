@@ -19,7 +19,7 @@ test('#144 orçamento visual pelo tamanho do texto', () => {
   assert.deepEqual(curto.map((b: any) => b.component), ['Barras', 'FichaJogo']);
 });
 
-test('#144 ritmo: dois blocos nunca no mesmo parágrafo; o de mais valor fica no lugar', () => {
+test('#144 ritmo: dois largos no mesmo parágrafo não compõem; o de mais valor fica, o outro desce', () => {
   const out = planBlocks([{ ...barras, apos: 1 }, { ...crono, apos: 1 }, { ...ficha, apos: 3 }], { niche: 'games', content: p(8) });
   assert.deepEqual(out.map((b: any) => [b.component, b.apos]), [['Barras', 1], ['FichaJogo', 3], ['Cronologia', 2]]);
   // Texto curto demais: fica onde dá.
@@ -31,6 +31,12 @@ test('#196 blocos que se completam no mesmo parágrafo viram Secao (em vez de de
   const out = planBlocks([{ ...barras, apos: 1 }, { ...ficha, apos: 1 }, { ...crono, apos: 1 }], { niche: 'games', content: p(8) });
   assert.deepEqual(out.map((b: any) => [b.component, b.layout, b.apos]), [['Secao', 'split', 1], ['Cronologia', undefined, 2]]);
   assert.deepEqual(out[0].filhos.map((f: any) => f.component), ['Barras', 'FichaJogo']);
+  const cit = { component: 'Citacao', texto: 'É o maior lançamento da história do estúdio.', autor: 'Fulano' };
+  const lay = (bs: any[]) => planBlocks(bs.map((b) => ({ ...b, apos: 2 })), { niche: 'games', content: p(8) }).map((b: any) => b.layout);
+  assert.deepEqual(lay([numeros, cit]), ['row']);
+  assert.deepEqual(lay([barras, numeros, cit]), ['bento']);
+  const img = { pedido: { entidade: 'Hades II', tipo: 'game', enquadramento: 'keyart', alt: 'Arte' } };
+  assert.deepEqual(lay([numeros, { ...cit, imagem: img }]), ['overlay']);
 });
 
 test('#144 bloco que só repete o texto sai; Citacao e números ficam', () => {

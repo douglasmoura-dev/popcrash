@@ -90,32 +90,42 @@ const relayout = (b) => (isLayout(b.component) ? escolherLayout(b) : isNav(b.com
 // Não muda o que foi selecionado (orçamento igual): só o arranjo; a Secao fica no parágrafo do primeiro bloco.
 const SOZINHOS = new Set(['Destaques', 'Quiz', 'Enquete', 'Trailer', 'Galeria', 'Simulador', 'TierList']);
 const MAX_GRUPO = 4;
+const livre = (b) => !CONTAINERS.has(b.component) && !SOZINHOS.has(b.component) && Number.isInteger(b.apos);
+const largos = (g, planned) => g.filter((j) => pesoDe(planned[j].component) === 'largo').length;
+// Cabe no grupo: mesmo parágrafo, até MAX_GRUPO e no máximo 1 largo.
+function cabeNoGrupo(g, b, planned) {
+  if (!g || g.length >= MAX_GRUPO) return false;
+  if (b.apos !== planned[g[g.length - 1]].apos) return false;
+  return !(largos(g, planned) && pesoDe(b.component) === 'largo');
+}
+// Índices dos blocos soltos, agrupados por parágrafo (ordem do texto).
+function grupos(planned) {
+  const ordem = planned.map((b, i) => i).filter((i) => livre(planned[i])).sort((a, b) => planned[a].apos - planned[b].apos || a - b);
+  const out = [];
+  for (const i of ordem) {
+    const g = out[out.length - 1];
+    if (cabeNoGrupo(g, planned[i], planned)) g.push(i); else out.push([i]);
+  }
+  return out.filter((g) => g.length >= 2);
+}
+// Overlay: 2 cartões e um deles pediu imagem; a imagem sobe para a Secao (fica atrás dos cartões).
+function secaoDoGrupo(filhos) {
+  const cartoes = filhos.length === 2 && filhos.every((f) => CARTOES.has(f.component));
+  const dono = cartoes ? filhos.find((f) => f.imagem) : null;
+  if (!dono) return escolherLayout({ component: 'Secao', titulo: '', filhos });
+  const semImagem = filhos.map((f) => (f === dono ? (({ imagem, ...r }) => r)(f) : f));
+  return escolherLayout({ component: 'Secao', titulo: '', filhos: semImagem, imagem: dono.imagem });
+}
 function comporSecoes(planned, total) {
   if (!total) return planned; // sem texto (reconstrução, testes), posição não é pista editorial
-  const livre = (b) => !CONTAINERS.has(b.component) && !SOZINHOS.has(b.component) && Number.isInteger(b.apos);
-  const ordem = planned.map((b, i) => i).filter((i) => livre(planned[i])).sort((a, b) => planned[a].apos - planned[b].apos || a - b);
-  const grupos = [];
-  for (const i of ordem) {
-    const b = planned[i];
-    const g = grupos[grupos.length - 1];
-    const ult = g && planned[g[g.length - 1]];
-    const largos = g ? g.filter((j) => pesoDe(planned[j].component) === 'largo').length : 0;
-    const cabe = g && g.length < MAX_GRUPO && b.apos === ult.apos && !(largos && pesoDe(b.component) === 'largo');
-    if (cabe) g.push(i); else grupos.push([i]);
-  }
   const secaoDe = new Map();
-  for (const g of grupos) {
-    if (g.length < 2) continue;
-    const filhos = g.map((i) => { const { apos, ...f } = planned[i]; return f; });
-    // Overlay: 2 cartões e um deles pediu imagem; a imagem sobe para a Secao (fica atrás dos cartões).
-    const comImagem = filhos.length === 2 && filhos.every((f) => CARTOES.has(f.component)) ? filhos.find((f) => f.imagem) : null;
-    const base = { component: 'Secao', titulo: '', filhos: comImagem ? filhos.map((f) => (f === comImagem ? (({ imagem, ...r }) => r)(f) : f)) : filhos, ...(comImagem ? { imagem: comImagem.imagem } : {}) };
-    const secao = escolherLayout(base);
+  for (const g of grupos(planned)) {
+    const secao = secaoDoGrupo(g.map((i) => { const { apos, ...f } = planned[i]; return f; }));
     if (secao.layout === 'stack' || secao.filhos.length < g.length) continue;
     secaoDe.set(g[0], { ...secao, apos: planned[g[0]].apos });
     for (const i of g.slice(1)) secaoDe.set(i, null);
   }
-  return planned.flatMap((b, i) => (secaoDe.has(i) ? (secaoDe.get(i) ? [secaoDe.get(i)] : []) : [b]));
+  return planned.flatMap((b, i) => (!secaoDe.has(i) ? [b] : secaoDe.get(i) ? [secaoDe.get(i)] : []));
 }
 
 // Abas de informação (#197): 3 ou mais blocos de referência sobre a mesma obra (sinopse, elenco, onde assistir,

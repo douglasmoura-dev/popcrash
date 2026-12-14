@@ -795,16 +795,14 @@ function Abas({ b, slug }: { b: Block; slug?: string }) {
 // Mobile primeiro: os filhos empilham e ficam lado a lado só quando o CONTAINER tem largura (container query),
 // então a mesma Secao funciona no corpo da matéria e dentro de uma aba. Ordem do DOM = ordem visual (slots).
 // Overlay: imagem atrás e blocos opacos por cima (contraste do bloco, não da foto); sem imagem, vira stack.
-function Secao({ b, slug }: { b: Block; slug?: string }) {
-  const pedido = normLayout(b.layout) || 'grid';
-  const layout = pedido === 'overlay' && !b.imagem?.url ? 'stack' : pedido;
-  const slots: string[] = (LAYOUTS as Record<string, { slots: string[] }>)[layout]?.slots || [];
-  const cls = [
-    'a2ui-secao', `a2ui-secao-${layout}`, `a2ui-secao-n${(b.filhos || []).length}`, layout === 'stack' && 'a2ui-secao-lista',
-    b.quebra && `a2ui-quebra-${b.quebra}`, b.alinhar && `a2ui-alinhar-${b.alinhar}`,
-    layout === 'split' && b.proporcao && `a2ui-prop-${String(b.proporcao).replace(':', '-')}`,
-  ].filter(Boolean).join(' ');
-  const filhos = (
+const classesSecao = (b: Block, layout: string) => [
+  'a2ui-secao', `a2ui-secao-${layout}`, `a2ui-secao-n${(b.filhos || []).length}`, layout === 'stack' && 'a2ui-secao-lista',
+  b.quebra && `a2ui-quebra-${b.quebra}`, b.alinhar && `a2ui-alinhar-${b.alinhar}`,
+  layout === 'split' && b.proporcao && `a2ui-prop-${String(b.proporcao).replace(':', '-')}`,
+].filter(Boolean).join(' ');
+
+function SecaoFilhos({ b, slug, slots }: { b: Block; slug?: string; slots: string[] }) {
+  return (
     <div className="a2ui-secao-filhos">
       {(b.filhos || []).map((f: Block, i: number) => {
         const C = CONTAINERS.has(f.component) ? undefined : catalogo(f.component);
@@ -812,10 +810,17 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
       })}
     </div>
   );
+}
+
+function Secao({ b, slug }: { b: Block; slug?: string }) {
+  const pedido = normLayout(b.layout) || 'grid';
+  const overlay = pedido === 'overlay' && Boolean(b.imagem?.url);
+  const layout = pedido === 'overlay' && !overlay ? 'stack' : pedido;
+  const filhos = <SecaoFilhos b={b} slug={slug} slots={(LAYOUTS as Record<string, { slots: string[] }>)[layout]?.slots || []} />;
   return (
-    <section className={cls} aria-label={b.titulo || undefined}>
+    <section className={classesSecao(b, layout)} aria-label={b.titulo || undefined}>
       {b.titulo && <h3>{b.titulo}</h3>}
-      {layout === 'overlay' ? <div className="a2ui-secao-palco"><Imagem i={b.imagem} />{filhos}</div> : <>{b.imagem?.url && <Imagem i={b.imagem} />}{filhos}</>}
+      {overlay ? <div className="a2ui-secao-palco"><Imagem i={b.imagem} />{filhos}</div> : <>{b.imagem?.url && <Imagem i={b.imagem} />}{filhos}</>}
     </section>
   );
 }

@@ -50,6 +50,7 @@ test('#196 validador: legado "lista" vira stack, desconhecido vira grid, layout 
   assert.equal(s.proporcao, '3:2');
   assert.equal(s.quebra, 'larga');
   assert.equal(s.alinhar, undefined);
+  for (const alinhar of ['inicio', 'centro', 'esticar']) assert.equal(validBlocks([secao([numeros, citacao], { layout: 'row', alinhar })])[0].alinhar, alinhar);
   assert.equal(validBlocks([secao([numeros, citacao], { layout: 'row', proporcao: '2:1' })])[0].proporcao, undefined);
 });
 
@@ -78,7 +79,9 @@ test('#196 ida e volta pela superfície mantém layout, proporção, quebra e or
 
 test('#196 orçamento: Secao que perde filho troca de layout; 4 filhos só no bento', () => {
   // Numeros repetido fora da Secao: o 2º cai no orçamento (um de cada componente) e o bento fica com 2 -> split.
-  const [, b] = ida([numeros, secao([barras, numeros, citacao], { layout: 'bento' })]);
+  const todos = ida([numeros, secao([barras, numeros, citacao], { layout: 'bento' })]);
+  const [, b] = todos;
+  assert.equal(JSON.stringify(todos).match(/"component":"Numeros"/g)!.length, 1);
   assert.equal(b.layout, 'split');
   assert.deepEqual(comps(b), ['Barras', 'Citacao']);
   const [g] = validBlocks([secao([numeros, citacao, ficha, { component: 'Contagem', titulo: 'Faltam', data: '2026-12-31' }], { layout: 'grid' })]);
@@ -113,5 +116,5 @@ test('#196 motor: decide o layout da Secao da IA e compõe Secao dentro das Abas
   assert.ok(abas.filhos.length <= 4);
   const painel = abas.filhos.find((f: any) => f.component === 'Secao');
   assert.ok(painel, 'ficha + compacto que sobrou vira uma Secao dentro da aba');
-  assert.equal(painel.filhos[0].component, 'FichaTitulo');
+  assert.deepEqual(comps(painel), ['FichaTitulo', 'Notas']);
 });
