@@ -34,3 +34,10 @@ test('assunto da ficha vira o 1º alvo, com as imagens da matéria e sem repetir
   assert.deepEqual(t.main.slice(1).map((x) => x.name), ['Robert Downey Jr.']);
   assert.equal(t.extra.length, 0);
 });
+
+test('número da foto no alt ("(2)") não vira sequência: identidade pelo texto bate com a ficha', async () => {
+  const { identityByText } = await import('./validate.mjs');
+  const c = content([ficha, { component: 'Galeria', titulo: 'Imagens', imagens: [img(1), img(2)] }]);
+  const { entity, candidates } = articleImages(c);
+  for (const cand of candidates) assert.equal(identityByText(entity, cand), 'match');
+});
