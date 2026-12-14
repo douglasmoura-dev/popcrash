@@ -129,10 +129,12 @@ function grupos(planned) {
   }
   return out.filter((g) => g.length >= 2);
 }
-// Overlay: 2 cartões e um deles pediu imagem; a imagem sobe para a Secao (fica atrás dos cartões).
+// Overlay: 2 cartões e só um deles pediu imagem; a imagem sobe para a Secao (fica atrás dos cartões).
 function secaoDoGrupo(filhos) {
   const cartoes = filhos.length === 2 && filhos.every((f) => CARTOES.has(f.component));
-  const dono = cartoes ? filhos.find((f) => f.imagem) : null;
+  // Só com exatamente 1 imagem: com 2, cada bloco fica com a sua (nenhuma imagem é descartada) e não há overlay.
+  const comImagem = filhos.filter((f) => f.imagem);
+  const dono = cartoes && comImagem.length === 1 ? comImagem[0] : null;
   if (!dono) return escolherLayout({ component: 'Secao', titulo: '', filhos });
   const semImagem = filhos.map((f) => (f === dono ? (({ imagem, ...r }) => r)(f) : f));
   return escolherLayout({ component: 'Secao', titulo: '', filhos: semImagem, imagem: dono.imagem });

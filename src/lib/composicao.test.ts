@@ -40,6 +40,10 @@ test('#196 blocos que se completam no mesmo parágrafo viram Secao (em vez de de
   assert.deepEqual(lay([barras, numeros, cit]), ['bento']);
   const img = { pedido: { entidade: 'Hades II', tipo: 'game', enquadramento: 'keyart', alt: 'Arte' } };
   assert.deepEqual(lay([numeros, { ...cit, imagem: img }]), ['overlay']);
+  // 2 imagens: nenhuma é descartada e não vira overlay.
+  const duas = planBlocks([{ ...numeros, imagem: img, apos: 2 }, { ...cit, imagem: img, apos: 2 }], { niche: 'games', content: p(8) });
+  assert.notEqual(duas[0].layout, 'overlay');
+  assert.ok(duas[0].filhos.every((f: any) => f.imagem));
 });
 
 test('#144 bloco que só repete o texto sai; Citacao e números ficam', () => {
