@@ -33,6 +33,16 @@ async function download(url) {
   return buf;
 }
 
+// Roda fn sobre a lista com EVAL_CONCURRENCY tarefas ao mesmo tempo (padrão 4), mantendo a ordem do resultado.
+const CONCURRENCY = Math.min(Math.max(Number(process.env.EVAL_CONCURRENCY) || 4, 1), 16);
+async function pool(list, fn) {
+  const out = new Array(list.length);
+  let next = 0;
+  const worker = async () => { while (next < list.length) { const i = next++; out[i] = await fn(list[i]); } };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, list.length) }, worker));
+  return out;
+}
+
 async function inspect(url) {
   if (!/^https:\/\//.test(url || '')) return {};
   try {
@@ -172,12 +182,13 @@ if (mode === 'corpus') {
 } else if (mode === 'atual') {
   const items = await corpusItems();
   const judge = await visionJudge();
-  const rows = [];
-  for (const it of items) rows.push({ it, id: it.id, url: it.cover_url, ...(await inspect(it.cover_url)) });
+  const rows = await pool(items, async (it) => ({ it, id: it.id, url: it.cover_url, ...(await inspect(it.cover_url)) }));
   const dup = markDuplicates(rows);
+  // Juiz de visão em paralelo (2 perguntas por capa): em série, 110 capas passavam de 30 min e a tarefa morria sem log.
+  const visions = await pool(rows, (r) => (judge && r.url && !r.erro ? judge(r.it, r.url) : null));
   const scores = [];
-  for (const r of rows) {
-    const vision = mergeVision(judge && r.url && !r.erro ? await judge(r.it, r.url) : null, humanVision(r.id));
+  for (const [i, r] of rows.entries()) {
+    const vision = mergeVision(visions[i], humanVision(r.id));
     const s = scoreVisual(r.it, { opens: r.abre, width: r.width, height: r.height, dupOf: dup.get(r.id), vision });
     scores.push({ ...s, title: r.it.title, url: r.url, width: r.width ?? null, height: r.height ?? null, phash: r.phash ?? null, erro_download: r.erro ?? null });
     const fails = Object.entries(s.checks).filter(([, v]) => v === false).map(([k]) => k);
