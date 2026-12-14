@@ -59,3 +59,18 @@ export async function withGallery(surface, fetchers = PADRAO, { content = '', ni
   const nome = (jogo || titulo).nome;
   return buildSurface([...blocks, { component: 'Galeria', titulo: `Imagens de ${nome}`, imagens }]) ?? surface;
 }
+
+// Imagens dos trailers oficiais (Douglas, 14/12): a capa de cada trailer entra na galeria, na frente das cenas de
+// um título só (galeria de vários títulos do TMDB fica como está). Vira também opção de capa no /admin, que já
+// oferece as imagens da matéria. imagens = saída de imagensDosTrailers (trailer.mjs).
+export function comImagensDosTrailers(surface, imagens = []) {
+  const blocks = surfaceBlocks(surface);
+  if (!blocks.length || !imagens.length) return surface;
+  const atual = leaves(blocks).find((b) => b.component === 'Galeria');
+  if (atual && !deUmTitulo(atual)) return surface;
+  const todas = [...imagens, ...(atual?.imagens || [])].filter((im, i, a) => a.findIndex((x) => x.url === im.url) === i).slice(0, 8);
+  if (todas.length < 2) return surface;
+  const titulo = imagens.length >= 2 ? 'Imagens dos trailers' : atual?.titulo || 'Imagens';
+  const galeria = { component: 'Galeria', titulo, imagens: todas, ...(Number.isInteger(atual?.apos) ? { apos: atual.apos } : {}) };
+  return buildSurface([...blocks.filter((b) => b.component !== 'Galeria'), galeria]) ?? surface;
+}

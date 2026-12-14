@@ -46,13 +46,22 @@ function FichaJogo({ b }: { b: Block }) {
   );
 }
 
-function Trailer({ b }: { b: Block }) {
-  const url = `https://www.youtube.com/watch?v=${b.videoId}`;
+const umTrailer = (v: Block) => (
+  <>
+    <PlayerVideo videoId={v.videoId} titulo={v.titulo} />
+    <figcaption>{v.titulo} · <a href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noopener noreferrer">YouTube</a></figcaption>
+  </>
+);
+// Trailer: com "outros" (14/12, trailers oficiais dos outros títulos da matéria), um bloco só com uma aba por título.
+function Trailer({ b, slug }: { b: Block; slug?: string }) {
+  if (!b.outros?.length) return <figure className="a2ui-block a2ui-trailer">{umTrailer(b)}</figure>;
+  const todos: Block[] = [b, ...b.outros];
+  const nome = `trailers-${hash(`${slug || ''}|${todos.map((v) => v.videoId).join('|')}`)}`;
   return (
-    <figure className="a2ui-block a2ui-trailer">
-      <PlayerVideo videoId={b.videoId} titulo={b.titulo} />
-      <figcaption>{b.titulo} · <a href={url} target="_blank" rel="noopener noreferrer">YouTube</a></figcaption>
-    </figure>
+    <RadioTabs nome={nome} titulo="Trailers" padrao="Trailers" className="a2ui-trailers" paineis={todos.map((v, i) => ({
+      rotulo: v.rotulo || `Trailer ${i + 1}`,
+      node: <figure className="a2ui-trailer">{umTrailer(v)}</figure>,
+    }))} />
   );
 }
 

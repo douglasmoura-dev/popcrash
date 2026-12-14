@@ -399,6 +399,7 @@ h1, h2, h3 { margin: 0; }
   background: var(--orange); color: var(--black); font-size: 28px; padding: 10px 26px;
 }
 .a2ui-trailer figcaption { padding: 10px 16px; font-size: 13px; color: var(--muted); }
+.a2ui-trailers .a2ui-trailer { margin: 0; } .a2ui-trailers .a2ui-trailer figcaption { padding: 8px 0 0; } /* Trailer com abas (vários títulos, 14/12) */
 @media (max-width: 640px) {
   .a2ui-cols { grid-template-columns: 1fr; }
   .a2ui-title { font-size: 22px; }

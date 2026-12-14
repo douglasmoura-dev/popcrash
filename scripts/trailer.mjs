@@ -3,6 +3,7 @@
 // e aceita só vídeo com "oficial/official" no título ou de canal oficial. Sempre confere pelo oEmbed (sem chave) que o título é
 // trailer/teaser/prévia do assunto da matéria. Nunca usa id sugerido pela IA.
 import { buildSurface, splitContent, surfaceBlocks, withSurface, youtubeIds } from './a2ui.mjs';
+import { titulosDoTexto } from './gallery.mjs';
 
 const TRAILER = /\b(trailers?|teasers?)\b/i;
 export const isTrailerNews = (text = '') => TRAILER.test(String(text));
@@ -61,8 +62,9 @@ export async function pickTrailer(ids, subjects, fetchFn = fetch, max = 8, { off
       const res = await fetchFn(url, { signal: AbortSignal.timeout(10_000) });
       if (!res.ok) continue;
       const { title, author_name: author } = await res.json();
-      const ok = typeof title === 'string' && VIDEO_KIND.test(title) && matchesSubject(title, subjects) && (!official || isOfficial(title, author));
-      if (ok) return { videoId: id, titulo: title };
+      // Canal com o nome do próprio título (ex.: canal "Fortnite") também conta como oficial.
+      const ok = typeof title === 'string' && VIDEO_KIND.test(title) && matchesSubject(title, subjects) && (!official || isOfficial(title, author) || matchesSubject(String(author || ''), subjects));
+      if (ok) return { videoId: id, titulo: title, ...(author ? { canal: String(author).slice(0, 60) } : {}) };
       console.log(`  [trailer] recusado ${id}: "${title}"`);
     } catch (e) {
       console.error(`  [trailer] oEmbed ${id}: ${e.message}`);
@@ -137,4 +139,45 @@ export function dropWrongTrailer(content, subjects) {
   const t = blocks.find((b) => b.component === 'Trailer');
   if (!t || matchesSubject(t.titulo, subjects)) return null;
   return withSurface(content, buildSurface(blocks.filter((b) => b !== t)));
+}
+
+// Matéria com mais de um título (Douglas, 14/12: filme + jogo do Fortnite): trailer oficial de cada outro título em
+// negrito no texto. Vídeo da fonte primeiro; sem ele, busca no YouTube (só oficial). Até 3, sem repetir vídeo.
+export async function outrosTrailers(content, principal, ids = [], fetchFn = fetch, { max = 3, tentativas = 6 } = {}) {
+  if (!principal?.videoId) return [];
+  const titulos = titulosDoTexto(content).filter((t) => !matchesSubject(principal.titulo, [t]) && !(principal.rotulo && matchesSubject(principal.rotulo, [t]))).slice(0, tentativas);
+  const out = [];
+  for (const t of titulos) {
+    if (out.length >= max) break;
+    const v = (await pickTrailer(ids, [t], fetchFn)) ?? (await searchTrailer(t, fetchFn));
+    if (v && v.videoId !== principal.videoId && !out.some((o) => o.videoId === v.videoId)) out.push({ ...v, rotulo: t });
+  }
+  return out;
+}
+
+// Junta os outros trailers no bloco Trailer da superfície (o site mostra em abas). Sem Trailer ou sem outros, igual.
+export function surfaceComOutrosTrailers(surface, outros, rotulo = '') {
+  const blocks = surfaceBlocks(surface);
+  const t = blocks.find((b) => b.component === 'Trailer');
+  if (!t || !outros?.length) return surface;
+  const novo = { ...t, ...(rotulo && !t.rotulo ? { rotulo } : {}), outros };
+  return buildSurface(blocks.map((b) => (b === t ? novo : b))) ?? surface;
+}
+
+// Nome da aba do trailer principal: o título em negrito que o vídeo traz; senão, o assunto dado.
+export const rotuloDoPrincipal = (content, video, reserva = '') =>
+  (titulosDoTexto(content).find((t) => matchesSubject(video?.titulo || '', [t])) || reserva).slice(0, 40);
+
+// Imagem de capa oficial de cada trailer (thumbnail que o canal publicou no YouTube; nunca quadro extraído do vídeo,
+// que os termos do YouTube não permitem). maxresdefault (1280x720) só existe em parte dos vídeos: confere antes.
+export async function imagensDosTrailers(videos, fetchFn = fetch) {
+  const out = [];
+  for (const v of videos || []) {
+    const url = `https://i.ytimg.com/vi/${v.videoId}/maxresdefault.jpg`;
+    const ok = await fetchFn(url, { method: 'HEAD', signal: AbortSignal.timeout(8_000) }).then((r) => r.ok).catch(() => false);
+    if (!ok) continue;
+    const nome = v.rotulo || v.titulo;
+    out.push({ url, alt: `Imagem do trailer de ${nome}`, legenda: nome, credito: `Divulgação / ${v.canal || 'canal oficial'}`, licenca: 'Divulgação', pagina: `https://youtu.be/${v.videoId}` });
+  }
+  return out;
 }

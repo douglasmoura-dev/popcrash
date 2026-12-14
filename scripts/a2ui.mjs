@@ -64,10 +64,19 @@ function fichaJogo(c, source) {
   return Object.keys(out).length > 2 ? out : null;
 }
 
+// outros (14/12): trailers oficiais dos outros títulos da matéria (achados pelo código, nunca pela IA); o site
+// mostra todos num bloco só, em abas com o nome de cada título (rotulo).
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 function trailer(c) {
   const videoId = str(c.videoId, 11);
-  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
-  return { component: 'Trailer', videoId, titulo: str(c.titulo, 100) || 'Trailer' };
+  if (!YT_ID.test(videoId)) return null;
+  const rotulo = str(c.rotulo, 40);
+  const outros = (Array.isArray(c.outros) ? c.outros : [])
+    .map((o) => ({ videoId: str(o?.videoId, 11), titulo: str(o?.titulo, 100) || 'Trailer', rotulo: str(o?.rotulo, 40), ...(str(o?.canal, 60) ? { canal: str(o?.canal, 60) } : {}) }))
+    .filter((o, i, a) => YT_ID.test(o.videoId) && o.rotulo && o.videoId !== videoId && a.findIndex((x) => x.videoId === o.videoId) === i)
+    .slice(0, 3);
+  const canal = str(c.canal, 60);
+  return { component: 'Trailer', videoId, titulo: str(c.titulo, 100) || 'Trailer', ...(rotulo ? { rotulo } : {}), ...(canal ? { canal } : {}), ...(outros.length ? { outros } : {}) };
 }
 
 const lado = (l) => ({ rotulo: str(l?.rotulo, 40), itens: list(l?.itens, 6, 120) });
@@ -378,7 +387,7 @@ function contagem(c, source, ev) {
 }
 
 // Galeria: só imagens com crédito e licença, em https de hosts conhecidos (montada pelo código, nunca pela IA).
-const IMAGE_HOSTS = /^(upload\.wikimedia\.org|thumb\.wikimedia\.org|img\.popcrash\.com\.br|image\.tmdb\.org|(shared|cdn)\.(akamai|cloudflare)\.steamstatic\.com|images\.pexels\.com|images\.unsplash\.com)$/;
+const IMAGE_HOSTS = /^(upload\.wikimedia\.org|thumb\.wikimedia\.org|img\.popcrash\.com\.br|image\.tmdb\.org|(shared|cdn)\.(akamai|cloudflare)\.steamstatic\.com|images\.pexels\.com|images\.unsplash\.com|i\.ytimg\.com)$/;
 const imageUrl = (u) => {
   try {
     const url = new URL(String(u));
@@ -390,7 +399,8 @@ const imageUrl = (u) => {
 };
 // Página de origem da imagem (crédito com link): só https da loja Steam ou do TMDB, caminho fixo e sem usuário,
 // query ou fragmento (link público, nada de dado da sessão).
-const PAGINA_PATH = { 'store.steampowered.com': /^\/app\/\d+\/$/, 'www.themoviedb.org': /^\/(movie|tv)\/\d+$/ };
+// youtu.be/<id>: página do trailer oficial (imagem de capa do vídeo, 14/12).
+const PAGINA_PATH = { 'store.steampowered.com': /^\/app\/\d+\/$/, 'www.themoviedb.org': /^\/(movie|tv)\/\d+$/, 'youtu.be': /^\/[A-Za-z0-9_-]{11}$/ };
 const paginaOk = (u) => {
   try {
     const url = new URL(String(u));
