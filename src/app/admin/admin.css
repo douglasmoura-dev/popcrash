@@ -184,3 +184,4 @@
   .adm-split-preview { top: 0; }
 }
 .adm-turnstile { min-height: 65px; }
+.adm-fuse { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 12px 0; }

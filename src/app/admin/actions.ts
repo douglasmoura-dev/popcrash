@@ -394,7 +394,7 @@ function artPicks(rawPicks: unknown, post: Record<string, unknown>): ArtPick[] {
   if (cur.includes('/capa-montada') || cur.includes('/capas/')) {
     // Remontar uma montagem piora a capa: usa as fotos que a própria matéria mostra (com crédito gravado).
     const own = (articleImages(String(post.content ?? '')).candidates as { url: string; credit: string; license: string; sourcePage: string }[])
-      .filter((c) => c.credit).slice(0, 2).map((c) => ({ u: c.url, c: c.credit, l: c.license, s: c.sourcePage }));
+      .filter((c) => c.credit).slice(0, 3).map((c) => ({ u: c.url, c: c.credit, l: c.license, s: c.sourcePage }));
     if (own.length) return own;
     throw new Error('a capa atual já é uma montagem e a matéria não tem fotos próprias; marque 1 a 3 imagens da busca');
   }
@@ -464,6 +464,31 @@ export async function approveArt(postIdRaw: number, picks: ArtPick[], kind: stri
     return { ok: true };
   } catch (e) {
     return { error: (e instanceof Error ? e.message : 'não deu para aprovar a capa').slice(0, 200) };
+  }
+}
+
+// "Fundir em uma arte": junta as fotos que já existem (montagem atual -> fotos da matéria; capa simples + fotos
+// da matéria) numa arte só, no estilo pôster (pessoa no centro, bordas que se dissolvem). Sem IA; créditos mantidos.
+function fusePicks(post: Record<string, unknown>): ArtPick[] {
+  const own = (articleImages(String(post.content ?? '')).candidates as { url: string; credit: string; license: string; sourcePage: string }[])
+    .filter((c) => c.credit).map((c) => ({ u: c.url, c: c.credit, l: c.license, s: c.sourcePage }));
+  const cur = String(post.cover_url ?? '');
+  const base = cur && !cur.includes('/capa-montada') && !cur.includes('/capas/') ? artPicks([], post) : [];
+  const all = [...base, ...own.filter((o) => !base.some((b) => b.u === o.u))].slice(0, 3);
+  if (all.length < 2) throw new Error('preciso de pelo menos 2 fotos com crédito (capa ou matéria); marque na busca e use o diretor de arte');
+  return all;
+}
+
+export async function fuseCover(postIdRaw: number): Promise<{ ok: true } | { error: string }> {
+  await requireAdmin();
+  const id = Number(postIdRaw);
+  if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
+  try {
+    const [post] = await db.unsafe('SELECT * FROM posts WHERE id = $1', [id]);
+    if (!post) throw new Error('matéria não encontrada');
+    return await approveArt(id, fusePicks(post), '', 'collage', 0);
+  } catch (e) {
+    return { error: (e instanceof Error ? e.message : 'não deu para fundir').slice(0, 200) };
   }
 }
 
