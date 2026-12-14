@@ -9,7 +9,7 @@
 export const CATALOG_V1 = 'https://popcrash.com.br/a2ui/catalog/v1';
 export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v2';
 // v2 continua o id: a árvore nova (Abas, profundidade 3) é aditiva; superfície antiga relê igual.
-export const CATALOG_VERSION = '3.1.0';
+export const CATALOG_VERSION = '3.2.0';
 
 // Primitivos do design system (classes .a2ui-* em globals.css).
 export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media', 'diagram'];
@@ -147,6 +147,22 @@ export const COMPONENTS = {
   OndeAssistir: { primitive: 'card', intents: ['ficha'], niches: MIDIA, origem: 'ia', interactive: false, value: 4.3,
     props: { titulo: 'string', obra: 'string', itens: 'object[]{servico,regiao?,data?}' },
     prompt: '{"component":"OndeAssistir","obra":"título citado","itens":[{"servico":"streaming, cinema ou canal citado","regiao":"se citada","data":"desde quando, se citada"}]} (1 a 6, só o que a notícia diz)' },
+  // #197: acordeão (<details>, todos fechados; SSR com o conteúdo no HTML). Rótulo: título do bloco ou o do código.
+  // O motor guarda nele os blocos que não couberam no orçamento visual ("Mais detalhes").
+  Acordeao: { primitive: 'selector', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
+    container: { kind: 'navegacao', min: 2, max: 5, contem: ['folha', 'layout'], visivel: 'nenhum', rotulo: 'titulo' },
+    props: { titulo: 'string', filhos: 'blocks (2 a 5 painéis fechados)' },
+    prompt: '{"component":"Acordeao","titulo":"...","filhos":[2 a 5 blocos de apoio que o leitor abre se quiser]} (para detalhes secundários; o essencial fica fora)' },
+  // #197: carrossel (rolagem horizontal com scroll-snap, sem JS; todos os painéis no HTML, links 1..N).
+  Carrossel: { primitive: 'gallery', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
+    container: { kind: 'navegacao', min: 2, max: 6, contem: ['folha'], visivel: 'primeiro', rotulo: 'titulo' },
+    props: { titulo: 'string', filhos: 'blocks (2 a 6 cartões, um de cada componente)' },
+    prompt: '{"component":"Carrossel","titulo":"...","filhos":[2 a 6 blocos curtos de tipos diferentes, como Numeros, Citacao e Ranking]} (cartões vistos um por vez; um de cada componente)' },
+  // #197: passos (Stepper): painéis numerados em ordem, rádios + CSS como as Abas, com "Próximo" em cada painel.
+  Passos: { primitive: 'timeline', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
+    container: { kind: 'navegacao', min: 2, max: 8, contem: ['folha', 'layout'], visivel: 'primeiro', rotulo: 'titulo' },
+    props: { titulo: 'string', filhos: 'blocks (2 a 8 etapas em ordem)' },
+    prompt: '{"component":"Passos","titulo":"...","filhos":[2 a 8 blocos em ordem, um por etapa, cada um com "titulo" da etapa]} (quando a notícia explica algo em etapas: como assistir, como jogar, como funciona)' },
   // #208: controle do leitor (número ou opção) que publica uma variável lida por outros blocos (filtro da Tabela,
   // entrada do Simulador, aba das Abas). Sem leitor válido, some. Valores são premissas ou rótulos já conferidos.
   Controle: { primitive: 'form', intents: ['interagir'], niches: ALL, origem: 'ia', interactive: true, value: 6.3,
@@ -165,7 +181,7 @@ export const COMPONENTS = {
   // #197: abas de informação. Cada aba é um bloco ou uma Secao (composição completa); rótulo decidido pelo código.
   // SSR com rádios + CSS (sem JS): todo o conteúdo vai no HTML, abas inativas incluídas.
   Abas: { primitive: 'selector', intents: [], niches: ALL, origem: 'ia', interactive: false, value: 99,
-    container: { kind: 'navegacao', min: 2, max: 4, contem: ['folha', 'layout'] },
+    container: { kind: 'navegacao', min: 2, max: 4, contem: ['folha', 'layout'], visivel: 'primeiro', rotulo: 'codigo' },
     estado: { liga: { aba: 'opcao' } },
     props: { titulo: 'string', filhos: 'blocks (2 a 4 painéis: bloco ou Secao)' },
     prompt: '{"component":"Abas","titulo":"Sobre <obra>","filhos":[2 a 4 blocos de referência sobre a mesma obra, como Sinopse, Elenco, OndeAssistir, FichaTitulo ou FichaJogo, Episodios, Requisitos, Notas; um painel pode ser uma Secao]} (quando a notícia é sobre um filme, série, anime ou jogo e tem dado para 2 ou mais abas; o site põe o nome de cada aba; nunca Abas dentro de Abas)' },
@@ -189,7 +205,9 @@ export const LEAVES = Object.keys(COMPONENTS).filter((k) => !CONTAINERS.has(k));
 // Árvore de blocos validados (containers guardam os filhos em `filhos`).
 export const leaves = (blocks) => (Array.isArray(blocks) ? blocks : []).flatMap((b) => (b && CONTAINERS.has(b.component) ? leaves(b.filhos) : b ? [b] : []));
 // Folhas que o leitor vê sem clicar: em navegação, só o 1º painel.
-export const visibleLeaves = (blocks) => (Array.isArray(blocks) ? blocks : []).flatMap((b) => (!b ? [] : isNav(b.component) ? visibleLeaves((b.filhos || []).slice(0, 1)) : CONTAINERS.has(b.component) ? visibleLeaves(b.filhos) : [b]));
+// Painel i de um container aparece sem clicar? Layout: sempre; navegação: conforme `visivel` (primeiro, nenhum).
+export const painelVisivel = (name, i) => (isNav(name) ? (containerOf(name).visivel ?? 'primeiro') === 'primeiro' && i === 0 : true);
+export const visibleLeaves = (blocks) => (Array.isArray(blocks) ? blocks : []).flatMap((b) => (!b ? [] : CONTAINERS.has(b.component) ? visibleLeaves((b.filhos || []).filter((_, i) => painelVisivel(b.component, i))) : [b]));
 // Aplica fn em cada folha, mantendo a árvore (ex.: tirar foto/slug que a IA mandou dentro de uma Secao ou aba).
 export const mapLeaves = (blocks, fn) => (Array.isArray(blocks) ? blocks : []).map((b) => (b && CONTAINERS.has(b.component) && Array.isArray(b.filhos) ? { ...b, filhos: mapLeaves(b.filhos, fn) } : fn(b)));
 
@@ -199,6 +217,10 @@ export const ABA_ROTULO = {
   Episodios: 'Episódios', Personagens: 'Personagens', Requisitos: 'Requisitos', Notas: 'Crítica', Precos: 'Preços',
   Cronologia: 'Cronologia', Calendario: 'Datas', Patches: 'Atualizações', Premiacao: 'Prêmios', Objetos: 'Universo',
   Numeros: 'Números', Destaques: 'Resumo', Recomendacoes: 'Parecidos', Maratona: 'Ordem', Citacao: 'Citação', Rumores: 'Rumores',
+  // #197: todo bloco tem rótulo de painel (acordeão e passos podem receber qualquer bloco).
+  Barras: 'Gráfico', Serie: 'Evolução', Tabela: 'Tabela', Comparacao: 'Comparação', Ranking: 'Ranking', Variacao: 'Variação',
+  Proporcao: 'Proporção', Simulador: 'Simulador', Diagrama: 'Como funciona', Guia: 'Guia', TierList: 'Tier list', Cenas: 'Cenas',
+  HistoricoPrecos: 'Histórico de preço', Contagem: 'Contagem', Quiz: 'Teste', Enquete: 'Enquete', Galeria: 'Imagens', Trailer: 'Trailer',
 };
 export const abaRotulo = (component) => (Object.hasOwn(ABA_ROTULO, component) ? ABA_ROTULO[component] : '');
 

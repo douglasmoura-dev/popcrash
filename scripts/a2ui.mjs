@@ -10,7 +10,7 @@ import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenc
 import { parseFormula, idsOf, evalFormula } from './formula.mjs';
 import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE, niveis, escalaNota, mediaPonderada } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
-import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount, MEDIA_SLOT, abaRotulo, containerOf, podeConter, isNav, leaves, visibleLeaves } from './a2ui-catalog.mjs';
+import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount, MEDIA_SLOT, abaRotulo, containerOf, podeConter, isNav, leaves, visibleLeaves, painelVisivel } from './a2ui-catalog.mjs';
 import { visualRequest, resolvedImage } from './visual/contracts.mjs';
 import { comEstado, ligaEstado, VAR_ID } from './a2ui-state.mjs';
 
@@ -1017,6 +1017,9 @@ export const VALIDATED = Object.keys(VALIDATORS);
 // Com 1 filho válido vira o próprio filho (fallback seguro); sem filhos válidos, some. Mesmo componente 2x no mesmo
 // container cai. Painel de Abas: bloco com rótulo no registro (ABA_ROTULO) ou Secao (rótulo da 1ª folha); rótulo repetido cai.
 export const rotuloPainel = (b) => (b?.component === 'Secao' ? abaRotulo(leaves([b])[0]?.component) : abaRotulo(b?.component));
+// Rótulo do painel conforme o container: 'codigo' (Abas) só o do registro; 'titulo' (Acordeao, Carrossel, Passos) o
+// título do bloco quando houver (texto já validado), senão o do registro.
+export const rotuloNoContainer = (pai, b) => (containerOf(pai)?.rotulo === 'titulo' && typeof b?.titulo === 'string' && b.titulo ? b.titulo : rotuloPainel(b));
 function container(c, source, depth) {
   const regra = containerOf(c.component);
   if (depth >= LIMITS.maxDepth - 1) return null;
@@ -1025,9 +1028,9 @@ function container(c, source, depth) {
     .filter((f) => f && podeConter(c.component, f.component))
     .map((f) => block(f, source, depth + 1))
     .filter(Boolean)
-    .filter((f) => !nav || rotuloPainel(f))
+    .filter((f) => !nav || rotuloNoContainer(c.component, f))
     .filter((f, i, a) => a.findIndex((g) => g.component === f.component) === i || CONTAINERS.has(f.component))
-    .filter((f, i, a) => !nav || a.findIndex((g) => rotuloPainel(g) === rotuloPainel(f)) === i)
+    .filter((f, i, a) => !nav || a.findIndex((g) => rotuloNoContainer(c.component, g) === rotuloNoContainer(c.component, f)) === i)
     .slice(0, regra.max ?? LIMITS.maxChildren);
   if (filhos.length < (regra.min ?? 2)) return filhos.length === 1 ? filhos[0] : null;
   const titulo = str(c.titulo, 60);
@@ -1169,7 +1172,7 @@ function withinBudget(valid) {
   const walk = (b, vis) => {
     if (!CONTAINERS.has(b.component)) return fits(b, vis) ? semImagemDemais(b) : null;
     const head = semImagemDemais(b);
-    const filhos = b.filhos.map((f, i) => walk(f, vis && (!isNav(b.component) || i === 0))).filter(Boolean);
+    const filhos = b.filhos.map((f, i) => walk(f, vis && painelVisivel(b.component, i))).filter(Boolean);
     const min = containerOf(b.component).min ?? 2;
     if (filhos.length >= min) return { ...head, filhos };
     return filhos[0] ? { ...filhos[0], ...(b.apos === undefined ? {} : { apos: b.apos }) } : null;

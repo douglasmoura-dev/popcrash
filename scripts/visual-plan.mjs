@@ -10,6 +10,8 @@ import { NICHES, nicheComponents, valueOf, intentsOf, CONTAINERS, containerOf, i
 // Componentes por nicho, vindos do registro do catálogo (A2UI_NICHES escolhe quais nichos recebem blocos).
 export const NICHE_COMPONENTS = Object.fromEntries(NICHES.map((n) => [n, nicheComponents(n)]));
 const MAX_PLANNED = 5;
+// #197: blocos que sobram do orçamento e vão para o acordeão "Mais detalhes" (fechado, 1 lugar a mais).
+const MAX_DETALHES = 4;
 // Mesma intenção editorial (ex.: comparar) no máximo 2 vezes: seleção por intenção, não por widget.
 const MAX_PER_INTENT = 2;
 // Blocos que só complementam (resumo, quiz): não justificam visual sozinhos.
@@ -80,6 +82,10 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
   for (const b of ordered) if (fitsPlan(b, kept, max)) kept.push(b);
   // Destaques com impacto por público (#138) já é informação própria, não só complemento.
   if (leavesOf(kept).every((b) => EXTRA.has(b.component) && !b.impactos?.length)) return [];
+  // #197: o que não coube no orçamento (e só por isso) vai fechado num Acordeao "Mais detalhes", em vez de sumir.
+  const sobras = ordered.filter((b) => !kept.includes(b) && !CONTAINERS.has(b.component) && !EXTRA.has(b.component) && fitsPlan(b, kept, Infinity))
+    .filter((b, i, a) => a.findIndex((x) => x.component === b.component) === i).slice(0, MAX_DETALHES);
+  if (sobras.length >= 2) kept.push({ component: 'Acordeao', titulo: 'Mais detalhes', filhos: sobras, apos: paras.length || undefined });
   const comControle = filtroAuto(kept);
   return ritmo(comControle.map((b, i) => ({ ...b, apos: place(b, paras, i, comControle.length) })), paras.length);
 }
@@ -90,7 +96,7 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
 const ABAS = ['Sinopse', 'FichaTitulo', 'FichaJogo', 'Elenco', 'OndeAssistir', 'Episodios', 'Personagens', 'Requisitos', 'Notas'];
 const MIN_ABAS_AUTO = 3;
 function emAbas(blocks) {
-  if (blocks.some((b) => isNav(b.component))) return blocks;
+  if (blocks.some((b) => b.component === 'Abas')) return blocks;
   const info = blocks.filter((b) => ABAS.includes(b.component))
     .sort((a, b) => ABAS.indexOf(a.component) - ABAS.indexOf(b.component))
     .filter((b, i, a) => a.findIndex((x) => x.component === b.component) === i)

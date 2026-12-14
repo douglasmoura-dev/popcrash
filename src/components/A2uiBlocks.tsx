@@ -1,9 +1,9 @@
 import { isValidElement, type JSX, type ReactNode } from 'react';
-import { splitContent, rotuloPainel } from '../../scripts/a2ui.mjs';
+import { splitContent, rotuloPainel, rotuloNoContainer } from '../../scripts/a2ui.mjs';
 import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
 import { textoVariacao, fmt as fmtNum } from '../../scripts/quant.mjs';
-import { CONTAINERS } from '../../scripts/a2ui-catalog.mjs';
+import { CONTAINERS, isNav } from '../../scripts/a2ui-catalog.mjs';
 import { estadoInicial, normEstado } from '../../scripts/a2ui-state.mjs';
 import { EstadoProvider } from './A2uiEstado';
 
@@ -771,25 +771,71 @@ function OndeAssistir({ b }: { b: Block }) {
 // sem CSS, os painéis aparecem em sequência. Cada painel é um bloco ou uma Secao (composição completa).
 // Nome do grupo estável (hash do conteúdo) para o SSR e a hidratação.
 const hash = (t: string) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
-function Abas({ b, slug }: { b: Block; slug?: string }) {
-  const filhos = (b.filhos || []).map((f: Block) => ({ f, C: catalogo(f.component), rotulo: rotuloPainel(f) }))
-    .filter((x: Block) => x.C && x.rotulo && x.f.component !== 'Abas');
-  const nome = `abas-${hash(`${slug || ''}|${b.titulo || ''}|${JSON.stringify(b.filhos || [])}`)}`;
+const NAVS = new Set([...CONTAINERS].filter((n) => isNav(n)));
+const paineis = (b: Block) => (b.filhos || []).map((f: Block) => ({ f, C: catalogo(f.component), rotulo: rotuloNoContainer(b.component, f) }))
+  .filter((x: Block) => x.C && x.rotulo && !NAVS.has(x.f.component));
+const conteudo = (f: Block, C: (p: { b: Block; slug?: string }) => JSX.Element, slug?: string) => (CONTAINERS.has(f.component) ? <C b={f} slug={slug} /> : comImagem(f, <C b={f} slug={slug} />));
+const nomeGrupo = (pre: string, b: Block, slug?: string) => `${pre}-${hash(`${slug || ''}|${b.titulo || ''}|${JSON.stringify(b.filhos || [])}`)}`;
+
+// Abas e Passos usam o mesmo padrão de rádios; Passos numera os rótulos e mostra "Próximo" no fim de cada painel.
+function Radios({ b, slug, passos }: { b: Block; slug?: string; passos?: boolean }) {
+  const filhos = paineis(b);
+  const nome = nomeGrupo(passos ? 'passos' : 'abas', b, slug);
   return (
-    <section className="a2ui-block a2ui-abas" aria-label={b.titulo || 'Informações'}>
+    <section className={`a2ui-block a2ui-abas${passos ? ' a2ui-passos' : ''}`} aria-label={b.titulo || (passos ? 'Passo a passo' : 'Informações')}>
       {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
       {filhos.map((_: Block, i: number) => (
         <input key={i} type="radio" className="a2ui-aba-radio" name={nome} id={`${nome}-${i}`} defaultChecked={i === 0} aria-controls={`${nome}-p${i}`} />
       ))}
-      {b.ligacoes?.aba && <AbasLigadas v={b.ligacoes.aba} alvo={Object.fromEntries(filhos.map((x: Block, i: number) => [normEstado(x.rotulo), `${nome}-${i}`]))} />}
+      {!passos && b.ligacoes?.aba && <AbasLigadas v={b.ligacoes.aba} alvo={Object.fromEntries(filhos.map((x: Block, i: number) => [normEstado(x.rotulo), `${nome}-${i}`]))} />}
       <div className="a2ui-abas-rotulos">
-        {filhos.map((x: Block, i: number) => <label key={i} htmlFor={`${nome}-${i}`}>{x.rotulo}</label>)}
+        {filhos.map((x: Block, i: number) => <label key={i} htmlFor={`${nome}-${i}`}>{passos ? `${i + 1}. ${x.rotulo}` : x.rotulo}</label>)}
       </div>
       <div className="a2ui-abas-paineis">
         {filhos.map(({ f, C }: Block, i: number) => (
-          <div key={i} className="a2ui-aba-painel" id={`${nome}-p${i}`}>{CONTAINERS.has(f.component) ? <C b={f} slug={slug} /> : comImagem(f, <C b={f} slug={slug} />)}</div>
+          <div key={i} className="a2ui-aba-painel" id={`${nome}-p${i}`}>
+            {passos && <p className="a2ui-passo-n">Passo {i + 1} de {filhos.length}</p>}
+            {conteudo(f, C, slug)}
+            {passos && i + 1 < filhos.length && <label className="a2ui-passo-prox" htmlFor={`${nome}-${i + 1}`}>Próximo: {filhos[i + 1].rotulo}</label>}
+          </div>
         ))}
       </div>
+    </section>
+  );
+}
+const Abas = ({ b, slug }: { b: Block; slug?: string }) => <Radios b={b} slug={slug} />;
+const Passos = ({ b, slug }: { b: Block; slug?: string }) => <Radios b={b} slug={slug} passos />;
+
+// Acordeao (#197): <details> nativo, tudo fechado; o conteúdo está no HTML (SEO e busca da página acham).
+function Acordeao({ b, slug }: { b: Block; slug?: string }) {
+  return (
+    <section className="a2ui-block a2ui-acordeao" aria-label={b.titulo || 'Mais detalhes'}>
+      {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
+      {paineis(b).map(({ f, C, rotulo }: Block, i: number) => (
+        <details key={i} className="a2ui-acordeao-item">
+          <summary>{rotulo}</summary>
+          <div className="a2ui-acordeao-painel">{conteudo(f, C, slug)}</div>
+        </details>
+      ))}
+    </section>
+  );
+}
+
+// Carrossel (#197): lista com scroll-snap, rolável por teclado (região focável) e links 1..N; sem JS.
+function Carrossel({ b, slug }: { b: Block; slug?: string }) {
+  const filhos = paineis(b);
+  const nome = nomeGrupo('carrossel', b, slug);
+  return (
+    <section className="a2ui-block a2ui-carrossel" aria-label={b.titulo || 'Carrossel'} aria-roledescription="carrossel">
+      {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
+      <ol className="a2ui-carrossel-trilho" tabIndex={0} aria-label={`${filhos.length} cartões; role para o lado`}>
+        {filhos.map(({ f, C, rotulo }: Block, i: number) => (
+          <li key={i} id={`${nome}-${i}`} className="a2ui-carrossel-item" aria-label={`${i + 1} de ${filhos.length}: ${rotulo}`}>{conteudo(f, C, slug)}</li>
+        ))}
+      </ol>
+      <nav className="a2ui-carrossel-pontos" aria-label="Ir para o cartão">
+        {filhos.map((x: Block, i: number) => <a key={i} href={`#${nome}-${i}`} aria-label={`${i + 1}: ${x.rotulo}`}>{i + 1}</a>)}
+      </nav>
     </section>
   );
 }
@@ -815,7 +861,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Controle,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
 };
 
