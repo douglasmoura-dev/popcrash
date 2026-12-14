@@ -156,7 +156,7 @@ export const COMPONENTS = {
   Enquete: { primitive: 'form', intents: ['interagir'], niches: ALL, origem: 'ia', interactive: true, value: 12,
     props: { pergunta: 'string', opcoes: 'string[]', formato: 'lista|duelo (só código)' } },
   Ranking: { primitive: 'chart', intents: ['ordenar'], niches: ALL, origem: 'ia', interactive: false, value: 2.5,
-    props: { titulo: 'string', itens: 'object[]{nome,valor?}' } },
+    props: { titulo: 'string', unidade: 'string', itens: 'object[]{nome,valor?}' } },
   // #143: escala, tipo (agregador/veículo), dimensões de um avaliador citado e média só com pesos da fonte (código).
   Notas: { primitive: 'card', intents: ['avaliar'], niches: ['games', 'filmes', 'animes', 'tech_ai'], origem: 'ia', interactive: false, value: 3.5,
     props: { titulo: 'string', itens: 'object[]{veiculo,nota,escala/pct/tipo (só código)}', avaliador: 'string', dimensoes: 'object[]{nome,nota,peso?}', media: 'number (só código)' },
@@ -165,7 +165,7 @@ export const COMPONENTS = {
     props: { titulo: 'string', itens: 'object[]{rotulo,valor}' } },
   Citacao: { primitive: 'card', intents: ['citar'], niches: ALL, origem: 'ia', interactive: false, value: 9.5,
     // #206: contexto (ocasião) e data na mesma frase do autor na fonte, num popover sem JS (<details>).
-    props: { texto: 'string', autor: 'string', cargo: 'string', contexto: 'string', data: 'string' } },
+    props: { texto: 'string', original: 'string', autor: 'string', cargo: 'string', contexto: 'string', data: 'string' } },
   // #85: status de cada afirmação decidido pelo código a partir da frase da fonte (nunca percentual de confiança).
   Rumores: { primitive: 'state', intents: ['apurar'], niches: ALL, origem: 'ia', interactive: false, value: 5.5,
     props: { titulo: 'string', itens: 'object[]{afirmacao,status:confirmado|rumor|especulacao|desmentido,fonte?,data?}' } },
@@ -180,7 +180,7 @@ export const COMPONENTS = {
     props: { titulo: 'string', serie: 'string', onde: 'object[]{servico,regiao?,data?}', itens: 'object[]{numero?,titulo,data?,resumo?,spoiler:boolean}' } },
   // #91: premiações; indicados no trecho da categoria, vencedor só com "venceu/ganhou" na frase da fonte.
   Premiacao: { primitive: 'grid', intents: ['ordenar', 'resumir'], niches: ALL, origem: 'ia', interactive: false, value: 4.8,
-    props: { titulo: 'string', evento: 'string', data: 'string', categorias: 'object[]{categoria,indicados:string[],vencedor?}' } },
+    props: { titulo: 'string', evento: 'string', data: 'string', destaque: 'string (só código)', categorias: 'object[]{categoria,indicados:string[],vencedor?}' } },
   // #92: preço em datas diferentes (valor e data na mesma frase da fonte); menor preço calculado pelo código.
   HistoricoPrecos: { primitive: 'chart', intents: ['quantificar', 'cronologia'], niches: ['games', 'tech_ai', 'cultura_pop'], origem: 'ia', interactive: false, value: 4.6,
     props: { titulo: 'string', produto: 'string', pontos: 'object[]{data,valor,loja?}', menor: 'string' } },

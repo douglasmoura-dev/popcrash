@@ -5,6 +5,7 @@ import { tecnicoCandidates } from './a2ui-tecnico.mjs';
 
 import { chaveamentoCandidates } from './grafos.mjs';
 import { promocoes } from './chart-plan.mjs';
+import { uiFirstCandidates } from './ui-first.mjs';
 
 const NUM = /\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?/.source;
 const CUR = /(?:R\$|US\$|\$|€|£)/.source;
@@ -108,7 +109,9 @@ export function simuladorCandidates(source = '') {
 // #204: confrontos com vencedor por fase viram Chaveamento sem depender da IA (scripts/grafos.mjs).
 export function fromText({ source = '', html = '' } = {}) {
   const text = source || String(html).replace(/<[^>]+>/g, ' ');
-  return [...variacaoCandidates(text), ...serieCandidates(text), ...simuladorCandidates(text), ...chaveamentoCandidates(text), ...tecnicoCandidates(text)];
+  // UI First (14/12): prêmios e tempo até um marco, lidos do texto da matéria (ou da fonte sem matéria).
+  const materia = html ? String(html).replace(/<[^>]+>/g, ' ') : text;
+  return [...variacaoCandidates(text), ...serieCandidates(text), ...simuladorCandidates(text), ...chaveamentoCandidates(text), ...tecnicoCandidates(text), ...uiFirstCandidates(materia)];
 }
 
 // Blocos da IA + fallbacks do motor. A IA vem primeiro: se o bloco dela passar na validação, o plano fica com ele

@@ -495,17 +495,26 @@ function enquete(c) {
 
 // Citação: fala curta entre aspas, copiada exatamente da fonte, com quem disse (nome também na fonte).
 // Única exceção à regra anti-cópia (citação curta com crédito); fica fora do surfaceText.
+// Fala em outra língua (Douglas, 14/12: citação em inglês no meio da matéria): "texto" é a tradução e "original" a
+// fala exata, que tem que estar na fonte; sem tradução, fala em inglês não entra.
+const semAspas = (t) => t.replace(/^["“'”]+|["“'”]+$/g, '').trim();
+const EN = /\b(the|and|is|are|of|to|that|this|with|for|we|it|very|much|there|have|has|will)\b/gi;
+const PT = /\b(o|os|a|as|de|do|da|que|e|é|um|uma|para|com|não|muito|isso|está)\b/gi;
+export const emIngles = (t) => (t.match(EN) || []).length >= 3 && (t.match(EN) || []).length > (t.match(PT) || []).length;
 function citacao(c, source) {
-  const texto = str(c.texto, 220).replace(/^["“'”]+|["“'”]+$/g, '').trim();
+  const original = semAspas(str(c.original, 300));
+  const traduzida = original && original !== semAspas(str(c.texto, 220)) && inSource(original, source);
+  const texto = semAspas(str(c.texto, 220));
   const autor = str(c.autor, 60);
   const cargo = str(c.cargo, 60);
-  if (texto.split(' ').length < 4 || !autor || !inSource(texto, source) || !inSource(autor, source)) return null;
+  if (texto.split(' ').length < 4 || !autor || !inSource(autor, source)) return null;
+  if (traduzida ? emIngles(texto) : (!inSource(texto, source) || emIngles(texto))) return null;
   // #206 (CitationPopover): ocasião e data só na mesma frase do autor na fonte; na releitura ficam como foram gravadas.
   const ev = proofCtx(source);
   const junto = (v) => v && inSource(v, source) && (!ev || together(ev.src, autor, v));
   const contexto = str(c.contexto, 120);
   const data = str(c.data, 30);
-  return { component: 'Citacao', texto, autor, ...(cargo && inSource(cargo, source) ? { cargo } : {}), ...(junto(contexto) ? { contexto } : {}), ...(junto(data) ? { data, ...comIso(data) } : {}) };
+  return { component: 'Citacao', texto, ...(traduzida ? { original } : {}), autor, ...(cargo && inSource(cargo, source) ? { cargo } : {}), ...(junto(contexto) ? { contexto } : {}), ...(junto(data) ? { data, ...comIso(data) } : {}) };
 }
 
 // Ranking: lista ordenada (mais vendidos, bilheteria, notas). Nome na fonte; valor, se houver, ligado ao item na fonte.
@@ -518,9 +527,15 @@ function ranking(c, source, ev) {
     .filter((i) => !i.valor || !ev || ev.keep(supports(ev.src, i.nome, i.valor, names)))
     .map((i) => (i.valor ? i : { nome: i.nome }))
     .filter(firstOf)
-    .slice(0, 10);
-  return itens.length >= 3 ? { component: 'Ranking', titulo: str(c.titulo, 80), itens } : null;
+    .slice(0, 12);
+  if (itens.length < 3) return null;
+  // Unidade (o que o número conta: cópias, US$...): pedida à IA; sem ela, "mais vendidos" no título = cópias.
+  const titulo = tituloDoRanking(str(c.titulo, 80), itens.length);
+  const unidade = str(c.unidade, 40) || (itens.some((i) => i.valor) && /vendid/i.test(titulo) && !itens.some((i) => MOEDA.test(i.valor)) ? 'cópias vendidas' : '');
+  return { component: 'Ranking', titulo, itens, ...(unidade ? { unidade } : {}) };
 }
+// O título nunca promete mais do que o bloco mostra (Douglas, 14/12: "Top 12" com 8 itens): "top N" vira o total.
+export const tituloDoRanking = (t, n) => t.replace(/\b(top)\s*\d+/gi, (_, top) => `${top} ${n}`);
 
 // Notas (#78): notas atribuídas a veículos/agregadores citados na fonte (nunca nota própria inventada).
 // Notas (#78/#143): nota de cada veículo como a fonte escreve, com a escala e a posição nela (código). Agregadores
@@ -704,7 +719,7 @@ function episodios(c, source, ev) {
 
 // Premiacao (#91, AwardsTracker): categorias com indicados e vencedor. Indicados no trecho da categoria na fonte
 // (do nome dela até a próxima); vencedor só se a fonte diz que ganhou, na mesma frase. Sem palpite de vencedor.
-const VENCEU = /\b(venc\w*|ganh(ou|aram|ador\w*)|levou|levaram|eleit\w*|premiad\w*|conquist\w*)/;
+const VENCEU = /\b(venc\w*|ganh(ou|aram|ador\w*)|levou|levaram|eleit\w*|premiad\w*|conquist\w*|ficou com|ficaram com)/;
 function premiacao(c, source, ev) {
   const raw = (Array.isArray(c.categorias) ? c.categorias : [])
     .map((k) => ({ categoria: str(k?.categoria, 60), indicados: list(k?.indicados, 8, 60), vencedor: str(k?.vencedor, 60) }))
@@ -729,7 +744,11 @@ function premiacao(c, source, ev) {
   if (!categorias.length) return null;
   const evento = str(c.evento, 80);
   const data = str(c.data, 30);
-  return { component: 'Premiacao', titulo: str(c.titulo, 80) || 'Indicados e vencedores', ...(evento && inSource(evento, source) ? { evento } : {}), ...(data && inSource(data, source) ? { data } : {}), categorias };
+  // Destaque (código): quem venceu 2+ categorias; o site marca o troféu dele e as que ele perdeu (UI First, 14/12).
+  const vitorias = new Map();
+  categorias.forEach((k) => k.vencedor && vitorias.set(norm(k.vencedor), (vitorias.get(norm(k.vencedor)) || 0) + 1));
+  const top = categorias.find((k) => k.vencedor && vitorias.get(norm(k.vencedor)) >= 2 && vitorias.get(norm(k.vencedor)) === Math.max(...vitorias.values()));
+  return { component: 'Premiacao', titulo: str(c.titulo, 80) || 'Indicados e vencedores', ...(top ? { destaque: top.vencedor } : {}), ...(evento && inSource(evento, source) ? { evento } : {}), ...(data && inSource(data, source) ? { data } : {}), categorias };
 }
 
 // HistoricoPrecos (#92, PriceHistory): preço de um produto em datas diferentes, como a fonte publicou.
