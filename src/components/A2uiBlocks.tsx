@@ -1,12 +1,14 @@
 import { isValidElement, type JSX, type ReactNode } from 'react';
-import { splitContent, rotuloPainel, SPOILER_AVISO, ANGULOS } from '../../scripts/a2ui.mjs';
-import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, CalendarioInterativo, AoVivoInterativo, GlossarioInterativo, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo } from './A2uiInteractive';
+import { splitContent, rotuloPainel, rotuloNoContainer, SPOILER_AVISO, ANGULOS } from '../../scripts/a2ui.mjs';
+import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, CalendarioInterativo, AoVivoInterativo, GlossarioInterativo, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo, ObjetosInterativo, ChecklistInterativo, DecisaoInterativa } from './A2uiInteractive';
 import { pollKey } from '@/lib/poll-key';
 import { textoVariacao, fmt as fmtNum } from '../../scripts/quant.mjs';
-import { CONTAINERS } from '../../scripts/a2ui-catalog.mjs';
+import { CONTAINERS, isNav } from '../../scripts/a2ui-catalog.mjs';
 import { estadoInicial, normEstado } from '../../scripts/a2ui-state.mjs';
 import { EstadoProvider } from './A2uiEstado';
 import { Avatar, Badge, Callout, EmptyState, Icon, ProgressBar, Rating, StatCard, type Tom } from './a2ui/ui';
+import { Linhas, Radar, RadarSvg, MapaCalor, Treemap, Dispersao, Cascata, Histograma, Fluxos } from './a2ui/Graficos';
+import { CustoDetalhado, Produto, Download } from './a2ui/Comercio';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
 // Renderiza no servidor, com HTML semântico e só com o DS (classes .a2ui-*): bom para SEO.
@@ -130,19 +132,8 @@ function Ranking({ b }: { b: Block }) {
 // Notas (#78): sempre atribuídas ao veículo citado na fonte; o PopCrash não dá nota própria.
 // Notas (#143): nota como a fonte escreve, com barra na escala dela; agregador e veículo rotulados em texto.
 // Dimensões de um avaliador citado em barras e, com 3+, radar SVG decorativo. Média só com pesos da fonte.
-function Radar({ dims }: { dims: Block[] }) {
-  const n = dims.length;
-  const pt = (i: number, r: number) => {
-    const a = (Math.PI * 2 * i) / n - Math.PI / 2;
-    return `${(50 + Math.cos(a) * r * 40).toFixed(1)},${(50 + Math.sin(a) * r * 40).toFixed(1)}`;
-  };
-  return (
-    <svg className="a2ui-radar" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-      {[0.5, 1].map((r) => <polygon key={r} className="a2ui-radar-grade" points={dims.map((_, i) => pt(i, r)).join(' ')} />)}
-      <polygon className="a2ui-radar-area" points={dims.map((d, i) => pt(i, (d.pct ?? 0) / 100)).join(' ')} />
-    </svg>
-  );
-}
+// Radar das dimensões: o mesmo SVG do bloco Radar (#198), pequeno e sem rótulos (os valores estão na lista ao lado).
+const RadarNotas = ({ dims }: { dims: Block[] }) => <RadarSvg eixos={dims.map((d) => d.nome)} series={[dims.map((d) => d.pct ?? 0)]} max={100} rotulos={false} className="a2ui-radar" />;
 function Notas({ b }: { b: Block }) {
   const itens: Block[] = Array.isArray(b.itens) ? b.itens : [];
   const dims: Block[] = Array.isArray(b.dimensoes) ? b.dimensoes : [];
@@ -162,7 +153,7 @@ function Notas({ b }: { b: Block }) {
       {dims.length > 0 && (
         <div className="a2ui-notas-dims">
           <h3>Por critério, segundo {b.avaliador}</h3>
-          {dims.length >= 3 && <Radar dims={dims} />}
+          {dims.length >= 3 && <RadarNotas dims={dims} />}
           <dl>
             {dims.map((d, i) => (
               <div key={i}><dt>{d.nome}{d.peso ? <Badge variante="contorno" className="a2ui-extremo">peso {d.peso}%</Badge> : null}</dt><dd><Rating nota={d.nota} pct={d.pct} /></dd></div>
@@ -331,25 +322,17 @@ function TierList({ b }: { b: Block }) {
   return <TierListInterativa titulo={b.titulo} itens={Array.isArray(b.itens) ? b.itens : []} />;
 }
 
-// Objetos (#83): cartões com tipo, dono e onde aparece. Sem JS.
-const OBJ_LABEL: Record<string, string> = { armadura: 'Armadura', nave: 'Nave', arma: 'Arma', veiculo: 'Veículo', equipamento: 'Equipamento', artefato: 'Artefato', lugar: 'Lugar', traje: 'Traje' };
+// Objetos (#83): cartões com tipo, dono e onde aparece; ilha (#205) com busca, filtro e coleção. Sem JS, os cartões.
 function Objetos({ b }: { b: Block }) {
-  const itens = Array.isArray(b.itens) ? b.itens : [];
-  return (
-    <section className="a2ui-block a2ui-objetos" aria-label={b.titulo}>
-      <h2 className="a2ui-title">{b.titulo}{b.universo ? ` · ${b.universo}` : ''}</h2>
-      <ul>
-        {itens.map((o: Block, i: number) => (
-          <li key={i}>
-            {o.tipo && OBJ_LABEL[o.tipo] && <Badge variante="texto" tom="alerta" className="a2ui-obj-tipo">{OBJ_LABEL[o.tipo]}</Badge>}
-            <h3>{o.nome}</h3>
-            <p>{o.descricao}</p>
-            {(o.dono || o.aparece) && <small>{[o.dono && `De ${o.dono}`, o.aparece && `Aparece em ${o.aparece}`].filter(Boolean).join(' · ')}</small>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+  return <ObjetosInterativo titulo={b.titulo} universo={b.universo} colecao={b.colecao === true} itens={Array.isArray(b.itens) ? b.itens : []} />;
+}
+
+// Checklist e Decisao (#205): ilhas interativas; sem JS, a lista inteira e as respostas com os caminhos.
+function Checklist({ b }: { b: Block }) {
+  return <ChecklistInterativo titulo={b.titulo} contexto={b.contexto} itens={Array.isArray(b.itens) ? b.itens : []} />;
+}
+function Decisao({ b }: { b: Block }) {
+  return <DecisaoInterativa titulo={b.titulo} perguntas={Array.isArray(b.perguntas) ? b.perguntas : []} resultados={Array.isArray(b.resultados) ? b.resultados : []} />;
 }
 
 // Cenas (#84): minutagem + descrição; o rótulo diz se é detalhe ou leitura (easter egg, referência, teoria). Sem JS.
@@ -715,7 +698,7 @@ function Quiz({ b }: { b: Block }) {
 // Enquete precisa da matéria (slug) e do POLL_SALT para votar; sem eles (ex.: /admin) só mostra as opções.
 const votacaoLigada = () => (process.env.POLL_SALT ?? '').length >= 32;
 function Enquete({ b, slug }: { b: Block; slug?: string }) {
-  return <EnqueteInterativa slug={votacaoLigada() ? slug : undefined} poll={pollKey(b.pergunta)} pergunta={b.pergunta} opcoes={b.opcoes} />;
+  return <EnqueteInterativa slug={votacaoLigada() ? slug : undefined} poll={pollKey(b.pergunta)} pergunta={b.pergunta} opcoes={b.opcoes} formato={b.formato} />;
 }
 
 // Secao (composição, #82): 2 ou 3 blocos do catálogo lado a lado (grid) ou em pilha; um nível só.
@@ -762,11 +745,17 @@ function OndeAssistir({ b }: { b: Block }) {
 // sem CSS, os painéis aparecem em sequência. Cada painel é um bloco ou uma Secao (composição completa).
 // Nome do grupo estável (hash do conteúdo) para o SSR e a hidratação.
 const hash = (t: string) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const NAVS = new Set([...CONTAINERS].filter((n) => isNav(n)));
+const paineis = (b: Block) => (b.filhos || []).map((f: Block) => ({ f, C: catalogo(f.component), rotulo: rotuloNoContainer(b.component, f) }))
+  .filter((x: Block) => x.C && x.rotulo && !NAVS.has(x.f.component));
+const conteudo = (f: Block, C: (p: { b: Block; slug?: string }) => JSX.Element, slug?: string) => (CONTAINERS.has(f.component) ? <C b={f} slug={slug} /> : comImagem(f, <C b={f} slug={slug} />));
+const nomeGrupo = (pre: string, b: Block, slug?: string) => `${pre}-${hash(`${slug || ''}|${b.titulo || ''}|${JSON.stringify(b.filhos || [])}`)}`;
+
 // Abas de rádio + CSS (sem JS), compartilhadas por Abas (#197) e Perspectivas (#206): mesmo HTML e mesmo CSS.
 // extra: nó depois dos rádios (ex.: AbasLigadas do runtime #208, que troca a aba pelo estado).
-function RadioTabs({ nome, titulo, className, paineis, extra }: { nome: string; titulo?: string; className: string; paineis: { rotulo: string; node: ReactNode }[]; extra?: ReactNode }) {
+function RadioTabs({ nome, titulo, padrao = 'Informações', className, paineis, extra }: { nome: string; titulo?: string; padrao?: string; className: string; paineis: { rotulo: string; node: ReactNode }[]; extra?: ReactNode }) {
   return (
-    <section className={['a2ui-block a2ui-abas', className].filter(Boolean).join(' ')} aria-label={titulo || 'Informações'}>
+    <section className={['a2ui-block a2ui-abas', className].filter(Boolean).join(' ')} aria-label={titulo || padrao}>
       {titulo && <h2 className="a2ui-title">{titulo}</h2>}
       {paineis.map((_, i) => (
         <input key={i} type="radio" className="a2ui-aba-radio" name={nome} id={`${nome}-${i}`} defaultChecked={i === 0} aria-controls={`${nome}-p${i}`} />
@@ -782,13 +771,21 @@ function RadioTabs({ nome, titulo, className, paineis, extra }: { nome: string; 
   );
 }
 
-function Abas({ b, slug }: { b: Block; slug?: string }) {
-  const filhos = (b.filhos || []).map((f: Block) => ({ f, C: catalogo(f.component), rotulo: rotuloPainel(f) }))
-    .filter((x: Block) => x.C && x.rotulo && x.f.component !== 'Abas');
-  const nome = `abas-${hash(`${slug || ''}|${b.titulo || ''}|${JSON.stringify(b.filhos || [])}`)}`;
+// Abas e Passos usam o mesmo padrão de rádios (RadioTabs); Passos numera os rótulos e mostra "Próximo" no fim de cada painel.
+function Radios({ b, slug, passos }: { b: Block; slug?: string; passos?: boolean }) {
+  const filhos = paineis(b);
+  const nome = nomeGrupo(passos ? 'passos' : 'abas', b, slug);
+  const ligadas = !passos && b.ligacoes?.aba && <AbasLigadas v={b.ligacoes.aba} alvo={Object.fromEntries(filhos.map((x: Block, i: number) => [normEstado(x.rotulo), `${nome}-${i}`]))} />;
   return (
-    <RadioTabs nome={nome} titulo={b.titulo} className="" extra={b.ligacoes?.aba && <AbasLigadas v={b.ligacoes.aba} alvo={Object.fromEntries(filhos.map((x: Block, i: number) => [normEstado(x.rotulo), `${nome}-${i}`]))} />} paineis={filhos.map(({ f, C, rotulo }: Block) => ({
-      rotulo, node: CONTAINERS.has(f.component) ? <C b={f} slug={slug} /> : comImagem(f, <C b={f} slug={slug} />),
+    <RadioTabs nome={nome} titulo={b.titulo} padrao={passos ? 'Passo a passo' : 'Informações'} className={passos ? 'a2ui-passos' : ''} extra={ligadas} paineis={filhos.map(({ f, C, rotulo }: Block, i: number) => ({
+      rotulo: passos ? `${i + 1}. ${rotulo}` : rotulo,
+      node: (
+        <>
+          {passos && <p className="a2ui-passo-n">Passo {i + 1} de {filhos.length}</p>}
+          {conteudo(f, C, slug)}
+          {passos && i + 1 < filhos.length && <label className="a2ui-passo-prox" htmlFor={`${nome}-${i + 1}`}>Próximo: {filhos[i + 1].rotulo}</label>}
+        </>
+      ),
     }))} />
   );
 }
@@ -805,6 +802,42 @@ function Spoiler({ b }: { b: Block }) {
     <section className="a2ui-block a2ui-spoiler-bloco" aria-label={`Spoiler${b.obra ? ` de ${b.obra}` : ''}`}>
       <h2 className="a2ui-title"><Badge tom="alerta">Spoiler</Badge> {b.obra || 'Contém revelações'}</h2>
       <SpoilerReveal aviso={`${aviso}: toque para ler`}><p>{b.texto}</p></SpoilerReveal>
+    </section>
+  );
+}
+const Abas = ({ b, slug }: { b: Block; slug?: string }) => <Radios b={b} slug={slug} />;
+const Passos = ({ b, slug }: { b: Block; slug?: string }) => <Radios b={b} slug={slug} passos />;
+
+// Acordeao (#197): <details> nativo, tudo fechado; o conteúdo está no HTML (SEO e busca da página acham).
+function Acordeao({ b, slug }: { b: Block; slug?: string }) {
+  return (
+    <section className="a2ui-block a2ui-acordeao" aria-label={b.titulo || 'Mais detalhes'}>
+      {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
+      {paineis(b).map(({ f, C, rotulo }: Block, i: number) => (
+        <details key={i} className="a2ui-acordeao-item">
+          <summary>{rotulo}</summary>
+          <div className="a2ui-acordeao-painel">{conteudo(f, C, slug)}</div>
+        </details>
+      ))}
+    </section>
+  );
+}
+
+// Carrossel (#197): lista com scroll-snap, rolável por teclado (região focável) e links 1..N; sem JS.
+function Carrossel({ b, slug }: { b: Block; slug?: string }) {
+  const filhos = paineis(b);
+  const nome = nomeGrupo('carrossel', b, slug);
+  return (
+    <section className="a2ui-block a2ui-carrossel" aria-label={b.titulo || 'Carrossel'} aria-roledescription="carrossel">
+      {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
+      <ol className="a2ui-carrossel-trilho" tabIndex={0} aria-label={`${filhos.length} cartões; role para o lado`}>
+        {filhos.map(({ f, C, rotulo }: Block, i: number) => (
+          <li key={i} id={`${nome}-${i}`} className="a2ui-carrossel-item" aria-label={`${i + 1} de ${filhos.length}: ${rotulo}`}>{conteudo(f, C, slug)}</li>
+        ))}
+      </ol>
+      <nav className="a2ui-carrossel-pontos" aria-label="Ir para o cartão">
+        {filhos.map((x: Block, i: number) => <a key={i} href={`#${nome}-${i}`} aria-label={`${i + 1}: ${x.rotulo}`}>{i + 1}</a>)}
+      </nav>
     </section>
   );
 }
@@ -850,8 +883,9 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Controle, AoVivo, Spoiler, Perspectivas, Glossario,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Checklist, Decisao, AoVivo, Spoiler, Perspectivas, Glossario,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
+  Linhas, Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, CustoDetalhado, Fluxos, Produto, Download,
 };
 
 // Só componentes próprios do catálogo (nada de __proto__/constructor vindo do conteúdo gravado).
