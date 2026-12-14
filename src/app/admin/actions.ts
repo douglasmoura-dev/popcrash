@@ -358,7 +358,7 @@ export async function startAi(postIdRaw: number, hint: string): Promise<AiResult
     const step = await db.begin(async (tx) => {
       const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS got', [LOCK_NS, 'admin-ai-cover']);
       if (!got) throw new Error('já tem uma capa por IA sendo disparada; espere alguns segundos');
-      return startImage(await promptFor(post as Record<string, unknown>, String(hint ?? '').slice(0, 300)));
+      return startImage(await promptFor(post as Record<string, unknown>, String(hint ?? '').slice(0, 800)));
     });
     return await finishAi(id, step as Awaited<ReturnType<typeof startImage>>);
   } catch (e) {
