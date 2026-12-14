@@ -172,3 +172,19 @@ Checklist publica `numero` (`alterar`).
 - **Evals**: casos `midia-*` em a2ui-cases.json (com `imagens` = o que a biblioteca devolveria e `admin.pontos`); página
   `/a2ui/fixtures/[id]` (só com `A2UI_FIXTURES=1`) e `scripts/evals/a2ui-midia-shots.mjs` (screenshots desktop/celular, SSR, CLS,
   alt/dimensões, rádio, slider e zoom).
+
+## 10. Mídia audiovisual (#202, implementado)
+
+| Pedido na issue | Onde ficou |
+|---|---|
+| BeforeAfterSlider | ComparacaoImagens (#199) |
+| HotspotExplorer | ImagemAnotada (#199), pontos pelo /admin |
+| FullscreenViewer | `ZoomFigura` em toda imagem A2UI (#199) |
+| VideoTimestamp / VideoChapter | minutagens de Cenas e Storyboard ganham o `videoId` do Trailer (código) e, com JS, abrem o player da página no segundo certo (evento `a2ui:video`); sem JS, link para o YouTube com `t=` |
+| Player | Trailer com `PlayerVideo`: miniatura no SSR, iframe youtube-nocookie só no clique (caixa 16:9 fixa) |
+| AudioPlayer | `Audio` (só código): link do Spotify no HTML da fonte + oEmbed oficial; cartão no SSR, player só no clique |
+| ModelViewer3D | `Modelo3D` (só código): link do Sketchfab na fonte + oEmbed; prévia no SSR, viewer oficial só no clique. Nenhum arquivo 3D é carregado pelo site |
+| Panorama360 | `Panorama`: figura 1,9:1 ou mais (biblioteca visual), faixa rolável (teclado/toque) e arrastável com JS |
+| ComicReader | `Quadrinhos`: a IA pede N páginas da obra citada; só páginas com licença, equivalentes e distintas; leitura página a página por rádio + CSS, zoom em cada uma |
+
+`scripts/embeds.mjs` (fill-news): links do corpo do RSS; a página da fonte só é baixada quando o texto fala de podcast/3D.

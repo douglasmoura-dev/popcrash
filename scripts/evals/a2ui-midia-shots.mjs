@@ -13,7 +13,8 @@ import { splitContent, leaves } from '../a2ui.mjs';
 const SITE = (process.env.EVAL_SITE || 'http://localhost:3002').replace(/\/+$/, '');
 const SHOTS = process.env.EVAL_SHOTS || 'eval-shots/a2ui';
 const CLS_MAX = 0.1;
-const MIDIA = new Set(['ImagemAnotada', 'ComparacaoImagens', 'Camadas', 'Storyboard', 'Galeria']);
+const MIDIA = new Set(['ImagemAnotada', 'ComparacaoImagens', 'Camadas', 'Storyboard', 'Galeria', 'Trailer', 'Panorama', 'Quadrinhos', 'Audio', 'Modelo3D']);
+const CLASSE = { ImagemAnotada: 'anotada', ComparacaoImagens: 'camadas', Camadas: 'camadas', Storyboard: 'storyboard', Galeria: 'galeria', Trailer: 'player', Panorama: 'panorama', Quadrinhos: 'camadas', Audio: 'audio', Modelo3D: 'modelo3d' };
 
 let chromium;
 try { ({ chromium } = await import('playwright')); } catch { throw new Error('instale o playwright: npm i -D playwright'); }
@@ -32,7 +33,7 @@ async function imagem(nome, w, h) {
   return sharp(Buffer.from(svg)).jpeg({ quality: 70 }).toBuffer();
 }
 
-const todos = (await casos()).filter((c) => c.id.startsWith('midia-'));
+const todos = (await casos()).filter((c) => c.id.startsWith('midia'));
 const report = [];
 const totals = {};
 for (const c of todos) {
@@ -43,7 +44,7 @@ for (const c of todos) {
   const url = `${SITE}/a2ui/fixtures/${c.id}`;
   // Sem JS: o conteúdo dos blocos está no HTML do servidor.
   const html = await (await fetch(url)).text();
-  const ssr = blocos.every((b) => !MIDIA.has(b) || html.includes(`a2ui-${{ ImagemAnotada: 'anotada', ComparacaoImagens: 'camadas', Camadas: 'camadas', Storyboard: 'storyboard', Galeria: 'galeria' }[b]}`));
+  const ssr = blocos.every((b) => !MIDIA.has(b) || html.includes(`a2ui-${CLASSE[b]}`));
   for (const [nome, vp] of Object.entries(VIEWPORTS)) {
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.isMobile, hasTouch: vp.hasTouch, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
@@ -52,7 +53,9 @@ for (const c of todos) {
       const n = route.request().url().split('/').pop().replace(/\.\w+$/, '');
       await route.fulfill({ contentType: 'image/jpeg', body: await imagem(n, a?.width || 1600, a?.height || 900) });
     });
-    await page.route(/^https:\/\/(?!img\.popcrash)/, (route) => route.abort());
+    // Miniaturas dos provedores (YouTube, Spotify, Sketchfab) também viram imagem gerada; players (iframes) não carregam.
+    await page.route(/^https:\/\/(i\.ytimg\.com|i\.scdn\.co|media\.sketchfab\.com)\//, async (route) => route.fulfill({ contentType: 'image/jpeg', body: await imagem(new URL(route.request().url()).hostname, 1280, 720) }));
+    await page.route(/^https:\/\/(?!img\.popcrash|i\.ytimg|i\.scdn|media\.sketchfab)/, (route) => route.abort());
     await page.addInitScript(() => {
       window.__cls = 0;
       new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });
@@ -98,8 +101,31 @@ for (const c of todos) {
       await page.keyboard.press('Escape');
       r.zoomFecha = await page.locator('dialog.a2ui-zoom-dlg[open]').count() === 0;
     }
+    if (blocos.includes('Panorama')) {
+      const v = await page.locator('.a2ui-panorama-vista').evaluate((e) => [e.scrollWidth, e.clientWidth, e.scrollLeft]);
+      r.panoramaRola = v[0] > v[1] && v[2] > 0;
+      if (!r.panoramaRola) console.log('panorama', v);
+    }
+    if (blocos.includes('Quadrinhos')) {
+      const box = page.locator('.a2ui-camadas').first();
+      await box.locator('.a2ui-camadas-rotulos label').nth(1).click();
+      await page.waitForTimeout(350);
+      r.paginaTroca = (await box.locator('.a2ui-camada').nth(1).evaluate((e) => getComputedStyle(e).opacity)) === '1';
+    }
     await page.screenshot({ path: join(SHOTS, `${c.id}-${nome}.png`), fullPage: true });
-    const blk = page.locator('.a2ui-anotada, .a2ui-camadas, .a2ui-storyboard, .a2ui-galeria').first();
+    // Capítulo: minutagem da Cenas abre o player do Trailer naquele segundo (comunicação entre blocos).
+    if (blocos.includes('Trailer') && blocos.includes('Cenas')) {
+      const link = page.locator('.a2ui-cenas a.a2ui-cena-tempo').first();
+      const seg = (await link.textContent()).split(':').map(Number).reduce((a, n) => a * 60 + n, 0);
+      await link.click();
+      r.capituloAbrePlayer = new RegExp(`start=${seg}\\b`).test(await page.locator('.a2ui-player iframe').getAttribute('src').catch(() => '') || '');
+    }
+    for (const sel of ['.a2ui-audio', '.a2ui-modelo3d']) {
+      if (!(await page.locator(sel).count())) continue;
+      await page.locator(`${sel} .a2ui-embed-btn`).click();
+      r[`${sel.slice(6)}SobDemanda`] = (await page.locator(`${sel} iframe`).count()) === 1;
+    }
+    const blk = page.locator('.a2ui-anotada, .a2ui-camadas, .a2ui-storyboard, .a2ui-galeria, .a2ui-panorama, .a2ui-audio, .a2ui-cenas').first();
     if (await blk.count()) await blk.screenshot({ path: join(SHOTS, `${c.id}-${nome}-bloco.png`) });
     for (const [k, ok] of Object.entries(r)) { totals[k] ??= { ok: 0, total: 0 }; totals[k].total++; if (ok) totals[k].ok++; }
     const falhas = Object.entries(r).filter(([, ok]) => !ok).map(([k]) => k);

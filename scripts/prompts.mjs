@@ -127,6 +127,9 @@ export const TRIGGERS = {
   ComparacaoImagens: (t) => /antes e depois|remake|remaster|remasteriz|graficos|visual (novo|antigo|renovado)|redesign|versao original|comparativo|melhorias visuais|downgrade/.test(t),
   Camadas: (t) => /versoes|edicoes|variantes|skins|modo (desempenho|qualidade|grafico)|dia e noite|ps5|ps4|switch 2|xbox series|plataformas/.test(t),
   Storyboard: (t) => /trailer|teaser|cena|sequencia|quadro a quadro|evolucao|ao longo d|passo a passo|\b\d{1,2}:\d{2}\b/.test(t),
+  // #202
+  Panorama: (t) => /360|panoram|estadio|arena|parque|cenario|mapa aberto|cidade|ilha|vista/.test(t),
+  Quadrinhos: (t) => /\bhq\b|quadrinho|manga\b|mangá|gibi|graphic novel|previa/.test(t),
   OndeAssistir: (t) => /streaming|netflix|prime video|disney|max\b|hbo|apple tv|globoplay|crunchyroll|paramount|star\+|cinema|onde assistir/.test(t),
 };
 

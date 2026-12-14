@@ -41,7 +41,7 @@ export const IMAGEM_PROMPT = 'Os blocos Secao, FichaJogo, FichaTitulo, Numeros, 
 // pede (entidade citada, versão, enquadramento), a biblioteca/agente visual (#145-#147) resolve na geração com crédito e
 // licença. Coordenadas de ponto (x, y de 0 a 1) nunca vêm da IA: só do código ou do /admin.
 export const FIGURA_PROMPT = '"figura":{"pedido":{"entidade":"jogo, filme, pessoa ou produto citado","versao":"edição ou versão citada, se houver (ex.: remake, PS5)","tipo":"game|film|series|anime|person|character|company|product|event|concept","enquadramento":"wide|scene|keyart|product|portrait","alt":"o que a imagem mostra"}} (nunca URL nem coordenada)';
-export const FIGURA_BLOCKS = new Set(['ImagemAnotada', 'ComparacaoImagens', 'Camadas', 'Storyboard']);
+export const FIGURA_BLOCKS = new Set(['ImagemAnotada', 'ComparacaoImagens', 'Camadas', 'Storyboard', 'Panorama', 'Quadrinhos']);
 export const MEDIA_SLOT = new Set(['Secao', 'FichaJogo', 'FichaTitulo', 'Numeros', 'Citacao', 'Destaques', 'Variacao', 'Diagrama']);
 
 /**
@@ -249,6 +249,19 @@ export const COMPONENTS = {
   Storyboard: { primitive: 'media', intents: ['mostrar', 'cronologia'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 6.9,
     props: { titulo: 'string', obra: 'string', videoId: 'string (só código)', quadros: 'object[]{legenda,tempo?,figura?}' },
     prompt: `{"component":"Storyboard","titulo":"Quadro a quadro","obra":"trailer, episódio ou obra citada","quadros":[{"legenda":"o que acontece, com suas palavras","tempo":"minutagem como está na notícia, se houver",${FIGURA_PROMPT}}]} (3 a 8 quadros na ordem da notícia; figura opcional; quando a notícia narra uma sequência visual, como um trailer ou a evolução de um visual)` },
+  // #202: panorama (foto 360/equiretangular, proporção 1,9:1 ou mais) rolável e arrastável; sem JS, rolagem lateral.
+  Panorama: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'ia', interactive: true, value: 6.95,
+    props: { titulo: 'string', figura: 'object{pedido} (resolvida, 1,9:1 ou mais)', legenda: 'string' },
+    prompt: `{"component":"Panorama","titulo":"...",${FIGURA_PROMPT},"legenda":"o que o lugar mostra, com suas palavras"} (no máximo 1; quando a notícia fala de um lugar, cenário, estádio, parque ou evento que vale ver em volta; enquadramento wide)` },
+  // #202: leitor de quadrinhos: páginas oficiais (prévia/press kit) da obra citada, uma por vez, na ordem; rádio + CSS.
+  Quadrinhos: { primitive: 'media', intents: ['mostrar'], niches: ['cultura_pop', 'animes', 'filmes'], origem: 'ia', interactive: false, value: 6.97,
+    props: { titulo: 'string', obra: 'string', figura: 'object{pedido,quantidade 2 a 8}', paginas: 'object[] (imagens resolvidas, só código)' },
+    prompt: `{"component":"Quadrinhos","titulo":"Leia a prévia","obra":"HQ ou mangá citado",${FIGURA_PROMPT.replace('"alt"', '"quantidade":4,"alt"')}} (no máximo 1; só quando a notícia fala de uma HQ ou mangá com prévia oficial; o site só mostra páginas com licença)` },
+  // #202: áudio (Spotify) e modelo 3D (Sketchfab) citados na fonte, montados pelo código; player só sob demanda.
+  Audio: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: true, value: 0.2,
+    props: { provedor: 'spotify', tipo: 'episode|track|show|album|playlist', midia: 'string (id no Spotify)', titulo: 'string', autor: 'string', capa: 'string (url i.scdn.co)' } },
+  Modelo3D: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: true, value: 0.3,
+    props: { provedor: 'sketchfab', midia: 'string (32 hex)', titulo: 'string', autor: 'string', capa: 'string (url media.sketchfab.com)' } },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,
@@ -296,7 +309,7 @@ export const ABA_ROTULO = {
   Sinopse: 'Sinopse', Elenco: 'Elenco', OndeAssistir: 'Onde assistir', FichaTitulo: 'Ficha técnica', FichaJogo: 'Ficha técnica',
   Episodios: 'Episódios', Personagens: 'Personagens', Requisitos: 'Requisitos', Notas: 'Crítica', Precos: 'Preços',
   Cronologia: 'Cronologia', Calendario: 'Datas', Patches: 'Atualizações', Premiacao: 'Prêmios', Objetos: 'Universo',
-  ImagemAnotada: 'Detalhes', ComparacaoImagens: 'Antes e depois', Camadas: 'Versões', Storyboard: 'Quadro a quadro',
+  ImagemAnotada: 'Detalhes', ComparacaoImagens: 'Antes e depois', Camadas: 'Versões', Storyboard: 'Quadro a quadro', Panorama: 'Panorama', Quadrinhos: 'Prévia', Audio: 'Ouça', Modelo3D: 'Em 3D',
   Numeros: 'Números', Destaques: 'Resumo', Recomendacoes: 'Parecidos', Maratona: 'Ordem', Citacao: 'Citação', Rumores: 'Rumores',
   // #197: todo bloco tem rótulo de painel (acordeão e passos podem receber qualquer bloco).
   Barras: 'Gráfico', Serie: 'Evolução', Tabela: 'Tabela', Comparacao: 'Comparação', Ranking: 'Ranking', Variacao: 'Variação',
@@ -317,7 +330,7 @@ export const nicheComponents = (niche) =>
     .sort((a, b) => COMPONENTS[a].value - COMPONENTS[b].value);
 
 // #199: figuras (imagens essenciais) de um bloco de mídia, resolvidas ou pedidas.
-export const figurasOf = (b) => [b?.figura, ...(Array.isArray(b?.camadas) ? b.camadas.map((k) => k?.figura) : []), ...(Array.isArray(b?.quadros) ? b.quadros.map((q) => q?.figura) : [])].filter(Boolean);
+export const figurasOf = (b) => [b?.figura, ...(Array.isArray(b?.camadas) ? b.camadas.map((k) => k?.figura) : []), ...(Array.isArray(b?.quadros) ? b.quadros.map((q) => q?.figura) : []), ...(Array.isArray(b?.paginas) ? b.paginas : [])].filter(Boolean);
 export const valueOf = (name) => COMPONENTS[name]?.value ?? 100;
 export const intentsOf = (name) => COMPONENTS[name]?.intents ?? [];
 
