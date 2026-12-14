@@ -108,7 +108,7 @@ Nada de JS da IA. A superfície declara dados; um runtime único do site interpr
 | #208 Runtime (estado, eventos, simulação, mapas, código) | contrato da seção 7; base de #203 e da parte interativa de #205. Mapas: folha `Mapa` (seção 11). Animação e conteúdo técnico ficam no #203 | esta thread |
 | #207 Quantitativo e comércio | Radar/Waterfall/Sankey/CostBreakdown = #198; ProductCard/DownloadCard = folhas novas com preço datado | thread #198 |
 | #202 Mídia audiovisual | BeforeAfter/Hotspot = #199; player, capítulos, 360, 3D, quadrinhos = folhas de mídia | thread #199 |
-| #206 Narrativa e ao vivo | reusa Calendario, Cronologia, Citacao, spoiler `<details>`; LiveBlog precisa de atualização com cache | thread nova |
+| #206 Narrativa e ao vivo | **feito** (seção 9): AoVivo, Spoiler, Perspectivas, Glossario; Calendario, Cronologia e Citacao estendidos | thread própria |
 | #205 Descoberta e coleções | reusa Tabela, Guia, TierList, Recomendacoes, Enquete; filtros via runtime #208 | thread nova |
 | #204 Grafos e competições | **feito**: Diagrama ganhou `hierarquia` (TreeView), `rede` (NetworkGraph, relações tipadas) e `habilidades` (SkillTree, build com pré-requisitos); Personagens com 3+ relações desenha o grafo; folhas novas Chaveamento (TournamentBracket) e Draft (DraftSimulator). Ver seção 11 | thread #204 |
 | #203 Simulações e técnico | reusa Simulador, Diagrama; depende do runtime #208 | thread nova, depois do contrato #208 |
@@ -230,3 +230,19 @@ Motor: gatilhos em `TRIGGERS`, linha de tecnologia no guia (`GUIDE_INTRO`) e fal
 `fromText`: Telas e Gamut saem do texto da fonte). Nichos: `tech_ai` e `games` (Formula em todos). Evals: 15 casos
 `tec-*` em `a2ui-cases.json` (inventados plantados, composição em Abas/Secao/Controle, nicho que não usa) e 3 matérias
 completas `tec-*` em `articles.json`.
+
+## 16. Narrativa e ao vivo (#206)
+
+| Capacidade | Como entrou | Reuso |
+|---|---|---|
+| Calendar / ReleaseTimeline | `Calendario` ganha `iso` (código), `<time datetime>`, "Já saiu"/"Hoje", horário no fuso do leitor (só fuso sem horário de verão ambíguo) e `.ics` gerado no navegador | Calendario, `datas.mjs` |
+| ScrollNarrative | `Cronologia` com `modo: "narrativa"`: todos os eventos à vista e marcador fixo atualizado por IntersectionObserver. Quem liga é o plano visual (5+ eventos em matéria de 5+ parágrafos); nunca dentro de Secao/Abas | Cronologia |
+| CitationPopover | `Citacao` com `contexto` e `data` na mesma frase do autor na fonte, em `<details>` (sem JS). Veículo de origem continua proibido (`semFonte`) | Citacao |
+| SpoilerReveal | folha `Spoiler` (aviso do código por `tipo`), mesmo `<details>` dos resumos de Episodios | spoiler `<details>` |
+| StoryExplorer | folha `Perspectivas`: 2 a 4 ângulos de lista fechada (`ANGULOS`), nas mesmas abas de rádio do `Abas` (`RadioTabs`) | Abas |
+| InteractiveGlossary | folha `Glossario`: termo citado; definição só se uma frase da fonte com o termo a sustenta. `<dl>` com âncora `#g-termo`, busca com 5+ termos | — |
+| LiveBlog | folha `AoVivo`: entradas sustentadas pela fonte, hora só da mesma frase; carimbos `em`/`inicio`/`atualizado` só do código (`scripts/ao-vivo.mjs`). O worker relê a fonte a cada `AO_VIVO_MIN` (5; 0 desliga) e encerra pela fonte ou depois de `AO_VIVO_HORAS` (12). Site: SSR + `/api/ao-vivo/<slug>` com ISR de 30 s (`revalidate`), aviso "N atualizações novas" (não empurra a leitura) e JSON-LD `LiveBlogPosting` | Cronologia, copy-check |
+
+Texto livre da IA dos blocos novos está em `TEXTO_DO_BLOCO` (anti-cópia) e no `repeteTexto` do plano. Evals: 8 casos em
+`a2ui-cases.json`, 4 matérias completas em `articles.json` (necessidades `aovivo`, `historia`, `spoiler` e `explicar` em
+`a2ui-score.mjs`) e screenshots sem banco com `node scripts/evals/a2ui-shots.mjs` (desktop e celular, sem JS).

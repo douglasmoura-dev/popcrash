@@ -23,9 +23,24 @@ function run() {
 run();
 setInterval(run, INTERVAL_MS);
 
+// #206: cobertura ao vivo. A cada AO_VIVO_MIN (padrão 5, mínimo 2) relê a fonte das matérias com bloco AoVivo em
+// andamento e grava as entradas novas. AO_VIVO_MIN=0 desliga. Roda separado do fill-news (que é de hora em hora).
+const AO_VIVO_MIN = Number(process.env.AO_VIVO_MIN ?? 5);
+const aoVivoScript = fileURLToPath(new URL('./ao-vivo.mjs', import.meta.url));
+let aoVivo = null;
+function runAoVivo() {
+  if (aoVivo) return;
+  aoVivo = spawn(process.execPath, [aoVivoScript], { stdio: 'inherit' });
+  // Segurança extra além do prazo interno do ao-vivo.mjs: processo travado é morto antes da próxima rodada.
+  const trava = setTimeout(() => aoVivo?.kill('SIGKILL'), Math.max(2, AO_VIVO_MIN) * 60_000 - 10_000);
+  aoVivo.on('exit', () => { clearTimeout(trava); aoVivo = null; });
+}
+if (AO_VIVO_MIN > 0) setInterval(runAoVivo, Math.max(2, AO_VIVO_MIN) * 60_000);
+
 // Coolify para o container com SIGTERM: repassa ao fill-news e espera ele fechar a conexão com o banco.
 for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, () => {
+    aoVivo?.kill(sig);
     if (!child) process.exit(0);
     child.once('exit', () => process.exit(0));
     child.kill(sig);

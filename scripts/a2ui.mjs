@@ -320,13 +320,18 @@ function personagens(c, source, ev) {
 const dateOk = (d, source) => d && (inSource(d, source) || digitsInSource(d, source));
 
 // Cronologia: eventos em ordem (2 a 8), cada um com data da fonte.
+// #206: data ISO (para <time datetime>) calculada pelo código; modo "narrativa" (leitura por rolagem) só com 5+ eventos (mesmo limite do plano visual),
+// e quem decide é o plano visual (visual-plan.mjs), que liga ou desliga o modo pelo tamanho da matéria.
+const comIso = (data) => { const iso = parseDataBr(data); return iso ? { iso } : {}; };
 function cronologia(c, source) {
   const eventos = (Array.isArray(c.eventos) ? c.eventos : [])
     .map((e) => ({ data: str(e?.data, 30), texto: str(e?.texto, 140) }))
     .filter((e) => e.texto && dateOk(e.data, source))
     .filter(firstOf)
-    .slice(0, 8);
-  return eventos.length >= 2 ? { component: 'Cronologia', titulo: str(c.titulo, 60) || 'Linha do tempo', eventos } : null;
+    .slice(0, 8)
+    .map((e) => ({ ...e, ...comIso(e.data) }));
+  if (eventos.length < 2) return null;
+  return { component: 'Cronologia', titulo: str(c.titulo, 60) || 'Linha do tempo', ...(c.modo === 'narrativa' && eventos.length >= 5 ? { modo: 'narrativa' } : {}), eventos };
 }
 
 // Calendário de lançamentos/estreias: nome e data da fonte (2 a 10), plataformas opcionais.
@@ -356,7 +361,7 @@ function calendario(c, source, ev) {
     .filter((i) => i.nome && inSource(i.nome, source) && dateOk(i.data, source))
     .filter((i, _, all) => !ev || ev.keep(/\d/.test(i.data) ? supports(ev.src, i.nome, i.data, all.map((x) => x.nome)) : together(ev.src, i.nome, i.data)))
     // Com fonte, o status vem dela; na releitura (sem fonte), fica o que foi gravado.
-    .map(({ onde, gravado, ...i }) => ({ ...i, ...(onde.length ? { onde } : {}), ...((ev ? statusOf(ev, i.nome) : gravado) ? { status: 'adiado' } : {}) }))
+    .map(({ onde, gravado, ...i }) => ({ ...i, ...comIso(i.data), ...(onde.length ? { onde } : {}), ...((ev ? statusOf(ev, i.nome) : gravado) ? { status: 'adiado' } : {}) }))
     .filter(firstOf)
     .slice(0, 10);
   return itens.length >= 2 ? { component: 'Calendario', titulo: str(c.titulo, 60) || 'Calendário', itens } : null;
@@ -472,7 +477,12 @@ function citacao(c, source) {
   const autor = str(c.autor, 60);
   const cargo = str(c.cargo, 60);
   if (texto.split(' ').length < 4 || !autor || !inSource(texto, source) || !inSource(autor, source)) return null;
-  return { component: 'Citacao', texto, autor, ...(cargo && inSource(cargo, source) ? { cargo } : {}) };
+  // #206 (CitationPopover): ocasião e data só na mesma frase do autor na fonte; na releitura ficam como foram gravadas.
+  const ev = proofCtx(source);
+  const junto = (v) => v && inSource(v, source) && (!ev || together(ev.src, autor, v));
+  const contexto = str(c.contexto, 120);
+  const data = str(c.data, 30);
+  return { component: 'Citacao', texto, autor, ...(cargo && inSource(cargo, source) ? { cargo } : {}), ...(junto(contexto) ? { contexto } : {}), ...(junto(data) ? { data, ...comIso(data) } : {}) };
 }
 
 // Ranking: lista ordenada (mais vendidos, bilheteria, notas). Nome na fonte; valor, se houver, ligado ao item na fonte.
@@ -1115,13 +1125,19 @@ function draft(c, source, ev) {
 // fonte que cubra pelo menos 3 e metade das palavras dela, com os mesmos números; frase sem apoio cai (nada inventado).
 // Entra na checagem anti-cópia (TEXTO_DO_BLOCO).
 const frasesDe = (t) => t.split(/(?<=[.!?…])\s+/).map((f) => f.trim()).filter(Boolean);
+// Frase com as palavras da IA sustentada por uma frase da fonte (3+ palavras, metade cobertas, mesmos números).
+// `com`: nomes que também precisam estar nessa frase da fonte (ex.: o termo do glossário). Devolve a frase da fonte
+// (normalizada) ou null; sem fonte (releitura), aceita. Usada por Sinopse e pelos blocos de narrativa (#206).
+function apoio(ev, f, com = []) {
+  if (!ev) return ' ';
+  if (rumorKeys(f).length < 3) return null;
+  const hit = rumorSentence(ev, f);
+  if (!hit || !com.every((n) => !n || hit.t.includes(norm(n)))) return null;
+  return ev.keep(ev.src.raw.slice(hit.s.start, hit.s.end).trim().slice(0, 200)) ? hit.t : null;
+}
+const frasesApoiadas = (ev, texto, max, n) => frasesDe(str(texto, max)).filter((f) => apoio(ev, f)).slice(0, n);
 function sinopse(c, source, ev) {
-  const frases = frasesDe(str(c.texto, 600)).filter((f) => {
-    if (!ev) return true;
-    if (rumorKeys(f).length < 3) return false;
-    const hit = rumorSentence(ev, f);
-    return !!hit && ev.keep(ev.src.raw.slice(hit.s.start, hit.s.end).trim().slice(0, 200));
-  }).slice(0, 4);
+  const frases = frasesApoiadas(ev, c.texto, 600, 4);
   if (!frases.length) return null;
   const obra = str(c.obra, 80);
   return { component: 'Sinopse', titulo: str(c.titulo, 60) || 'Sinopse', ...(obra && inSource(obra, source) ? { obra } : {}), texto: frases.join(' ') };
@@ -1259,6 +1275,75 @@ function storyboard(c, source, ev) {
   const obra = str(c.obra, 80);
   const videoId = !source && VIDEO_ID.test(String(c.videoId ?? '')) && quadros.some((q) => q.tempo) ? c.videoId : '';
   return { component: 'Storyboard', titulo: str(c.titulo, 80) || 'Quadro a quadro', ...(obra && inSource(obra, source) ? { obra } : {}), ...(videoId ? { videoId } : {}), quadros };
+}
+
+// ---- #206: narrativa editorial e cobertura ao vivo ----
+
+// AoVivo (LiveBlog): entradas com as palavras da IA, cada uma sustentada por uma frase da fonte; hora ("14h32") só se
+// estiver nessa mesma frase. Na geração exige sinal de cobertura ao vivo na fonte; status vem dela (encerrada ou não).
+// Carimbos ISO (em, inicio, atualizado) só o código põe (carimbarAoVivo); a IA não manda hora de captura.
+const HORA = /^([01]?\d|2[0-3])(?:h|:)([0-5]\d)?(?:min)?$/;
+const AO_VIVO = /\b(ao vivo|tempo real|minuto a minuto|acompanhe|cobertura)\b/;
+const ENCERRADO = /\b(encerrad[oa]|fim da (cobertura|transmissao)|terminou|chegou ao fim|acabou)\b/;
+const ISO_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/;
+const isoDt = (v) => (typeof v === 'string' && ISO_DT.test(v) && !Number.isNaN(Date.parse(v)) ? v : '');
+export const AO_VIVO_MAX = 20;
+function entradasAoVivo(raw, source, ev) {
+  return (Array.isArray(raw) ? raw : [])
+    .map((e) => ({ hora: str(e?.hora, 8).toLowerCase(), texto: str(e?.texto, 280), em: source ? '' : isoDt(e?.em) }))
+    .map((e) => ({ ...e, apoio: e.texto ? apoio(ev, e.texto) : null }))
+    .filter((e) => e.apoio)
+    .map(({ apoio: t, ...e }) => ({ texto: e.texto, ...(HORA.test(e.hora) && (!ev || t.includes(e.hora)) ? { hora: e.hora } : {}), ...(e.em ? { em: e.em } : {}) }))
+    .filter((e, i, a) => a.findIndex((x) => norm(x.texto) === norm(e.texto)) === i)
+    .slice(0, AO_VIVO_MAX);
+}
+// Entradas novas de uma cobertura já publicada (worker): mesma checagem, sem mínimo de 2.
+export function entradasValidas(raw, source) {
+  const ev = proofCtx(source);
+  if (!ev || !AO_VIVO.test(ev.src.text)) return { entradas: [], encerrado: false };
+  return { entradas: entradasAoVivo(semFonte({ entradas: raw }).entradas, source, ev), encerrado: ENCERRADO.test(ev.src.text) };
+}
+function aoVivo(c, source, ev) {
+  if (ev && !AO_VIVO.test(ev.src.text)) return null;
+  const entradas = entradasAoVivo(c.entradas, source, ev);
+  if (entradas.length < 2) return null;
+  const evento = str(c.evento, 80);
+  const status = ev ? (ENCERRADO.test(ev.src.text) ? 'encerrado' : 'ao-vivo') : (c.status === 'encerrado' ? 'encerrado' : 'ao-vivo');
+  const carimbos = source ? {} : { ...(isoDt(c.inicio) ? { inicio: c.inicio } : {}), ...(isoDt(c.atualizado) ? { atualizado: c.atualizado } : {}) };
+  return { component: 'AoVivo', titulo: str(c.titulo, 60) || 'Ao vivo', ...(evento && inSource(evento, source) ? { evento } : {}), status, ...carimbos, entradas };
+}
+
+// Spoiler (SpoilerReveal): frases da IA sustentadas pela fonte; o aviso é do código (SPOILER_AVISO), nunca da IA.
+export const SPOILER_AVISO = { final: 'Revela o final', trama: 'Revela detalhes da trama', episodio: 'Revela o que acontece no episódio', personagem: 'Revela o destino de personagens' };
+function spoilerBloco(c, source, ev) {
+  const frases = frasesApoiadas(ev, c.texto, 600, 4);
+  if (!frases.length) return null;
+  const obra = str(c.obra, 80);
+  const tipo = Object.hasOwn(SPOILER_AVISO, c.tipo) ? c.tipo : 'trama';
+  return { component: 'Spoiler', ...(obra && inSource(obra, source) ? { obra } : {}), tipo, texto: frases.join(' ') };
+}
+
+// Perspectivas (StoryExplorer): 2 a 4 ângulos de uma lista fechada (rótulo do código), texto sustentado pela fonte.
+export const ANGULOS = { contexto: 'Contexto', bastidores: 'Bastidores', repercussao: 'Repercussão', 'proximos-passos': 'Próximos passos', historico: 'Histórico' };
+function perspectivas(c, source, ev) {
+  const angulos = (Array.isArray(c.angulos) ? c.angulos : [])
+    .filter((a) => Object.hasOwn(ANGULOS, a?.angulo))
+    .map((a) => ({ angulo: a.angulo, texto: frasesApoiadas(ev, a.texto, 420, 3).join(' ') }))
+    .filter((a) => a.texto)
+    .filter((a, i, all) => all.findIndex((x) => x.angulo === a.angulo || norm(x.texto) === norm(a.texto)) === i)
+    .slice(0, 4);
+  return angulos.length >= 2 ? { component: 'Perspectivas', titulo: str(c.titulo, 60) || 'Entenda por ângulos', angulos } : null;
+}
+
+// Glossario (InteractiveGlossary): termo citado na fonte; definição com as palavras da IA, numa frase da fonte que
+// também cite o termo (a notícia explica o termo). Sem explicação na fonte, o termo cai: nada de definição inventada.
+function glossario(c, source, ev) {
+  const termos = (Array.isArray(c.termos) ? c.termos : [])
+    .map((t) => ({ termo: str(t?.termo, 40), definicao: str(t?.definicao, 220) }))
+    .filter((t) => t.termo && t.definicao && inSource(t.termo, source) && norm(t.definicao) !== norm(t.termo) && apoio(ev, t.definicao, [t.termo]))
+    .filter((t, i, a) => a.findIndex((x) => norm(x.termo) === norm(t.termo)) === i)
+    .slice(0, 8);
+  return termos.length >= 2 ? { component: 'Glossario', titulo: str(c.titulo, 60) || 'Glossário', termos } : null;
 }
 
 // ---------- #203: conteúdo técnico e simulações (contrato: docs/a2ui-composicao.md seção 15) ----------
@@ -1806,6 +1891,7 @@ const VALIDATORS = {
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
   Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama, Sinopse: sinopse, OndeAssistir: ondeAssistir, Controle: controle, Chaveamento: chaveamento, Draft: draft,
+  AoVivo: aoVivo, Spoiler: spoilerBloco, Perspectivas: perspectivas, Glossario: glossario,
   Codigo: codigo, Terminal: terminal, Formula: formula, Telas: telas, Gamut: gamut, Memoria: memoria, Tokens: tokensBloco, Especificacoes: especificacoes,
   Checklist: checklist, Decisao: decisao,
   Linhas: linhas, Radar: radar, MapaCalor: mapaCalor, Treemap: treemapBloco, Dispersao: dispersao, Cascata: cascataBloco, Histograma: histogramaBloco,
@@ -2049,6 +2135,13 @@ export function withSurface(content, surface) {
 
 export const stripSurface = (content = '') => String(content || '').replace(MARK, '');
 
+// Superfície gravada no content (JSON cru, sem revalidar), ou null. Para quem regrava um bloco no lugar (#206 AoVivo).
+export function readSurface(content = '') {
+  const m = String(content || '').match(MARK);
+  if (!m) return null;
+  try { return JSON.parse(unb64(m[1])); } catch { return null; }
+}
+
 // Separa o content em HTML e blocos. Marcador corrompido = sem blocos.
 export function splitContent(content = '') {
   const m = String(content || '').match(MARK);
@@ -2089,6 +2182,10 @@ const TEXTO_DO_BLOCO = {
   Destaques: (b) => (b.impactos || []).flatMap((i) => [i.muda, i.limitacao]),
   Diagrama: (b) => [...b.nos.flatMap((n) => [n.rotulo, n.detalhe]), ...b.conexoes.map((k) => k.rotulo)],
   Sinopse: (b) => [b.texto],
+  AoVivo: (b) => b.entradas.map((e) => e.texto),
+  Spoiler: (b) => [b.texto],
+  Perspectivas: (b) => b.angulos.map((a) => a.texto),
+  Glossario: (b) => b.termos.map((t) => t.definicao),
   Checklist: (b) => b.itens.map((i) => i.detalhe),
   Decisao: (b) => [...b.perguntas.flatMap((p) => [p.texto, ...p.opcoes.map((o) => o.rotulo)]), ...b.resultados.map((r) => r.motivo)],
   ImagemAnotada: (b) => b.pontos.map((p) => p.texto),

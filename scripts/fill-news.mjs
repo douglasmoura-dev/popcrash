@@ -25,7 +25,9 @@ import postgres from 'postgres';
 import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX, uploadPublic } from './fallback-covers.mjs';
 import { composeMulti, multiCredit } from './multi-cover.mjs';
 import { runApprovalAgent, fixGenericCover } from './approve-agent.mjs';
-import { isPublicHttps, assertPublicHost } from './safe-url.mjs';
+import { isPublicHttps } from './safe-url.mjs';
+import { fetchPublic, pageText } from './fonte.mjs';
+import { carimbarAoVivo } from './ao-vivo.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { weakCoverName } from './cover-filter.mjs';
 import { initVision, coverMatches, resetChecks, smallCandidates, visionFailed, visionOn, askVision, verdict as visionYes } from './cover-check.mjs';
@@ -252,7 +254,8 @@ async function imagemDoBloco(req) {
   if (req.count > 1) return findAssets(db, req, { limit: req.count });
   return (await findAssets(db, req, { limit: 1 }))[0] ?? null;
 }
-const enrichSurface = async (surface) => withWatchLinks(await withGallery(await withGeo(await withCastPhotos(await withImages(surface, imagemDoBloco)))), findPublishedSlug);
+// #206: carimbo de hora (captura) nas entradas do AoVivo, feito pelo código ao gravar.
+const enrichSurface = async (surface) => carimbarAoVivo(await withWatchLinks(await withGallery(await withGeo(await withCastPhotos(await withImages(surface, imagemDoBloco)))), findPublishedSlug));
 
 // IA sem blocos (ou com blocos inválidos) não deixa a matéria sem visual: o motor tenta o fallback determinístico.
 function surfaceFor(o, item) {
@@ -577,22 +580,8 @@ async function insertPost(fullRow) {
 }
 
 // Segue até 3 redirecionamentos, conferindo a cada salto que o destino é https e público.
-async function fetchFeed(url, hops = 3, visited = new Set()) {
-  if (!isPublicHttps(url)) throw new Error(`redirecionamento para URL não permitida: ${url}`);
-  if (visited.has(url)) throw new Error('redirecionamento em loop');
-  visited.add(url);
-  await assertPublicHost(url);
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PopCrashBot/1.0; +https://popcrash.com.br)' },
-    redirect: 'manual', signal: AbortSignal.timeout(20000),
-  });
-  const next = res.headers.get('location');
-  if (res.status >= 300 && res.status < 400 && next) {
-    if (hops <= 0) throw new Error('redirecionamentos demais');
-    return fetchFeed(new URL(next, url).toString(), hops - 1, visited);
-  }
-  return res;
-}
+// Leitura segura da fonte (https público, redirecionamento manual): scripts/fonte.mjs.
+const fetchFeed = fetchPublic;
 
 await pickModel();
 await ensureLibrary();
@@ -899,11 +888,6 @@ if (!REFAZER) await backfillTrailers().catch((e) => console.error(`[trailer] bac
 // Até 5 por rodada; as que não renderam blocos ficam anotadas no container.
 const NO_BLOCKS_FILE = join(tmpdir(), 'popcrash-sem-blocos.json');
 // Texto da página da fonte: sem script/style e, quando houver, só o <article>.
-function pageText(html = '') {
-  const clean = html.replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ');
-  const article = clean.match(/<article\b[\s\S]*<\/article>/i)?.[0];
-  return stripHtml(article || clean).slice(0, 12000);
-}
 const splitContentBlocks = (surface) => (surface ? splitContent(withSurface('', surface)).blocks : []);
 const BLOCOS_MAX_TOKENS = 6000;
 const blocksLog = []; // o que a IA propôs na última chamada (só para o log de "sem blocos")

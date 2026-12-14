@@ -15,7 +15,7 @@ export const CATALOG_VERSION = '3.5.0';
 export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media', 'diagram', 'code'];
 
 // Intenções editoriais: o plano visual escolhe por intenção, não por widget.
-export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'avaliar', 'citar', 'apurar', 'recomendar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir', 'explicar', 'competir', 'lugares'];
+export const INTENTS = ['ficha', 'comparar', 'quantificar', 'ordenar', 'avaliar', 'citar', 'apurar', 'recomendar', 'cronologia', 'pessoas', 'resumir', 'mostrar', 'interagir', 'explicar', 'competir', 'lugares', 'narrar'];
 
 export const NICHES = ['games', 'filmes', 'animes', 'cultura_pop', 'tech_ai'];
 const ALL = NICHES;
@@ -62,12 +62,14 @@ export const COMPONENTS = {
     props: { nome: 'string', plataformas: 'string[]', lancamento: 'string', desenvolvedora: 'string', publicadora: 'string', genero: 'string' } },
   FichaTitulo: { primitive: 'card', intents: ['ficha'], niches: MIDIA, origem: 'ia', interactive: false, value: 4,
     props: { nome: 'string', tipo: 'filme|serie|anime|documentario', estreia: 'string', onde: 'string', direcao: 'string', criacao: 'string', plataformas: 'string[]', classificacao: 'string', temporadas: 'string', episodios: 'string', genero: 'string' } },
-  Calendario: { primitive: 'timeline', intents: ['cronologia'], niches: ALL.filter((n) => n !== 'tech_ai'), origem: 'ia', interactive: false, value: 5,
-    props: { titulo: 'string', itens: 'object[]{nome,data,onde:string[],horario?,fuso?,status?:adiado}' } },
+  // #206: data ISO calculada pelo código (iso), agenda (.ics) e horário no fuso do leitor só no navegador.
+  Calendario: { primitive: 'timeline', intents: ['cronologia'], niches: ALL.filter((n) => n !== 'tech_ai'), origem: 'ia', interactive: true, value: 5,
+    props: { titulo: 'string', itens: 'object[]{nome,data,iso? (só código),onde:string[],horario?,fuso?,status?:adiado}' } },
   Contagem: { primitive: 'state', intents: ['cronologia'], niches: ALL.filter((n) => n !== 'tech_ai'), origem: 'ia', interactive: true, value: 5.5,
     props: { titulo: 'string', nome: 'string', data: 'string (data completa como na fonte)', horario: 'string', fuso: 'string' } },
   Cronologia: { primitive: 'timeline', intents: ['cronologia'], niches: ALL, origem: 'ia', interactive: true, value: 6,
-    props: { titulo: 'string', eventos: 'object[]{data,texto}' } },
+    // #206: modo "narrativa" (leitura por rolagem, ScrollNarrative) decidido pelo plano visual; iso só do código.
+    props: { titulo: 'string', modo: 'lista|narrativa (só código)', eventos: 'object[]{data,iso? (só código),texto}' } },
   Maratona: { primitive: 'selector', intents: ['ordenar', 'cronologia'], niches: ['games', ...MIDIA], origem: 'ia', interactive: true, value: 5.7,
     props: { titulo: 'string', ordem: 'lancamento|cronologica', itens: 'object[]{nome,ano?,onde?,slug? (só código)}' } },
   Elenco: { primitive: 'grid', intents: ['pessoas'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 7,
@@ -96,7 +98,8 @@ export const COMPONENTS = {
   Precos: { primitive: 'grid', intents: ['comparar', 'quantificar'], niches: ['games', 'tech_ai', 'cultura_pop'], origem: 'ia', interactive: false, value: 4.5,
     props: { titulo: 'string', itens: 'object[]{rotulo,valor}' } },
   Citacao: { primitive: 'card', intents: ['citar'], niches: ALL, origem: 'ia', interactive: false, value: 9.5,
-    props: { texto: 'string', autor: 'string', cargo: 'string' } },
+    // #206: contexto (ocasião) e data na mesma frase do autor na fonte, num popover sem JS (<details>).
+    props: { texto: 'string', autor: 'string', cargo: 'string', contexto: 'string', data: 'string' } },
   // #85: status de cada afirmação decidido pelo código a partir da frase da fonte (nunca percentual de confiança).
   Rumores: { primitive: 'state', intents: ['apurar'], niches: ALL, origem: 'ia', interactive: false, value: 5.5,
     props: { titulo: 'string', itens: 'object[]{afirmacao,status:confirmado|rumor|especulacao|desmentido,fonte?,data?}' } },
@@ -230,6 +233,23 @@ export const COMPONENTS = {
   Especificacoes: { primitive: 'grid', intents: ['ficha'], niches: ['tech_ai', 'games'], origem: 'ia', interactive: false, value: 4,
     props: { titulo: 'string', produto: 'string', grupos: 'object[]{nome,itens:object[]{rotulo,valor}}' },
     prompt: '{"component":"Especificacoes","titulo":"Ficha técnica","produto":"aparelho, placa ou modelo citado","grupos":[{"nome":"Tela|Processador|Memória|Bateria|Câmeras|Conectividade ...","itens":[{"rotulo":"atributo","valor":"valor como está na notícia"}]}]} (2 a 6 grupos, só especificações citadas; para requisitos de jogo use Requisitos)' },
+  // #206 LiveBlog: cobertura ao vivo. Cada entrada com as palavras da IA, sustentada por uma frase da fonte; hora só se
+  // citada na mesma frase. Carimbos (em, inicio, atualizado) e status são do código; o site atualiza com cache (60 s).
+  AoVivo: { primitive: 'timeline', intents: ['narrar'], niches: ALL, origem: 'ia', interactive: true, value: 0.2,
+    props: { titulo: 'string', evento: 'string', status: 'ao-vivo|encerrado (só código)', inicio: 'ISO (só código)', atualizado: 'ISO (só código)', entradas: 'object[]{hora?,texto,em? (ISO, só código)}' },
+    prompt: '{"component":"AoVivo","evento":"nome do evento que a notícia cobre ao vivo","entradas":[{"hora":"14h32, só se a notícia der a hora daquele fato","texto":"o que aconteceu, 1 ou 2 frases com suas palavras"}]} (só em cobertura ao vivo, minuto a minuto, de evento acontecendo agora, como apresentação, premiação ou jogo; 2 a 20 entradas, da mais nova para a mais antiga)' },
+  // #206 SpoilerReveal: revelação opt-in (<details>), aviso escrito pelo código conforme o tipo.
+  Spoiler: { primitive: 'state', intents: ['resumir'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 6.6,
+    props: { obra: 'string', tipo: 'final|trama|episodio|personagem', texto: 'string (1 a 4 frases)' },
+    prompt: '{"component":"Spoiler","obra":"título citado","tipo":"final|trama|episodio|personagem","texto":"1 a 4 frases com suas palavras sobre o que a notícia revela"} (só quando a notícia revela final, reviravolta ou destino de personagem; o site esconde até o leitor pedir)' },
+  // #206 StoryExplorer: a mesma notícia por ângulos pré-produzidos na geração (rótulo do código), abas com rádios + CSS.
+  Perspectivas: { primitive: 'selector', intents: ['explicar', 'narrar'], niches: ALL, origem: 'ia', interactive: false, value: 4.4,
+    props: { titulo: 'string', angulos: 'object[]{angulo:contexto|bastidores|repercussao|proximos-passos|historico,texto}' },
+    prompt: '{"component":"Perspectivas","titulo":"Entenda por ângulos","angulos":[{"angulo":"contexto|bastidores|repercussao|proximos-passos|historico","texto":"1 a 3 frases com suas palavras, só o que a notícia conta sobre esse ângulo"}]} (2 a 4 ângulos diferentes, quando a notícia tem contexto, reação, bastidor ou próximo passo além do fato)' },
+  // #206 InteractiveGlossary: termos citados na fonte, definição com as palavras da IA sustentada por frase com o termo.
+  Glossario: { primitive: 'card', intents: ['explicar'], niches: ALL, origem: 'ia', interactive: true, value: 6.1,
+    props: { titulo: 'string', termos: 'object[]{termo,definicao}' },
+    prompt: '{"component":"Glossario","termos":[{"termo":"termo técnico, sigla ou jargão citado","definicao":"o que é, 1 frase com suas palavras, só como a notícia explica"}]} (2 a 8 termos que a notícia explica; termo que ela não explica fica de fora)' },
   // #198 Visualizações de dados (folhas 'chart'): SVG inline + tabela acessível com os mesmos dados, SSR, sem lib.
   // Valor menor que o do bloco que cada uma aprofunda (Serie, Barras, Variacao, Tabela): com os mesmos números, o plano
   // fica com a forma mais informativa e tira a outra (redundância). Cálculos em quant-charts.mjs.
@@ -356,6 +376,7 @@ export const ABA_ROTULO = {
   Barras: 'Por item', Serie: 'No tempo', Variacao: 'Antes e depois', Proporcao: 'Fatias', Tabela: 'Tabela', Ranking: 'Ranking',
   Linhas: 'Evolução', Radar: 'Perfil', MapaCalor: 'Mapa de calor', Treemap: 'Divisão', Dispersao: 'Relação', Cascata: 'Da origem ao resultado', Histograma: 'Distribuição',
   CustoDetalhado: 'Custos', Fluxos: 'Fluxos', Produto: 'Produto',
+  Glossario: 'Glossário', Spoiler: 'Spoiler',
 };
 export const abaRotulo = (component) => (Object.hasOwn(ABA_ROTULO, component) ? ABA_ROTULO[component] : '');
 
@@ -371,7 +392,7 @@ export const intentsOf = (name) => COMPONENTS[name]?.intents ?? [];
 
 // Quantos itens um bloco consome do orçamento.
 export const itemCount = (b) =>
-  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'picks', 'resultados', 'series', 'faixas', 'eixos', 'fluxos', 'especificacoes', 'camadas', 'quadros', 'grupos', 'arquivos', 'variaveis', 'comandos']
+  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'angulos', 'termos', 'picks', 'resultados', 'series', 'faixas', 'eixos', 'fluxos', 'especificacoes', 'camadas', 'quadros', 'grupos', 'arquivos', 'variaveis', 'comandos']
     .reduce((n, k) => n + (Array.isArray(b?.[k]) ? b[k].length : 0), 0)
     + (Array.isArray(b?.fases) ? b.fases.reduce((n, f) => n + (Array.isArray(f?.partidas) ? f.partidas.length : 0), 0) : 0);
 

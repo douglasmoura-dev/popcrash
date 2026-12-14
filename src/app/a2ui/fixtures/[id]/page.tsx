@@ -11,9 +11,10 @@ import { materiaDoCaso } from '../../../../../scripts/evals/a2ui-fixtures.mjs';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default async function Fixture({ params }: { params: { id: string } }) {
+export default async function Fixture({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   if (process.env.A2UI_FIXTURES !== '1') notFound();
-  const m = await materiaDoCaso(params.id);
+  const m = await materiaDoCaso(id);
   if (!m) notFound();
   const body = splitContent(m.content);
   return (
@@ -25,7 +26,7 @@ export default async function Fixture({ params }: { params: { id: string } }) {
             <NicheTag niche={m.nicho} />
             <h1>{m.titulo}</h1>
           </header>
-          <MateriaBody nodes={renderContent(body.html)} blocks={body.blocks} slug={`fixture-${params.id}`} />
+          <MateriaBody nodes={renderContent(body.html)} blocks={body.blocks} slug={`fixture-${id}`} />
         </article>
       </main>
       <SiteFooter />

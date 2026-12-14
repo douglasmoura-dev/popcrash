@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { sortRows, filterRows, recFilters, TIERS, encodeTiers, decodeTiers, filterRecs, type Rec, step, quizScore, FILTER_MIN_ROWS, type SortDir, buscaItens, BUSCA_MIN_ITENS, decisaoCaminhos, decisaoPasso, type DecPergunta, type DecResultado } from '../lib/interactive';
 import { percentages } from '../lib/poll-key';
-import { daysUntil } from '../../scripts/datas.mjs';
+import { daysUntil, instanteUtc, icsEvento, tempoRelativo } from '../../scripts/datas.mjs';
 import { parseFormula, evalFormula } from '../../scripts/formula.mjs';
 import { alternaHabilidade, requisitos, custoNum, quadroDraft } from '../../scripts/grafos.mjs';
 import { useVar, useSetVar, EstadoCtxVals } from './A2uiEstado';
@@ -133,10 +133,23 @@ export function TabelaInterativa({ titulo, colunas, linhas: todas, analise = {},
   );
 }
 
-export function CronologiaInterativa({ titulo, eventos }: { titulo: string; eventos: { data: string; texto: string }[] }) {
+type Evento = { data: string; iso?: string; texto: string };
+// Cronologia (#53) navegável; no modo "narrativa" (#206, ScrollNarrative, escolhido pelo plano visual) todos os
+// eventos ficam à vista e um marcador fixo (sticky) mostra o capítulo em leitura, atualizado pela rolagem
+// (IntersectionObserver). Sem JS, a mesma lista ordenada; nada bloqueia a leitura nem a rolagem.
+export function CronologiaInterativa({ titulo, eventos, modo }: { titulo: string; eventos: Evento[]; modo?: string }) {
   const on = useHydrated();
   const [cur, setCur] = useState(0);
   const items = useRef<(HTMLLIElement | null)[]>([]);
+  const narrativa = modo === 'narrativa';
+  useEffect(() => {
+    if (!narrativa || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) setCur(Number((e.target as HTMLElement).dataset.i));
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    items.current.forEach((el) => el && io.observe(el));
+    return () => io.disconnect();
+  }, [narrativa]);
   const go = (delta: number) => {
     const next = step(cur, delta, eventos.length);
     setCur(next);
@@ -146,6 +159,26 @@ export function CronologiaInterativa({ titulo, eventos }: { titulo: string; even
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); go(1); }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); go(-1); }
   };
+  const tempo = (e: Evento) => (e.iso ? <time dateTime={e.iso}>{e.data}</time> : <time>{e.data}</time>);
+  if (narrativa) {
+    return (
+      <section className="a2ui-block a2ui-cronologia a2ui-narrativa" aria-label={titulo}>
+        <h2 className="a2ui-title">{titulo}</h2>
+        {/* Marcador fixo: existe no SSR (sem salto de layout); a rolagem só troca o texto. */}
+        <p className="a2ui-narrativa-marca" aria-hidden="true">
+          <span>{cur + 1}/{eventos.length}</span> {eventos[cur]?.data}
+          <span className="a2ui-narrativa-prog" style={{ width: `${((cur + 1) / eventos.length) * 100}%` }} />
+        </p>
+        <ol>
+          {eventos.map((e, i) => (
+            <li key={i} data-i={i} ref={(el) => { items.current[i] = el; }} aria-current={on && i === cur ? 'step' : undefined}>
+              {tempo(e)}<span>{e.texto}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    );
+  }
   return (
     <section className="a2ui-block a2ui-cronologia" aria-label={titulo}>
       <h2 className="a2ui-title">{titulo}</h2>
@@ -153,7 +186,7 @@ export function CronologiaInterativa({ titulo, eventos }: { titulo: string; even
       <ol tabIndex={on ? 0 : undefined} onKeyDown={on ? onKey : undefined}>
         {eventos.map((e, i) => (
           <li key={i} ref={(el) => { items.current[i] = el; }} aria-current={on && i === cur ? 'step' : undefined}>
-            <time>{e.data}</time><span>{e.texto}</span>
+            {tempo(e)}<span>{e.texto}</span>
           </li>
         ))}
       </ol>
@@ -164,6 +197,164 @@ export function CronologiaInterativa({ titulo, eventos }: { titulo: string; even
           <button type="button" onClick={() => go(1)} disabled={cur === eventos.length - 1} aria-label="Próximo evento">→</button>
         </div>
       )}
+    </section>
+  );
+}
+
+// ---- #206: agenda, glossário e cobertura ao vivo ----
+
+type ItemAgenda = { nome: string; data: string; iso?: string; onde?: string[]; horario?: string; fuso?: string; status?: string };
+const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// Uma linha do calendário. hoje/hora vazios até a hidratação (SSR = bloco estático, sem "Já saiu" nem botão).
+const statusAgenda = (i: ItemAgenda, hoje: string) => ({ passou: !!hoje && !!i.iso && i.iso < hoje, ehHoje: !!hoje && i.iso === hoje, adiado: i.status === 'adiado' });
+function BadgesAgenda({ adiado, ehHoje, passou }: { adiado: boolean; ehHoje: boolean; passou: boolean }) {
+  return (
+    <>
+      {adiado && <Badge as="em" tom="alerta" className="a2ui-status">Adiado</Badge>}
+      {ehHoje && <Badge as="em" tom="destaque" className="a2ui-status">Hoje</Badge>}
+      {passou && <Badge as="em" variante="contorno" className="a2ui-status">Já saiu</Badge>}
+    </>
+  );
+}
+const horarioAgenda = (i: ItemAgenda, hora: string) => (i.horario && i.fuso ? `${i.horario} (${i.fuso})${hora ? ` · no seu horário: ${hora}` : ''}` : '');
+function ItemAgendaLi({ i, hoje, hora, podeBaixar, baixar }: { i: ItemAgenda; hoje: string; hora: string; podeBaixar: boolean; baixar: (i: ItemAgenda) => void }) {
+  const st = statusAgenda(i, hoje);
+  const classe = [st.adiado && 'a2ui-adiado', st.passou && 'a2ui-passou'].filter(Boolean).join(' ') || undefined;
+  const horario = horarioAgenda(i, hora);
+  const botao = podeBaixar && !!i.iso && !st.passou;
+  return (
+    <li className={classe}>
+      <time dateTime={i.iso}>{i.data}</time>
+      <strong>{i.nome}</strong>
+      <BadgesAgenda {...st} />
+      {horario && <span>{horario}</span>}
+      {i.onde && <span>{i.onde.join(', ')}</span>}
+      {botao && <button type="button" className="a2ui-agenda" onClick={() => baixar(i)} aria-label={`Adicionar ${i.nome} à agenda`}>Adicionar à agenda</button>}
+    </li>
+  );
+}
+
+// Calendario (Calendar + ReleaseTimeline): SSR igual ao bloco estático. Com JS: "Já saiu"/"Hoje" pela data do leitor,
+// horário no fuso do leitor (só fuso sem ambiguidade) e botão "Adicionar à agenda" (.ics gerado aqui, sem servidor).
+export function CalendarioInterativo({ titulo, itens }: { titulo: string; itens: ItemAgenda[] }) {
+  const on = useHydrated();
+  const hoje = on ? hojeIso() : '';
+  const fusoLeitor = on ? Intl.DateTimeFormat().resolvedOptions().timeZone : '';
+  const local = (i: ItemAgenda) => {
+    const t = on && i.iso ? instanteUtc(i.iso, i.horario, i.fuso) : null;
+    if (!t || fusoLeitor === 'America/Sao_Paulo') return '';
+    return t.toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  };
+  const baixar = (i: ItemAgenda) => {
+    const ics = icsEvento({ nome: i.nome, iso: i.iso || '', horario: i.horario, fuso: i.fuso, onde: i.onde || [] });
+    if (!ics) return;
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${i.nome.normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase().slice(0, 40) || 'evento'}.ics`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  return (
+    <section className="a2ui-block a2ui-calendario">
+      <h2 className="a2ui-title">{titulo}</h2>
+      <ul>
+        {itens.map((i, k) => <ItemAgendaLi key={k} i={i} hoje={hoje} hora={local(i)} podeBaixar={on} baixar={baixar} />)}
+      </ul>
+    </section>
+  );
+}
+
+const ancora = (t: string) => `g-${t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+// Glossário: <dl> com âncora por termo (links #g-termo funcionam sem JS; :target destaca). Com 5+ termos, busca local.
+export function GlossarioInterativo({ titulo, termos }: { titulo: string; termos: { termo: string; definicao: string }[] }) {
+  const on = useHydrated();
+  const [q, setQ] = useState('');
+  const n = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const vis = q ? termos.filter((t) => n(`${t.termo} ${t.definicao}`).includes(n(q))) : termos;
+  return (
+    <section className="a2ui-block a2ui-glossario" aria-label={titulo}>
+      <h2 className="a2ui-title">{titulo}</h2>
+      {on && termos.length >= 5 && (
+        <label className="a2ui-filtro">
+          <span className="sr-only">Buscar termo</span>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar termo" />
+        </label>
+      )}
+      <dl>
+        {vis.map((t) => (
+          <div key={t.termo} id={ancora(t.termo)} className="a2ui-termo">
+            <dt><dfn>{t.termo}</dfn></dt>
+            <dd>{t.definicao}</dd>
+          </div>
+        ))}
+      </dl>
+      {on && q && !vis.length && <EmptyState aoVivo>Nenhum termo com “{q}”.</EmptyState>}
+    </section>
+  );
+}
+
+type Entrada = { hora?: string; texto: string; em?: string };
+const AO_VIVO_MS = 60_000;
+const AO_VIVO_MAX_MIN = 360; // para de consultar depois de 6 h com a página aberta
+// Hora fixa (Brasília, fuso do público do site) no SSR e no 1º render do cliente: mesmo texto nos dois (sem erro de
+// hidratação nem salto). Depois da hidratação o leitor vê o tempo relativo ("há 5 min"), que não depende de fuso.
+// A hora citada pela fonte ("14h32") aparece como a fonte escreveu.
+const hhmm = (iso: string, comDia = false) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', ...(comDia ? { day: '2-digit', month: '2-digit' } : {}) });
+// AoVivo (LiveBlog): SSR com as entradas gravadas. Com JS e status "ao-vivo": a cada 60 s, só com a aba visível,
+// consulta /api/ao-vivo/<slug> (cache de 30 s na CDN, sem IA) e guarda as novas num aviso ("2 atualizações novas")
+// que o leitor abre quando quiser: nada entra no meio do que ele está lendo. Tempo relativo calculado aqui.
+export function AoVivoInterativo({ slug, titulo, evento, status, atualizado, entradas }: { slug?: string; titulo: string; evento?: string; status: string; atualizado?: string; entradas: Entrada[] }) {
+  const on = useHydrated();
+  const [lista, setLista] = useState(entradas);
+  const [pendentes, setPendentes] = useState<Entrada[]>([]);
+  const vistos = useRef(new Set(entradas.map((e) => e.texto)));
+  const [estado, setEstado] = useState({ status, atualizado });
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!slug || estado.status !== 'ao-vivo') return;
+    const fim = Date.now() + AO_VIVO_MAX_MIN * 60_000;
+    const id = setInterval(async () => {
+      tick((n) => n + 1);
+      if (Date.now() > fim) return clearInterval(id);
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const r = await fetch(`/api/ao-vivo/${encodeURIComponent(slug)}`);
+        if (!r.ok) return;
+        const d = await r.json();
+        if (!Array.isArray(d?.entradas)) return;
+        setEstado({ status: d.status, atualizado: d.atualizado });
+        const novas = d.entradas.filter((e: Entrada) => typeof e?.texto === 'string' && !vistos.current.has(e.texto));
+        novas.forEach((e: Entrada) => vistos.current.add(e.texto));
+        if (novas.length) setPendentes((p) => [...novas, ...p]);
+      } catch { /* rede fora: tenta no próximo ciclo */ }
+    }, AO_VIVO_MS);
+    return () => clearInterval(id);
+  }, [slug, estado.status]);
+  const mostrar = () => { setLista((l) => [...pendentes, ...l].slice(0, 20)); setPendentes([]); };
+  const vivo = estado.status === 'ao-vivo';
+  return (
+    <section className={`a2ui-block a2ui-aovivo${vivo ? ' a2ui-aovivo-on' : ''}`} aria-label={titulo}>
+      <h2 className="a2ui-title">
+        <Badge tom={vivo ? 'perigo' : 'neutro'}>{vivo ? 'Ao vivo' : 'Encerrado'}</Badge> {evento || titulo}
+      </h2>
+      {estado.atualizado && (
+        <p className="a2ui-aovivo-atualizado">Atualizado <time dateTime={estado.atualizado}>{on ? tempoRelativo(estado.atualizado) : hhmm(estado.atualizado, true)}</time></p>
+      )}
+      <div aria-live="polite" className="a2ui-aovivo-aviso">
+        {pendentes.length > 0 && <button type="button" onClick={mostrar}>{pendentes.length === 1 ? '1 atualização nova' : `${pendentes.length} atualizações novas`}: mostrar</button>}
+      </div>
+      <ol className="a2ui-aovivo-lista">
+        {lista.map((e) => (
+          <li key={e.texto}>
+            <p className="a2ui-aovivo-hora">
+              {e.hora && <strong>{e.hora}</strong>}
+              {e.em && <time dateTime={e.em}>{on ? tempoRelativo(e.em) : hhmm(e.em)}</time>}
+            </p>
+            <p>{e.texto}</p>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

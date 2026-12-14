@@ -18,7 +18,30 @@ export function modifiedAt(post: Post) {
   return isoDate(Number.isFinite(upd) && upd > pub ? post.updated_at : post.created_at);
 }
 
-export function articleLd(post: Post, sourceUrl: string | null) {
+// #206: cobertura ao vivo (bloco AoVivo) vira um LiveBlogPosting no mesmo grafo, com as entradas carimbadas pelo
+// código (liveBlogUpdate). Sem carimbo, a entrada fica de fora (datePublished é obrigatório para o Google).
+export function liveBlogLd(post: Post, b: Post | null | undefined) {
+  if (!b || b.component !== 'AoVivo' || !Array.isArray(b.entradas)) return null;
+  const url = `${SITE_URL}/posts/${post.slug}`;
+  const updates = b.entradas.filter((e: Post) => typeof e?.em === 'string' && typeof e?.texto === 'string').map((e: Post) => ({
+    '@type': 'BlogPosting', headline: clip(e.texto, 110), articleBody: e.texto, datePublished: e.em, url: `${url}#ao-vivo`,
+  }));
+  if (!updates.length) return null;
+  return {
+    '@type': 'LiveBlogPosting',
+    '@id': `${url}#ao-vivo`,
+    headline: clip(b.evento || post.title, 110),
+    url,
+    isPartOf: { '@id': `${url}#article` },
+    ...(b.inicio ? { coverageStartTime: b.inicio } : {}),
+    ...(b.status === 'encerrado' && b.atualizado ? { coverageEndTime: b.atualizado } : {}),
+    ...(b.atualizado ? { dateModified: b.atualizado } : {}),
+    liveBlogUpdate: updates,
+  };
+}
+
+export function articleLd(post: Post, sourceUrl: string | null, aoVivo?: Post | null) {
+  const live = liveBlogLd(post, aoVivo);
   const nicheInfo = nicheByKey(post.niche);
   const coverUrl = safeUrl(post.cover_url);
   const url = `${SITE_URL}/posts/${post.slug}`;
@@ -52,6 +75,7 @@ export function articleLd(post: Post, sourceUrl: string | null) {
           { '@type': 'ListItem', position: nicheInfo ? 3 : 2, name: post.title, item: url },
         ],
       },
+      ...(live ? [live] : []),
     ],
   };
 }

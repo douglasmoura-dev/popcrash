@@ -1224,5 +1224,313 @@
     "apos": 4
    }
   ]
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97/#206); não é matéria publicada.",
+  "id": "games-tga-ao-vivo",
+  "niche": "games",
+  "needs": [
+   "aovivo"
+  ],
+  "title": "The Game Awards 2026 ao vivo: anúncios e vencedores da noite",
+  "excerpt": "Cobertura minuto a minuto da premiação em Los Angeles, com anúncios, vencedores e o que ficou para depois da cerimônia.",
+  "cover_alt": "Palco do The Game Awards com telão e plateia",
+  "source": "Acompanhe ao vivo o The Game Awards 2026, que acontece nesta quinta-feira em Los Angeles. Às 22h05, a cerimônia começou com Geoff Keighley anunciando a primeira categoria da noite. Às 22h18, a Capcom mostrou o primeiro trailer de Resident Evil 10, previsto para 2027. Às 22h40, Clair Obscur: Expedition 33 venceu o prêmio de melhor direção de arte. Às 23h02, a Nintendo revelou um novo Zelda para o Switch 2 durante a apresentação. O Ray tracing, técnica que simula o caminho da luz para gerar reflexos realistas, apareceu em quase todos os trailers. O DLSS, recurso da Nvidia que usa IA para aumentar a resolução da imagem, foi citado pela Capcom. Nos bastidores, a organização cortou o tempo dos discursos para caber mais anúncios. A premiação teve repercussão negativa entre os fãs, que reclamaram dos discursos interrompidos. O próximo evento da indústria é a Summer Game Fest, em junho de 2027.",
+  "html": "<p>A premiação mais vista dos games começou em Los Angeles e esta página reúne os anúncios conforme eles aparecem no palco. A noite abriu com a primeira categoria, apresentada por Geoff Keighley.</p><p>A Capcom foi uma das primeiras a subir ao palco e mostrou a estreia do novo Resident Evil, ainda sem data, previsto para o ano que vem.</p><p>Entre os vencedores, Clair Obscur levou direção de arte e confirmou a boa fase do estúdio francês, que vinha acumulando indicações na temporada.</p><p>A Nintendo guardou para o fim o anúncio mais comemorado: um Zelda inédito para o console atual, sem data nem detalhes de jogabilidade por enquanto.</p><p>Termos como ray tracing e DLSS apareceram em quase todas as apresentações, sinal de que a nova geração de placas está na mira das produtoras.</p><p>A organização encurtou os discursos para encaixar mais anúncios, decisão que irritou parte do público nas redes durante a transmissão.</p>",
+  "blocks": [
+   {
+    "component": "AoVivo",
+    "titulo": "Ao vivo",
+    "evento": "The Game Awards 2026",
+    "status": "ao-vivo",
+    "inicio": "2026-12-11T01:10:00.000Z",
+    "atualizado": "2026-12-11T01:10:00.000Z",
+    "entradas": [
+     {
+      "texto": "A Nintendo surpreendeu ao revelar um novo Zelda para o Switch 2 na apresentação.",
+      "hora": "23h02",
+      "em": "2026-12-11T01:10:00.000Z"
+     },
+     {
+      "texto": "Clair Obscur: Expedition 33 venceu em melhor direção de arte.",
+      "hora": "22h40",
+      "em": "2026-12-11T01:10:00.000Z"
+     },
+     {
+      "texto": "A Capcom exibiu o primeiro trailer de Resident Evil 10, previsto para 2027.",
+      "hora": "22h18",
+      "em": "2026-12-11T01:10:00.000Z"
+     },
+     {
+      "texto": "Geoff Keighley abriu a cerimônia anunciando a primeira categoria da noite.",
+      "hora": "22h05",
+      "em": "2026-12-11T01:10:00.000Z"
+     }
+    ],
+    "evidencias": [
+     "Às 23h02, a Nintendo revelou um novo Zelda para o Switch 2 durante a apresentação.",
+     "Às 22h40, Clair Obscur: Expedition 33 venceu o prêmio de melhor direção de arte.",
+     "Às 22h18, a Capcom mostrou o primeiro trailer de Resident Evil 10, previsto para 2027.",
+     "Às 22h05, a cerimônia começou com Geoff Keighley anunciando a primeira categoria da noite."
+    ],
+    "apos": 1
+   },
+   {
+    "component": "Perspectivas",
+    "titulo": "Entenda por ângulos",
+    "angulos": [
+     {
+      "angulo": "bastidores",
+      "texto": "A organização reduziu o tempo dos discursos para encaixar mais anúncios."
+     },
+     {
+      "angulo": "repercussao",
+      "texto": "Os fãs reclamaram dos discursos interrompidos, e a premiação teve repercussão negativa."
+     },
+     {
+      "angulo": "proximos-passos",
+      "texto": "O próximo grande evento da indústria é a Summer Game Fest, em junho de 2027."
+     }
+    ],
+    "evidencias": [
+     "Nos bastidores, a organização cortou o tempo dos discursos para caber mais anúncios.",
+     "A premiação teve repercussão negativa entre os fãs, que reclamaram dos discursos interrompidos.",
+     "O próximo evento da indústria é a Summer Game Fest, em junho de 2027."
+    ],
+    "apos": 3
+   },
+   {
+    "component": "Glossario",
+    "titulo": "Glossário",
+    "termos": [
+     {
+      "termo": "Ray tracing",
+      "definicao": "Técnica que simula o caminho da luz para criar reflexos realistas."
+     },
+     {
+      "termo": "DLSS",
+      "definicao": "Recurso da Nvidia que usa IA para aumentar a resolução da imagem."
+     }
+    ],
+    "evidencias": [
+     "O Ray tracing, técnica que simula o caminho da luz para gerar reflexos realistas, apareceu em quase todos os trailers.",
+     "O DLSS, recurso da Nvidia que usa IA para aumentar a resolução da imagem, foi citado pela Capcom."
+    ],
+    "apos": 5
+   }
+  ]
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97/#206); não é matéria publicada.",
+  "id": "games-re-30-anos",
+  "niche": "games",
+  "needs": [
+   "numeros",
+   "historia"
+  ],
+  "title": "Resident Evil faz 30 anos: da mansão de 1996 ao Requiem",
+  "excerpt": "Do PlayStation original à primeira pessoa, a série da Capcom mudou de câmera e de ritmo várias vezes. Veja os marcos na ordem.",
+  "cover_alt": "Logotipo de Resident Evil sobre fundo escuro",
+  "source": "A franquia Resident Evil estreou em 22 de março de 1996 no PlayStation. Resident Evil 4 chegou em 11 de janeiro de 2005 e mudou a câmera para trás do ombro. Resident Evil 7 saiu em 24 de janeiro de 2017 em primeira pessoa. O remake de Resident Evil 2 foi lançado em 25 de janeiro de 2019. Resident Evil Village chegou em 7 de maio de 2021. Resident Evil Requiem foi lançado em 27 de fevereiro de 2026. A Capcom diz que a série vendeu mais de 170 milhões de cópias. \"Resident Evil sempre foi sobre medo e sobrevivência\", disse Jun Takeuchi durante o evento de 30 anos da série, em 22 de março de 2026.",
+  "html": "<p>Resident Evil chega aos 30 anos como uma das séries mais reinventadas dos games. A Capcom estreou a franquia no PlayStation em 1996, com câmeras fixas e munição escassa.</p><p>A primeira grande virada veio em 2005, quando Resident Evil 4 levou a câmera para trás do ombro e trocou o terror lento por ação.</p><p>Doze anos depois, Resident Evil 7 apostou na primeira pessoa e devolveu à série o clima de casa assombrada que os fãs pediam havia tempos.</p><p>Os remakes viraram outra frente: a nova versão de Resident Evil 2, de 2019, refez o clássico com tecnologia atual e abriu caminho para outros.</p><p>Village, em 2021, e Requiem, em 2026, fecharam a fase recente, que a Capcom diz ter ajudado a série a passar de 170 milhões de cópias.</p><p>Na festa de aniversário, Jun Takeuchi resumiu o que liga todas essas fases: o medo e a sobrevivência continuam no centro de cada jogo.</p>",
+  "blocks": [
+   {
+    "component": "Cronologia",
+    "titulo": "30 anos de Resident Evil",
+    "modo": "narrativa",
+    "eventos": [
+     {
+      "data": "22 de março de 1996",
+      "texto": "A série estreia no PlayStation",
+      "iso": "1996-03-22"
+     },
+     {
+      "data": "11 de janeiro de 2005",
+      "texto": "RE4 leva a câmera para trás do ombro",
+      "iso": "2005-01-11"
+     },
+     {
+      "data": "24 de janeiro de 2017",
+      "texto": "RE7 aposta na primeira pessoa",
+      "iso": "2017-01-24"
+     },
+     {
+      "data": "25 de janeiro de 2019",
+      "texto": "Remake de RE2 chega às lojas",
+      "iso": "2019-01-25"
+     },
+     {
+      "data": "7 de maio de 2021",
+      "texto": "Village é lançado",
+      "iso": "2021-05-07"
+     },
+     {
+      "data": "27 de fevereiro de 2026",
+      "texto": "Requiem chega",
+      "iso": "2026-02-27"
+     }
+    ],
+    "apos": 2
+   },
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "30",
+      "rotulo": "anos de série"
+     },
+     {
+      "valor": "170 milhões",
+      "rotulo": "cópias vendidas"
+     }
+    ],
+    "evidencias": [
+     "\"Resident Evil sempre foi sobre medo e sobrevivência\", disse Jun Takeuchi durante o evento de 30 anos da série, em 22 de março de 2026.",
+     "A Capcom diz que a série vendeu mais de 170 milhões de cópias."
+    ],
+    "apos": 3
+   },
+   {
+    "component": "Citacao",
+    "texto": "Resident Evil sempre foi sobre medo e sobrevivência",
+    "autor": "Jun Takeuchi",
+    "contexto": "durante o evento de 30 anos da série",
+    "data": "22 de março de 2026",
+    "iso": "2026-03-22",
+    "apos": 6
+   }
+  ]
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97/#206); não é matéria publicada.",
+  "id": "filmes-tlou-final",
+  "niche": "filmes",
+  "needs": [
+   "spoiler"
+  ],
+  "title": "The Last of Us: final da 3ª temporada muda o destino de Ellie",
+  "excerpt": "Série da HBO estreia em abril com Bella Ramsey e Kaitlyn Dever; o desfecho segue o jogo, mas com escolhas diferentes.",
+  "cover_alt": "Ellie caminhando por estrada coberta de neve",
+  "source": "No final de The Last of Us Parte 3, Ellie decide abandonar Jackson e parte sozinha para o oeste. A reviravolta revela que Abby sobreviveu ao ataque em Santa Bárbara. A série estreia em 12 de abril de 2027 na HBO Max. Bella Ramsey interpreta Ellie e Kaitlyn Dever vive Abby. Nos bastidores, a produção gravou o episódio final no Canadá durante o inverno. A repercussão entre os fãs do jogo foi dividida, com elogios à atuação e críticas ao ritmo.",
+  "html": "<p>A terceira temporada de The Last of Us tem estreia marcada para abril na HBO Max, com Bella Ramsey de volta como Ellie e Kaitlyn Dever como Abby.</p><p>A produção gravou o episódio final no Canadá, durante o inverno, para reproduzir as paisagens geladas que os fãs do jogo conhecem bem.</p><p>O desfecho, que já circula entre quem viu as primeiras exibições, faz escolhas diferentes das do jogo e coloca Ellie num caminho próprio.</p><p>Entre os fãs, a recepção ficou dividida: a atuação do elenco foi elogiada, mas o ritmo dos episódios do meio recebeu críticas.</p><p>A HBO não confirmou se haverá uma quarta temporada, mas o final deixa espaço para continuar a história em outra região do país. Até lá, a primeira e a segunda temporadas continuam no catálogo da plataforma para quem quiser rever a história desde o começo e chegar à estreia em dia com os detalhes.</p>",
+  "blocks": [
+   {
+    "component": "Perspectivas",
+    "titulo": "Entenda por ângulos",
+    "angulos": [
+     {
+      "angulo": "bastidores",
+      "texto": "O episódio final foi gravado no Canadá no inverno."
+     },
+     {
+      "angulo": "repercussao",
+      "texto": "Fãs do jogo dividiram opiniões: elogiaram a atuação e criticaram o ritmo."
+     }
+    ],
+    "evidencias": [
+     "Nos bastidores, a produção gravou o episódio final no Canadá durante o inverno.",
+     "A repercussão entre os fãs do jogo foi dividida, com elogios à atuação e críticas ao ritmo."
+    ],
+    "apos": 1
+   },
+   {
+    "component": "Spoiler",
+    "obra": "The Last of Us Parte 3",
+    "tipo": "final",
+    "texto": "Ellie abandona Jackson e segue sozinha rumo ao oeste. Abby sobreviveu ao ataque em Santa Bárbara.",
+    "evidencias": [
+     "No final de The Last of Us Parte 3, Ellie decide abandonar Jackson e parte sozinha para o oeste.",
+     "A reviravolta revela que Abby sobreviveu ao ataque em Santa Bárbara."
+    ],
+    "apos": 5
+   },
+   {
+    "component": "Elenco",
+    "titulo": "Elenco",
+    "pessoas": [
+     {
+      "nome": "Bella Ramsey",
+      "papel": "Ellie"
+     },
+     {
+      "nome": "Kaitlyn Dever",
+      "papel": "Abby"
+     }
+    ],
+    "evidencias": [
+     "Bella Ramsey interpreta Ellie e Kaitlyn Dever vive Abby."
+    ],
+    "apos": 2
+   }
+  ]
+ },
+ {
+  "fixture": true,
+  "rotulo": "Fixture fictícia rotulada para eval (#97/#206); não é matéria publicada.",
+  "id": "ia-gpt6-glossario",
+  "niche": "tech_ai",
+  "needs": [
+   "explicar"
+  ],
+  "title": "GPT-6 chega com contexto maior e ajuste fino pela metade do preço",
+  "excerpt": "Modelo novo da OpenAI amplia a janela de contexto e barateia RAG e fine-tuning; entenda os termos e o que muda para empresas.",
+  "cover_alt": "Tela de computador com interface de chat de IA",
+  "source": "A OpenAI lançou o GPT-6 nesta terça. O RAG, técnica que busca documentos antes de a IA responder, ficou mais barato no modelo novo. A janela de contexto, que é a quantidade de texto que o modelo lê de uma vez, chegou a 2 milhões de tokens. O fine-tuning, ajuste do modelo com dados da própria empresa, passa a custar metade. Nos bastidores, a empresa adiou o lançamento duas vezes para reduzir erros em código. A concorrência reagiu: o Google antecipou a apresentação do Gemini 4 para janeiro. \"É o modelo mais útil que já fizemos\", disse Sam Altman durante a apresentação em São Francisco.",
+  "html": "<p>A OpenAI lançou seu novo modelo nesta terça com uma promessa direta para empresas: ler muito mais texto de uma vez e custar menos para ser ajustado.</p><p>A janela de contexto do modelo chegou a 2 milhões de tokens, o bastante para analisar contratos inteiros ou bases de código grandes numa só consulta.</p><p>Duas técnicas usadas por quem constrói produtos com IA ficaram mais baratas: o RAG, que busca documentos antes da resposta, e o fine-tuning, que passa a custar metade.</p><p>Segundo a empresa, o lançamento foi adiado duas vezes para reduzir erros na geração de código, um dos pontos mais criticados da versão anterior.</p><p>A concorrência reagiu rápido: o Google antecipou para janeiro a apresentação da nova versão do Gemini, que deve disputar os mesmos clientes corporativos.</p>",
+  "blocks": [
+   {
+    "component": "Perspectivas",
+    "titulo": "Entenda por ângulos",
+    "angulos": [
+     {
+      "angulo": "bastidores",
+      "texto": "A empresa adiou o lançamento duas vezes para reduzir erros em código."
+     },
+     {
+      "angulo": "repercussao",
+      "texto": "O Google reagiu e antecipou a apresentação do Gemini 4 para janeiro."
+     }
+    ],
+    "evidencias": [
+     "Nos bastidores, a empresa adiou o lançamento duas vezes para reduzir erros em código.",
+     "A concorrência reagiu: o Google antecipou a apresentação do Gemini 4 para janeiro."
+    ],
+    "apos": 1
+   },
+   {
+    "component": "Glossario",
+    "titulo": "Glossário",
+    "termos": [
+     {
+      "termo": "RAG",
+      "definicao": "Técnica que busca documentos antes de a IA dar a resposta."
+     },
+     {
+      "termo": "janela de contexto",
+      "definicao": "Quantidade de texto que o modelo consegue ler de uma vez."
+     },
+     {
+      "termo": "fine-tuning",
+      "definicao": "Ajuste do modelo com os dados da própria empresa."
+     }
+    ],
+    "evidencias": [
+     "O RAG, técnica que busca documentos antes de a IA responder, ficou mais barato no modelo novo.",
+     "A janela de contexto, que é a quantidade de texto que o modelo lê de uma vez, chegou a 2 milhões de tokens.",
+     "O fine-tuning, ajuste do modelo com dados da própria empresa, passa a custar metade."
+    ],
+    "apos": 3
+   },
+   {
+    "component": "Citacao",
+    "texto": "É o modelo mais útil que já fizemos",
+    "autor": "Sam Altman",
+    "contexto": "durante a apresentação em São Francisco",
+    "apos": 4
+   }
+  ]
  }
 ]
