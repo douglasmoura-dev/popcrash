@@ -61,19 +61,42 @@ test('#199 resolve figuras (biblioteca/agente) e lê de volta com crédito e dim
   assert.match(surfaceText(r), /neblina/);
 });
 
-test('#199 imagens não equivalentes viram Galeria; uma só imagem derruba a comparação', () => {
+const tipos = (s: any) => s.createSurface.components.filter((c: any) => c.id !== 'root').map((c: any) => c.component);
+
+test('#199 imagens boas mas não equivalentes (proporção) viram Galeria com o rótulo no alt', () => {
   const s = buildSurface([comparacao], src)!;
+  assert.deepEqual(tipos(s), ['ComparacaoImagens'], 'pedido gravado antes de resolver');
   const torta = aplicarImagens(s, (p: any) => (p.versao ? asset('a', 1920, 1080) : asset('b', 1080, 1350)));
+  assert.deepEqual(tipos(torta), ['Galeria']);
   const [g] = surfaceBlocks(torta);
-  assert.equal(g.component, 'Galeria');
   assert.equal(g.imagens.length, 2);
   assert.match(g.imagens[0].alt, /original de 2005/);
-  const uma = aplicarImagens(s, (p: any) => (p.versao ? asset('a') : null));
-  assert.deepEqual(surfaceBlocks(uma), []);
-  const iguais = aplicarImagens(s, () => asset('a'));
-  assert.deepEqual(surfaceBlocks(iguais), [], 'mesma imagem nos dois lados não é comparação');
   assert.equal(equivalentes([{ url: 'a', width: 1600, height: 900 }, { url: 'b', width: 1920, height: 1080 }]), true);
-  assert.equal(equivalentes([{ url: 'a', width: 0, height: 0 }, { url: 'b', width: 1920, height: 1080 }]), false);
+  assert.equal(equivalentes([{ url: 'a', width: 0, height: 0 }, { url: 'b', width: 1920, height: 1080 }]), false, 'sem dimensão não garante');
+});
+
+test('#199 só uma imagem resolvida: a comparação sai da superfície (nem Galeria de 1)', () => {
+  const s = buildSurface([comparacao], src)!;
+  const uma = aplicarImagens(s, (p: any) => (p.versao ? asset('a') : null));
+  assert.deepEqual(tipos(uma), []);
+  assert.deepEqual(uma.createSurface.components[0].children, [], 'root sem o id removido');
+});
+
+test('#199 mesma imagem nos dois lados: duplicata cai e a comparação sai', () => {
+  const s = buildSurface([comparacao], src)!;
+  const pedidos: any[] = [];
+  const iguais = aplicarImagens(s, (p: any) => { pedidos.push(p); return asset('a'); });
+  assert.equal(pedidos.length, 2, 'as duas camadas foram resolvidas');
+  assert.deepEqual(tipos(iguais), []);
+});
+
+test('#199 coordenada fora de 0..1, negativa ou não numérica não vale', () => {
+  const s = aplicarImagens(buildSurface([anotada], src)!, () => asset('re4'));
+  for (const [x, y] of [[-0.1, 0.5], [0.5, 1.01], ['0.5', 0.5], [NaN, 0.2]]) {
+    const comps = s.createSurface.components.map((c: any) => (c.component === 'ImagemAnotada' ? { ...c, pontos: c.pontos.map((p: any) => ({ ...p, x, y })) } : c));
+    const [b] = surfaceBlocks({ ...s, createSurface: { ...s.createSurface, components: comps } });
+    assert.ok(b.pontos.every((p: any) => p.x === undefined && p.y === undefined), `${x},${y}`);
+  }
 });
 
 test('#199 Storyboard: minutagem só da frase que sustenta; videoId só do Trailer (código)', () => {
