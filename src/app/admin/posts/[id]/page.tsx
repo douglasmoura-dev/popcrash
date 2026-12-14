@@ -14,7 +14,7 @@ import { searchCovers } from '@/lib/cover-search';
 import { coverKeywords } from '@/lib/cover-keywords';
 import { creditFromContent } from '@/lib/cover-credit';
 import { articleImages } from '../../../../../scripts/visual/article-images.mjs';
-import { CoverStudio } from './CoverStudio';
+import { CoverEditor } from './CoverEditor';
 import { PontosEditor } from './PontosEditor';
 import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
 import { aiCoverReady } from '@/lib/ai-cover';
@@ -32,7 +32,6 @@ export const metadata = { title: 'Pré-visualizar', robots: { index: false, foll
 const LABEL: Record<string, string> = { published: 'Publicada', draft: 'Pendente', pending: 'Pendente', archived: 'Reprovada', rejected: 'Reprovada' };
 
 type Post = Row;
-type CoverGroup = Parameters<typeof CoverStudio>[0]['groups'][number];
 
 // Ações da matéria. Aprovar/Reprovar seguem para a próxima da fila, para revisar em sequência.
 async function StatusBar({ id, post, next }: { id: number; post: Post; next: string }) {
@@ -200,11 +199,16 @@ async function CoverPicker({ id, post, q: typed, erro }: { id: number; post: Pos
   const own = (articleImages(String(post.content ?? '')).candidates as { url: string; credit: string; license: string; sourcePage: string; title: string }[])
     .filter((c) => c.credit)
     .map((c) => ({ cover_url: c.url, cover_credit: c.credit, cover_license: c.license, cover_source_url: c.sourcePage || null, label: c.title || c.credit }));
-  if (own.length) groups.unshift({ source: 'Imagens da matéria', base: 'materia', term: q, items: own, page: 0, hasMore: false } as never);
   const url = safeUrl(post.cover_url);
+  // A capa atual entra primeiro na biblioteca: "fundir" parte do que já está na matéria, nunca de busca sem relação.
+  const credit = String(post.cover_credit ?? '') || creditFromContent(String(post.content ?? '')).credit;
+  if (url && credit) own.unshift({ cover_url: url, cover_credit: credit, cover_license: '', cover_source_url: null, label: 'Capa atual' });
   return (
-    <CoverStudio id={id} q={q} title={String(post.title)} erro={erro} groups={groups as CoverGroup[]}
-      current={url ? { url, credit: String(post.cover_credit ?? '') || creditFromContent(String(post.content ?? '')).credit } : null} aiReady={aiCoverReady()} r2={r2Ready()} />
+    <>
+      {erro && <p className="adm-error" role="alert">{erro}</p>}
+      <CoverEditor id={id} q={q} own={own} groups={groups}
+        current={url ? { url, credit } : null} aiReady={aiCoverReady()} r2={r2Ready()} />
+    </>
   );
 }
 

@@ -1,5 +1,7 @@
 'use server';
 
+import sharp from 'sharp';
+import { randomUUID } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { BlockList } from 'node:net';
 import { cookies, headers } from 'next/headers';
@@ -17,9 +19,8 @@ import { articleImages } from '../../../scripts/visual/article-images.mjs';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { composeCropped, downloadImage, montageCredit, montageUrl } from '@/lib/cover-montage';
 import { r2Ready, uploadR2 } from '@/lib/r2';
-import { searchCovers, searchSourcePage, type PagedResult } from '@/lib/cover-search';
+import { searchCovers, type PagedResult } from '@/lib/cover-search';
 import { coverKeywords } from '@/lib/cover-keywords';
-import { cleanPicks, currentPhoto, mergePicks, searchPicks } from '@/lib/fuse-picks';
 import { editContent, editText, editorialChecks } from '../../../scripts/editorial.mjs';
 import { cleanHtml } from '@/lib/html';
 import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage, startImage, aiImageProblem } from '@/lib/ai-cover';
@@ -328,17 +329,16 @@ export async function setComposite(form: FormData) {
 // Capa por IA em duas etapas (a NVIDIA pode levar mais que o limite da função): startAi dispara e, se a imagem
 // não sair na hora, devolve o número do pedido; o navegador chama pollAi até sair. Disparo: uma vez por vez no
 // site inteiro (trava advisory no Postgres, vale para todas as instâncias).
-type AiResult = { done: true } | { pending: string } | { error: string };
+type AiResult = { done: true; url: string } | { pending: string } | { error: string };
 
 async function finishAi(id: number, step: Awaited<ReturnType<typeof startImage>>): Promise<AiResult> {
   if ('reqId' in step) return { pending: step.reqId };
   const bad = await aiImageProblem(step.img.body);
   if (bad) throw new Error(`a IA devolveu uma imagem ruim (${bad}); não troquei a capa, tente de novo`);
+  // Só gera e guarda no R2: a imagem entra no editor como camada e só vira capa quando o editor aplicar.
   const url = await saveAiImage(id, step.img);
-  await writeCover(id, { url, credit: AI_CREDIT, license: AI_LICENSE, sourceUrl: null });
-  console.info(`[admin] post ${id}: capa por IA gerada`);
-  refresh(id);
-  return { done: true };
+  console.info(`[admin] post ${id}: ilustração por IA gerada (rascunho)`);
+  return { done: true, url };
 }
 
 const aiError = (id: number, e: unknown): AiResult => {
@@ -476,47 +476,6 @@ export async function approveArt(postIdRaw: number, picks: ArtPick[], kind: stri
   }
 }
 
-// Composição de capa pesa (sharp): uma por vez por instância e intervalo mínimo entre chamadas.
-const HEAVY_GAP_MS = 15_000;
-let heavyAt = 0;
-let heavyBusy = false;
-async function heavyOnce<T>(fn: () => Promise<T>): Promise<T> {
-  if (heavyBusy || Date.now() - heavyAt < HEAVY_GAP_MS) throw new Error('aguarde alguns segundos e tente de novo');
-  heavyBusy = true;
-  try {
-    return await fn();
-  } finally {
-    heavyBusy = false;
-    heavyAt = Date.now();
-  }
-}
-
-// "Fundir em uma arte": fotos marcadas > capa atual (se for foto) > fotos da matéria > fontes oficiais pelas
-// palavras-chave. Nunca pede para o editor buscar; só falha se nem a busca oficial achar 2 fotos.
-async function fusePicks(post: Record<string, unknown>, raw: unknown): Promise<ArtPick[]> {
-  const own = (articleImages(String(post.content ?? '')).candidates as { url: string; credit: string; license: string; sourcePage: string }[])
-    .filter((c) => c.credit && /^https:\/\//.test(c.url)).map((c) => ({ u: c.url, c: c.credit, l: c.license, s: c.sourcePage }));
-  let all = mergePicks(cleanPicks(raw), currentPhoto(post, creditFromContent(String(post.content ?? ''))), own);
-  if (all.length < 3) all = mergePicks(all, searchPicks(await searchCovers(coverKeywords(post))));
-  if (all.length < 2) throw new Error('não achei 2 fotos do assunto nas fontes oficiais; escolha uma na busca abaixo');
-  return all;
-}
-
-export async function fuseCover(postIdRaw: number, picks: ArtPick[] = []): Promise<{ ok: true } | { error: string }> {
-  await requireAdmin();
-  const id = Number(postIdRaw);
-  if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
-  try {
-    const [post] = await db.unsafe('SELECT * FROM posts WHERE id = $1', [id]);
-    if (!post) throw new Error('matéria não encontrada');
-    const chosen = await fusePicks(post, picks);
-    // kind vazio: artInput deriva do nicho; a direção é fixa (collage), então não muda o ranking.
-    return await heavyOnce(() => approveArt(id, chosen, '', 'collage', 0));
-  } catch (e) {
-    return { error: (e instanceof Error ? e.message : 'não deu para fundir').slice(0, 200) };
-  }
-}
-
 // Erro de capa volta como aviso na própria página (em produção o Next esconde a mensagem e quebra a tela).
 export async function setCover(form: FormData) {
   await requireAdmin();
@@ -586,8 +545,84 @@ export async function editTextAction(form: FormData) {
   redirect(erro ? `/admin/posts/${id}?aba=texto&erro_texto=${encodeURIComponent(erro.slice(0, 200))}` : `/admin/posts/${id}?aba=texto`);
 }
 
-// "Carregar mais" da busca de capa: próxima página de uma fonte.
-export async function moreCovers(term: string, source: string, page: number): Promise<PagedResult> {
-  await requireAdmin();
-  return searchSourcePage(String(term ?? ''), String(source ?? ''), Number(page));
+// Editor de capa (arrastar/zoom/degradê no navegador). A foto vem por aqui (mesma origem) para o canvas
+// poder exportar: host público conferido, reduzida a 1600 px e reprocessada pelo sharp.
+// Freio GLOBAL das ações externas (download, busca, upload), valendo para todas as instâncias da Vercel:
+// N vagas por trava do Postgres, e cada vaga fica presa no mínimo `minMs`. Teto = vagas x 60s / minMs por minuto
+// (load: 3 x 1s = 180/min; search: 2 x 2s = 60/min; save: 1 x 3s = 20/min).
+const SLOTS = { load: [3, 1000], search: [2, 2000], save: [1, 3000] } as const;
+const MAX_PIXELS = 50_000_000; // sharp recusa "bomba de descompressão" acima disso
+
+async function globalSlot<T>(name: keyof typeof SLOTS, fn: () => Promise<T>): Promise<T> {
+  const [slots, minMs] = SLOTS[name];
+  return (await db.begin(async (tx) => {
+    for (let k = 0; k < slots; k++) {
+      const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS got', [LOCK_NS, `editor-${name}-${k}`]);
+      if (!got) continue;
+      const t0 = Date.now();
+      const out = await fn();
+      await new Promise((ok) => setTimeout(ok, Math.max(0, minMs - (Date.now() - t0))));
+      return out;
+    }
+    throw new Error('o editor está ocupado com outras imagens; tente em alguns segundos');
+  })) as T;
 }
+
+export async function loadImage(raw: string): Promise<{ data: string } | { error: string }> {
+  await requireAdmin();
+  try {
+    const url = await assertImage(parseCoverUrl(String(raw ?? '').slice(0, 2000)));
+    return await globalSlot('load', async () => {
+      const img = sharp(await downloadImage(url.toString()), { limitInputPixels: MAX_PIXELS }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true });
+      // Logo com fundo transparente continua PNG (vira camada sem caixa preta); foto vira JPEG.
+      const alpha = (await img.clone().metadata()).hasAlpha;
+      const buf = alpha ? await img.png().toBuffer() : await img.jpeg({ quality: 88 }).toBuffer();
+      return { data: `data:image/${alpha ? 'png' : 'jpeg'};base64,${buf.toString('base64')}` };
+    });
+  } catch (e) {
+    return { error: (e instanceof Error ? e.message : 'não deu para abrir a imagem').slice(0, 200) };
+  }
+}
+
+export type EditorCredit = { c: string; l: string; s: string };
+const EDITOR_MAX = 1_500_000;
+
+// Aplica exatamente a arte que o editor mostrou: só pixels (sharp reprocessa), 1200x630, crédito de cada camada.
+export async function saveEditorCover(postIdRaw: number, dataUrl: string, credits: EditorCredit[]): Promise<{ ok: true } | { error: string }> {
+  await requireAdmin();
+  const id = Number(postIdRaw);
+  if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
+  try {
+    if (!r2Ready()) throw new Error('salvar a arte precisa do R2 configurado na Vercel');
+    const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl ?? ''));
+    if (!m || m[2].length > EDITOR_MAX * 1.4) throw new Error('imagem inválida ou grande demais');
+    const list = (Array.isArray(credits) ? credits.slice(0, 6) : []).map((c) => ({ c: str(c?.c, 300), l: str(c?.l, 120), s: str(c?.s, 2000) }));
+    if (!list.length || list.some((c) => !c.c)) throw new Error('toda imagem da arte precisa de crédito');
+    // O editor exporta 1200x630: qualquer coisa muito maior que isso não veio dele.
+    const url = await globalSlot('save', async () => {
+      const jpg = await sharp(Buffer.from(m[2], 'base64'), { limitInputPixels: 2400 * 1260 }).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
+      return uploadR2(`admin/${id}-${Date.now()}-${randomUUID().slice(0, 8)}.jpg`, jpg, 'image/jpeg');
+    });
+    const ai = list.every((c) => c.c === AI_CREDIT);
+    const credit = montageCredit(list.map((c) => ({ cover_credit: c.c, cover_license: c.l, cover_source_url: /^https?:\/\//.test(c.s) ? c.s : null })));
+    await writeCover(id, ai ? { url, credit: AI_CREDIT, license: AI_LICENSE, sourceUrl: null }
+      : { url, credit: credit.cover_credit.slice(0, 300), license: credit.cover_license.slice(0, 120), sourceUrl: credit.cover_source_url });
+    refresh(id);
+    return { ok: true };
+  } catch (e) {
+    return { error: (e instanceof Error ? e.message : 'não deu para salvar a arte').slice(0, 200) };
+  }
+}
+
+// Busca do editor sem recarregar a página (a arte em edição fica na tela). "A + B" busca cada assunto.
+export async function findCovers(raw: string): Promise<PagedResult[]> {
+  await requireAdmin();
+  const terms = [...new Set(String(raw ?? '').slice(0, 200).split(/\s*[+;]\s*/).map((t) => t.trim()).filter(Boolean))].slice(0, 4);
+  try {
+    const all = await globalSlot('search', () => Promise.all(terms.map(async (t) => (await searchCovers(t)).map((r) => ({ ...r, source: terms.length > 1 ? `${t} · ${r.source}` : r.source })))));
+    return all.flat();
+  } catch (e) {
+    return [{ source: 'Busca', error: e instanceof Error ? e.message.slice(0, 200) : 'busca falhou', items: [], page: 0, hasMore: false }];
+  }
+}
+
