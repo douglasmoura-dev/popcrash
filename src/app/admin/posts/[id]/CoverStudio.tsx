@@ -263,10 +263,10 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
 
       <form method="get" action={`/admin/posts/${id}`} className="adm-search">
         <input type="hidden" name="aba" value="capa" />
-        <input name="q" defaultValue={q || title} placeholder="Nome do jogo, filme, série… (vários: A + B)" />
+        <input name="q" type="search" defaultValue={q} placeholder="Palavras-chave: jogo, filme, série… (vários: A + B)" />
         <button className="adm-btn">Buscar imagens</button>
       </form>
-      {!q && <p className="adm-hint">Busque para ver opções. Para dividir a tela entre dois assuntos, busque &quot;A + B&quot;.</p>}
+      <p className="adm-hint">Busquei pelas palavras-chave do assunto; ajuste se precisar. Para dividir a tela entre dois assuntos, busque &quot;A + B&quot;.</p>
 
       {/* Acordeão por fonte: abre só a primeira com resultado; vazias e com erro vão para o fim. */}
       {[...groups].sort((a, b) => Number(!a.items.length) - Number(!b.items.length)).map((g, gi) => (

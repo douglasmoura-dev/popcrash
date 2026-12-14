@@ -11,6 +11,7 @@ import { ArticleCover } from '@/components/ArticleCover';
 import { formatDate, isoDate } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { searchCovers } from '@/lib/cover-search';
+import { coverKeywords } from '@/lib/cover-keywords';
 import { CoverStudio } from './CoverStudio';
 import { PontosEditor } from './PontosEditor';
 import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
@@ -186,7 +187,9 @@ function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string
   );
 }
 
-async function CoverPicker({ id, post, q, erro }: { id: number; post: Post; q: string; erro?: string }) {
+async function CoverPicker({ id, post, q: typed, erro }: { id: number; post: Post; q?: string; erro?: string }) {
+  // Sem busca digitada: já busca sozinho pelas palavras-chave do assunto (tags/nomes próprios), não pelo título inteiro.
+  const q = typed?.trim() || coverKeywords(post);
   // Vários assuntos separados por + ou ; (ex.: "Embracer + EA"): busca cada um, para montar a capa dividida.
   const terms = [...new Set(q.split(/\s*[+;]\s*/).map((t) => t.trim()).filter(Boolean))].slice(0, 3);
   const groups = (await Promise.all(terms.map(async (t) => (await searchCovers(t))
@@ -264,7 +267,7 @@ export default async function PreviewPage(
       <div className="adm-layout">
         <div className="adm-main">
           {aba === 'revisar' && <Preview post={post} />}
-          {aba === 'capa' && <CoverPicker id={id} post={post} q={(searchParams.q ?? '').trim()} erro={searchParams.erro?.slice(0, 200)} />}
+          {aba === 'capa' && <CoverPicker id={id} post={post} q={searchParams.q} erro={searchParams.erro?.slice(0, 200)} />}
           {aba === 'texto' && <TextEditor id={id} post={post} erro={searchParams.erro_texto?.slice(0, 200)} />}
           {aba === 'blocos' && <BlockEditor id={id} post={post} erro={searchParams.erro_bloco?.slice(0, 200)} />}
         </div>

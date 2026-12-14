@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { approveArt, previewArt, type ArtCard, type ArtPick } from '../../actions';
 
 type Item = { cover_url: string; cover_credit: string; cover_license: string; cover_source_url?: string | null; label?: string };
@@ -14,6 +15,7 @@ const toPick = (c: Item): ArtPick => ({ u: c.cover_url, c: c.cover_credit, l: c.
 // Diretor de arte (#149): escolhe 1 a 3 fotos (ou usa a capa atual), gera as direções editoriais, varia uma
 // direção só (regeneração seletiva) e aprova a escolhida. Nada é gravado até clicar em "Usar esta capa".
 export function ArtDirector({ id, options, r2 }: { id: number; options: Item[]; r2: boolean }) {
+  const router = useRouter();
   const [picks, setPicks] = useState<ArtPick[]>([]);
   const [kind, setKind] = useState('');
   const [cards, setCards] = useState<ArtCard[]>([]);
@@ -42,7 +44,7 @@ export function ArtDirector({ id, options, r2 }: { id: number; options: Item[]; 
     setBusy(`ok-${card.direction}`); setMsg({});
     const res = await approveArt(id, picks, kind, card.direction, card.round);
     setBusy('');
-    if ('error' in res) setMsg({ error: res.error }); else setMsg({ ok: `Capa "${card.label}" aprovada e salva.` });
+    if ('error' in res) setMsg({ error: res.error }); else { setMsg({ ok: `Capa "${card.label}" aplicada na matéria.` }); router.refresh(); }
   }
 
   return (
@@ -93,7 +95,7 @@ export function ArtDirector({ id, options, r2 }: { id: number; options: Item[]; 
                 </button>
                 <button type="button" className="adm-btn adm-approve" disabled={Boolean(busy) || !c.img || !r2} onClick={() => approve(c)}
                   title={r2 ? '' : 'Falta configurar o R2 na Vercel'}>
-                  {busy === `ok-${c.direction}` ? 'Salvando…' : 'Usar esta capa'}
+                  {busy === `ok-${c.direction}` ? 'Aplicando…' : 'Aplicar na matéria'}
                 </button>
               </div>
             </figure>
