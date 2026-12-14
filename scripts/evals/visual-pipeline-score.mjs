@@ -66,18 +66,8 @@ export function sourcePageFromUrl(url = '') {
 
 const CAPA = ['capa', 'capa_real', 'capa_abre', 'direito', 'credito', 'resolucao', 'proporcao', 'sem_duplicata', 'identidade', 'relevancia'];
 
-// Identidade comprovada pelos metadados da fonte: o nome do assunto aparece no crédito, na página de origem ou no
-// endereço da imagem (mesma regra de 2 provas do agente; a visão não reconhece rosto).
-const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-export function identityByMetadata(subject, item = {}) {
-  const name = norm(subject);
-  if (name.length < 4 || !name.includes(' ') && name.length < 6) return false;
-  let page = item.cover_source_url || '';
-  try { page = decodeURIComponent(page); } catch { /* mantém */ }
-  let file = item.cover_url || '';
-  try { file = decodeURIComponent(new URL(file).pathname); } catch { file = ''; }
-  return [item.cover_credit, page, file].some((t) => ` ${norm(t)} `.includes(` ${name} `));
-}
+// Identidade pelos metadados da fonte: mesma regra do juiz da capa no pipeline.
+export { identityByMetadata } from '../visual/cover-judge.mjs';
 
 /**
  * Pontua a parte visual de uma matéria.

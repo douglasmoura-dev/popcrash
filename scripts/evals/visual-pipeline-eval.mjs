@@ -13,7 +13,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { readManifest, loadCorpus, selectCorpus, MANIFEST_PATH } from './corpus-shared.mjs';
-import { scoreVisual, identityByMetadata, aggregateVisual, checkVisualTargets, compareVisual, visualRegressions, dhash, hamming } from './visual-pipeline-score.mjs';
+import { scoreVisual, aggregateVisual, checkVisualTargets, compareVisual, visualRegressions, dhash, hamming } from './visual-pipeline-score.mjs';
 import { safeFetchUrl } from './safe-fetch.mjs';
 
 const mode = process.argv[2] || 'atual';
@@ -106,16 +106,11 @@ async function visionJudge() {
   const { titleSubject } = await import('../trailer.mjs');
   await setup();
   if (!visionOn()) return null;
-  const clean = (s, n = 200) => String(s).replace(/[\r\n<>"]/g, ' ').slice(0, n);
-  const yes = ' Termine a resposta com SIM ou NAO.';
-  // Identidade e relevância separadas: a mesma foto pode ser do jogo certo e ainda assim não servir (ícone, logo).
+  const { makeCoverJudge } = await import('../visual/cover-judge.mjs');
+  // Mesmo juiz que o pipeline usa antes de gravar a capa (scripts/visual/cover-judge.mjs).
+  const judge = makeCoverJudge({ ask: askVision, subjectOf: titleSubject });
   return async (item, url) => {
-    const subject = clean(titleSubject(item.title) || item.title, 80);
-    // Nome do assunto nos metadados da fonte (crédito, página, arquivo) = identidade comprovada; a visão não reconhece rosto.
-    const identidade = identityByMetadata(subject, item) ? true : await askVision(url, `Notícia: "${clean(item.title)}". Tema: "${subject}". Esta imagem mostra exatamente esse ` +
-      'jogo, filme, série, produto, empresa ou pessoa (não outro parecido, outra versão ou outro modelo)?' + yes).catch(() => null);
-    const relevancia = await askVision(url, `Notícia: "${clean(item.title)}". Esta imagem serve como capa desta notícia? Responda NAO ` +
-      'se for ícone ou logo sozinho, gráfico, mapa, linha do tempo, objeto avulso da marca ou captura de tela de outro assunto.' + yes).catch(() => null);
+    const { identidade, relevancia } = await judge(item, { ...item, cover_url: url });
     return { identidade, relevancia };
   };
 }

@@ -12,7 +12,7 @@ import { DEFAULT_ADAPTERS } from './adapters.mjs';
 import { upscaleOn, upscaleBytes } from '../upscale.mjs';
 import { recordUse } from './library.mjs';
 import { fetchImage } from './fetch-image.mjs';
-import { composeCover, directionFor } from './cover-engine.mjs';
+import { composeCover, directionFor, rankDirections } from './cover-engine.mjs';
 import { createHash } from 'node:crypto';
 
 // Motor de capas (#149) no fill-news: VISUAL_COVER_ENGINE=1 compõe a capa editorial com as fotos do agente.
@@ -198,7 +198,7 @@ async function pickAssets({ main, extra }, out, niche, deps, cost) {
 async function coverFrom(picked, out, niche, deps, { compose, credit }) {
   if (!picked.length) return null;
   let cover = null;
-  if (deps.engine) cover = await editorialCover(picked, out, niche, deps).catch((e) => {
+  if (deps.engine) cover = await judgedEditorial(picked, out, niche, deps).catch((e) => {
     deps.log?.(`motor de capas falhou (${e.message}); usando foto/montagem`);
     return null;
   });
@@ -211,20 +211,48 @@ async function coverFrom(picked, out, niche, deps, { compose, credit }) {
   return cover || { ...toOldCover(picked[0]), assetIds: [picked[0].id].filter(Boolean) };
 }
 
+// Capa do motor conferida pelo juiz (identidade + relevância, a régua da visual-eval) antes de gravar. Reprovada:
+// tenta as outras direções com as mesmas fotos e depois cada foto sozinha (uma foto errada na colagem derruba a
+// capa toda). Até JUDGE_TRIES capas; nenhuma passou = fica a primeira (nunca sem capa). Meta do Douglas: 99%.
+const JUDGE_TRIES = 4;
+export function judgeAlternatives(picked, first, niche, title) {
+  const kinds = picked.map((a) => ({ kind: a.entities?.[0]?.kind }));
+  const others = rankDirections({ title, niche }, kinds, picked).filter((d) => d !== first);
+  const alts = others.map((direction) => ({ picked, direction }));
+  if (picked.length > 1) for (const a of picked) alts.push({ picked: [a], direction: undefined });
+  return alts.slice(0, JUDGE_TRIES - 1);
+}
+
+async function judgedEditorial(picked, out, niche, deps) {
+  const first = await editorialCover(picked, out, niche, deps);
+  if (!first || !deps.judge) return first;
+  let verdict = await deps.judge(out, first);
+  if (verdict.ok) return { ...first, juiz: verdict };
+  deps.log?.(`juiz reprovou a capa ${first.direction} (identidade ${verdict.identidade}, relevância ${verdict.relevancia}); tentando outra`);
+  for (const alt of judgeAlternatives(picked, first.direction, niche, out.title)) {
+    const cover = await editorialCover(alt.picked, out, niche, deps, { direction: alt.direction }).catch(() => null);
+    if (!cover) continue;
+    verdict = await deps.judge(out, cover);
+    if (verdict.ok) return { ...cover, juiz: verdict };
+    deps.log?.(`juiz reprovou ${cover.direction} com ${alt.picked.length} foto(s)`);
+  }
+  return { ...first, juiz: { ok: false } };
+}
+
 const recentDirections = []; // por rodada: evita a mesma direção em matérias seguidas
 
 /**
  * Capa editorial (#149) com as fotos aprovadas: direção por regra, composição Sharp/SVG, upload no R2.
  * deps.engine = { prefix: 'capas' | 'sombra' }. Crédito = créditos das fotos de origem. Sem R2, devolve null.
  */
-export async function editorialCover(picked, out, niche, deps, { credit = joinCredits } = {}) {
+export async function editorialCover(picked, out, niche, deps, { credit = joinCredits, direction: forced } = {}) {
   if (!deps.store) return null;
   const assets = [];
   for (const a of picked.slice(0, 3)) {
     assets.push({ buf: await deps.fetchImage(a.url), rights: a.rights, credit: a.credit, sourcePage: a.sourcePage, license: a.license, kind: a.entities?.[0]?.kind, ...(a.focal ? { focal: a.focal } : {}) });
   }
   const entities = picked.map((a) => ({ kind: a.entities?.[0]?.kind || kindFor(niche) }));
-  const direction = directionFor({ title: out.title, niche }, entities, { recent: recentDirections, assets });
+  const direction = forced || directionFor({ title: out.title, niche }, entities, { recent: recentDirections, assets });
   const { main, spec } = await composeCover({ direction, assets, title: out.title, niche, sizes: ['main'] });
   const tag = createHash('sha1').update(`${out.title}|${picked.map((a) => a.url).join('|')}`).digest('hex').slice(0, 12);
   const url = await deps.store(`${deps.engine.prefix || 'capas'}/${tag}-${direction}-${spec.id}.jpg`, main, 'image/jpeg');
@@ -257,6 +285,7 @@ export function shadowLine(title, current, agent) {
     agente: agent.cover?.cover_url || null,
     igual: Boolean(current?.cover_url && current.cover_url === agent.cover?.cover_url),
     direcao: agent.cover?.direction || null,
+    juiz: agent.cover?.juiz || null,
     consultas: agent.results,
     custo: agent.cost,
   })}`;
