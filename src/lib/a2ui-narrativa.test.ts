@@ -113,7 +113,7 @@ test('Calendario e Cronologia: data ISO calculada pelo código para <time dateti
 });
 
 const eventos = (n: number) => Array.from({ length: n }, (_, i) => ({ data: `${2015 + i}`, texto: `Capítulo ${i + 1} da franquia` }));
-test('Plano: Cronologia longa vira narrativa por rolagem; curta ou dentro de Abas, não', () => {
+test('Plano: Cronologia longa vira narrativa por rolagem; curta (menos de 5 eventos) ou em matéria curta, não', () => {
   const paras = (n: number) => Array.from({ length: n }, (_, i) => `<p>Parágrafo ${i}</p>`).join('');
   const longa = { component: 'Cronologia', eventos: eventos(NARRATIVA_MIN.eventos) };
   assert.equal(planBlocks([longa], { niche: 'games', content: paras(6) })[0].modo, 'narrativa');
@@ -127,7 +127,8 @@ test('Plano: AoVivo vai para o topo (depois do 1º parágrafo) e escolhe os bloc
   const plan = planBlocks(v, { niche: 'games', content });
   assert.equal(plan[0].component, 'AoVivo');
   assert.equal(plan[0].apos, 1);
-  assert.ok(plan.length <= 3);
+  // 6 parágrafos = orçamento de 3 blocos; a Citacao (menor valor) fica de fora.
+  assert.deepEqual(plan.map((b: any) => b.component), ['AoVivo', 'Perspectivas', 'Glossario']);
 });
 
 test('Gatilhos do prompt dinâmico: oferece AoVivo, Glossario, Perspectivas e Spoiler só quando o texto pede', () => {
