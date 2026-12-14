@@ -1,5 +1,6 @@
 import { isValidElement, type JSX, type ReactNode } from 'react';
 import { splitContent, rotuloPainel, rotuloNoContainer, SPOILER_AVISO, ANGULOS } from '../../scripts/a2ui.mjs';
+import { valorRanking } from '../lib/ranking-valor';
 import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, CalendarioInterativo, AoVivoInterativo, GlossarioInterativo, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo, MapaInterativo, ObjetosInterativo, ChecklistInterativo, DecisaoInterativa, HabilidadesInterativa, DraftInterativo, ZoomFigura, SliderComparacao, PlayerVideo, TempoLink, EmbedSobDemanda, ArrastePanorama } from './A2uiInteractive';
 import { GrafoSvg, rotuloRelacao } from './a2ui/grafo';
 import { arvore } from '../../scripts/grafos.mjs';
@@ -125,13 +126,21 @@ function Numeros({ b }: { b: Block }) {
 }
 
 // Ranking (#78): lista ordenada na ordem da fonte (posição = ordem do <ol>).
+// Ranking (UI First, 14/12): com valores numéricos, cada linha ganha uma barra do tamanho do valor (gráfico sem JS);
+// a unidade (cópias, US$) aparece embaixo do título para o número nunca ficar ambíguo.
 function Ranking({ b }: { b: Block }) {
+  const nums = b.itens.map((r: Block) => valorRanking(r.valor));
+  const max = nums.every((n: number | null) => n !== null) ? Math.max(...(nums as number[])) : 0;
   return (
     <section className="a2ui-block a2ui-ranking">
       {b.titulo && <h2 className="a2ui-title">{b.titulo}</h2>}
-      <ol>
+      {b.unidade && <p className="a2ui-ranking-unidade">Em {b.unidade}</p>}
+      <ol className={max > 0 ? 'a2ui-ranking-barras' : undefined}>
         {b.itens.map((r: Block, i: number) => (
-          <li key={i}><span className="a2ui-ranking-pos">{i + 1}</span><span>{r.nome}</span>{r.valor && <strong>{r.valor}</strong>}</li>
+          <li key={i}>
+            <span className="a2ui-ranking-pos">{i + 1}</span><span>{r.nome}</span>{r.valor && <strong>{r.valor}</strong>}
+            {max > 0 && <span className="a2ui-ranking-barra" aria-hidden="true"><span style={{ width: `${Math.max(2, Math.round(((nums[i] as number) / max) * 100))}%` }} /></span>}
+          </li>
         ))}
       </ol>
     </section>
@@ -265,11 +274,14 @@ function Premiacao({ b }: { b: Block }) {
     <section className="a2ui-block a2ui-premiacao" aria-label={b.titulo}>
       <h2 className="a2ui-title">{b.titulo}</h2>
       {(b.evento || b.data) && <Callout>{[b.evento, b.data].filter(Boolean).join(' · ')}</Callout>}
+      {b.destaque && <p className="a2ui-premiacao-placar"><strong>{b.destaque}</strong>: {categorias.filter((k: Block) => k.vencedor === b.destaque).length} de {categorias.length} categorias citadas</p>}
       <div className="a2ui-premiacao-grid">
         {categorias.map((k: Block, i: number) => (
           <div key={i} className="a2ui-premiacao-cat">
             <h3>{k.categoria}</h3>
-            {k.vencedor && <p className="a2ui-vencedor"><Badge tom="destaque">Vencedor</Badge> {k.vencedor}</p>}
+            {k.vencedor && (b.destaque
+              ? <p className={`a2ui-vencedor ${k.vencedor === b.destaque ? 'a2ui-trofeu-ganho' : 'a2ui-trofeu-perdido'}`}><span className="a2ui-trofeu" aria-hidden="true">🏆</span> {k.vencedor === b.destaque ? <>{k.vencedor}</> : <>Ficou com {k.vencedor}</>}</p>
+              : <p className="a2ui-vencedor"><Badge tom="destaque">Vencedor</Badge> {k.vencedor}</p>)}
             {k.indicados?.length > 0 && (
               <ul>{k.indicados.filter((n: string) => n !== k.vencedor).map((n: string) => <li key={n}>{n}</li>)}</ul>
             )}
@@ -392,6 +404,12 @@ function Citacao({ b }: { b: Block }) {
       <blockquote><p>{b.texto}</p></blockquote>
       <figcaption>
         {b.autor}{b.cargo ? `, ${b.cargo}` : ''}
+        {b.original && (
+          <details className="a2ui-popover">
+            <summary aria-label={`Fala original de ${b.autor}`}>Original</summary>
+            <p lang="en">{b.original}</p>
+          </details>
+        )}
         {contexto && (
           <details className="a2ui-popover">
             <summary aria-label={`Contexto da fala de ${b.autor}`}>Quando e onde</summary>

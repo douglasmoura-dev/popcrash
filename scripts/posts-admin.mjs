@@ -10,6 +10,7 @@
 //   node scripts/posts-admin.mjs audit             -> só leitura: host, RLS por tabela, policies, roles e grants (sem senha)
 //   node scripts/posts-admin.mjs gj-doc <id> ...|auto [n] -> grava o documento da matéria generativa (#93) nesses posts
 //                                                  (auto: n publicados recentes com blocos A2UI, padrão 4, máx 10)
+//   node scripts/posts-admin.mjs show <id> ...      -> só leitura: blocos A2UI gravados (componente, apos, resumo)
 //   node scripts/posts-admin.mjs dupes [dias]      -> só leitura: publicadas com título quase igual (fica a mais antiga)
 //   node scripts/posts-admin.mjs unpublish <id> ... -> volta a rascunho (como o Despublicar do /admin; desfaz no /admin)
 //   node scripts/posts-admin.mjs gj-undo <id> ...  -> tira o documento (volta ao visual legado; o HTML nunca muda)
@@ -18,6 +19,7 @@ import postgres from 'postgres';
 import { fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 import { nearDuplicates } from './same-story.mjs';
 import { fuseCheck } from './fuse-check.mjs';
+import { surfaceBlocks, readSurface } from './a2ui.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
 const db = postgres(process.env.DATABASE_URL);
@@ -134,6 +136,16 @@ try {
       [hours],
     );
     console.log(JSON.stringify(rows, null, 1));
+  } else if (cmd === 'show') {
+    const ids = args.filter((a) => /^\d{1,12}$/.test(a)).slice(0, 20);
+    const rows = await db.unsafe('select id, title, content from posts where id::text = any($1::text[]) order by id', [ids]);
+    const resumo = (b) => ({
+      component: b.component, apos: b.apos, titulo: b.titulo,
+      ...(b.videoId ? { video: b.videoId, rotulo: b.rotulo, outros: (b.outros || []).map((o) => `${o.rotulo}: ${o.titulo} (${o.videoId})`) } : {}),
+      ...(b.imagens ? { imagens: b.imagens.map((i) => i.legenda || i.alt) } : {}),
+      ...(b.filhos ? { filhos: b.filhos.map(resumo) } : {}),
+    });
+    for (const r of rows) console.log(JSON.stringify({ id: r.id, title: r.title, blocos: surfaceBlocks(readSurface(r.content)).map(resumo) }, null, 1));
   } else if (cmd === 'dupes') {
     const days = Math.min(Math.max(Number(args[0]) || 7, 1), 90);
     const rows = await db.unsafe(
