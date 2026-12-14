@@ -19,6 +19,8 @@ export function ArtDirector({ id, options, r2 }: { id: number; options: Item[]; 
   const [picks, setPicks] = useState<ArtPick[]>([]);
   const [kind, setKind] = useState('');
   const [cards, setCards] = useState<ArtCard[]>([]);
+  // Fotos que geraram as prévias atuais: Aplicar e Outra variação usam estas, não a capa do momento.
+  const [used, setUsed] = useState<ArtPick[]>([]);
   const [busy, setBusy] = useState<string>('');
   const [msg, setMsg] = useState<{ error?: string; ok?: string }>({});
 
@@ -28,12 +30,12 @@ export function ArtDirector({ id, options, r2 }: { id: number; options: Item[]; 
     setBusy('all'); setMsg({});
     const res = await previewArt(id, picks, kind);
     setBusy('');
-    if ('error' in res) setMsg({ error: res.error }); else setCards(res.cards);
+    if ('error' in res) { setMsg({ error: res.error }); setCards([]); setUsed([]); } else { setCards(res.cards); setUsed(res.picks); }
   }
 
   async function vary(card: ArtCard) {
     setBusy(card.direction); setMsg({});
-    const res = await previewArt(id, picks, kind, card.direction, card.round + 1);
+    const res = await previewArt(id, used.length ? used : picks, kind, card.direction, card.round + 1);
     setBusy('');
     if ('error' in res) return setMsg({ error: res.error });
     const next = res.cards[0];
@@ -42,7 +44,7 @@ export function ArtDirector({ id, options, r2 }: { id: number; options: Item[]; 
 
   async function approve(card: ArtCard) {
     setBusy(`ok-${card.direction}`); setMsg({});
-    const res = await approveArt(id, picks, kind, card.direction, card.round);
+    const res = await approveArt(id, used.length ? used : picks, kind, card.direction, card.round);
     setBusy('');
     if ('error' in res) setMsg({ error: res.error }); else { setMsg({ ok: `Capa "${card.label}" aplicada na matéria.` }); router.refresh(); }
   }
@@ -75,7 +77,7 @@ export function ArtDirector({ id, options, r2 }: { id: number; options: Item[]; 
           </select>
         </label>
         <button type="button" className="adm-btn adm-approve" disabled={Boolean(busy)} onClick={generate}>
-          {busy === 'all' ? 'Gerando…' : `Gerar direções${picks.length ? ` (${picks.length} imagem${picks.length > 1 ? 's' : ''})` : ' com a capa atual'}`}
+          {busy === 'all' ? 'Gerando…' : `Gerar direções${picks.length ? ` (${picks.length} imagem${picks.length > 1 ? 's' : ''})` : ' (capa atual ou fotos da matéria)'}`}
         </button>
       </div>
       {msg.error && <p className="adm-error" role="alert">{msg.error}</p>}
