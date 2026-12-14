@@ -125,3 +125,17 @@ test('failedChecks: lista as checagens reprovadas com motivo', async () => {
   assert.equal(failedChecks({ checks: { rights: { pass: false, reason: 'sem licença' }, resolution: { pass: true }, identity: { pass: false } } }),
     'rights (sem licença), identity');
 });
+
+test('imagem ampliada sem R2 para guardar não entra (URL original continua pequena)', async () => {
+  const adapters = [{ name: 'a', search: async () => [steamCand(1)] }];
+  const upValidate = async (c, r, ctx) => verdict({ identity: { pass: true, method: 'rule', score: 1 } }, { phash: 'abc0000000000000', width: 1600, height: 900, upscaled: true });
+  const r = await research(req(), { adapters, validate: upValidate, fetchImage });
+  assert.equal(r.assets.length, 0);
+});
+
+test('adaptador Commons guarda descrição e categorias como prova (evidence), sem o título', () => {
+  const p = { title: 'File:Liniker 2019.jpg', imageinfo: [{ thumburl: 'https://upload.wikimedia.org/l.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:L.jpg', thumbwidth: 1280, thumbheight: 853,
+    extmetadata: { LicenseShortName: { value: 'CC BY 2.0' }, ImageDescription: { value: '<b>Show no Rio</b>' }, Categories: { value: 'Liniker|Concerts in Rio de Janeiro' } } }] };
+  const c = commonsCandidate(p, 'Liniker');
+  assert.equal(c.evidence, 'Show no Rio Liniker · Concerts in Rio de Janeiro');
+});

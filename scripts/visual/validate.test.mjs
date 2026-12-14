@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import { visualRequest, candidate, ledger } from './contracts.mjs';
-import { validate, dhash, phash, hamming, identityByText, keptArea, analyze } from './validate.mjs';
+import { validate, namedPerson, dhash, phash, hamming, identityByText, keptArea, analyze } from './validate.mjs';
 import { loadClip } from './clip.mjs';
 
 // Imagens sintéticas: "foto" = ruído com blocos (nítida, muita informação).
@@ -211,4 +211,58 @@ test('integração com o agente: bytes prontos, known como lista, ledger.canVisi
   assert.equal(asked, 0);
   assert.equal(v.ok, false);
   assert.equal(v.framing, 'wide');
+});
+
+test('pessoa: nome completo no título E na descrição/categoria; visão só confere foto de uma pessoa em destaque', async () => {
+  const pessoa = req({ entity: { name: 'Aguinaldo Silva', kind: 'person' }, context: { title: 'Aguinaldo Silva pede desculpas' } });
+  const file = (over) => commons({ url: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Aguinaldo_Silva_2019.jpg', title: 'File:Aguinaldo Silva 2019.jpg',
+    sourcePage: 'https://commons.wikimedia.org/wiki/File:Aguinaldo_Silva_2019.jpg', evidence: 'Retrato do autor · Aguinaldo Silva · Writers from Brazil', ...over });
+  let pergunta = '';
+  const ask = (ans) => async (_u, q) => { pergunta = q; return ans; };
+  const ok = await validate(file(), pessoa, { fetchImage: fetchOk(), vision: ask(true) });
+  assert.match(pergunta, /Não tente reconhecer o rosto/);
+  assert.match(pergunta, /grupo, reunião/);
+  assert.equal(ok.checks.identity.pass, true);
+  assert.equal(ok.checks.identity.reason, 'nome no arquivo + foto de pessoa');
+  // Foto de grupo/evento: a visão diz NAO e a imagem cai.
+  const grupo = await validate(file({ title: 'File:Aguinaldo Silva e elenco na festa.jpg' }), pessoa, { fetchImage: fetchOk(), vision: ask(false) });
+  assert.equal(grupo.ok, false);
+  assert.equal(grupo.checks.identity.reason, 'visão: não é foto de pessoa');
+  // Nome só no título (sem descrição/categoria com o nome completo): volta para a pergunta de identidade completa.
+  const semProva = file({ evidence: 'Reunião com parlamentares · Silva' });
+  assert.equal(namedPerson(pessoa.entity, semProva), false);
+  await validate(semProva, pessoa, { fetchImage: fetchOk(), vision: ask(true) });
+  assert.doesNotMatch(pergunta, /Não tente reconhecer/);
+  // Nome parcial no título ("Silva") não conta.
+  assert.equal(namedPerson(pessoa.entity, file({ url: 'https://upload.wikimedia.org/wikipedia/commons/a/aa/Silva.jpg', title: 'File:Silva.jpg' })), false);
+  // Jogo continua com a pergunta de identidade.
+  await validate(commons(), req(), { fetchImage: fetchOk(), vision: ask(true) });
+  assert.doesNotMatch(pergunta, /Não tente reconhecer/);
+});
+
+test('imagem entre 600px e o mínimo: amplia só depois de passar no resto', async () => {
+  const small = await photo(800, 450, 7);
+  const big = await photo(1600, 900, 7);
+  let calls = 0;
+  const upscale = async (_b, w) => { calls++; assert.equal(w, 800); return big; };
+  const yes = async () => true;
+  const v = await validate(commons(), req(), { fetchImage: async () => small, vision: yes, upscale });
+  assert.equal(v.ok, true);
+  assert.equal(v.upscaled, true);
+  assert.equal(v.width, 1600);
+  assert.equal(v.checks.resolution.method, 'upscale');
+  assert.equal(v.bytes, big);
+  // Identidade reprovada: não gasta ampliação.
+  const no = await validate(commons(), req(), { fetchImage: async () => small, vision: async () => false, upscale });
+  assert.equal(no.ok, false);
+  assert.equal(calls, 1);
+  // Sem ampliador, ou abaixo do piso: reprova pela resolução.
+  assert.equal((await validate(commons(), req(), { fetchImage: async () => small, vision: yes })).checks.resolution.pass, false);
+  const tiny = await photo(500, 280, 7);
+  assert.equal((await validate(commons(), req(), { fetchImage: async () => tiny, vision: yes, upscale })).checks.resolution.pass, false);
+  assert.equal(calls, 1);
+  // Ampliação que falha mantém a reprovação.
+  const fail = await validate(commons(), req(), { fetchImage: async () => small, vision: yes, upscale: async () => { throw new Error('sem binário'); } });
+  assert.equal(fail.ok, false);
+  assert.match(fail.checks.resolution.reason, /ampliação falhou/);
 });

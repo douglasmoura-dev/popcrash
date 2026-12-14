@@ -50,13 +50,15 @@ export function commonsCandidate(p, query) {
   const info = p.imageinfo?.[0];
   const meta = info?.extmetadata || {};
   if (!info?.thumburl || weakCoverName(p.title)) return null;
-  const about = `${p.title || ''} ${stripHtml(decode(meta.ImageDescription?.value || '')).slice(0, 300)}`;
+  const description = stripHtml(decode(meta.ImageDescription?.value || '')).slice(0, 300);
+  const about = `${p.title || ''} ${description}`;
+  const categories = stripHtml(decode(meta.Categories?.value || '')).replace(/\|/g, ' · ').slice(0, 280);
   if (!aboutQuery(query, about)) return null;
   const author = stripHtml(decode(meta.Artist?.value || '')).slice(0, 120) || 'Autor desconhecido';
   const c = candidate({
     url: info.thumburl, source: 'commons', credit: `${author} / Wikimedia Commons`,
     license: meta.LicenseShortName?.value || meta.License?.value || '', sourcePage: info.descriptionurl, query,
-    title: p.title, about, width: info.thumbwidth, height: info.thumbheight,
+    title: p.title, about, evidence: `${description} ${categories}`.trim(), width: info.thumbwidth, height: info.thumbheight,
   });
   return c?.rights === 'licensed' ? c : null;
 }

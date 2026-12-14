@@ -101,7 +101,7 @@ export function requestKey(r) {
 /**
  * Candidato devolvido por um adaptador de busca. url vem SEMPRE de uma API/página da fonte, nunca do LLM.
  * @typedef {{ url: string, source: string, sourcePage: string, credit: string, license: string, rights: string,
- *   title?: string, about?: string, width?: number, height?: number, query: string, rank?: number }} Candidate
+ *   title?: string, about?: string, evidence?: string, width?: number, height?: number, query: string, rank?: number }} Candidate
  */
 export function candidate(input = {}) {
   const url = str(input.url, 1000);
@@ -117,6 +117,8 @@ export function candidate(input = {}) {
     rights: rightsFor(source, input.license, input.rights),
     title: str(input.title, 200),
     about: str(input.about, 400),
+    // Descrição + categorias da fonte (Commons), sem o título: segunda prova da identidade de pessoas.
+    evidence: str(input.evidence, 600),
     ...(Number.isInteger(input.width) ? { width: input.width } : {}),
     ...(Number.isInteger(input.height) ? { height: input.height } : {}),
     query: str(input.query, 200),
