@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visualMode, kindFor, agentCover, shadowLine, buildDeps, coverRequest, coverTargets, parseEntities, askEntities } from './pipeline.mjs';
+import { visionFrom, visualMode, kindFor, agentCover, shadowLine, buildDeps, coverRequest, coverTargets, parseEntities, askEntities } from './pipeline.mjs';
 import { candidate, verdict } from './contracts.mjs';
 
 const okV = async (c, r, { bytes }) => verdict({ identity: { pass: true, method: 'rule', score: 1 }, rights: { pass: true, method: 'rule' } }, { phash: bytes.toString('hex').padEnd(16, '0').slice(0, 16), width: 1920, height: 1080 });
@@ -125,4 +125,13 @@ test('askEntities: resumo não fecha o delimitador', async () => {
   const count = (p, d) => p.split(d).length;
   assert.equal(count(prompts[1], '>>>'), count(prompts[0], '>>>'));
   assert.equal(count(prompts[1], '<<<'), count(prompts[0], '<<<'));
+});
+
+test('visão: resposta boolean do cover-check não passa pelo parseYes (antes virava sempre NAO)', async () => {
+  const { verdict } = await import('../cover-check.mjs');
+  assert.equal(await visionFrom(async () => true, verdict)('https://x/a.jpg', 'q'), true);
+  assert.equal(await visionFrom(async () => false, verdict)('https://x/a.jpg', 'q'), false);
+  assert.equal(await visionFrom(async () => 'Analisando... SIM', verdict)('https://x/a.jpg', 'q'), true);
+  assert.equal(await visionFrom(async () => 'NAO', verdict)('https://x/a.jpg', 'q'), false);
+  assert.equal(visionFrom(null, verdict), null);
 });

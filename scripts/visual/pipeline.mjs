@@ -30,6 +30,10 @@ export async function libraryReady(db) {
   } catch { return false; }
 }
 
+export const visionFrom = (askVision, parseYes) => (askVision
+  ? async (url, q) => { const r = await askVision(url, q); return typeof r === 'boolean' ? r : Boolean(parseYes(r)); }
+  : null);
+
 /**
  * Monta as dependências do agente com o que o fill-news já tem.
  * askVision(url, pergunta) -> texto; parseYes(texto) -> boolean (cover-check.mjs). ask = askText (roteador free-first).
@@ -37,7 +41,9 @@ export async function libraryReady(db) {
 export async function buildDeps({ db, ask, askVision, parseYes, store, clip = null, log = (m) => console.log(`[visual] ${m}`) }) {
   const useDb = db && (await libraryReady(db)) ? db : null;
   if (!useDb) log('biblioteca indisponível (tabelas não criadas): rodando sem cache');
-  const vision = askVision ? async (url, q) => parseYes(await askVision(url, q)) : null;
+  // askVision do cover-check já devolve boolean (verdict do texto). Passar boolean pelo parseYes dava sempre false:
+  // a visão "recusava" toda imagem do agente. Só texto passa pelo parseYes.
+  const vision = visionFrom(askVision, parseYes);
   // Ampliação só com R2 (a versão grande precisa ser guardada) e com o binário do Real-ESRGAN no worker.
   const upscale = store && process.env.VISUAL_UPSCALE !== '0' && (await upscaleOn()) ? upscaleBytes : null;
   return {
