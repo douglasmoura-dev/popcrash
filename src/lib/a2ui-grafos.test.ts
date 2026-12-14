@@ -187,3 +187,18 @@ test('#204 plano visual: Chaveamento e Draft soltos viram Abas sozinhos (um luga
   assert.deepEqual(abas.filhos.map((f: any) => f.component), ['Chaveamento', 'Draft']);
   assert.equal(resto.length, 0);
 });
+
+test('#204 entradas malformadas não travam: ciclo na árvore, listas inválidas, draft vazio', () => {
+  const r = g.arvore([{ id: 'a', rotulo: 'A' }, { id: 'b', rotulo: 'B' }, { id: 'c', rotulo: 'C' }], [{ de: 'a', para: 'b' }, { de: 'b', para: 'c' }, { de: 'c', para: 'b' }]);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].filhos[0].filhos[0].filhos.length, 0, 'ciclo cortado');
+  assert.deepEqual(g.arvore(null as any, 'x' as any), []);
+  assert.equal(g.ehArvore(null as any, null as any), false);
+  assert.deepEqual(g.regrasChave(null as any), { fases: [], campeao: '' });
+  assert.deepEqual(g.quadroDraft(undefined as any), []);
+  assert.deepEqual(g.ordemDraft(null as any), []);
+  assert.equal(g.alternaHabilidade(new Set(), 'x', null as any).size, 1);
+  assert.deepEqual(g.chaveamentoCandidates(''), []);
+  assert.equal(validBlocks([{ component: 'Draft', picks: [] }], lol).length, 0);
+  assert.equal(validBlocks([{ component: 'Chaveamento', fases: 'x' }], mundial).length, 0);
+});

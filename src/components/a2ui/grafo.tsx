@@ -18,6 +18,8 @@ const largura = (t: string, n: number) => Math.min(16 + n * 7.4, 16 + curto(t, n
 export const rotuloRelacao = (k: Aresta) => k.rotulo || (k.tipo && (RELACOES as Record<string, { rotulo: string }>)[k.tipo]?.rotulo) || '';
 
 export function GrafoSvg(props: { nos: No[]; arestas: Aresta[]; titulo: string }) {
+  // Sem nós ou sem ligações não há grafo: a lista em texto do bloco basta.
+  if (!props.nos?.length || !props.arestas?.length) return null;
   return <>{(Object.keys(FORMAS) as Forma[]).map((f) => <GrafoForma key={f} forma={f} {...props} />)}</>;
 }
 

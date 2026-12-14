@@ -2,6 +2,10 @@
 // habilidades), o estado de cada confronto de um chaveamento e a ordem de um draft. Tudo roda na geração (fill-news)
 // ou no render SSR (layout do SVG); nada por visita além da ilha de interação.
 
+// Entradas defensivas: listas que não são array viram vazias e são cortadas (nenhuma função recebe estrutura sem limite).
+const MAX_LISTA = 64;
+const lista = (v) => (Array.isArray(v) ? v.slice(0, MAX_LISTA) : []);
+const ligacao = (k) => k && typeof k.de === 'string' && typeof k.para === 'string';
 const norm = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const word = (n) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(norm(n).trim())}(?![\\p{L}\\p{N}])`, 'u');
@@ -27,8 +31,9 @@ export const tipoRelacao = (tipo, frase) => (RELACOES[tipo] && RELACOES[tipo].re
 // ---------- Forma do diagrama ----------
 // Árvore: cada nó com no máximo 1 pai e sem ciclo. Quem decide é o código, a partir das conexões validadas.
 export function ehArvore(ids, conexoes) {
+  ids = lista(ids);
   const pais = new Map();
-  for (const k of conexoes) {
+  for (const k of lista(conexoes).filter(ligacao)) {
     if (pais.has(k.para)) return false;
     pais.set(k.para, k.de);
   }
@@ -41,23 +46,32 @@ export function ehArvore(ids, conexoes) {
 }
 
 /** Árvore aninhada para o render (raízes na ordem dos nós). */
+// Profundidade limitada e cada nó visitado uma vez: dado gravado malformado (ciclo, nó repetido) não trava o SSR.
+const MAX_PROF = 12;
 export function arvore(nos, conexoes) {
+  nos = lista(nos).filter((n) => n && typeof n.id === 'string');
   const filhos = new Map(nos.map((n) => [n.id, []]));
   const temPai = new Set();
-  for (const k of conexoes) { filhos.get(k.de)?.push(k); temPai.add(k.para); }
+  for (const k of lista(conexoes).filter(ligacao)) { filhos.get(k.de)?.push(k); temPai.add(k.para); }
   const byId = new Map(nos.map((n) => [n.id, n]));
-  const monta = (id, rotulo, d) => ({ no: byId.get(id), rotulo, filhos: d > 12 ? [] : (filhos.get(id) || []).map((k) => monta(k.para, k.rotulo, d + 1)) });
+  const vistos = new Set();
+  const monta = (id, rotulo, d) => {
+    vistos.add(id);
+    const prox = d >= MAX_PROF ? [] : (filhos.get(id) || []).filter((k) => byId.has(k.para) && !vistos.has(k.para));
+    return { no: byId.get(id), rotulo, filhos: prox.map((k) => monta(k.para, k.rotulo, d + 1)) };
+  };
   return nos.filter((n) => !temPai.has(n.id)).map((n) => monta(n.id, '', 0));
 }
 
 /** Pré-requisitos de cada habilidade (quem aponta para ela). */
-export const requisitos = (conexoes) => conexoes.reduce((m, k) => m.set(k.para, [...(m.get(k.para) || []), k.de]), new Map());
+export const requisitos = (conexoes) => lista(conexoes).filter(ligacao).reduce((m, k) => m.set(k.para, [...(m.get(k.para) || []), k.de]), new Map());
 
 /**
  * Build válida: marca/desmarca respeitando dependências. Marcar exige todos os requisitos marcados; desmarcar tira
  * em cascata quem depende. Devolve o novo conjunto (ids).
  */
 export function alternaHabilidade(marcadas, id, conexoes) {
+  conexoes = lista(conexoes).filter(ligacao);
   const req = requisitos(conexoes);
   const set = new Set(marcadas);
   if (set.has(id)) {
@@ -140,7 +154,7 @@ export const estadoPartida = (p) => (p.vencedor ? 'encerrada' : p.data ? 'agenda
 export function regrasChave(fases) {
   const eliminados = new Set();
   const out = [];
-  for (const f of fases) {
+  for (const f of lista(fases).filter((x) => x && Array.isArray(x.partidas))) {
     const naFase = new Set();
     const partidas = f.partidas.filter((p) => {
       const ka = norm(p.a);
@@ -197,13 +211,15 @@ export function chaveamentoCandidates(source = '') {
 export const VETO = /\b(ban(iu|ido|ida|idos|idas|imento|s)?|vet(ou|ado|ada|o|os)|proibi\w*)\b/;
 /** Ordem do draft: pelo número quando todos têm; senão, pela ordem em que a escolha aparece na fonte. */
 export function ordemDraft(picks, source = '') {
+  picks = lista(picks);
   const t = norm(source);
   if (picks.every((p) => Number.isInteger(p.numero))) return [...picks].sort((a, b) => a.numero - b.numero);
   const pos = (p) => { const i = posOf(t, p.escolha); return i < 0 ? Infinity : i; };
   return [...picks].sort((a, b) => pos(a) - pos(b));
 }
 /** Quadro do draft até o passo k (replay): escolhas e vetos por equipe. */
-export function quadroDraft(picks, k = picks.length) {
+export function quadroDraft(picks, k = Array.isArray(picks) ? picks.length : 0) {
+  picks = lista(picks).filter((p) => p && typeof p.equipe === 'string');
   const equipes = [...new Set(picks.map((p) => p.equipe))];
   return equipes.map((e) => ({
     equipe: e,
