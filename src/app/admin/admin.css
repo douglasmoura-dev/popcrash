@@ -185,3 +185,46 @@
 }
 .adm-turnstile { min-height: 65px; }
 .adm-fuse { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 12px 0; }
+
+/* Editor de capa (camadas) */
+.ce-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.ce-head h2 { margin: 0; font-size: 18px; }
+.ce-now { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.ce-now img { width: 96px; aspect-ratio: 1200/630; object-fit: cover; border-radius: 4px; }
+.ce-body { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .ce-body { grid-template-columns: 1fr; } }
+.ce-canvas-wrap { position: relative; }
+.ce-canvas { width: 100%; aspect-ratio: 1200/630; display: block; border-radius: 6px; background: #0e0e0e; cursor: grab; touch-action: none; }
+.ce-canvas:active { cursor: grabbing; }
+.ce-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--muted); pointer-events: none; margin: 0; }
+.ce-bar, .ce-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; font-size: 14px; }
+.ce-bar > span { color: var(--muted); }
+.ce-bar select, .ce-controls select { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+.ce-controls { background: var(--surface-2); border-radius: 6px; padding: 10px; }
+.ce-controls label { display: flex; align-items: center; gap: 6px; }
+.ce-layers { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.ce-layer { display: flex; gap: 10px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.ce-layer.is-sel { border-color: #ff6a00; }
+.ce-layer.is-off { opacity: .5; }
+.ce-layer img { width: 80px; height: 48px; object-fit: cover; border-radius: 4px; }
+.ce-layer-main { flex: 1; display: grid; gap: 4px; }
+.ce-layer-main input { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; font: inherit; font-size: 13px; }
+.ce-layer-btns { display: flex; gap: 4px; }
+.ce-layer-btns button { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; width: 30px; height: 26px; cursor: pointer; }
+.ce-layer-btns button:disabled { opacity: .35; cursor: default; }
+.ce-apply { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.ce-lib { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+.ce-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.ce-tabs button { flex: 1; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 13px; cursor: pointer; }
+.ce-tabs button.is-on { background: #ff6a00; border-color: #ff6a00; color: #fff; }
+.ce-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.ce-tile { position: relative; padding: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #000; cursor: pointer; text-align: left; color: #fff; }
+.ce-tile img { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; }
+.ce-tile span { display: block; font-size: 11px; padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--surface-2); color: var(--text-2); }
+.ce-tile b { position: absolute; inset: 0 0 auto 0; aspect-ratio: 16/10; display: grid; place-items: center; background: rgba(0,0,0,.55); opacity: 0; font-size: 13px; }
+.ce-tile:hover b { opacity: 1; }
+.ce-group h4 { margin: 12px 0 6px; font-size: 13px; color: var(--text-2); }
+.ce-search { display: flex; gap: 6px; }
+.ce-search input, .ce-form input, .ce-form textarea { flex: 1; width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font: inherit; }
+.ce-form { display: grid; gap: 8px; }
+.ce-upload { text-align: center; }

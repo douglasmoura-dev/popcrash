@@ -1,5 +1,6 @@
 'use server';
 
+import sharp from 'sharp';
 import { lookup } from 'node:dns/promises';
 import { BlockList } from 'node:net';
 import { cookies, headers } from 'next/headers';
@@ -328,17 +329,16 @@ export async function setComposite(form: FormData) {
 // Capa por IA em duas etapas (a NVIDIA pode levar mais que o limite da função): startAi dispara e, se a imagem
 // não sair na hora, devolve o número do pedido; o navegador chama pollAi até sair. Disparo: uma vez por vez no
 // site inteiro (trava advisory no Postgres, vale para todas as instâncias).
-type AiResult = { done: true } | { pending: string } | { error: string };
+type AiResult = { done: true; url: string } | { pending: string } | { error: string };
 
 async function finishAi(id: number, step: Awaited<ReturnType<typeof startImage>>): Promise<AiResult> {
   if ('reqId' in step) return { pending: step.reqId };
   const bad = await aiImageProblem(step.img.body);
   if (bad) throw new Error(`a IA devolveu uma imagem ruim (${bad}); não troquei a capa, tente de novo`);
+  // Só gera e guarda no R2: a imagem entra no editor como camada e só vira capa quando o editor aplicar.
   const url = await saveAiImage(id, step.img);
-  await writeCover(id, { url, credit: AI_CREDIT, license: AI_LICENSE, sourceUrl: null });
-  console.info(`[admin] post ${id}: capa por IA gerada`);
-  refresh(id);
-  return { done: true };
+  console.info(`[admin] post ${id}: ilustração por IA gerada (rascunho)`);
+  return { done: true, url };
 }
 
 const aiError = (id: number, e: unknown): AiResult => {
@@ -584,6 +584,54 @@ export async function editTextAction(form: FormData) {
   }
   refresh(id);
   redirect(erro ? `/admin/posts/${id}?aba=texto&erro_texto=${encodeURIComponent(erro.slice(0, 200))}` : `/admin/posts/${id}?aba=texto`);
+}
+
+// Editor de capa (arrastar/zoom/degradê no navegador). A foto vem por aqui (mesma origem) para o canvas
+// poder exportar: host público conferido, reduzida a 1600 px e reprocessada pelo sharp.
+export async function loadImage(raw: string): Promise<{ data: string } | { error: string }> {
+  await requireAdmin();
+  try {
+    const url = await assertImage(parseCoverUrl(String(raw ?? '').slice(0, 2000)));
+    const buf = await sharp(await downloadImage(url.toString())).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer();
+    return { data: `data:image/jpeg;base64,${buf.toString('base64')}` };
+  } catch (e) {
+    return { error: (e instanceof Error ? e.message : 'não deu para abrir a imagem').slice(0, 200) };
+  }
+}
+
+export type EditorCredit = { c: string; l: string; s: string };
+const EDITOR_MAX = 1_500_000;
+
+// Aplica exatamente a arte que o editor mostrou: só pixels (sharp reprocessa), 1200x630, crédito de cada camada.
+export async function saveEditorCover(postIdRaw: number, dataUrl: string, credits: EditorCredit[]): Promise<{ ok: true } | { error: string }> {
+  await requireAdmin();
+  const id = Number(postIdRaw);
+  if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
+  try {
+    if (!r2Ready()) throw new Error('salvar a arte precisa do R2 configurado na Vercel');
+    const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl ?? ''));
+    if (!m || m[2].length > EDITOR_MAX * 1.4) throw new Error('imagem inválida ou grande demais');
+    const list = (Array.isArray(credits) ? credits.slice(0, 6) : []).map((c) => ({ c: str(c?.c, 300), l: str(c?.l, 120), s: str(c?.s, 2000) }));
+    if (!list.length || list.some((c) => !c.c)) throw new Error('toda imagem da arte precisa de crédito');
+    const jpg = await sharp(Buffer.from(m[2], 'base64')).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
+    const url = await uploadR2(`admin/${id}-${Date.now()}.jpg`, jpg, 'image/jpeg');
+    const ai = list.every((c) => c.c === AI_CREDIT);
+    const credit = montageCredit(list.map((c) => ({ cover_credit: c.c, cover_license: c.l, cover_source_url: /^https?:\/\//.test(c.s) ? c.s : null })));
+    await writeCover(id, ai ? { url, credit: AI_CREDIT, license: AI_LICENSE, sourceUrl: null }
+      : { url, credit: credit.cover_credit.slice(0, 300), license: credit.cover_license.slice(0, 120), sourceUrl: credit.cover_source_url });
+    refresh(id);
+    return { ok: true };
+  } catch (e) {
+    return { error: (e instanceof Error ? e.message : 'não deu para salvar a arte').slice(0, 200) };
+  }
+}
+
+// Busca do editor sem recarregar a página (a arte em edição fica na tela). "A + B" busca cada assunto.
+export async function findCovers(raw: string): Promise<PagedResult[]> {
+  await requireAdmin();
+  const terms = [...new Set(String(raw ?? '').slice(0, 200).split(/\s*[+;]\s*/).map((t) => t.trim()).filter(Boolean))].slice(0, 3);
+  const all = await Promise.all(terms.map(async (t) => (await searchCovers(t)).map((r) => ({ ...r, source: terms.length > 1 ? `${t} · ${r.source}` : r.source }))));
+  return all.flat();
 }
 
 // "Carregar mais" da busca de capa: próxima página de uma fonte.
