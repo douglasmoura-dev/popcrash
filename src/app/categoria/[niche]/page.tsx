@@ -9,7 +9,8 @@ import { SITE_URL } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata({ params }: { params: { niche: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ niche: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const niche = nicheBySlug(params.niche);
   if (!niche) return {};
   const path = `/categoria/${niche.slug}`;
@@ -22,7 +23,8 @@ export function generateMetadata({ params }: { params: { niche: string } }): Met
   };
 }
 
-export default async function CategoryPage({ params }: { params: { niche: string } }) {
+export default async function CategoryPage(props: { params: Promise<{ niche: string }> }) {
+  const params = await props.params;
   const niche = nicheBySlug(params.niche);
   if (!niche) notFound();
 

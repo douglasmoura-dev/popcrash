@@ -23,7 +23,8 @@ const getTema = cache(async (raw: string) => {
   return { slug, name, posts: rows.map(toCard) };
 });
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const tema = await getTema(params.slug);
   if (!tema) return { robots: { index: false } };
   const path = `/tema/${tema.slug}`;
@@ -39,7 +40,8 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   };
 }
 
-export default async function TemaPage({ params }: { params: { slug: string } }) {
+export default async function TemaPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const tema = await getTema(params.slug);
   if (!tema) notFound();
 
