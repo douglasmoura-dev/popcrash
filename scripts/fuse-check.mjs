@@ -27,8 +27,10 @@ function candidates(post, stills) {
 }
 
 export async function fuseCheck(db, id, name) {
-  const [post] = await db.unsafe('select id, title, niche, content, cover_url, cover_credit from posts where id = $1', [id]);
+  const [post] = await db.unsafe('select * from posts where id = $1', [id]);
   if (!post) return console.log(`post ${id}: não encontrado`);
+  // Banco de produção não tem cover_credit: o crédito fica no fim do texto ("Imagem: crédito, licença").
+  post.cover_credit ??= (String(post.content ?? '').match(/<p><em>Imagem: ([^<]*)<\/em><\/p>/g)?.pop() ?? '').replace(/<[^>]+>|^Imagem: /g, '').replace(/^Imagem: /, '');
   console.log(`post ${id}: ${post.title}\n  capa atual: ${post.cover_url} (${post.cover_credit || 'sem crédito'})`);
   const stills = name ? await tmdbStills(name).catch((e) => (console.log(`  TMDB falhou: ${e.message}`), [])) : [];
   const picks = candidates(post, stills);
