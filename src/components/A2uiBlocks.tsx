@@ -7,6 +7,8 @@ import { CONTAINERS } from '../../scripts/a2ui-catalog.mjs';
 import { estadoInicial, normEstado } from '../../scripts/a2ui-state.mjs';
 import { EstadoProvider } from './A2uiEstado';
 import { Avatar, Badge, Callout, EmptyState, Icon, ProgressBar, Rating, StatCard, type Tom } from './a2ui/ui';
+import { Linhas, Radar, RadarSvg, MapaCalor, Treemap, Dispersao, Cascata, Histograma, Fluxos } from './a2ui/Graficos';
+import { CustoDetalhado, Produto, Download } from './a2ui/Comercio';
 
 // Renderer do catálogo A2UI do PopCrash (https://popcrash.com.br/a2ui/catalog/v1).
 // Renderiza no servidor, com HTML semântico e só com o DS (classes .a2ui-*): bom para SEO.
@@ -130,19 +132,8 @@ function Ranking({ b }: { b: Block }) {
 // Notas (#78): sempre atribuídas ao veículo citado na fonte; o PopCrash não dá nota própria.
 // Notas (#143): nota como a fonte escreve, com barra na escala dela; agregador e veículo rotulados em texto.
 // Dimensões de um avaliador citado em barras e, com 3+, radar SVG decorativo. Média só com pesos da fonte.
-function Radar({ dims }: { dims: Block[] }) {
-  const n = dims.length;
-  const pt = (i: number, r: number) => {
-    const a = (Math.PI * 2 * i) / n - Math.PI / 2;
-    return `${(50 + Math.cos(a) * r * 40).toFixed(1)},${(50 + Math.sin(a) * r * 40).toFixed(1)}`;
-  };
-  return (
-    <svg className="a2ui-radar" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-      {[0.5, 1].map((r) => <polygon key={r} className="a2ui-radar-grade" points={dims.map((_, i) => pt(i, r)).join(' ')} />)}
-      <polygon className="a2ui-radar-area" points={dims.map((d, i) => pt(i, (d.pct ?? 0) / 100)).join(' ')} />
-    </svg>
-  );
-}
+// Radar das dimensões: o mesmo SVG do bloco Radar (#198), pequeno e sem rótulos (os valores estão na lista ao lado).
+const RadarNotas = ({ dims }: { dims: Block[] }) => <RadarSvg eixos={dims.map((d) => d.nome)} series={[dims.map((d) => d.pct ?? 0)]} max={100} rotulos={false} className="a2ui-radar" />;
 function Notas({ b }: { b: Block }) {
   const itens: Block[] = Array.isArray(b.itens) ? b.itens : [];
   const dims: Block[] = Array.isArray(b.dimensoes) ? b.dimensoes : [];
@@ -162,7 +153,7 @@ function Notas({ b }: { b: Block }) {
       {dims.length > 0 && (
         <div className="a2ui-notas-dims">
           <h3>Por critério, segundo {b.avaliador}</h3>
-          {dims.length >= 3 && <Radar dims={dims} />}
+          {dims.length >= 3 && <RadarNotas dims={dims} />}
           <dl>
             {dims.map((d, i) => (
               <div key={i}><dt>{d.nome}{d.peso ? <Badge variante="contorno" className="a2ui-extremo">peso {d.peso}%</Badge> : null}</dt><dd><Rating nota={d.nota} pct={d.pct} /></dd></div>
@@ -800,6 +791,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
   Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Controle, Checklist, Decisao,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Quiz, Enquete,
+  Linhas, Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, CustoDetalhado, Fluxos, Produto, Download,
 };
 
 // Só componentes próprios do catálogo (nada de __proto__/constructor vindo do conteúdo gravado).

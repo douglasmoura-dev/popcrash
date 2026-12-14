@@ -9,7 +9,7 @@
 export const CATALOG_V1 = 'https://popcrash.com.br/a2ui/catalog/v1';
 export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v2';
 // v2 continua o id: a árvore nova (Abas, profundidade 3) é aditiva; superfície antiga relê igual.
-export const CATALOG_VERSION = '3.1.0';
+export const CATALOG_VERSION = '3.2.0';
 
 // Primitivos do design system (classes .a2ui-* em globals.css).
 export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media', 'diagram'];
@@ -164,6 +164,43 @@ export const COMPONENTS = {
     estado: { publica: { tipoDe: 'tipo', inicialDe: 'inicial', opcoesDe: 'opcoes' }, emite: ['alterar'], soPublica: true },
     props: { rotulo: 'string', var: 'string (id)', tipo: 'numero|opcao', inicial: 'number|string', min: 'number', max: 'number', passo: 'number', unidade: 'string', opcoes: 'string[] (2 a 6)' },
     prompt: '{"component":"Controle","rotulo":"o que o leitor escolhe","var":"id_curto","tipo":"numero|opcao","inicial":10,"min":0,"max":100,"opcoes":["só no tipo opcao: 2 a 6 valores que aparecem numa coluna da Tabela ou nomes das Abas"]} (no máximo 1; só quando outro bloco lê o valor: na Tabela "ligacoes":{"filtro":"id_curto"}, no Simulador "ligacoes":{"<id da entrada>":"id_curto"}, nas Abas "ligacoes":{"aba":"id_curto"})' },
+  // #198 Visualizações de dados (folhas 'chart'): SVG inline + tabela acessível com os mesmos dados, SSR, sem lib.
+  // Valor menor que o do bloco que cada uma aprofunda (Serie, Barras, Variacao, Tabela): com os mesmos números, o plano
+  // fica com a forma mais informativa e tira a outra (redundância). Cálculos em quant-charts.mjs.
+  Linhas: { primitive: 'chart', intents: ['quantificar', 'cronologia'], niches: ALL, origem: 'ia', interactive: false, value: 0.4,
+    props: { titulo: 'string', unidade: 'string', forma: 'linha|area', rotulos: 'string[] (períodos)', series: 'object[]{nome,valores:(number|null)[],tendencia (só código)}', fonte: 'string', periodo: 'string' },
+    prompt: '{"component":"Linhas","titulo":"...","unidade":"ex.: milhões de unidades","forma":"linha|area","rotulos":["2023","2024","2025"],"series":[{"nome":"item citado (PS5)","valores":[20,25,null]},{"nome":"outro item (Switch)","valores":[15,14,12]}]} (2 a 4 itens com o mesmo número nos mesmos 3 a 12 períodos, como vendas de consoles por ano ou audiência de séries por semana; null quando a notícia não dá o valor; "area" só para total acumulado ou volume de 1 ou 2 itens)' },
+  Radar: { primitive: 'chart', intents: ['comparar', 'avaliar'], niches: ALL, origem: 'ia', interactive: false, value: 1.7,
+    props: { titulo: 'string', eixos: 'string[] (3 a 8 atributos)', series: 'object[]{nome,valores:number[]}', escala: 'number (citada ou inferida pelo código)', escalaInferida: 'boolean (só código)' },
+    prompt: '{"component":"Radar","titulo":"...","escala":10,"eixos":["gráficos","jogabilidade","história"],"series":[{"nome":"jogo, produto ou personagem citado","valores":[9,8,7]}]} (1 a 3 itens com notas ou atributos nos mesmos 3 a 8 critérios, todos na mesma escala e citados na notícia, como notas por critério de dois jogos ou atributos de personagens; escala só se a notícia disser, ex.: de 0 a 10)' },
+  MapaCalor: { primitive: 'chart', intents: ['quantificar', 'comparar'], niches: ALL, origem: 'ia', interactive: false, value: 1.8,
+    props: { titulo: 'string', unidade: 'string', linhas: 'string[]', colunas: 'string[]', valores: '(number|null)[][]', calor: 'number[][] (níveis 0-4, só código)', min: 'number', max: 'number' },
+    prompt: '{"component":"MapaCalor","titulo":"...","unidade":"...","linhas":["região, plataforma ou item"],"colunas":["mês, dia, faixa ou categoria"],"valores":[[12,15,null],[8,9,11]]} (2 a 10 linhas x 2 a 8 colunas do mesmo número, como vendas por região e mês ou jogadores por dia e horário; null quando a notícia não dá)' },
+  Treemap: { primitive: 'chart', intents: ['quantificar'], niches: ALL, origem: 'ia', interactive: false, value: 0.95,
+    props: { titulo: 'string', unidade: 'string', total: 'number (citado)', itens: 'object[]{rotulo,valor:number,calculado?}', fonte: 'string', periodo: 'string' },
+    prompt: '{"component":"Treemap","titulo":"...","unidade":"ex.: milhões de dólares","total":100,"itens":[{"rotulo":"parte citada","valor":40}]} (3 a 12 partes em valor absoluto de um mesmo total, como receita por divisão ou orçamento por área; total só se a notícia disser o total; percentuais vão na Proporcao)' },
+  Dispersao: { primitive: 'chart', intents: ['comparar', 'quantificar'], niches: ALL, origem: 'ia', interactive: false, value: 1.9,
+    props: { titulo: 'string', x: 'object{rotulo,unidade}', y: 'object{rotulo,unidade}', pontos: 'object[]{rotulo,x:number,y:number}', correlacao: 'object{r,forca,sentido} (só código)' },
+    prompt: '{"component":"Dispersao","titulo":"...","x":{"rotulo":"medida 1 (ex.: preço)","unidade":"R$"},"y":{"rotulo":"medida 2 (ex.: nota)","unidade":""},"pontos":[{"rotulo":"item citado","x":299,"y":88}]} (4 a 20 itens com as duas medidas citadas, quando a notícia relaciona uma coisa com outra, como preço e nota ou horas e vendas; o site calcula a correlação)' },
+  Cascata: { primitive: 'chart', intents: ['quantificar', 'explicar'], niches: ALL, origem: 'ia', interactive: false, value: 0.7,
+    props: { titulo: 'string', unidade: 'string', inicio: 'object{rotulo,valor}', passos: 'object[]{rotulo,valor:number (sinal do código)}', fim: 'object{rotulo,valor (só código),citado?}', fonte: 'string', periodo: 'string' },
+    prompt: '{"component":"Cascata","titulo":"...","unidade":"...","inicio":{"rotulo":"ponto de partida citado","valor":100},"passos":[{"rotulo":"o que somou ou tirou","valor":-20}],"fim":{"rotulo":"resultado","valor":80}} (2 a 8 passos que levam de um valor a outro, como receita menos custos até o lucro ou jogadores que entraram e saíram; o site confere o sinal e a conta; fim.valor só se a notícia disser)' },
+  Histograma: { primitive: 'chart', intents: ['quantificar'], niches: ALL, origem: 'ia', interactive: false, value: 0.9,
+    props: { titulo: 'string', unidade: 'string', base: 'string', faixas: 'object[]{rotulo,valor:number}', total: 'number (só código)', moda: 'number (só código)', mediana: 'number (só código)' },
+    prompt: '{"component":"Histograma","titulo":"...","unidade":"jogadores ou %","base":"do que é a distribuição, ex.: avaliações na Steam","faixas":[{"rotulo":"0 a 10 horas","valor":35}]} (3 a 12 faixas numéricas de um mesmo total, como horas jogadas, notas de 1 a 5 estrelas ou idade do público; o site ordena as faixas)' },
+  // #207 Quantitativo e comércio. Radar e Waterfall (Cascata) acima; aqui custo detalhado, fluxos (Sankey) e cartões.
+  CustoDetalhado: { primitive: 'chart', intents: ['quantificar', 'explicar'], niches: ALL, origem: 'ia', interactive: false, value: 0.85,
+    props: { titulo: 'string', moeda: 'R$|US$|€|£', total: 'number (citado)', data: 'string (data do preço, se citada)', itens: 'object[]{rotulo,valor:number,calculado?}', fonte: 'string' },
+    prompt: '{"component":"CustoDetalhado","titulo":"Para onde vai o preço","moeda":"R$","total":350,"data":"data do preço, se citada","itens":[{"rotulo":"impostos","valor":120}]} (3 a 12 partes em dinheiro de um preço ou custo, como impostos, taxa da loja e margem; valores com a moeda na notícia; o site calcula os percentuais e o que falta)' },
+  Fluxos: { primitive: 'chart', intents: ['explicar', 'quantificar'], niches: ALL, origem: 'ia', interactive: false, value: 1.6,
+    props: { titulo: 'string', unidade: 'string', fluxos: 'object[]{de,para,valor:number}', niveis: 'object[]{nome,nivel} (só código)', fonte: 'string' },
+    prompt: '{"component":"Fluxos","titulo":"...","unidade":"ex.: milhões de jogadores","fluxos":[{"de":"origem citada","para":"destino citado","valor":12}]} (2 a 12 fluxos com origem, destino e valor na mesma frase da notícia, como jogadores que migraram de uma plataforma para outra ou receita que vai de um canal a um destino; sem ida e volta)' },
+  Produto: { primitive: 'card', intents: ['ficha'], niches: ['games', 'tech_ai', 'cultura_pop'], origem: 'ia', interactive: false, value: 4.4,
+    props: { titulo: 'string', nome: 'string', preco: 'number', moeda: 'R$|US$|€|£', data: 'string (data do preço, obrigatória)', loja: 'string', especificacoes: 'string[]' },
+    prompt: '{"component":"Produto","nome":"produto citado","preco":4999,"moeda":"R$","data":"data do preço como está na notícia","loja":"loja citada, se houver","especificacoes":["até 6 especificações citadas, ex.: 16 GB de RAM"]} (no máximo 1, quando a notícia é sobre um produto à venda; preço só com data citada; nunca link, nota própria ou preço estimado)' },
+  Download: { primitive: 'card', intents: ['ficha'], niches: ['games', 'tech_ai'], origem: 'ia', interactive: false, value: 8.5,
+    props: { titulo: 'string', arquivo: 'string', url: 'string (https, copiada da notícia)', host: 'string (só código)', tipo: 'string (só código, pela extensão)', tamanho: 'string', editor: 'string' },
+    prompt: '{"component":"Download","titulo":"Baixe o arquivo oficial","arquivo":"nome do arquivo","url":"endereço https completo do arquivo, copiado da notícia","tamanho":"ex.: 12 MB, se citado","editor":"quem publicou, se citado"} (no máximo 1, só quando a notícia traz o link de um arquivo oficial: PDF, ZIP, imagem, áudio; nunca instalador ou executável)' },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,
@@ -211,6 +248,10 @@ export const ABA_ROTULO = {
   Cronologia: 'Cronologia', Calendario: 'Datas', Patches: 'Atualizações', Premiacao: 'Prêmios', Objetos: 'Universo',
   Numeros: 'Números', Destaques: 'Resumo', Recomendacoes: 'Parecidos', Maratona: 'Ordem', Citacao: 'Citação', Rumores: 'Rumores',
   Checklist: 'Checklist', Decisao: 'Qual escolher',
+  // #198: painéis de dados (gráficos em Abas, ver chart-plan.mjs).
+  Barras: 'Por item', Serie: 'No tempo', Variacao: 'Antes e depois', Proporcao: 'Fatias', Tabela: 'Tabela', Ranking: 'Ranking',
+  Linhas: 'Evolução', Radar: 'Perfil', MapaCalor: 'Mapa de calor', Treemap: 'Divisão', Dispersao: 'Relação', Cascata: 'Da origem ao resultado', Histograma: 'Distribuição',
+  CustoDetalhado: 'Custos', Fluxos: 'Fluxos', Produto: 'Produto',
 };
 export const abaRotulo = (component) => (Object.hasOwn(ABA_ROTULO, component) ? ABA_ROTULO[component] : '');
 
@@ -224,7 +265,7 @@ export const intentsOf = (name) => COMPONENTS[name]?.intents ?? [];
 
 // Quantos itens um bloco consome do orçamento.
 export const itemCount = (b) =>
-  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'resultados']
+  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'resultados', 'series', 'faixas', 'eixos', 'fluxos', 'especificacoes']
     .reduce((n, k) => n + (Array.isArray(b?.[k]) ? b[k].length : 0), 0);
 
 // Descrição pública do catálogo (servida em /a2ui/catalog/v2): versão, limites, primitivos e props.

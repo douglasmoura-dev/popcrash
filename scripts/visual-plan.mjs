@@ -26,12 +26,24 @@ export function blockEntities(b) {
   out.push(b.autor);
   for (const l of b.linhas || []) out.push(l?.[0]);
   for (const p of b.pessoas || []) out.push(p.nome);
+  // #198/#207: séries, eixos de radar, linhas do mapa de calor, faixas, pontos, passos e fluxos.
+  for (const x of [...(b.series || []), ...(b.faixas || []), ...(b.pontos || []), ...(b.passos || []), ...(b.fluxos || [])]) out.push(x?.nome || x?.rotulo || x?.de);
+  if (b.component === 'MapaCalor') out.push(...(b.linhas || []));
   return out.filter((x) => typeof x === 'string' && x.trim());
 }
 const blockNumbers = (b) => (CONTAINERS.has(b.component) ? new Set((b.filhos || []).flatMap((f) => [...blockNumbers(f)])) : new Set([
   ...(b.pontos || []).flatMap((p) => nums(p.valor)),
   ...(b.itens || []).flatMap((i) => (typeof i === 'object' ? [...nums(i.valor), ...(i.antes === undefined ? [] : [...nums(i.antes), ...nums(i.depois)])] : [])),
-  ...(b.linhas || []).flatMap((l) => l.slice(1).flatMap(nums)),
+  ...(b.component === 'MapaCalor' ? [] : (b.linhas || []).flatMap((l) => l.slice(1).flatMap(nums))),
+  // #198/#207: mesmos números em outra forma (Linhas x Tabela, Treemap x Barras) contam como repetição.
+  ...(b.series || []).flatMap((x) => (x.valores || []).flatMap((v) => (v === null ? [] : nums(v)))),
+  ...(b.valores || []).flat().flatMap((v) => (v === null ? [] : nums(v))),
+  ...(b.faixas || []).flatMap((f) => nums(f.valor)),
+  ...(b.pontos || []).flatMap((p) => (p.x === undefined ? [] : [...nums(p.x), ...nums(p.y)])),
+  ...(b.passos || []).flatMap((p) => (typeof p.valor === 'number' ? nums(Math.abs(p.valor)) : [])),
+  ...(b.inicio ? nums(b.inicio.valor) : []),
+  ...(b.fluxos || []).flatMap((f) => nums(f.valor)),
+  ...(typeof b.preco === 'number' ? nums(b.preco) : []),
 ]));
 
 // Bloco redundante: todos os números (ou todos os nomes) dele já estão num bloco de mais valor.
@@ -74,7 +86,7 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
     .map((b) => (CONTAINERS.has(b?.component) ? containerFor(b, allowed) : b))
     .filter((b) => b && (allowed.has(b.component) || CONTAINERS.has(b.component)))
     .filter((b) => !repeteTexto(b, paras));
-  const ordered = emAbas(candidates).sort((a, b) => rank(a) - rank(b));
+  const ordered = emPainelDados(emAbas(semSubconjunto(candidates))).sort((a, b) => rank(a) - rank(b));
   const max = orcamento(paras);
   const kept = [];
   for (const b of ordered) if (fitsPlan(b, kept, max)) kept.push(b);
@@ -126,6 +138,31 @@ function filtroAuto(kept) {
     const controle = { component: 'Controle', rotulo: b.colunas[col], var: FILTRO_VAR, tipo: 'opcao', opcoes };
     return { component: 'Secao', titulo: '', layout: 'lista', filhos: [controle, { ...b, ligacoes: { filtro: FILTRO_VAR } }], ...(Number.isInteger(b.apos) ? { apos: b.apos } : {}) };
   });
+}
+
+// Painel de dados (#198): 3 ou mais gráficos soltos (sem números repetidos entre si) viram um bloco Abas "Os números",
+// um gráfico por aba, o mais informativo primeiro (aberto). Ocupa 1 lugar no orçamento: a matéria pode trazer a
+// evolução, a divisão e a distribuição sem empilhar gráficos no texto. Só gráficos com rótulo de aba no registro.
+const DADOS = new Set(['Barras', 'Serie', 'Variacao', 'Proporcao', 'Linhas', 'Radar', 'MapaCalor', 'Treemap', 'Dispersao', 'Cascata', 'Histograma', 'CustoDetalhado', 'Fluxos']);
+// Gráfico cujos números estão todos dentro de outro gráfico com mais números (Serie de 1 linha dentro do MapaCalor,
+// Barras dentro do Treemap) sai antes do plano: o maior já mostra tudo, e o menor só repetiria.
+function semSubconjunto(blocks) {
+  const graf = blocks.filter((b) => DADOS.has(b.component)).map((b) => ({ b, n: blockNumbers(b) }));
+  const contido = (a, o) => a.n.size > 0 && a.n.size < o.n.size && [...a.n].every((x) => o.n.has(x));
+  return blocks.filter((b) => { const a = graf.find((g) => g.b === b); return !a || !graf.some((o) => o !== a && contido(a, o)); });
+}
+const MIN_PAINEL = 3;
+function emPainelDados(blocks) {
+  const sel = [];
+  for (const b of blocks.filter((x) => DADOS.has(x.component)).sort((a, b) => rank(a) - rank(b))) {
+    if (!sel.some((k) => k.component === b.component) && !redundant(b, sel)) sel.push(b);
+  }
+  const painel = sel.slice(0, containerOf('Abas')?.max ?? 4);
+  if (painel.length < MIN_PAINEL) return blocks;
+  const apos = painel.map((b) => b.apos).filter(Number.isInteger);
+  const abas = { component: 'Abas', titulo: 'Os números', filhos: painel, ...(apos.length ? { apos: Math.min(...apos) } : {}) };
+  const first = Math.min(...painel.map((b) => blocks.indexOf(b)));
+  return blocks.flatMap((b, i) => (i === first ? [abas] : painel.includes(b) ? [] : [b]));
 }
 
 // Orçamento visual (#144): matéria curta pede poucos blocos. 1 bloco a cada 2 parágrafos, entre 2 e MAX_PLANNED.

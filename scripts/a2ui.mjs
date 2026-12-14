@@ -10,6 +10,7 @@ import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenc
 import { parseFormula, idsOf, evalFormula } from './formula.mjs';
 import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE, niveis, escalaNota, mediaPonderada } from './quant.mjs';
 import { parseDataBr, fusoOk } from './datas.mjs';
+import { escalaRadar, niveisCalor, correlacao, cascata, histograma } from './quant-charts.mjs';
 import { CATALOG_V1, CATALOG_ID, V1_COMPONENTS, CODE_ONLY, CONTAINERS, LIMITS, itemCount, MEDIA_SLOT, abaRotulo, containerOf, podeConter, isNav, leaves, visibleLeaves } from './a2ui-catalog.mjs';
 import { visualRequest, resolvedImage } from './visual/contracts.mjs';
 import { comEstado, ligaEstado, VAR_ID } from './a2ui-state.mjs';
@@ -1064,12 +1065,287 @@ function controle(c) {
   return c.tipo === 'opcao' ? controleOpcao(base, c) : null;
 }
 
+// ---------- #198 Visualizações de dados (folhas 'chart') ----------
+// Mesmas regras de Barras/Serie: cada número citado na fonte e ligado à entidade certa (supports); o rótulo do
+// período/eixo/coluna na mesma frase; escalas, níveis, totais, correlação e somas calculados pelo código
+// (quant.mjs, quant-charts.mjs). Ponto sem prova vira lacuna ("sem dado"); conjunto incoerente derruba o bloco.
+const numero = (v) => (v === null ? null : toNum(v));
+// O trecho que sustenta o número também cita o rótulo (período, eixo, coluna)?
+const comRotulo = (snip, rotulo) => (snip && norm(snip).includes(norm(rotulo)) ? snip : null);
+// Valor de uma entidade num rótulo: na gravação, ligado à entidade (supports) e com o rótulo na frase.
+function valorDe(ev, source, entidade, rotulo, v, nomes) {
+  if (!(Number.isFinite(v) && numInSource(v, source))) return false;
+  if (!ev) return true;
+  const snip = nomes.length > 1 ? supports(ev.src, entidade, String(v), nomes) : sameSentenceNumbers(ev.src, [String(v)], entidade);
+  return !!ev.keep(rotulo ? comRotulo(snip, rotulo) : snip);
+}
+const unidadeDe = (c, ev, valores, max = 16) => {
+  const u = str(c.unidade, max);
+  return ev && u && !valores.some((v) => numberWithUnit(ev.src, `${v} ${u}`)) ? '' : u;
+};
+
+// Linhas (multilinha e área): 2 a 4 séries sobre os mesmos períodos (ou 1 série em área). Cada valor da série no
+// período certo; sem prova vira lacuna. Série com menos de 2/3 dos pontos cai. Tendência de cada série pelo código.
+function linhas(c, source, ev) {
+  const rotulos = list(c.rotulos, 12, 30).filter((r) => inSource(r, source));
+  const idx = (Array.isArray(c.rotulos) ? c.rotulos : []).map((r) => rotulos.indexOf(str(r, 30)));
+  if (rotulos.length < 3) return null;
+  const forma = c.forma === 'area' ? 'area' : 'linha';
+  const raw = (Array.isArray(c.series) ? c.series : []).map((s) => ({ nome: str(s?.nome, 40), valores: Array.isArray(s?.valores) ? s.valores : [] }))
+    .filter((s) => s.nome && inSource(s.nome, source)).filter((s, i, a) => a.findIndex((x) => norm(x.nome) === norm(s.nome)) === i).slice(0, 4);
+  const nomes = raw.map((s) => s.nome);
+  const series = raw.map((s) => {
+    const valores = rotulos.map(() => null);
+    s.valores.forEach((v, k) => {
+      const at = idx[k];
+      const n = numero(v);
+      if (at >= 0 && n !== null && n >= 0 && valorDe(ev, source, s.nome, rotulos[at], n, nomes)) valores[at] = n;
+    });
+    return { nome: s.nome, valores };
+  }).filter((s) => s.valores.filter((v) => v !== null).length * 3 >= rotulos.length * 2);
+  if (series.length < (forma === 'area' ? 1 : 2) || (forma === 'area' && series.length > 2)) return null;
+  const todos = series.flatMap((s) => s.valores.filter((v) => v !== null));
+  const unidade = unidadeDe(c, ev, todos);
+  return {
+    component: 'Linhas', titulo: str(c.titulo, 80), unidade, forma, rotulos,
+    series: series.map((s) => { const t = tendencia(s.valores, unidade); return { ...s, ...(t ? { tendencia: t } : {}) }; }),
+    ...fonteOf(c, source),
+  };
+}
+
+// Radar: 1 a 3 itens comparados nos mesmos 3 a 8 eixos (atributos, notas por critério) e na mesma escala.
+// Eixo sem valor provado em algum item cai (radar com buraco engana); escala citada ou inferida (5, 10, 100).
+function radar(c, source, ev) {
+  const eixos = list(c.eixos, 8, 30).filter((e) => inSource(e, source));
+  const idx = (Array.isArray(c.eixos) ? c.eixos : []).map((e) => eixos.indexOf(str(e, 30)));
+  const raw = (Array.isArray(c.series) ? c.series : []).map((s) => ({ nome: str(s?.nome, 40), valores: Array.isArray(s?.valores) ? s.valores : [] }))
+    .filter((s) => s.nome && inSource(s.nome, source)).filter((s, i, a) => a.findIndex((x) => norm(x.nome) === norm(s.nome)) === i).slice(0, 3);
+  const nomes = raw.map((s) => s.nome);
+  const prov = raw.map((s) => {
+    const valores = eixos.map(() => null);
+    s.valores.forEach((v, k) => { const n = numero(v); if (idx[k] >= 0 && n !== null && n >= 0 && valorDe(ev, source, s.nome, eixos[idx[k]], n, nomes)) valores[idx[k]] = n; });
+    return { nome: s.nome, valores };
+  });
+  const ok = eixos.map((_, j) => prov.length > 0 && prov.every((s) => s.valores[j] !== null));
+  const eixosOk = eixos.filter((_, j) => ok[j]);
+  if (!prov.length || eixosOk.length < 3) return null;
+  const series = prov.map((s) => ({ nome: s.nome, valores: s.valores.filter((_, j) => ok[j]) }));
+  const citada = numero(c.escala);
+  const esc = escalaRadar(series.flatMap((s) => s.valores), Number.isFinite(citada) && numInSource(citada, source) ? citada : undefined);
+  if (!esc) return null;
+  return { component: 'Radar', titulo: str(c.titulo, 80), eixos: eixosOk, series, escala: esc.max, ...(esc.inferida ? { escalaInferida: true } : {}), ...fonteOf(c, source) };
+}
+
+// MapaCalor: matriz linhas x colunas de um mesmo número (vendas por região e mês, jogadores por hora e dia).
+// Célula ligada à linha e com a coluna na frase; sem prova = "sem dado". 60%+ das células com dado. Níveis pelo código.
+function mapaCalor(c, source, ev) {
+  const linhasR = list(c.linhas, 10, 30).filter((r) => inSource(r, source));
+  const colunas = list(c.colunas, 8, 24).filter((r) => inSource(r, source));
+  const li = (Array.isArray(c.linhas) ? c.linhas : []).map((r) => linhasR.indexOf(str(r, 30)));
+  const co = (Array.isArray(c.colunas) ? c.colunas : []).map((r) => colunas.indexOf(str(r, 24)));
+  if (linhasR.length < 2 || colunas.length < 2) return null;
+  const valores = linhasR.map(() => colunas.map(() => null));
+  (Array.isArray(c.valores) ? c.valores : []).forEach((row, i) => (Array.isArray(row) ? row : []).forEach((v, j) => {
+    const n = numero(v);
+    if (li[i] >= 0 && co[j] >= 0 && n !== null && valorDe(ev, source, linhasR[li[i]], colunas[co[j]], n, linhasR)) valores[li[i]][co[j]] = n;
+  }));
+  const cheias = valores.flat().filter((v) => v !== null).length;
+  if (cheias < 4 || cheias * 5 < linhasR.length * colunas.length * 3) return null;
+  const calor = niveisCalor(valores);
+  return { component: 'MapaCalor', titulo: str(c.titulo, 80), unidade: unidadeDe(c, ev, valores.flat().filter((v) => v !== null)), linhas: linhasR, colunas, valores, calor: calor.niveis, min: calor.min, max: calor.max, ...fonteOf(c, source) };
+}
+
+// Treemap: partes (3 a 12, valores absolutos) de um mesmo total. Total só se citado numa frase com "total", "ao todo"
+// ou "soma"; soma das partes maior que ele = recortes diferentes (o total cai); menor ganha "Outros" calculado.
+const TOTAL = /\b(total|ao todo|no total|somad|soma|no geral|juntos|juntas)\b/;
+// Frase da fonte com o número (inteiro, em qualquer grafia) e uma palavra que diz o que ele é (ex.: "total").
+const numRe = (v) => new RegExp(`(?<![\\d.,])${String(v).replace(/[.,]/g, '').split('').join('[.,]?')}(?![\\d]|[.,]\\d)`);
+function fraseCom(ev, v, re) {
+  const n = numRe(v);
+  const s = ev.src.sentences.find((x) => { const t = ev.src.text.slice(x.start, x.end); return n.test(t) && re.test(t); });
+  return s ? ev.src.raw.slice(s.start, s.end).trim().slice(0, 200) : null;
+}
+function treemapBloco(c, source, ev) {
+  const raw = (Array.isArray(c.itens) ? c.itens : []).map((i) => ({ rotulo: str(i?.rotulo, 40), valor: numero(i?.valor) }))
+    .filter((i) => i.rotulo && norm(i.rotulo) !== norm(OUTROS) && Number.isFinite(i.valor) && i.valor > 0).filter(firstOf).slice(0, 12);
+  const nomes = raw.map((i) => i.rotulo);
+  const itens = raw.filter((i) => valorDe(ev, source, i.rotulo, '', i.valor, nomes));
+  if (itens.length < 3) return null;
+  const soma = itens.reduce((n, i) => n + i.valor, 0);
+  let total = numero(c.total);
+  const totalOk = Number.isFinite(total) && total > 0 && numInSource(total, source) && soma <= total * 1.005
+    && (!ev || ev.keep(fraseCom(ev, total, TOTAL)));
+  if (!totalOk) total = undefined;
+  const resto = total ? Math.round((total - soma) * 100) / 100 : 0;
+  const lista = resto > total * 0.005 ? [...itens, { rotulo: OUTROS, valor: resto, calculado: true }] : itens;
+  return { component: 'Treemap', titulo: str(c.titulo, 80), unidade: unidadeDe(c, ev, itens.map((i) => i.valor)), ...(total ? { total } : {}), itens: lista, ...fonteOf(c, source) };
+}
+const OUTROS = 'Outros (não detalhado)';
+
+// Dispersao: 4 a 20 itens com duas medidas (preço x nota, horas x vendas). Cada medida ligada ao item na fonte.
+// Correlação (5+ pontos) calculada pelo código, em texto neutro e com o aviso de que correlação não é causa.
+function dispersao(c, source, ev) {
+  const eixo = (e) => ({ rotulo: str(e?.rotulo, 40), unidade: str(e?.unidade, 16) });
+  const x = eixo(c.x);
+  const y = eixo(c.y);
+  if (!x.rotulo || !y.rotulo || norm(x.rotulo) === norm(y.rotulo) || !baseOk(x.rotulo, source) || !baseOk(y.rotulo, source)) return null;
+  const raw = (Array.isArray(c.pontos) ? c.pontos : []).map((p) => ({ rotulo: str(p?.rotulo, 40), x: numero(p?.x), y: numero(p?.y) }))
+    .filter((p) => p.rotulo && inSource(p.rotulo, source)).filter((p, i, a) => a.findIndex((q) => norm(q.rotulo) === norm(p.rotulo)) === i).slice(0, 20);
+  const nomes = raw.map((p) => p.rotulo);
+  const pontos = raw.filter((p) => valorDe(ev, source, p.rotulo, '', p.x, nomes) && valorDe(ev, source, p.rotulo, '', p.y, nomes));
+  if (pontos.length < 4) return null;
+  const unid = (e, k) => (ev && e.unidade && !pontos.some((p) => numberWithUnit(ev.src, `${p[k]} ${e.unidade}`)) ? { ...e, unidade: '' } : e);
+  const r = correlacao(pontos.map((p) => p.x), pontos.map((p) => p.y));
+  return { component: 'Dispersao', titulo: str(c.titulo, 80), x: unid(x, 'x'), y: unid(y, 'y'), pontos, ...(r ? { correlacao: r } : {}), ...fonteOf(c, source) };
+}
+
+// Cascata (waterfall): valor inicial, 2 a 8 passos e o final calculado. O sinal de cada passo é decidido pelo código
+// pela palavra junto do número na fonte (caiu, perdeu, custos x subiu, ganhou, receita); sem palavra, o bloco cai.
+// Final citado tem que bater com a conta (senão falta passo: o bloco cai).
+const NEG = /(perd|caiu|cairam|queda|reduc|reduz|menos|corte|cortou|custo|custou|despes|gast|prejuiz|negativ|diminu|recu|saiu|sairam|baix|desconto|abatid|imposto|taxa|tirou|tiraram|consum|levou|levaram|pagou|pagaram)/;
+const POS = /(ganh|subiu|subiram|alta|aument|mais|receita|lucro|entrou|entraram|acrescent|cresc|somou|somaram|adicion|bonus|reforc|vend)/;
+function sinalNaFrase(snip, v) {
+  const t = norm(snip);
+  const digits = String(Math.abs(v)).replace(/[.,]/g, '');
+  const m = new RegExp(`(?<![\\d.,])${digits.split('').join('[.,]?')}(?![\\d]|[.,]\\d)`).exec(t);
+  if (!m) return 0;
+  const janela = (a, b) => t.slice(Math.max(0, a), Math.max(0, b));
+  // Palavra mais perto do número, dentro da mesma oração (até a vírgula/ponto e vírgula mais próxima).
+  // Oração: corta em vírgula, ponto e vírgula e conectivos ("e", "enquanto", "mas"), que mudam de sujeito.
+  const ORACAO = /[,;]| e | enquanto | mas | ja /;
+  const antes = janela(m.index - 45, m.index).split(ORACAO).at(-1);
+  const depois = janela(m.index + m[0].length, m.index + m[0].length + 45).split(ORACAO)[0];
+  const dist = (s, re, fromEnd) => { const all = [...s.matchAll(new RegExp(re.source, 'g'))]; if (!all.length) return Infinity; return fromEnd ? s.length - all.at(-1).index : all[0].index; };
+  // Verbo antes do número ("caiu 20") é o caso comum; depois ("20 a menos") pesa um pouco menos.
+  const neg = Math.min(dist(antes, NEG, true), dist(depois, NEG, false) + 10);
+  const pos = Math.min(dist(antes, POS, true), dist(depois, POS, false) + 10);
+  return neg === pos ? 0 : neg < pos ? -1 : 1;
+}
+function cascataBloco(c, source, ev) {
+  const inicio = { rotulo: str(c.inicio?.rotulo, 40), valor: numero(c.inicio?.valor) };
+  if (!inicio.rotulo || !Number.isFinite(inicio.valor) || !inSource(inicio.rotulo, source)) return null;
+  const raw = (Array.isArray(c.passos) ? c.passos : []).map((p) => ({ rotulo: str(p?.rotulo, 40), valor: numero(p?.valor) }))
+    .filter((p) => p.rotulo && Number.isFinite(p.valor) && p.valor !== 0).filter((p, i, a) => a.findIndex((q) => norm(q.rotulo) === norm(p.rotulo)) === i).slice(0, 8);
+  if (raw.length < 2) return null;
+  const nomes = [inicio.rotulo, ...raw.map((p) => p.rotulo)];
+  if (!valorDe(ev, source, inicio.rotulo, '', inicio.valor, nomes)) return null;
+  const passos = [];
+  for (const p of raw) {
+    const abs = Math.abs(p.valor);
+    if (!numInSource(abs, source)) return null;
+    if (!ev) { passos.push(p); continue; }
+    const snip = supports(ev.src, p.rotulo, String(abs), nomes);
+    const sinal = snip ? sinalNaFrase(snip, abs) : 0;
+    if (!sinal || !ev.keep(snip)) return null;
+    passos.push({ rotulo: p.rotulo, valor: sinal * abs });
+  }
+  const fimR = str(c.fim?.rotulo, 40) || 'Resultado';
+  const fimCitado = numero(c.fim?.valor);
+  const citado = Number.isFinite(fimCitado) && numInSource(fimCitado, source) && (!ev || ev.keep(supports(ev.src, fimR, String(fimCitado), [...nomes, fimR]) || sameSentenceNumbers(ev.src, [String(fimCitado)], fimR)));
+  const conta = cascata(inicio.valor, passos.map((p) => p.valor), citado ? fimCitado : undefined);
+  if (!conta) return null;
+  const todos = [inicio.valor, ...passos.map((p) => Math.abs(p.valor))];
+  return { component: 'Cascata', titulo: str(c.titulo, 80), unidade: unidadeDe(c, ev, todos, 20), inicio, passos, fim: { rotulo: fimR, valor: conta.fim, ...(conta.confere ? { citado: true } : {}) }, ...fonteOf(c, source) };
+}
+
+// Histograma: distribuição de um mesmo total em faixas numéricas (horas jogadas, notas de 1 a 5, idade). Faixas
+// ordenadas e sem sobreposição pelo código; % somando mais de 100 = recortes diferentes (cai). Moda e mediana calculadas.
+function histogramaBloco(c, source, ev) {
+  const raw = (Array.isArray(c.faixas) ? c.faixas : []).map((f) => ({ rotulo: str(f?.rotulo, 30), valor: numero(f?.valor) }))
+    .filter((f) => f.rotulo && inSource(f.rotulo, source) && Number.isFinite(f.valor) && f.valor >= 0).filter(firstOf).slice(0, 12);
+  const nomes = raw.map((f) => f.rotulo);
+  const faixas = raw.filter((f) => valorDe(ev, source, f.rotulo, '', f.valor, nomes));
+  if (faixas.length < 3 || faixas.length < raw.length) return null;
+  let unidade = str(c.unidade, 20);
+  const pct = ev ? faixas.every((f) => numberWithUnit(ev.src, `${f.valor}%`)) : tipoUnidade(unidade) === 'percentual';
+  if (pct) unidade = '%';
+  else if (tipoUnidade(unidade) === 'percentual') return null;
+  else unidade = unidadeDe({ unidade }, ev, faixas.map((f) => f.valor), 20);
+  const h = histograma(faixas, pct);
+  if (!h) return null;
+  const base = str(c.base, 60);
+  return { component: 'Histograma', titulo: str(c.titulo, 80), unidade, ...(base && baseOk(base, source) ? { base } : {}), faixas: h.faixas, total: h.total, moda: h.moda, mediana: h.mediana, ...fonteOf(c, source) };
+}
+
+// ---------- #207 Quantitativo e comércio ----------
+// CustoDetalhado (CostBreakdown): de que é feito um preço ou custo (impostos, taxa da loja, frete). Mesma regra do
+// Treemap, com moeda obrigatória junto dos números na fonte e data do preço, se citada. Percentuais pelo código.
+function custoDetalhado(c, source, ev) {
+  const moeda = ['R$', 'US$', '€', '£'].find((m) => m === str(c.moeda, 4));
+  if (!moeda) return null;
+  const base = treemapBloco({ ...c, unidade: '' }, source, ev);
+  if (!base) return null;
+  const partes = base.itens.filter((i) => !i.calculado);
+  if (ev && !partes.every((i) => numberWithUnit(ev.src, `${moeda} ${i.valor}`))) return null;
+  const data = str(c.data, 30);
+  return { component: 'CustoDetalhado', titulo: base.titulo, moeda, ...(base.total ? { total: base.total } : {}), ...(data && dateOk(data, source) ? { data } : {}), itens: base.itens, ...fonteOf(c, source) };
+}
+
+// Fluxos (Sankey): quanto vai de onde para onde (jogadores que migraram, receita por canal até o destino). Cada fluxo
+// com origem, destino e valor na mesma frase da fonte; níveis calculados pelo código; ciclo derruba o bloco.
+function fluxos(c, source, ev) {
+  const raw = (Array.isArray(c.fluxos) ? c.fluxos : []).map((f) => ({ de: str(f?.de, 40), para: str(f?.para, 40), valor: numero(f?.valor) }))
+    .filter((f) => f.de && f.para && norm(f.de) !== norm(f.para) && inSource(f.de, source) && inSource(f.para, source) && Number.isFinite(f.valor) && f.valor > 0 && numInSource(f.valor, source))
+    .filter((f, i, a) => a.findIndex((g) => norm(g.de) === norm(f.de) && norm(g.para) === norm(f.para)) === i).slice(0, 12);
+  const lista = raw.filter((f) => !ev || ev.keep(comRotulo(sameSentenceNumbers(ev.src, [String(f.valor)], f.de), f.para)));
+  if (lista.length < 2) return null;
+  const nomes = [...new Set(lista.flatMap((f) => [f.de, f.para]))];
+  const { nivel, ciclo } = niveis(nomes, lista.map((f) => ({ de: f.de, para: f.para })));
+  if (ciclo) return null;
+  return { component: 'Fluxos', titulo: str(c.titulo, 80), unidade: unidadeDe(c, ev, lista.map((f) => f.valor)), fluxos: lista, niveis: nomes.map((n) => ({ nome: n, nivel: nivel[n] })), ...fonteOf(c, source) };
+}
+
+// Produto (ProductCard): ficha de compra de um produto citado. Preço só com moeda e ligado ao produto na fonte, e
+// sempre datado (sem data citada, o preço cai: preço muda). Especificações citadas. Sem link: link de loja/afiliado
+// só pelo código e rotulado (ainda não há programa de afiliados). Nunca nota própria.
+function produto(c, source, ev) {
+  const nome = str(c.nome, 80);
+  if (!nome || !inSource(nome, source)) return null;
+  const moeda = ['R$', 'US$', '€', '£'].find((m) => m === str(c.moeda, 4));
+  const preco = numero(c.preco);
+  const data = str(c.data, 30);
+  const precoOk = moeda && Number.isFinite(preco) && preco > 0 && numInSource(preco, source) && data && dateOk(data, source)
+    && (!ev || (numberWithUnit(ev.src, `${moeda} ${preco}`) && ev.keep(supports(ev.src, nome, String(preco), [nome]) || sameSentenceNumbers(ev.src, [String(preco)], nome))));
+  const loja = str(c.loja, 40);
+  const specs = list(c.especificacoes, 6, 80).filter((s) => inSource(s, source) || (/\d/.test(s) && digitsInSource(s, source) && (!ev || ev.keep(supports(ev.src, nome, s, [nome]) || sameSentenceNumbers(ev.src, [s], nome)))));
+  if (!precoOk && specs.length < 2) return null;
+  return {
+    component: 'Produto', titulo: str(c.titulo, 60), nome,
+    ...(precoOk ? { preco, moeda, data, ...(loja && inSource(loja, source) ? { loja } : {}) } : {}),
+    ...(specs.length ? { especificacoes: specs } : {}),
+  };
+}
+
+// Download (DownloadCard): arquivo oficial citado na fonte. URL https copiada da fonte (o endereço inteiro aparece
+// nela), sem usuário/senha; tipo pela extensão, só formatos de documento/mídia (executáveis e instaladores nunca);
+// tamanho só se citado. O link sai com o domínio escrito e rel="nofollow noopener noreferrer".
+const DOWNLOAD_TIPOS = { pdf: 'PDF', zip: 'ZIP', epub: 'EPUB', csv: 'CSV', txt: 'TXT', json: 'JSON', png: 'PNG', jpg: 'JPG', jpeg: 'JPG', mp3: 'MP3', mp4: 'MP4' };
+function download(c, source) {
+  let url;
+  try { url = new URL(String(c.url || '')); } catch { return null; }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+  const href = `${url.origin}${url.pathname}`;
+  if (source && !norm(source).includes(norm(href).replace(/\/$/, ''))) return null;
+  const ext = url.pathname.toLowerCase().match(/\.([a-z0-9]{2,5})$/)?.[1];
+  if (!ext || !Object.hasOwn(DOWNLOAD_TIPOS, ext)) return null;
+  const arquivo = str(c.arquivo, 80) || decodeURIComponent(url.pathname.split('/').pop() || '').slice(0, 80);
+  const tamanho = str(c.tamanho, 16);
+  const tamOk = /^\d+(?:[.,]\d+)?\s?(KB|MB|GB)$/i.test(tamanho) && (!source || inSource(tamanho, source) || digitsInSource(tamanho, source));
+  const editor = str(c.editor, 50);
+  return {
+    component: 'Download', titulo: str(c.titulo, 60), arquivo, url: href, host: url.hostname, tipo: DOWNLOAD_TIPOS[ext],
+    ...(tamOk ? { tamanho } : {}), ...(editor && inSource(editor, source) ? { editor } : {}),
+  };
+}
+
 const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
   Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama, Sinopse: sinopse, OndeAssistir: ondeAssistir, Controle: controle,
   Checklist: checklist, Decisao: decisao,
+  Linhas: linhas, Radar: radar, MapaCalor: mapaCalor, Treemap: treemapBloco, Dispersao: dispersao, Cascata: cascataBloco, Histograma: histogramaBloco,
+  CustoDetalhado: custoDetalhado, Fluxos: fluxos, Produto: produto, Download: download,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
 export const VALIDATED = Object.keys(VALIDATORS);
@@ -1177,8 +1453,11 @@ function withPlacement(out, c) {
 // Bloco validado -> componente da spec (posição em @metadata).
 function toComponent(b, id, children) {
   const { apos, evidencias, filhos, fonte, licenca, ...rest } = b;
-  const props = children ? { ...rest, children } : rest;
-  const meta = { ...(apos === undefined ? {} : { apos }), ...(evidencias?.length ? { evidencias } : {}), ...(fonte ? { fonte } : {}), ...(licenca ? { licenca } : {}) };
+  // "fonte" URL (origem da imagem/vídeo) vai em @metadata; "fonte" texto (quem mediu, ex.: Comscore, #79) é prop do
+  // bloco e precisa voltar na leitura (antes sumia ao reler a superfície).
+  const url = typeof fonte === 'string' && fonte.startsWith('https://');
+  const props = { ...rest, ...(fonte && !url ? { fonte } : {}), ...(children ? { children } : {}) };
+  const meta = { ...(apos === undefined ? {} : { apos }), ...(evidencias?.length ? { evidencias } : {}), ...(url ? { fonte } : {}), ...(licenca ? { licenca } : {}) };
   return Object.keys(meta).length ? { id, ...props, '@metadata': meta } : { id, ...props };
 }
 
@@ -1340,6 +1619,9 @@ const TEXTO_DO_BLOCO = {
   Checklist: (b) => b.itens.map((i) => i.detalhe),
   Decisao: (b) => [...b.perguntas.flatMap((p) => [p.texto, ...p.opcoes.map((o) => o.rotulo)]), ...b.resultados.map((r) => r.motivo)],
   Simulador: (b) => [...b.premissas, ...b.entradas.map((e) => e.rotulo), ...b.constantes.map((k) => k.rotulo), b.resultado.rotulo],
+  Dispersao: (b) => [b.x.rotulo, b.y.rotulo],
+  Histograma: (b) => [b.base],
+  Cascata: (b) => [b.fim.rotulo],
 };
 const itemTexto = (i) => (typeof i === 'string' ? i : i.rotulo || i.nome || i.veiculo);
 const textoComum = (b) => [
