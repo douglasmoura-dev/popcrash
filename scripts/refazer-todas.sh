@@ -7,7 +7,8 @@ D=${REFAZER_DIR:-/tmp/refazer-a2ui}
 LIMITE=${REFAZER_LIMITE_S:-3000}
 mkdir -p "$D"
 if [ ! -s "$D/ids" ]; then
-  node -e 'const p=require("postgres")(process.env.DATABASE_URL);p.unsafe("select id from posts where status::text=$1 order by id desc",["published"]).then(r=>{for(const x of r)console.log(x.id);return p.end()})' > "$D/ids"
+  # REFAZER_ANTES (ISO): só posts sem mudança depois dessa hora (retoma após redeploy sem refazer o que já ganhou blocos).
+  ANTES=${REFAZER_ANTES:-2100-01-01T00:00Z} node -e 'const p=require("postgres")(process.env.DATABASE_URL);p.unsafe("select id from posts where status::text=$1 and updated_at < $2 order by id desc",["published",process.env.ANTES]).then(r=>{for(const x of r)console.log(x.id)}).finally(()=>p.end())' > "$D/ids"
 fi
 S=$(date +%s)
 for i in $(cat "$D/ids"); do
