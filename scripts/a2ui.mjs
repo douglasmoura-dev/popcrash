@@ -725,6 +725,24 @@ function episodios(c, source, ev) {
 // Premiacao (#91, AwardsTracker): categorias com indicados e vencedor. Indicados no trecho da categoria na fonte
 // (do nome dela até a próxima); vencedor só se a fonte diz que ganhou, na mesma frase. Sem palpite de vencedor.
 const VENCEU = /\b(venc\w*|ganh(ou|aram|ador\w*)|levou|levaram|eleit\w*|premiad\w*|conquist\w*|ficou com|ficaram com)/;
+// Lista de prêmios (Douglas, 14/12: o bloco só mostrava 1 de 8): "X levou oito prêmios. Entre eles: A, B e C." A
+// categoria vale para X se aparece até a frase seguinte à que diz que X venceu, como termo inteiro ("Melhor Direção"
+// não casa com "Melhor Direção de Arte"), e a frase dela não a dá a outro ("ficou com", "perdeu", "não venceu").
+const DE_OUTRO = /\b(ficou com|ficaram com|perdeu|perderam|nao (venceu|levou|ganhou)|vencid[ao] por|derrot)/;
+function naListaDoVencedor(src, v, cat) {
+  const termo = new RegExp(`(?<![\\p{L}])${cat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}]|\\s+d[aeo]s?\\s)`, 'u');
+  const frases = src.sentences;
+  for (let i = 0; i < frases.length; i++) {
+    const t = src.text.slice(frases[i].start, frases[i].end);
+    if (!t.includes(v) || !VENCEU.test(t)) continue;
+    const alvo = [frases[i], frases[i + 1]].filter(Boolean).find((f) => {
+      const u = src.text.slice(f.start, f.end);
+      return termo.test(u) && !DE_OUTRO.test(u);
+    });
+    if (alvo) return alvo;
+  }
+  return null;
+}
 function premiacao(c, source, ev) {
   const raw = (Array.isArray(c.categorias) ? c.categorias : [])
     .map((k) => ({ categoria: str(k?.categoria, 60), indicados: list(k?.indicados, 8, 60), vencedor: str(k?.vencedor, 60) }))
@@ -736,7 +754,9 @@ function premiacao(c, source, ev) {
     if (!ev) return true;
     const v = norm(k.vencedor);
     const s = ev.src.sentences.find((x) => { const t = ev.src.text.slice(x.start, x.end); return t.includes(v) && t.includes(norm(k.categoria)) && VENCEU.test(t); });
-    return s ? ev.keep(ev.src.raw.slice(s.start, s.end).trim().slice(0, 200)) : false;
+    if (s) return ev.keep(ev.src.raw.slice(s.start, s.end).trim().slice(0, 200));
+    const lista = naListaDoVencedor(ev.src, v, norm(k.categoria));
+    return lista ? ev.keep(ev.src.raw.slice(lista.start, lista.end).trim().slice(0, 200)) : false;
   };
   const categorias = raw
     .map((k) => {

@@ -69,3 +69,20 @@ test('2+ quantidades na mesma frase viram cards de números', () => {
   assert.deepEqual(n.itens, [{ valor: '32,5 milhões', rotulo: 'cópias em pré-venda' }, { valor: 'US$ 3,79 bilhões', rotulo: 'receita no primeiro dia' }]);
   assert.deepEqual(numerosCandidates('GTA 6 vendeu 60 milhões de cópias.'), []);
 });
+
+test('prêmios em lista na frase seguinte à do vencedor contam para ele; a categoria dada a outro, não', () => {
+  const fonte = 'GTA 6 foi o grande vencedor do The Game Awards 2026 e levou oito prêmios. Entre eles estão Jogo do Ano, Melhor Direção, Melhor Narrativa e Melhor Trilha Sonora. '
+    + 'Melhor Direção de Arte ficou com The Legend of Zelda: Ocarina of Time Remake.';
+  const [p] = validBlocks(premiacaoCandidates(texto), fonte) as any[];
+  const de = (c: string) => p.categorias.find((k: any) => k.categoria === c)?.vencedor;
+  assert.equal(de('Melhor Narrativa'), 'GTA 6');
+  assert.equal(de('Melhor Direção'), 'GTA 6');
+  assert.equal(de('Melhor Direção de Arte'), 'The Legend of Zelda: Ocarina of Time Remake');
+});
+
+test('o sujeito depois de "estima que" e de "já" entra no ranking', () => {
+  const t = 'A agência Alinea Analytics estima que GTA 6 já vendeu 60 milhões de cópias em todo o mundo.';
+  const ranking = { component: 'Ranking', titulo: 'Top 3', itens: [{ nome: 'Tetris', valor: '520 milhões' }, { nome: 'Skyrim', valor: '65 milhões' }, { nome: 'Mario', valor: '58 milhões' }] };
+  const [r] = rankingComAssunto([ranking], t) as any[];
+  assert.deepEqual(r.itens.map((i: any) => i.nome), ['Tetris', 'Skyrim', 'GTA 6', 'Mario']);
+});

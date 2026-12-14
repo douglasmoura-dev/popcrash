@@ -105,12 +105,13 @@ export function valorNum(v = '') {
 // O assunto da matéria entra no ranking que ele persegue (Douglas, 14/12: "o TOP 9 não mostra o GTA 6, que é o
 // principal da matéria"). A frase "<Título> atingiu 60 milhões de cópias" dá nome e valor; ele entra na posição do
 // valor e fica marcado (destaque). Só quando todos os valores do ranking são números comparáveis.
-const VERBO_MARCA = /^(.{2,40}?)\s+(?:atinge|atingiu|alcança|alcançou|chega a|chegou a|vende|vendeu|ultrapassa|ultrapassou|supera|superou|soma|somou|bateu|passou de|passa de)\s+(?:a marca de\s+)?(\d+(?:,\d+)?\s+(?:milhões|milhão|bilhões|bilhão|mil))\b/iu;
+const VERBO_MARCA = /(.{2,80}?)\s+(?:(?:já|ainda|agora|também)\s+)?(?:atinge|atingiu|alcança|alcançou|chega a|chegou a|vende|vendeu|ultrapassa|ultrapassou|supera|superou|soma|somou|bateu|passou de|passa de)\s+(?:a marca de\s+)?(\d+(?:,\d+)?\s+(?:milhões|milhão|bilhões|bilhão|mil))\b/iu;
 function assuntoComValor(text) {
   for (const f of frases(text)) {
     const m = limpa(f.split(/[,;]\s*/).find((p) => VERBO_MARCA.test(p)) || '').match(VERBO_MARCA);
     if (!m) continue;
-    const nome = sujeitoAntes(m[1] + ' ');
+    // "A agência X estima que GTA 6 já vendeu": o sujeito é o nome depois do último "que".
+    const nome = sujeitoAntes(m[1].split(/\bque\s+/).pop());
     if (nome) return { nome, valor: m[2] };
   }
   return null;
