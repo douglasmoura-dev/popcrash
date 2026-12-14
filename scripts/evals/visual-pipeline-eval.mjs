@@ -8,12 +8,12 @@
 //   node scripts/evals/visual-pipeline-eval.mjs comparar a.json b.json  -> diferença entre duas rodadas
 // Env: DATABASE_URL; EVAL_OUT=arquivo.json; EVAL_BASELINE=arquivo.json (EVAL_SAVE_BASELINE=1 regrava);
 //      EVAL_VISION=0 desliga o juiz de visão (NVIDIA_API_KEY); EVAL_HUMANO=respostas resumidas (cover-review.mjs);
-//      EVAL_PAGINAS=saída do page-eval.mjs (SEO/CWV); EVAL_LIMIT limita o número de matérias.
+//      EVAL_PAGINAS=saída do page-eval.mjs (SEO/CWV); EVAL_LIMIT limita o número de matérias; EVAL_IDS=1,2,3 só essas.
 // Sem GitHub Actions (custo): roda no container do popcrash-news (tarefa do Coolify) ou na máquina.
 import { readFile, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { readManifest, loadCorpus, selectCorpus, MANIFEST_PATH } from './corpus-shared.mjs';
-import { scoreVisual, aggregateVisual, checkVisualTargets, compareVisual, visualRegressions, dhash, hamming } from './visual-pipeline-score.mjs';
+import { scoreVisual, identityByMetadata, aggregateVisual, checkVisualTargets, compareVisual, visualRegressions, dhash, hamming } from './visual-pipeline-score.mjs';
 import { safeFetchUrl } from './safe-fetch.mjs';
 
 const mode = process.argv[2] || 'atual';
@@ -86,6 +86,8 @@ async function corpusItems() {
   try {
     const { items, faltando } = await loadCorpus(sql, manifest);
     if (faltando.length) console.log(`Matérias do manifesto que não existem mais: ${faltando.join(', ')}`);
+    const only = new Set(String(process.env.EVAL_IDS || '').split(',').map((x) => x.trim()).filter(Boolean));
+    if (only.size) return items.filter((it) => only.has(String(it.id)));
     const limit = Number(process.env.EVAL_LIMIT) || items.length;
     // Com limite, intercala os nichos para a amostra continuar representativa.
     const pos = new Map();
@@ -109,7 +111,8 @@ async function visionJudge() {
   // Identidade e relevância separadas: a mesma foto pode ser do jogo certo e ainda assim não servir (ícone, logo).
   return async (item, url) => {
     const subject = clean(titleSubject(item.title) || item.title, 80);
-    const identidade = await askVision(url, `Notícia: "${clean(item.title)}". Tema: "${subject}". Esta imagem mostra exatamente esse ` +
+    // Nome do assunto nos metadados da fonte (crédito, página, arquivo) = identidade comprovada; a visão não reconhece rosto.
+    const identidade = identityByMetadata(subject, item) ? true : await askVision(url, `Notícia: "${clean(item.title)}". Tema: "${subject}". Esta imagem mostra exatamente esse ` +
       'jogo, filme, série, produto, empresa ou pessoa (não outro parecido, outra versão ou outro modelo)?' + yes).catch(() => null);
     const relevancia = await askVision(url, `Notícia: "${clean(item.title)}". Esta imagem serve como capa desta notícia? Responda NAO ` +
       'se for ícone ou logo sozinho, gráfico, mapa, linha do tempo, objeto avulso da marca ou captura de tela de outro assunto.' + yes).catch(() => null);
@@ -138,7 +141,7 @@ async function report(scores, label) {
   const result = aggregateVisual(scores, { humano });
   const show = (name, r) => {
     console.log(`\n${name}: ${r.materias} matéria(s)`);
-    for (const k of ['adequacao_visual', 'abstencoes', 'falhas', 'cache_hit']) console.log(`  ${k.padEnd(30)} ${fmt(r[k])}${r[k]?.nao_medido ? ` · não medido ${r[k].nao_medido}` : ''}`);
+    for (const k of ['adequacao_capa', 'adequacao_visual', 'abstencoes', 'falhas', 'cache_hit']) console.log(`  ${k.padEnd(30)} ${fmt(r[k])}${r[k]?.nao_medido ? ` · não medido ${r[k].nao_medido}` : ''}`);
     for (const k of ['imagens_incorretas', 'imagens_incorretas_publicadas', 'sem_direito', 'sem_direito_publicadas', 'fatos_sem_evidencia',
       'custo_medio_usd', 'chamadas_externas_media', 'visao_media', 'latencia_ms']) console.log(`  ${k.padEnd(30)} ${fmt(r[k])}`);
     for (const [k, c] of Object.entries(r.checks)) console.log(`  · ${k.padEnd(28)} ${fmt(c)}${c.nao_medido ? ` · não medido ${c.nao_medido}` : ''}`);
@@ -151,6 +154,9 @@ async function report(scores, label) {
   // Casos em que o sistema não achou imagem adequada: listados à parte (pedido do Douglas).
   const abst = scores.filter((s) => s.abstencao);
   if (abst.length) console.log(`\nSem imagem adequada (${abst.length}): ${abst.map((s) => `${s.id} [${s.niche}, ${s.source}]`).join('; ')}`);
+  // Capas reprovadas, prontas para REFAZER_IDS (troca pelo agente).
+  const refazer = scores.filter((s) => s.adequada_capa === false).map((s) => s.id);
+  if (refazer.length) console.log(`\nCapas reprovadas (${refazer.length}): REFAZER_IDS=${refazer.join(',')}`);
   const targets = checkVisualTargets(result.total);
   console.log(`\nMetas (#150): ${Object.entries(targets).map(([k, v]) => `${k} ${v === true ? 'OK' : v === false ? 'NÃO' : 'NÃO MEDIDO'}`).join(' · ')}`);
   if (process.env.EVAL_PAGINAS) {
@@ -171,7 +177,7 @@ async function report(scores, label) {
   const out = { modo: label, em: new Date().toISOString(), ...result, metas: targets, itens: scores };
   if (process.env.EVAL_OUT) await writeFile(process.env.EVAL_OUT, JSON.stringify(out, null, 1));
   // Linha única para a tarefa do Coolify (o log é o único jeito de tirar o resultado do container).
-  console.log(`\n#EVAL_JSON ${JSON.stringify({ modo: label, total: result.total, metas: targets, itens: scores.map((s) => ({ id: s.id, niche: s.niche, title: s.title, url: s.url, source: s.source })) })}`);
+  console.log(`\n#EVAL_JSON ${JSON.stringify({ modo: label, total: result.total, metas: targets, itens: scores.map((s) => ({ id: s.id, niche: s.niche, title: s.title, url: s.url, source: s.source, falhas_capa: s.falhas_capa })) })}`);
   return out;
 }
 
@@ -192,7 +198,7 @@ if (mode === 'corpus') {
     const s = scoreVisual(r.it, { opens: r.abre, width: r.width, height: r.height, dupOf: dup.get(r.id), vision });
     scores.push({ ...s, title: r.it.title, url: r.url, width: r.width ?? null, height: r.height ?? null, phash: r.phash ?? null, erro_download: r.erro ?? null });
     const fails = Object.entries(s.checks).filter(([, v]) => v === false).map(([k]) => k);
-    console.log(`${s.adequada === true ? 'OK ' : s.adequada === false ? 'ERR' : '-- '} ${r.id} [${r.it.niche}/${s.source}] "${r.it.title}"${fails.length ? `: ${fails.join(', ')}` : ''}`);
+    console.log(`capa ${s.adequada_capa === true ? 'OK ' : s.adequada_capa === false ? 'ERR' : '-- '} · ${s.adequada === true ? 'OK ' : s.adequada === false ? 'ERR' : '-- '} ${r.id} [${r.it.niche}/${s.source}] "${r.it.title}"${fails.length ? `: ${fails.join(', ')}` : ''}`);
   }
   await report(scores, 'atual');
 } else if (mode === 'agente') {
