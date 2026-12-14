@@ -5,7 +5,7 @@ import { tecnicoCandidates } from './a2ui-tecnico.mjs';
 
 import { chaveamentoCandidates } from './grafos.mjs';
 import { promocoes } from './chart-plan.mjs';
-import { uiFirstCandidates, mesclaPremiacao, rankingComAssunto } from './ui-first.mjs';
+import { uiFirstCandidates, mesclaPremiacao, rankingComAssunto, premiacaoCandidates } from './ui-first.mjs';
 
 const NUM = /\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?/.source;
 const CUR = /(?:R\$|US\$|\$|€|£)/.source;
@@ -111,7 +111,9 @@ export function fromText({ source = '', html = '' } = {}) {
   const text = source || String(html).replace(/<[^>]+>/g, ' ');
   // UI First (14/12): prêmios e tempo até um marco, lidos do texto da matéria (ou da fonte sem matéria).
   const materia = html ? String(html).replace(/<[^>]+>/g, ' ') : text;
-  return [...variacaoCandidates(text), ...serieCandidates(text), ...simuladorCandidates(text), ...chaveamentoCandidates(text), ...tecnicoCandidates(text), ...uiFirstCandidates(materia)];
+  // Prêmios também lidos da fonte: ela pode dar o nome oficial da categoria que a matéria encurtou (mesclaPremiacao junta).
+  const daFonte = source && html ? premiacaoCandidates(source) : [];
+  return [...variacaoCandidates(text), ...serieCandidates(text), ...simuladorCandidates(text), ...chaveamentoCandidates(text), ...tecnicoCandidates(text), ...uiFirstCandidates(materia), ...daFonte];
 }
 
 // Blocos da IA + fallbacks do motor. A IA vem primeiro: se o bloco dela passar na validação, o plano fica com ele

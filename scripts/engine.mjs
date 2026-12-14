@@ -15,12 +15,18 @@ const names = (list) => (Array.isArray(list) ? list : []).flatMap((b) => (CONTAI
 
 // A2UI_DEBUG=1: o que o motor propôs, o que passou na validação contra a fonte e o que ficou no plano (só log).
 const itensDe = (b) => (b?.itens || b?.categorias || b?.pessoas || []).length;
-function debugCandidatos(candidatos, validos, surface) {
+function debugCandidatos(candidatos, validos, surface, source = '') {
   const final = surface ? names(splitContent(withSurface('', surface)).blocks) : [];
   const ok = new Map(validos.map((b) => [b.component, itensDe(b)]));
   for (const c of candidatos) {
     const v = ok.has(c?.component) ? `válido (${ok.get(c.component)} itens)` : 'recusado na validação';
     console.log(`[a2ui-debug] ${c?.component} (${itensDe(c)} itens): ${v}${final.includes(c?.component) ? ', no plano' : ''}`);
+  }
+  // Premiação recusada em parte: como a fonte escreve os prêmios (até 4 frases com "melhor"/"best").
+  const prem = candidatos.find((c) => c?.component === 'Premiacao');
+  if (prem && (ok.get('Premiacao') || 0) < itensDe(prem)) {
+    String(source).replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).filter((f) => /\b(melhor|best)\b/i.test(f)).slice(0, 4)
+      .forEach((f) => console.log(`[a2ui-debug] fonte: ${f.slice(0, 240)}`));
   }
 }
 
@@ -35,7 +41,7 @@ export function planSurface(blocos, source, niche, content) {
   const candidatos = comFallback(fromAi, { source, html: content });
   const blocks = numerosDaMateria(validBlocks(stripGeo(stripSlugs(stripPhotos(candidatos))), source), content);
   const surface = buildSurface(planBlocks(blocks, { niche, content }), source);
-  if (process.env.A2UI_DEBUG === '1') debugCandidatos(candidatos, blocks, surface);
+  if (process.env.A2UI_DEBUG === '1') debugCandidatos(candidatos, blocks, surface, source);
   const componentes = surface ? names(splitContent(withSurface('', surface)).blocks) : [];
   return {
     surface,

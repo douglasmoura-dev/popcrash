@@ -317,7 +317,9 @@ function emPainelDados(blocks) {
 
 // Orçamento visual (#144): matéria curta pede poucos blocos. 1 bloco a cada 2 parágrafos, entre 2 e MAX_PLANNED.
 // Sem texto (reconstrução, testes), vale o máximo.
-export const orcamento = (paras) => (paras.length ? Math.min(MAX_PLANNED, Math.max(2, Math.ceil(paras.length / 2))) : MAX_PLANNED);
+// UI First (Douglas, 14/12: "Números oficiais da Take-Two" ficou sem nada desenhado num texto de 6 parágrafos com
+// orçamento 3): um bloco por parágrafo, menos o primeiro (a abertura fica só texto), até MAX_PLANNED.
+export const orcamento = (paras) => (paras.length ? Math.min(MAX_PLANNED, Math.max(2, paras.length - 1)) : MAX_PLANNED);
 
 // Bloco que só repete o texto (#144): metade ou mais dos itens de texto (com 25+ caracteres) estão escritos iguais
 // na matéria. Citacao é cópia de propósito (fala entre aspas) e números/tabelas são dado estruturado: ficam.
