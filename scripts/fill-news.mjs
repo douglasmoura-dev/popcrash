@@ -43,6 +43,7 @@ import { planSurface, plannedSurface } from './engine.mjs';
 import { withCastPhotos } from './cast-photos.mjs';
 import { withGallery } from './gallery.mjs';
 import { withWatchLinks, likePattern } from './watch-links.mjs';
+import { withEmbeds, embedIds } from './embeds.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer } from './trailer.mjs';
 import slugify from 'slugify';
 // Matéria generativa: documento editorial (#93) e rollout por flag (GJ_MODE, #97). Ver docs/materia-generativa.md.
@@ -155,7 +156,8 @@ function parseFeed(xml) {
     const linkAttr = b.match(/<link[^>]*href="([^"]+)"/i);
     const link = tag(b, 'link') || (linkAttr ? linkAttr[1] : '');
     const body = tag(b, 'content:encoded') || tag(b, 'description') || tag(b, 'summary') || tag(b, 'content');
-    return { title: tag(b, 'title'), link: link.trim(), text: stripHtml(body).slice(0, 6000), videos: youtubeIds(body) };
+    const e = embedIds(body);
+    return { title: tag(b, 'title'), link: link.trim(), text: stripHtml(body).slice(0, 6000), videos: youtubeIds(body), embeds: e.spotify.length || e.sketchfab.length ? body.slice(0, 200_000) : '' };
   }).filter((i) => i.title && i.link);
 }
 
@@ -245,6 +247,8 @@ async function findPublishedSlug(nome) {
 async function imagemDoBloco(req) {
   if ((process.env.VISUAL_AGENT || 'off') === 'off') return null;
   const { findAssets } = await import('./visual/library.mjs');
+  // #202 Quadrinhos pede várias páginas (count > 1): devolve a lista; o resto, um recurso.
+  if (req.count > 1) return findAssets(db, req, { limit: req.count });
   return (await findAssets(db, req, { limit: 1 }))[0] ?? null;
 }
 const enrichSurface = async (surface) => withWatchLinks(await withGallery(await withCastPhotos(await withImages(surface, imagemDoBloco))), findPublishedSlug);
@@ -822,6 +826,21 @@ if (REFAZER) {
   if (REFAZER_SO !== 'blocos') await refazerCapas();
 }
 
+// HTML com links de áudio/3D: o corpo do RSS; sem link nele, a página da fonte só quando o texto fala de podcast/3D.
+const FALA_DE_EMBED = /podcast|epis[oó]dio|spotify|trilha sonora|\b3d\b|sketchfab|modelo (3d|tridimensional)/i;
+async function embedHtml(item) {
+  if (item.embeds) return item.embeds;
+  if (!FALA_DE_EMBED.test(`${item.title} ${item.text}`) || !isPublicHttps(item.link)) return '';
+  try {
+    const res = await fetchFeed(item.link);
+    // Só HTML e só o começo da página: os links de player ficam no corpo da matéria.
+    if (!res.ok || !String(res.headers.get('content-type') || '').includes('text/html')) return '';
+    return (await res.text()).slice(0, 500_000);
+  } catch {
+    return '';
+  }
+}
+
 // Notícia de trailer/teaser (qualquer nicho) leva o trailer oficial: vídeo do RSS ou da página da fonte.
 async function trailerFor(item, out) {
   if (!isTrailerNews(`${item.title} ${out?.title || ''}`)) return null;
@@ -1064,6 +1083,8 @@ for (const feed of feedOrder) {
         }
         const niche = out.categoria || feed.niche;
         out.surface = surfaceWithTrailer(out.surface, await trailerFor(item, out));
+        // #202: áudio (Spotify) e 3D (Sketchfab) citados na fonte; oEmbed oficial na geração, player só sob demanda.
+        if (out.surface) out.surface = await withEmbeds(out.surface, await embedHtml(item)).catch(() => out.surface);
         // Fotos do elenco vêm do TMDB pelo código (#75); sem foto confiável, fica só o nome.
         // Fotos, galeria e links são extras: se falharem, fica a superfície já validada.
         if (out.surface) out.surface = await enrichSurface(out.surface).catch(() => out.surface);

@@ -14,7 +14,7 @@ export async function casos() {
 export async function materiaDoCaso(id) {
   const c = (await casos()).find((x) => x.id === id);
   if (!c) return null;
-  const built = buildSurface(planned(c), c.source);
+  const built = buildSurface([...(c.codigo || []), ...planned(c)], c.source);
   const surface = built ? aplicarImagens(built, fixture(c)) : null;
   const texto = c.conteudo || c.source.split(/(?<=[.!?])\s+/).map((f) => `<p>${f}</p>`).join('');
   let content = withSurface(texto, surface);
