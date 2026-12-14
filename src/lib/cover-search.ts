@@ -70,8 +70,9 @@ export function epicOptions(data: unknown): CoverOption[] {
     return [promo(str(img, 'url'), str(e, 'title'), 'Epic Games Store', page)];
   }).slice(0, MAX_PER_SOURCE);
 }
-// graphql.epicgames.com saiu do ar (404, 14/12): tenta os hosts atuais da loja, na ordem (mesma lista do fill-news).
-const EPIC_ENDPOINTS = (process.env.EPIC_GRAPHQL_URLS || 'https://store.epicgames.com/graphql,https://launcher.store.epicgames.com/graphql')
+// A Epic não tem busca pública para servidor: graphql.epicgames.com dá 404 e os hosts da loja dão 403 (Cloudflare)
+// fora do navegador (14/12). Fica desligada; EPIC_GRAPHQL_URLS religa se aparecer um endpoint que responda.
+const EPIC_ENDPOINTS = (process.env.EPIC_GRAPHQL_URLS || '')
   .split(',').map((u) => u.trim()).filter((u) => /^https:\/\/([a-z0-9-]+\.)*epicgames\.com\//i.test(u));
 async function epic(q: string) {
   let last: unknown = null;
@@ -181,7 +182,7 @@ async function playstation(q: string) {
     const id = str(n, 'id');
     out.push(promo(url, name, 'PlayStation Store', id ? `https://store.playstation.com/pt-br/product/${encodeURIComponent(id)}` : null));
   }
-  if (!out.length && refs.size === 0) throw new Error('PS Store: nenhum produto na página de busca');
+  // Página sem produto = busca sem resultado (palavra-chave que a loja não acha), não erro.
   return out;
 }
 
@@ -309,7 +310,7 @@ async function openverse(q: string) {
 }
 
 const SOURCES: [string, (q: string) => Promise<CoverOption[]>][] = [
-  ['Steam', steam], ['Epic Games Store', epic], ['Xbox', xbox], ['Nintendo', nintendo], ['PlayStation', playstation],
+  ['Steam', steam], ...(EPIC_ENDPOINTS.length ? [['Epic Games Store', epic] as [string, (q: string) => Promise<CoverOption[]>]] : []), ['Xbox', xbox], ['Nintendo', nintendo], ['PlayStation', playstation],
   ['TMDB (filmes e séries)', tmdb], ['AniList', anilist], ['Wikimedia Commons', commons], ['Openverse', openverse], ['Pexels', pexels], ['Unsplash', unsplash],
 ];
 

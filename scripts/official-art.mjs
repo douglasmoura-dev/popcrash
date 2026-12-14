@@ -221,10 +221,10 @@ export function epicPick(data, query) {
   }
   return null;
 }
-// graphql.epicgames.com saiu do ar (404 em toda busca, 14/12). A loja serve o mesmo GraphQL em outros hosts:
-// tenta na ordem e, quando um responde 403/404/405/410, não insiste nele na mesma rodada (sem log repetido).
-// EPIC_GRAPHQL_URLS="url,url" troca a lista sem deploy de código.
-export const EPIC_ENDPOINTS = (process.env.EPIC_GRAPHQL_URLS || 'https://store.epicgames.com/graphql,https://launcher.store.epicgames.com/graphql')
+// A Epic não tem busca pública para servidor: graphql.epicgames.com dá 404 e store/launcher.store.epicgames.com dão
+// 403 (Cloudflare) fora do navegador (14/12). Fica fora da cadeia; EPIC_GRAPHQL_URLS="url,url" religa sem deploy.
+// Quando um endpoint responde 403/404/405/410, não insiste nele na mesma rodada (sem log repetido).
+export const EPIC_ENDPOINTS = (process.env.EPIC_GRAPHQL_URLS || '')
   .split(',').map((u) => u.trim()).filter((u) => /^https:\/\/([a-z0-9-]+\.)*epicgames\.com\//i.test(u));
 const epicDead = new Set();
 const GONE = / (403|404|405|410)$/;
@@ -271,8 +271,9 @@ async function anilist(query) {
 }
 
 // Todas as fontes valem para qualquer matéria (série, jogo, filme, anime...): a categoria só define a ordem.
-const ALL = [steam, epic, xbox, nintendo, playstation, tmdb, anilist];
-const FIRST = { games: [steam, epic, xbox, nintendo, playstation], animes: [anilist, tmdb], cultura_pop: [tmdb, anilist], filmes: [tmdb] };
+const EPIC = EPIC_ENDPOINTS.length ? [epic] : [];
+const ALL = [steam, ...EPIC, xbox, nintendo, playstation, tmdb, anilist];
+const FIRST = { games: [steam, ...EPIC, xbox, nintendo, playstation], animes: [anilist, tmdb], cultura_pop: [tmdb, anilist], filmes: [tmdb] };
 const SOURCES = Object.fromEntries(['games', 'animes', 'cultura_pop', 'filmes', 'tech_ai'].map((n) => {
   const first = FIRST[n] || [];
   return [n, [...first, ...ALL.filter((f) => !first.includes(f))]];
