@@ -118,9 +118,30 @@ const DEFAULT_FEEDS = [
   { niche: 'animes', url: 'https://www.animeunited.com.br/feed/' },
   { niche: 'animes', url: 'https://www.intoxianime.com/feed/' },
   { niche: 'animes', url: 'https://animenew.com.br/feed/' },
+  // Fontes de fora (Douglas 14/12): a notícia internacional vem da origem, antes dos sites BR repostarem.
+  // intl: aceita notícia sem ligação com o Brasil; o texto sai em português, com ângulo para o leitor daqui.
+  // Feed que não responde só gera log ("feed <url>: ...") e é pulado na rodada.
+  { niche: 'games', url: 'https://kotaku.com/rss', intl: true },
+  { niche: 'games', url: 'https://www.ign.com/rss/articles/feed', intl: true },
+  { niche: 'games', url: 'https://www.gamespot.com/feeds/news/', intl: true },
+  { niche: 'games', url: 'https://www.polygon.com/rss/index.xml', intl: true },
+  { niche: 'games', url: 'https://www.eurogamer.net/feed', intl: true },
+  { niche: 'games', url: 'https://www.videogameschronicle.com/feed/', intl: true },
+  { niche: 'games', url: 'https://www.pcgamer.com/rss/', intl: true },
+  { niche: 'filmes', url: 'https://variety.com/feed/', intl: true },
+  { niche: 'filmes', url: 'https://deadline.com/feed/', intl: true },
+  { niche: 'filmes', url: 'https://www.hollywoodreporter.com/feed/', intl: true },
+  { niche: 'filmes', url: 'https://collider.com/feed/', intl: true },
+  { niche: 'animes', url: 'https://www.animenewsnetwork.com/all/rss.xml', intl: true },
+  { niche: 'animes', url: 'https://www.crunchyroll.com/news/rss', intl: true },
+  { niche: 'tech_ai', url: 'https://www.theverge.com/rss/index.xml', intl: true },
+  { niche: 'tech_ai', url: 'https://feeds.arstechnica.com/arstechnica/index', intl: true },
+  { niche: 'tech_ai', url: 'https://techcrunch.com/feed/', intl: true },
+  { niche: 'tech_ai', url: 'https://www.engadget.com/rss.xml', intl: true },
 ];
 
-// Só notícia com ligação com o Brasil (padrão). BRASIL_ONLY=0 volta a aceitar notícia de fora.
+// Feeds brasileiros: só notícia com ligação com o Brasil (padrão; Douglas 14/12: notícia de fora vem das fontes intl).
+// BRASIL_ONLY=0 volta a aceitar notícia de fora também dos feeds BR. Feeds intl nunca passam por esse filtro.
 const BRASIL_ONLY = process.env.BRASIL_ONLY !== '0';
 
 // Sites que o Douglas pediu para não usar como fonte, nem via FEEDS.
@@ -1090,7 +1111,7 @@ for (const feed of feedOrder) {
       const t0 = Date.now();
       try {
         const out = await rewrite(item, feed.niche);
-        if (BRASIL_ONLY && out.categoria !== 'descartar' && !out.brasil) {
+        if (BRASIL_ONLY && !feed.intl && out.categoria !== 'descartar' && !out.brasil) {
           console.log(`- sem ligação com o Brasil: ${item.link}`);
           await skipLater(item.link);
           continue;
