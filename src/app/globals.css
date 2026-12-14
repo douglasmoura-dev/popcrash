@@ -726,6 +726,12 @@ h1, h2, h3 { margin: 0; }
   --chart-5: #c2410c;
   --chart-6: #fde68a;
   --chart-hachura: #3a3a3a;
+  /* #198: escala do mapa de calor (níveis 0-4) e tom escuro da queda na cascata */
+  --calor-0: #2a2118;
+  --calor-1: #5a3416;
+  --calor-2: #9a4a0c;
+  --calor-3: #e0620a;
+  --chart-5-escuro: #7c2d12;
   --radius-sm: 4px;
   --radius: 8px;
   --radius-pill: 999px;
@@ -823,7 +829,7 @@ h1, h2, h3 { margin: 0; }
 .a2ui-grade line { stroke: var(--line); stroke-width: 1; }
 .a2ui-eixo-titulo { font-weight: 600; fill: var(--text) !important; }
 /* Séries: cor + traço + marcador (nunca só a cor). */
-.a2ui-s0 { --serie: #ff6a00; } .a2ui-s1 { --serie: #ffb000; } .a2ui-s2 { --serie: #f5f5f5; } .a2ui-s3 { --serie: #8a8a8a; }
+.a2ui-s0 { --serie: var(--orange); } .a2ui-s1 { --serie: var(--amber); } .a2ui-s2 { --serie: var(--text); } .a2ui-s3 { --serie: var(--muted); }
 .a2ui-svg [class^='a2ui-s'] path, .a2ui-legenda line { fill: none; stroke: var(--serie); stroke-width: 2.25; stroke-linejoin: round; }
 .a2ui-s1 path, .a2ui-s1 line, .a2ui-s1 .a2ui-radar-area { stroke-dasharray: 6 4; }
 .a2ui-s2 path, .a2ui-s2 line, .a2ui-s2 .a2ui-radar-area { stroke-dasharray: 2 3; }
@@ -849,19 +855,19 @@ h1, h2, h3 { margin: 0; }
 .a2ui-calor th, .a2ui-calor td { padding: 8px 10px; text-align: center; border: 2px solid var(--surface); white-space: nowrap; }
 .a2ui-calor th[scope='row'] { text-align: left; font-weight: 600; }
 .a2ui-calor thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
-.a2ui-calor-n0 { background: #2a2118; color: var(--text); } .a2ui-calor-n1 { background: #5a3416; color: var(--text); }
-.a2ui-calor-n2 { background: #9a4a0c; color: #fff; } .a2ui-calor-n3 { background: #e0620a; color: #0e0e0e; }
-.a2ui-calor-n4 { background: #ffb000; color: #0e0e0e; font-weight: 700; }
+.a2ui-calor-n0 { background: var(--calor-0); color: var(--text); } .a2ui-calor-n1 { background: var(--calor-1); color: var(--text); }
+.a2ui-calor-n2 { background: var(--calor-2); color: var(--white); } .a2ui-calor-n3 { background: var(--calor-3); color: var(--black); }
+.a2ui-calor-n4 { background: var(--amber); color: var(--black); font-weight: 700; }
 .a2ui-calor-vazio { color: var(--muted); background: var(--surface-2); }
 .a2ui-calor-escala { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2); margin: 8px 0 0; }
 .a2ui-calor-escala i { width: 22px; height: 10px; display: inline-block; }
 /* Treemap (cores da pilha da Proporcao) */
 .a2ui-tm rect { stroke: var(--surface); stroke-width: 2; }
-.a2ui-tm.a2ui-pilha-0 rect { fill: #ff6a00; } .a2ui-tm.a2ui-pilha-1 rect { fill: #ffb000; } .a2ui-tm.a2ui-pilha-2 rect { fill: #f5f5f5; }
-.a2ui-tm.a2ui-pilha-3 rect { fill: #8a8a8a; } .a2ui-tm.a2ui-pilha-4 rect { fill: #c2410c; } .a2ui-tm.a2ui-pilha-5 rect { fill: #fde68a; }
-.a2ui-tm.a2ui-pilha-resto rect { fill: #3a3a3a; }
-.a2ui-svg .a2ui-tm text { fill: #0e0e0e; font-size: 11px; font-weight: 600; }
-.a2ui-svg .a2ui-tm.a2ui-pilha-4 text, .a2ui-svg .a2ui-tm.a2ui-pilha-resto text { fill: #fff; }
+.a2ui-tm.a2ui-pilha-0 rect { fill: var(--orange); } .a2ui-tm.a2ui-pilha-1 rect { fill: var(--amber); } .a2ui-tm.a2ui-pilha-2 rect { fill: var(--text); }
+.a2ui-tm.a2ui-pilha-3 rect { fill: var(--muted); } .a2ui-tm.a2ui-pilha-4 rect { fill: var(--chart-5); } .a2ui-tm.a2ui-pilha-5 rect { fill: var(--chart-6); }
+.a2ui-tm.a2ui-pilha-resto rect { fill: var(--chart-hachura); }
+.a2ui-svg .a2ui-tm text { fill: var(--black); font-size: 11px; font-weight: 600; }
+.a2ui-svg .a2ui-tm.a2ui-pilha-4 text, .a2ui-svg .a2ui-tm.a2ui-pilha-resto text { fill: var(--white); }
 .a2ui-svg .a2ui-tm .a2ui-tm-pct { font-weight: 800; font-size: 12px; }
 /* Dispersão */
 .a2ui-ponto-rotulo { font-size: 9.5px !important; fill: var(--text) !important; }
@@ -872,10 +878,10 @@ h1, h2, h3 { margin: 0; }
 .a2ui-cascata .a2ui-bar { position: absolute; top: 0; height: 100%; }
 .a2ui-cascata-total .a2ui-bar { background: var(--text-2); }
 .a2ui-cascata-alta .a2ui-bar { background: var(--amber); }
-.a2ui-cascata-queda .a2ui-bar { background: repeating-linear-gradient(-45deg, #c2410c 0 4px, #7c2d12 4px 8px); }
+.a2ui-cascata-queda .a2ui-bar { background: repeating-linear-gradient(-45deg, var(--chart-5) 0 4px, var(--chart-5-escuro) 4px 8px); }
 .a2ui-cascata-total { font-weight: 700; }
 /* Histograma */
-.a2ui-hist rect { fill: #9a4a0c; }
+.a2ui-hist rect { fill: var(--calor-2); }
 .a2ui-hist-moda rect { fill: var(--orange); }
 .a2ui-svg .a2ui-hist text { font-size: 9.5px; }
 @media (max-width: 640px) {
@@ -886,8 +892,8 @@ h1, h2, h3 { margin: 0; }
 @media print { .a2ui-dados { display: block; } .a2ui-dados > summary { display: none; } }
 /* #207 Fluxos (Sankey), CustoDetalhado, Produto, Download */
 .a2ui-fluxo { fill: none; stroke-opacity: .45; }
-.a2ui-fluxo.a2ui-pilha-0 { stroke: #ff6a00; } .a2ui-fluxo.a2ui-pilha-1 { stroke: #ffb000; } .a2ui-fluxo.a2ui-pilha-2 { stroke: #f5f5f5; }
-.a2ui-fluxo.a2ui-pilha-3 { stroke: #8a8a8a; } .a2ui-fluxo.a2ui-pilha-4 { stroke: #c2410c; } .a2ui-fluxo.a2ui-pilha-5 { stroke: #fde68a; }
+.a2ui-fluxo.a2ui-pilha-0 { stroke: var(--orange); } .a2ui-fluxo.a2ui-pilha-1 { stroke: var(--amber); } .a2ui-fluxo.a2ui-pilha-2 { stroke: var(--text); }
+.a2ui-fluxo.a2ui-pilha-3 { stroke: var(--muted); } .a2ui-fluxo.a2ui-pilha-4 { stroke: var(--chart-5); } .a2ui-fluxo.a2ui-pilha-5 { stroke: var(--chart-6); }
 .a2ui-fluxo-no rect { fill: var(--text); }
 .a2ui-svg .a2ui-fluxo-no text { fill: var(--text); font-weight: 600; }
 .a2ui-custo .a2ui-pilha { margin: 10px 0; }
