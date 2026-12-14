@@ -31,7 +31,8 @@ function tipoDaChave(b, chave) {
   const liga = regra(b?.component)?.liga || {};
   if (Object.hasOwn(liga, chave)) return liga[chave];
   for (const [k, t] of Object.entries(liga)) {
-    if (k.startsWith('$') && Array.isArray(b[k.slice(1)]) && b[k.slice(1)].some((x) => x?.id === chave)) return t;
+    const lista = k.startsWith('$') && Object.hasOwn(b, k.slice(1)) ? b[k.slice(1)] : null;
+    if (Array.isArray(lista) && lista.some((x) => x?.id === chave)) return t;
   }
   return '';
 }
@@ -104,7 +105,9 @@ export function ligaEstado(blocks, rotulo = () => '') {
     if (p && pubs.get(p.var) && dono.get(p.var) === b) deps.set(p.var, Object.values(ligacoes));
   }
   const emCiclo = new Set();
+  // Profundidade limitada a MAX_VARS (no máximo 16 variáveis; caminho maior que isso já é ciclo).
   const visita = (v, pilha) => {
+    if (pilha.length > MAX_VARS) return;
     if (pilha.includes(v)) { pilha.slice(pilha.indexOf(v)).forEach((x) => emCiclo.add(x)); return; }
     for (const d of deps.get(v) || []) visita(d, [...pilha, v]);
   };
