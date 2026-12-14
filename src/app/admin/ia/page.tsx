@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { SESSION_COOKIE, validSession } from '@/lib/admin-auth';
 import { db } from '@/lib/db';
 import { aggregate, type RunData } from '@/lib/llm-metrics';
+import { AdminShell } from '../_ui/AdminShell';
 import '../admin.css';
 
 export const dynamic = 'force-dynamic';
@@ -49,10 +50,9 @@ export default async function IaPage(props: { searchParams: Promise<{ d?: string
     ['Respostas do cache', String(m.cacheHits)],
   ];
   return (
-    <main className="adm">
-      <header className="adm-top">
+    <AdminShell active="ia">
+      <header className="adm-head">
         <h1>IA · custo e qualidade</h1>
-        <Link href="/admin" className="adm-link">Voltar</Link>
       </header>
       <nav className="adm-tabs">
         {PERIODOS.map((p) => <Link key={p} href={`/admin/ia?d=${p}`} className={p === dias ? 'is-active' : ''}>{p} dias</Link>)}
@@ -68,6 +68,6 @@ export default async function IaPage(props: { searchParams: Promise<{ d?: string
         <Lista titulo="Componentes rejeitados" itens={m.rejeitados} vazio="Nenhum." />
         <Lista titulo="Matérias por nicho" itens={m.nichos.map(([k, v]) => [`${k} (${usd(v.usd)})`, v.n])} vazio="Nenhum." />
       </div>
-    </main>
+    </AdminShell>
   );
 }

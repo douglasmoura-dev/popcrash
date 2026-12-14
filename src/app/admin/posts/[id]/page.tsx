@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SITE_URL } from '@/lib/seo';
 import type { Row } from 'postgres';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
@@ -10,6 +11,7 @@ import { ArticleCover } from '@/components/ArticleCover';
 import { formatDate, isoDate } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { searchCovers } from '@/lib/cover-search';
+import { coverKeywords } from '@/lib/cover-keywords';
 import { CoverStudio } from './CoverStudio';
 import { PontosEditor } from './PontosEditor';
 import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
@@ -18,6 +20,7 @@ import { r2Ready } from '@/lib/r2';
 import { approvePost, editBlock, editTextAction, rejectPost, setStatus, unpublishPost } from '../../actions';
 import { bodyForEdit, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
 import { paragraphs } from '../../../../../scripts/visual-plan.mjs';
+import { AdminShell } from '../../_ui/AdminShell';
 import '../../admin.css';
 
 export const dynamic = 'force-dynamic';
@@ -29,19 +32,21 @@ const LABEL: Record<string, string> = { published: 'Publicada', draft: 'Pendente
 type Post = Row;
 type CoverGroup = Parameters<typeof CoverStudio>[0]['groups'][number];
 
-async function StatusBar({ id, post }: { id: number; post: Post }) {
+// Ações da matéria. Aprovar/Reprovar seguem para a próxima da fila, para revisar em sequência.
+async function StatusBar({ id, post, next }: { id: number; post: Post; next: string }) {
   const schema = await postsSchema();
   const status = String(post.status ?? '');
   const rejected = rejectedStatus(schema);
   const pending = pendingStatus(schema);
   const isPublished = status === PUBLISHED;
   return (
-    <form action={setStatus} className="adm-actions adm-bar">
+    <form action={setStatus} className="adm-actions">
       <input type="hidden" name="id" value={id} />
-      {!isPublished && <button formAction={approvePost} className="adm-btn adm-approve">Aprovar e publicar</button>}
+      <input type="hidden" name="back" value={next} />
+      {isPublished && <a href={`${SITE_URL}/posts/${post.slug}`} target="_blank" rel="noopener noreferrer" className="adm-btn">Ver no site ↗</a>}
+      {isPublished && pending && <button formAction={unpublishPost} className="adm-btn">Despublicar</button>}
       {rejected && status !== rejected && <button formAction={rejectPost} className="adm-btn adm-reject">Reprovar</button>}
-      {isPublished && pending && <button formAction={unpublishPost} className="adm-btn">Despublicar (volta a pendente)</button>}
-      {isPublished && <a href={`/posts/${post.slug}`} target="_blank" rel="noopener noreferrer" className="adm-btn">Ver no site</a>}
+      {!isPublished && <button formAction={approvePost} className="adm-btn adm-approve">Aprovar e publicar</button>}
     </form>
   );
 }
@@ -105,8 +110,8 @@ function Structure({ post }: { post: Post }) {
 // Editor do texto: título, linha fina e corpo em HTML simples (p, h2, h3, listas, negrito, itálico, citação).
 function TextEditor({ id, post, erro }: { id: number; post: Post; erro?: string }) {
   return (
-    <details className="adm-blocks" id="texto" open={Boolean(erro)}>
-      <summary><strong>Editar texto</strong></summary>
+    <section className="adm-blocks" id="texto">
+      <h2>Texto</h2>
       {erro && <p className="adm-error" role="alert">Não salvei o texto: {erro}</p>}
       <form action={editTextAction} className="adm-fields adm-text">
         <input type="hidden" name="id" value={id} />
@@ -118,14 +123,14 @@ function TextEditor({ id, post, erro }: { id: number; post: Post; erro?: string 
         </label>
         <button className="adm-btn adm-approve">Salvar texto</button>
       </form>
-    </details>
+    </section>
   );
 }
 
 // Editor dos blocos A2UI: ordem, posição no texto (depois de qual parágrafo), remoção e proveniência de cada um.
 function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string }) {
   const { html, blocks } = splitContent(post.content);
-  if (!blocks.length) return null;
+  if (!blocks.length) return <p className="adm-empty">Esta matéria não tem blocos interativos.</p>;
   const total = paragraphs(html).length;
   const version = String(post.content_version ?? '');
   const Op = ({ i, op, label, disabled }: { i: number; op: string; label: string; disabled?: boolean }) => (
@@ -182,7 +187,9 @@ function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string
   );
 }
 
-async function CoverPicker({ id, post, q, erro }: { id: number; post: Post; q: string; erro?: string }) {
+async function CoverPicker({ id, post, q: typed, erro }: { id: number; post: Post; q?: string; erro?: string }) {
+  // Sem busca digitada: já busca sozinho pelas palavras-chave do assunto (tags/nomes próprios), não pelo título inteiro.
+  const q = typed?.trim() || coverKeywords(post);
   // Vários assuntos separados por + ou ; (ex.: "Embracer + EA"): busca cada um, para montar a capa dividida.
   const terms = [...new Set(q.split(/\s*[+;]\s*/).map((t) => t.trim()).filter(Boolean))].slice(0, 3);
   const groups = (await Promise.all(terms.map(async (t) => (await searchCovers(t))
@@ -194,39 +201,115 @@ async function CoverPicker({ id, post, q, erro }: { id: number; post: Post; q: s
   );
 }
 
-export default async function PreviewPage(
-  props: { params: Promise<{ id: string }>; searchParams: Promise<{ q?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string }> }
-) {
+const ABAS = [
+  { key: 'revisar', label: 'Revisar' },
+  { key: 'capa', label: 'Capa' },
+  { key: 'texto', label: 'Texto' },
+  { key: 'blocos', label: 'Blocos' },
+] as const;
+type Aba = (typeof ABAS)[number]['key'];
+
+const SECTION: Record<string, 'pendentes' | 'publicadas' | 'reprovadas'> = {
+  published: 'publicadas', draft: 'pendentes', pending: 'pendentes', archived: 'reprovadas', rejected: 'reprovadas',
+};
+
+type Search = { aba?: string; q?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string };
+
+// Aba aberta: a pedida, ou a do erro que voltou da ação (capa, bloco, texto), ou Revisar.
+function pickAba(sp: Search): Aba {
+  const asked = ABAS.find((a) => a.key === sp.aba)?.key;
+  if (asked) return asked;
+  if (sp.erro || sp.q) return 'capa';
+  if (sp.erro_bloco) return 'blocos';
+  return sp.erro_texto ? 'texto' : 'revisar';
+}
+
+// Próxima pendente (a mais nova depois desta): depois de aprovar/reprovar, segue para ela.
+async function nextPending(id: number, post: Post): Promise<number | null> {
+  const pending = pendingStatus(await postsSchema());
+  if (!pending) return null;
+  const [row] = await db.unsafe(
+    `SELECT id FROM posts WHERE status::text = $1 AND id <> $2
+     ORDER BY (created_at < $3) DESC, created_at DESC LIMIT 1`,
+    [pending, id, post.created_at],
+  );
+  return row ? Number(row.id) : null;
+}
+
+const SECTION_LABEL = { pendentes: 'Para revisar', publicadas: 'Publicadas', reprovadas: 'Reprovadas' } as const;
+
+function CheckPill({ post }: { post: Post }) {
+  const { ok, issues } = editorialChecks(post);
+  if (!ok) return <span className="adm-pill-bad">Falta coisa</span>;
+  return issues.length ? <span className="adm-pill-warn">{issues.length} aviso(s)</span> : <span className="adm-pill-ok">Pronta</span>;
+}
+
+function TabLabel({ aba, post }: { aba: Aba; post: Post }) {
+  const label = ABAS.find((a) => a.key === aba)!.label;
+  if (aba === 'blocos') {
+    const n = splitContent(post.content).blocks.length;
+    return <>{label}{n ? ` (${n})` : ''}</>;
+  }
+  return <>{label}{aba === 'capa' && !post.cover_url ? ' ⚠' : ''}</>;
+}
+
+// Cabeçalho fixo: volta para a fila, status, checagem, título, abas e ações.
+async function PostHeader({ id, post, aba, section }: { id: number; post: Post; aba: Aba; section: keyof typeof SECTION_LABEL }) {
+  const status = String(post.status ?? '');
+  const nextId = section === 'pendentes' ? await nextPending(id, post) : null;
+  const next = nextId ? `/admin/posts/${nextId}` : '/admin?s=pendentes';
+  return (
+    <div className="adm-post-head">
+      <div className="adm-crumbs">
+        <Link href={`/admin?s=${section}`} className="adm-link">← {SECTION_LABEL[section]}</Link>
+        <span className={`adm-status adm-status-${status}`}>{LABEL[status] ?? status}</span>
+        <CheckPill post={post} />
+        {nextId && <Link href={next} className="adm-link adm-next">Pular para a próxima →</Link>}
+      </div>
+      <h1 className="adm-post-title">{post.title}</h1>
+      <div className="adm-post-bar">
+        <nav className="adm-tabs" aria-label="Partes da matéria">
+          {ABAS.map((a) => (
+            <Link key={a.key} href={`/admin/posts/${id}?aba=${a.key}`} className={a.key === aba ? 'is-active' : ''}>
+              <TabLabel aba={a.key} post={post} />
+            </Link>
+          ))}
+        </nav>
+        <StatusBar id={id} post={post} next={section === 'pendentes' ? next : `/admin/posts/${id}`} />
+      </div>
+    </div>
+  );
+}
+
+function TabBody({ id, post, aba, sp }: { id: number; post: Post; aba: Aba; sp: Search }) {
+  const err = (e?: string) => e?.slice(0, 200);
+  switch (aba) {
+    case 'capa': return <CoverPicker id={id} post={post} q={sp.q} erro={err(sp.erro)} />;
+    case 'texto': return <TextEditor id={id} post={post} erro={err(sp.erro_texto)} />;
+    case 'blocos': return <BlockEditor id={id} post={post} erro={err(sp.erro_bloco)} />;
+    default: return <Preview post={post} />;
+  }
+}
+
+export default async function PreviewPage(props: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   const searchParams = await props.searchParams;
-  const params = await props.params;
-  const id = Number(params.id);
+  const id = Number((await props.params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const [post] = await db.unsafe('SELECT *, status::text AS status, md5(content) AS content_version FROM posts WHERE id = $1', [id]);
   if (!post) notFound();
-  const status = String(post.status ?? '');
+  const section = SECTION[String(post.status ?? '')] ?? 'pendentes';
+  const aba = pickAba(searchParams);
   return (
-    <main className="adm">
-      <header className="adm-top">
-        <Link href="/admin" className="adm-link">← Voltar</Link>
-        <span className={`adm-status adm-status-${status}`}>{LABEL[status] ?? status}</span>
-      </header>
-      <StatusBar id={id} post={post} />
+    <AdminShell active={section}>
+      <PostHeader id={id} post={post} aba={aba} section={section} />
       {searchParams.erro_status && <p className="adm-error" role="alert">{searchParams.erro_status.slice(0, 200)}</p>}
       <div className="adm-layout">
-        <div className="adm-main">
-          <CoverPicker id={id} post={post} q={(searchParams.q ?? '').trim()} erro={searchParams.erro?.slice(0, 200)} />
-          <TextEditor id={id} post={post} erro={searchParams.erro_texto?.slice(0, 200)} />
-          <BlockEditor id={id} post={post} erro={searchParams.erro_bloco?.slice(0, 200)} />
-          <details className="adm-card" open>
-            <summary><strong>Como fica no site</strong></summary>
-            <Preview post={post} />
-          </details>
-        </div>
+        <div className="adm-main"><TabBody id={id} post={post} aba={aba} sp={searchParams} /></div>
         <aside className="adm-side">
           <Checks post={post} />
           <Structure post={post} />
         </aside>
       </div>
-    </main>
+    </AdminShell>
   );
 }

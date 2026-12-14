@@ -136,3 +136,50 @@
 .adm-pontos-img { position: relative; display: inline-block; max-width: 100%; cursor: crosshair; }
 .adm-pontos-img img { display: block; max-width: 100%; height: auto; }
 .adm-ponto { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; background: #ff6a00; color: #000; font-weight: 800; display: grid; place-items: center; pointer-events: none; }
+
+/* ---- Moldura do backoffice: menu fixo à esquerda + conteúdo ---- */
+.adm-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
+.adm-nav { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 2px; padding: 20px 12px; background: var(--surface); border-right: 1px solid var(--line); }
+.adm-brand { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 22px; text-transform: uppercase; color: var(--text); padding: 0 10px 12px; display: grid; }
+.adm-brand small { font-family: inherit; font-style: normal; font-weight: 600; font-size: 11px; letter-spacing: .12em; color: var(--muted); }
+.adm-nav-label { margin: 16px 10px 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.adm-nav-item { display: flex; justify-content: space-between; align-items: center; padding: 9px 10px; border-radius: 6px; color: var(--text-2); }
+.adm-nav-item:hover { background: var(--surface-2); color: var(--text); }
+.adm-nav-item.is-active { background: var(--surface-2); color: var(--text); font-weight: 700; box-shadow: inset 3px 0 0 var(--orange); }
+.adm-nav-item b { font-size: 12px; min-width: 24px; text-align: center; padding: 1px 7px; border-radius: 999px; background: var(--bg); color: var(--muted); }
+.adm-nav-item b.is-hot { background: var(--orange); color: #fff; }
+.adm-nav-foot { margin-top: auto; display: grid; gap: 8px; padding: 0 10px; justify-items: start; font-size: 14px; }
+.adm-nav-foot .adm-login { margin: 0; } .adm-nav-foot .adm-btn { padding: 6px 10px; font-size: 13px; background: var(--surface-2); color: var(--text); border-color: var(--line); }
+.adm-content { max-width: 1200px; width: 100%; margin: 0; padding: 24px 32px 80px; }
+.adm-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.adm-head h1 { font-size: 28px; }
+.adm-head .adm-hint { margin: 4px 0 0; }
+.adm-head .adm-search { margin: 0; min-width: 280px; }
+.adm-primary { background: var(--orange); border-color: var(--orange); color: #fff; }
+
+/* ---- Cabeçalho da matéria: volta, status, título, abas e ações sempre à vista ---- */
+.adm-post-head { position: sticky; top: 0; z-index: 6; background: var(--bg); padding-top: 4px; margin-bottom: 20px; }
+.adm-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
+.adm-next { margin-left: auto; }
+.adm-post-title { font-family: inherit !important; font-style: normal !important; text-transform: none !important; font-size: 22px !important; font-weight: 800 !important; margin: 8px 0 4px !important; line-height: 1.25; }
+.adm-post-bar { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.adm-post-bar .adm-tabs { border: 0; margin: 0; }
+.adm-post-bar .adm-actions { padding-bottom: 8px; }
+.adm-pill-ok, .adm-pill-warn, .adm-pill-bad { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.adm-pill-ok { background: #1f7a3a33; color: #4cd17a; }
+.adm-pill-warn { background: #7a5a0033; color: #FFB000; }
+.adm-pill-bad { background: #8a1f1f44; color: #ff7a7a; }
+.adm-side .adm-checks:first-child { margin-top: 0; }
+.adm-post-head ~ .adm-layout .adm-side { top: 150px; }
+.adm-split-preview { top: 150px; }
+
+@media (max-width: 900px) {
+  .adm-shell { grid-template-columns: 1fr; }
+  .adm-nav { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .adm-nav-label { display: none; }
+  .adm-brand { padding: 0 8px 0 0; font-size: 18px; }
+  .adm-nav-foot { margin: 0 0 0 auto; grid-auto-flow: column; align-items: center; }
+  .adm-content { padding: 16px; }
+  .adm-post-head { position: static; }
+  .adm-split-preview { top: 0; }
+}
