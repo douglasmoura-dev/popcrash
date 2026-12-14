@@ -978,7 +978,10 @@ export function ArrastePanorama() {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const vista = ref.current?.closest<HTMLElement>('.a2ui-panorama-vista');
-    if (!vista) return;
+    if (!vista) {
+      if (process.env.NODE_ENV !== 'production') console.warn('[ArrastePanorama] fora de .a2ui-panorama-vista: sem arraste (a rolagem continua)');
+      return;
+    }
     const centro = () => { vista.scrollLeft = (vista.scrollWidth - vista.clientWidth) / 2; };
     const img = vista.querySelector('img');
     if (img && !img.complete) img.addEventListener('load', centro, { once: true }); else centro();

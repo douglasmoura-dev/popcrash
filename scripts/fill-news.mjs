@@ -833,7 +833,9 @@ async function embedHtml(item) {
   if (!FALA_DE_EMBED.test(`${item.title} ${item.text}`) || !isPublicHttps(item.link)) return '';
   try {
     const res = await fetchFeed(item.link);
-    return res.ok ? (await res.text()).slice(0, 3_000_000) : '';
+    // Só HTML e só o começo da página: os links de player ficam no corpo da matéria.
+    if (!res.ok || !String(res.headers.get('content-type') || '').includes('text/html')) return '';
+    return (await res.text()).slice(0, 500_000);
   } catch {
     return '';
   }
