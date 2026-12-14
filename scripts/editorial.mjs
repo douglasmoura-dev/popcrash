@@ -3,6 +3,7 @@
 // a superfície é remontada com buildSurface, que revalida catálogo e mantém as evidências gravadas.
 import { CODE_ONLY, buildSurface, withSurface, splitContent } from './a2ui.mjs';
 import { paragraphs } from './visual-plan.mjs';
+import { CONTAINERS, mapLeaves } from './a2ui-catalog.mjs';
 import { readDoc, fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 
 // Origem de cada bloco, para o editor separar evidência de ilustração:
@@ -62,6 +63,23 @@ export function editBlocks(blocks, op, { total = MAX_APOS } = {}) {
     const v = Number(op.value);
     if (!Number.isInteger(v)) throw new Error('posição inválida');
     list[i].apos = clampApos(v, total);
+    return list;
+  }
+  // #199: coordenadas dos pontos da ImagemAnotada (a IA nunca escreve posição; só o editor no /admin).
+  // value = JSON [{x,y}|null, ...] na ordem dos pontos, 0 a 1; null tira o marcador. Vale no bloco ou dentro de container.
+  if (op.type === 'pontos') {
+    let coords;
+    try { coords = JSON.parse(String(op.value)); } catch { throw new Error('coordenadas inválidas'); }
+    if (!Array.isArray(coords)) throw new Error('coordenadas inválidas');
+    const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+    let achou = false;
+    const set = (b) => {
+      if (b?.component !== 'ImagemAnotada' || achou) return b;
+      achou = true;
+      return { ...b, pontos: b.pontos.map(({ x, y, ...p }, k) => (ok(coords[k]?.x) && ok(coords[k]?.y) ? { ...p, x: coords[k].x, y: coords[k].y } : p)) };
+    };
+    list[i] = CONTAINERS.has(list[i].component) ? mapLeaves([list[i]], set)[0] : set(list[i]);
+    if (!achou) throw new Error('o bloco não tem imagem anotada');
     return list;
   }
   throw new Error('operação inválida');

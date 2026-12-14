@@ -472,7 +472,9 @@ export async function editBlock(form: FormData) {
     const [post] = await db.unsafe('SELECT content, md5(content) AS v FROM posts WHERE id = $1', [id]);
     if (!post) throw new Error('matéria não encontrada');
     if (post.v !== version) throw new Error('a matéria mudou desde que a página abriu; confira e tente de novo');
-    const op = { type: String(form.get('op') ?? ''), index: Number(form.get('index')), value: Number(form.get('value')) };
+    const type = String(form.get('op') ?? '');
+    // #199: "pontos" leva JSON com as coordenadas (validado em editBlocks); os outros, número.
+    const op = { type, index: Number(form.get('index')), value: type === 'pontos' ? String(form.get('value') ?? '').slice(0, 2000) : Number(form.get('value')) };
     const content = editContent(String(post.content ?? ''), op as Parameters<typeof editContent>[1]);
     const res = await db.unsafe('UPDATE posts SET content = $1 WHERE id = $2 AND md5(content) = $3', [content, id, version]);
     if (!res.count) throw new Error('a matéria mudou desde que a página abriu; confira e tente de novo');

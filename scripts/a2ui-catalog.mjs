@@ -32,10 +32,16 @@ export const LIMITS = {
   maxItems: 120, // soma de itens/linhas/eventos/pessoas/perguntas/imagens da matéria (60 por vista)
   maxItemsVisible: 60,
   maxImages: 2, // #148: imagens em slots (fora Galeria/Trailer/Elenco), por matéria
+  maxFiguras: 8, // #199: figuras dos blocos de mídia (ImagemAnotada, ComparacaoImagens, Camadas, Storyboard), por matéria
 };
 
 // #148: componentes com slot de imagem (prop `imagem`), pedida pela IA e resolvida na geração; sem imagem, o bloco fica igual.
 export const IMAGEM_PROMPT = 'Os blocos Secao, FichaJogo, FichaTitulo, Numeros, Citacao, Destaques, Variacao e Diagrama aceitam "imagem":{"pedido":{"entidade":"jogo, filme, pessoa ou produto citado","tipo":"game|film|series|anime|person|character|company|product|event|concept","enquadramento":"wide|portrait|closeup|product|group|scene|keyart","alt":"o que a imagem mostra"}} (no máximo 2 por matéria; nunca escreva URL, o site busca a imagem com crédito)';
+// #199: "figura" é a imagem essencial de um bloco de mídia (sem ela o bloco não existe). Mesmo caminho do slot: a IA só
+// pede (entidade citada, versão, enquadramento), a biblioteca/agente visual (#145-#147) resolve na geração com crédito e
+// licença. Coordenadas de ponto (x, y de 0 a 1) nunca vêm da IA: só do código ou do /admin.
+export const FIGURA_PROMPT = '"figura":{"pedido":{"entidade":"jogo, filme, pessoa ou produto citado","versao":"edição ou versão citada, se houver (ex.: remake, PS5)","tipo":"game|film|series|anime|person|character|company|product|event|concept","enquadramento":"wide|scene|keyart|product|portrait","alt":"o que a imagem mostra"}} (nunca URL nem coordenada)';
+export const FIGURA_BLOCKS = new Set(['ImagemAnotada', 'ComparacaoImagens', 'Camadas', 'Storyboard']);
 export const MEDIA_SLOT = new Set(['Secao', 'FichaJogo', 'FichaTitulo', 'Numeros', 'Citacao', 'Destaques', 'Variacao', 'Diagrama']);
 
 /**
@@ -227,6 +233,22 @@ export const COMPONENTS = {
   Download: { primitive: 'card', intents: ['ficha'], niches: ['games', 'tech_ai'], origem: 'ia', interactive: false, value: 8.5,
     props: { titulo: 'string', arquivo: 'string', url: 'string (https, copiada da notícia)', host: 'string (só código)', tipo: 'string (só código, pela extensão)', tamanho: 'string', editor: 'string' },
     prompt: '{"component":"Download","titulo":"Baixe o arquivo oficial","arquivo":"nome do arquivo","url":"endereço https completo do arquivo, copiado da notícia","tamanho":"ex.: 12 MB, se citado","editor":"quem publicou, se citado"} (no máximo 1, só quando a notícia traz o link de um arquivo oficial: PDF, ZIP, imagem, áudio; nunca instalador ou executável)' },
+  // #199: imagem com pontos numerados (legenda sempre no HTML; marcador sobre a imagem só com coordenada do /admin).
+  ImagemAnotada: { primitive: 'media', intents: ['mostrar', 'explicar'], niches: ALL, origem: 'ia', interactive: true, value: 6.6,
+    props: { titulo: 'string', figura: 'object{pedido} (resolvida pelo código)', pontos: 'object[]{rotulo,texto,x?,y? (só /admin, 0 a 1)}' },
+    prompt: `{"component":"ImagemAnotada","titulo":"...",${FIGURA_PROMPT},"pontos":[{"rotulo":"parte citada na notícia (ex.: capacete, mapa, botão)","texto":"o que a notícia diz dela, com suas palavras"}]} (2 a 6 pontos; quando a notícia descreve detalhes de um visual, traje, mapa, aparelho ou interface; nunca escreva posição)` },
+  // #199: duas imagens equivalentes (mesmo enquadramento e proporção) com controle deslizante; sem JS, alterna por rádio.
+  ComparacaoImagens: { primitive: 'media', intents: ['comparar', 'mostrar'], niches: ALL, origem: 'ia', interactive: true, value: 6.7,
+    props: { titulo: 'string', camadas: 'object[2]{rotulo,figura}', legenda: 'string' },
+    prompt: `{"component":"ComparacaoImagens","titulo":"...","camadas":[{"rotulo":"versão antiga, como na notícia (ex.: original de 2005)",${FIGURA_PROMPT}},{"rotulo":"versão nova",${FIGURA_PROMPT}}],"legenda":"o que mudou no visual, com suas palavras"} (no máximo 1; só quando a notícia compara o visual de duas versões: remake, remaster, antes e depois, redesign)` },
+  // #199: explorador de camadas: 2 a 4 imagens equivalentes da mesma coisa (versões, plataformas, modos); rádio + CSS.
+  Camadas: { primitive: 'media', intents: ['mostrar', 'comparar'], niches: ALL, origem: 'ia', interactive: false, value: 6.75,
+    props: { titulo: 'string', camadas: 'object[]{rotulo,descricao?,figura} (2 a 4)' },
+    prompt: `{"component":"Camadas","titulo":"...","camadas":[{"rotulo":"versão, plataforma ou modo citado","descricao":"o que muda nela, com suas palavras",${FIGURA_PROMPT}}]} (2 a 4 camadas da mesma coisa com o mesmo enquadramento; quando a notícia mostra versões, edições, plataformas ou modos)` },
+  // #199: quadro a quadro de uma sequência (trailer, evento, evolução); minutagem vira link para o trailer (código).
+  Storyboard: { primitive: 'media', intents: ['mostrar', 'cronologia'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 6.9,
+    props: { titulo: 'string', obra: 'string', videoId: 'string (só código)', quadros: 'object[]{legenda,tempo?,figura?}' },
+    prompt: `{"component":"Storyboard","titulo":"Quadro a quadro","obra":"trailer, episódio ou obra citada","quadros":[{"legenda":"o que acontece, com suas palavras","tempo":"minutagem como está na notícia, se houver",${FIGURA_PROMPT}}]} (3 a 8 quadros na ordem da notícia; figura opcional; quando a notícia narra uma sequência visual, como um trailer ou a evolução de um visual)` },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,
@@ -274,6 +296,7 @@ export const ABA_ROTULO = {
   Sinopse: 'Sinopse', Elenco: 'Elenco', OndeAssistir: 'Onde assistir', FichaTitulo: 'Ficha técnica', FichaJogo: 'Ficha técnica',
   Episodios: 'Episódios', Personagens: 'Personagens', Requisitos: 'Requisitos', Notas: 'Crítica', Precos: 'Preços',
   Cronologia: 'Cronologia', Calendario: 'Datas', Patches: 'Atualizações', Premiacao: 'Prêmios', Objetos: 'Universo',
+  ImagemAnotada: 'Detalhes', ComparacaoImagens: 'Antes e depois', Camadas: 'Versões', Storyboard: 'Quadro a quadro',
   Numeros: 'Números', Destaques: 'Resumo', Recomendacoes: 'Parecidos', Maratona: 'Ordem', Citacao: 'Citação', Rumores: 'Rumores',
   // #197: todo bloco tem rótulo de painel (acordeão e passos podem receber qualquer bloco).
   Barras: 'Gráfico', Serie: 'Evolução', Tabela: 'Tabela', Comparacao: 'Comparação', Ranking: 'Ranking', Variacao: 'Variação',
@@ -293,12 +316,14 @@ export const nicheComponents = (niche) =>
   LEAVES.filter((k) => COMPONENTS[k].origem === 'ia' && COMPONENTS[k].niches.includes(niche))
     .sort((a, b) => COMPONENTS[a].value - COMPONENTS[b].value);
 
+// #199: figuras (imagens essenciais) de um bloco de mídia, resolvidas ou pedidas.
+export const figurasOf = (b) => [b?.figura, ...(Array.isArray(b?.camadas) ? b.camadas.map((k) => k?.figura) : []), ...(Array.isArray(b?.quadros) ? b.quadros.map((q) => q?.figura) : [])].filter(Boolean);
 export const valueOf = (name) => COMPONENTS[name]?.value ?? 100;
 export const intentsOf = (name) => COMPONENTS[name]?.intents ?? [];
 
 // Quantos itens um bloco consome do orçamento.
 export const itemCount = (b) =>
-  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'picks', 'resultados', 'series', 'faixas', 'eixos', 'fluxos', 'especificacoes']
+  ['itens', 'passos', 'categorias', 'onde', 'niveis', 'linhas', 'eventos', 'pessoas', 'perguntas', 'imagens', 'opcoes', 'pontos', 'entradas', 'constantes', 'nos', 'picks', 'resultados', 'series', 'faixas', 'eixos', 'fluxos', 'especificacoes', 'camadas', 'quadros']
     .reduce((n, k) => n + (Array.isArray(b?.[k]) ? b[k].length : 0), 0)
     + (Array.isArray(b?.fases) ? b.fases.reduce((n, f) => n + (Array.isArray(f?.partidas) ? f.partidas.length : 0), 0) : 0);
 
@@ -310,6 +335,7 @@ export function catalogDocument() {
     spec: 'A2UI v1.0 (createSurface)',
     limits: LIMITS,
     mediaSlot: [...MEDIA_SLOT],
+    figura: [...FIGURA_BLOCKS],
     primitives: PRIMITIVES,
     intents: INTENTS,
     components: Object.fromEntries(Object.entries(COMPONENTS).map(([k, c]) => [k, {
