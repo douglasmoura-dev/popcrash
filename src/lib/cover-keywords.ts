@@ -44,6 +44,15 @@ export function coverKeywords(post: { title?: unknown; tags?: unknown }): string
   const inTitle = tags.filter((x) => t.includes(norm(x))).sort((a, b) => b.length - a.length);
   if (inTitle.length) return inTitle[0];
   const run = properNounRun(title);
-  if (run.length > 2) return run;
-  return tags[0] ?? title.split(/[:|–—]/)[0].trim();
+  // Mais de 5 palavras seguidas com maiúscula = título em Title Case, não um nome: não serve.
+  if (run.length > 2 && run.split(' ').length <= 5) return run;
+  const tag = tags.find((x) => x.split(/\s+/).length <= 4);
+  if (tag) return tag;
+  return significant(title.split(/[:|–—]/)[0]);
+}
+
+// Último recurso: até 4 palavras com conteúdo do começo do título (nunca a frase inteira).
+const STOP = new Set([...CONNECTORS, ...LEADING, 'ganha', 'anuncia', 'revela', 'confirma', 'chega', 'tem', 'vai', 'para', 'com', 'em', 'um', 'uma', 'os', 'as', 'é', 'se', 'ao', 'aos', 'nos', 'nas', 'pelo', 'pela']);
+export function significant(text: string): string {
+  return text.split(/\s+/).filter((w) => w.length > 1 && !STOP.has(norm(w).replace(/[^\p{L}\p{N}]/gu, ''))).slice(0, 4).join(' ');
 }

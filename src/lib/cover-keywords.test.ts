@@ -15,3 +15,10 @@ test('tag que aparece no título ganha', () => {
 test('sem tag útil usa o nome próprio do título', () => {
   assert.equal(coverKeywords({ title: 'HBO confirma The Last of Us temporada 3', tags: ['séries', 'HBO'] }), 'The Last of Us');
 });
+
+test('nunca devolve o título inteiro', () => {
+  const t = 'Resident Evil Requiem Ganha Trailer Novo E Data De Lançamento Confirmada';
+  assert.ok(coverKeywords({ title: t, tags: [] }).split(' ').length <= 4);
+  assert.equal(coverKeywords({ title: t, tags: ['games', 'Capcom'] }), 'Capcom');
+  assert.ok(coverKeywords({ title: 'novo trailer mostra o jogo de terror mais esperado do ano', tags: [] }).split(' ').length <= 4);
+});
