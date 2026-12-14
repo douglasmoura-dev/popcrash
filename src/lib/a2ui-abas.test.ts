@@ -37,8 +37,7 @@ test('Abas: 2 a 4 filhos com rótulo do código, ida e volta pela superfície', 
 
 test('Abas: filho sem rótulo de aba ou inventado cai; 1 filho vira o próprio bloco', () => {
   const numeros = { component: 'Numeros', itens: [{ valor: '18', rotulo: 'dia' }] };
-  const enquete = { component: 'Enquete', pergunta: 'Vai ver?', opcoes: ['Sim', 'Não'] };
-  const s = buildSurface([{ component: 'Abas', filhos: [enquete, { component: 'Sinopse', texto: 'Inventado por completo aqui agora.' }, elenco] }], src)!;
+  const s = buildSurface([{ component: 'Abas', filhos: [{ component: 'Inexistente', texto: 'x' }, { component: 'Sinopse', texto: 'Inventado por completo aqui agora.' }, elenco] }], src)!;
   const [b] = surfaceBlocks(s);
   assert.equal(b.component, 'Elenco');
   const cinco = buildSurface([{ component: 'Abas', filhos: [sinopse, elenco, onde, ficha, numeros] }], src)!;

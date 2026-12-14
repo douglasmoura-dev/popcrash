@@ -3827,5 +3827,76 @@
     "proibidos": [
       "semana 4"
     ]
+  },
+  {
+    "id": "navegacao-mais-detalhes",
+    "nicho": "games",
+    "source": "Hades II, da Supergiant Games, sai para PC e Switch em 25 de setembro de 2025. O jogo entrou em acesso antecipado em maio de 2024. O primeiro Hades vendeu 1 milhão de cópias em 2020 e passou de 300 mil jogadores simultâneos no total da franquia. A versão final custa R$ 129 no PC e R$ 179 no Switch.",
+    "conteudo": "<p>Hades II, da Supergiant Games, sai para PC e Switch em 25 de setembro de 2025.</p><p>O jogo passou mais de um ano em acesso antecipado antes da versão final.</p><p>A versão final custa R$ 129 no PC e R$ 179 no Switch, e o primeiro Hades vendeu 1 milhão de cópias, com 300 mil jogadores simultâneos.</p>",
+    "blocos": [
+      {
+        "component": "FichaJogo",
+        "nome": "Hades II",
+        "desenvolvedora": "Supergiant Games",
+        "plataformas": [
+          "PC",
+          "Switch"
+        ],
+        "lancamento": "25 de setembro de 2025"
+      },
+      {
+        "component": "Barras",
+        "titulo": "Preço por plataforma",
+        "itens": [
+          {
+            "rotulo": "PC",
+            "valor": 129
+          },
+          {
+            "rotulo": "Switch",
+            "valor": 179
+          }
+        ],
+        "unidade": "R$"
+      },
+      {
+        "component": "Cronologia",
+        "titulo": "De acesso antecipado à versão final",
+        "eventos": [
+          {
+            "data": "maio de 2024",
+            "texto": "Acesso antecipado"
+          },
+          {
+            "data": "25 de setembro de 2025",
+            "texto": "Versão final para PC e Switch"
+          }
+        ]
+      },
+      {
+        "component": "Numeros",
+        "itens": [
+          {
+            "valor": "1 milhão",
+            "rotulo": "cópias do primeiro Hades"
+          },
+          {
+            "valor": "300 mil",
+            "rotulo": "jogadores simultâneos"
+          }
+        ]
+      }
+    ],
+    "esperado": [
+      "Barras",
+      "FichaJogo",
+      "Cronologia",
+      "Numeros"
+    ],
+    "proibidos": [],
+    "posicao": {
+      "Cronologia": 3,
+      "Numeros": 3
+    }
   }
 ]

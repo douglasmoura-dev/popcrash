@@ -13,7 +13,7 @@ export type Item =
   | { tipo: 'grupo'; blocos: Bloco[] }
   | { tipo: 'outro'; bloco: Bloco };
 
-const LARGOS = new Set(['Tabela', 'Barras', 'Comparacao', 'Cronologia', 'Calendario', 'Galeria', 'Trailer', 'Elenco', 'Secao', 'Abas', 'Quiz', 'Variacao', 'Proporcao']);
+const LARGOS = new Set(['Tabela', 'Barras', 'Comparacao', 'Cronologia', 'Calendario', 'Galeria', 'Trailer', 'Elenco', 'Secao', 'Abas', 'Acordeao', 'Carrossel', 'Passos', 'Quiz', 'Variacao', 'Proporcao']);
 const MAX_VISUAIS_SEGUIDOS = 2;
 
 const ehTexto = (b: Bloco) => b.tipo === 'texto' || b.tipo === 'lista' || b.tipo === 'subtitulo';
