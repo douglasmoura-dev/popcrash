@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { hrefSeguro } from './href-seguro.ts';
 
 // #200: os blocos A2UI usam os tokens nomeados do DS; cor solta no CSS dos blocos é regressão.
 const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
@@ -29,4 +30,14 @@ test('primitivas do DS exportadas e com estilo próprio', () => {
 
 test('Skeleton respeita prefers-reduced-motion', () => {
   assert.match(css, /prefers-reduced-motion: reduce\)\s*\{\s*\.a2ui-skeleton span \{ animation: none/);
+});
+
+test('links das primitivas: só http(s) ou caminho relativo', () => {
+  assert.equal(hrefSeguro('https://www.themoviedb.org/person/1'), 'https://www.themoviedb.org/person/1');
+  assert.equal(hrefSeguro('/busca?q=x'), '/busca?q=x');
+  assert.equal(hrefSeguro('javascript:alert(1)'), undefined);
+  assert.equal(hrefSeguro(' JavaScript:alert(1)'), undefined);
+  assert.equal(hrefSeguro('data:text/html,x'), undefined);
+  assert.equal(hrefSeguro('//evil.com'), undefined);
+  assert.equal(hrefSeguro(undefined), undefined);
 });

@@ -236,6 +236,18 @@ async function pollCounts(req: Promise<Response | null>): Promise<number[] | nul
   return Array.isArray(data?.counts) ? data.counts : null;
 }
 
+// Corpo da enquete: resultado, esqueleto enquanto o resultado chega (assíncrono) ou as opções para votar.
+function EnqueteCorpo({ opcoes, counts, busy, on, disabled, send }: { opcoes: string[]; counts: number[] | null; busy: boolean; on: boolean; disabled: boolean; send: (i: number) => void }) {
+  if (counts && counts.some((c) => c > 0)) return <EnqueteResultado opcoes={opcoes} counts={counts} />;
+  if (busy && !counts) return <Skeleton linhas={opcoes.length} rotulo="Carregando resultado da enquete" />;
+  return (
+    <>
+      {counts && <EmptyState aoVivo>Ainda sem votos. Seja o primeiro!</EmptyState>}
+      <EnqueteOpcoes opcoes={opcoes} on={on} disabled={disabled} send={send} />
+    </>
+  );
+}
+
 export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: string; poll: string; pergunta: string; opcoes: string[] }) {
   const on = useHydrated();
   const [counts, setCounts] = useState<number[] | null>(null);
@@ -263,12 +275,7 @@ export function EnqueteInterativa({ slug, poll, pergunta, opcoes }: { slug?: str
           <legend className="a2ui-title">{pergunta}</legend>
           <input type="hidden" name="slug" value={slug ?? ''} />
           <input type="hidden" name="poll" value={poll} />
-          {counts && !voted && <EmptyState aoVivo>Ainda sem votos. Seja o primeiro!</EmptyState>}
-          {voted
-            ? <EnqueteResultado opcoes={opcoes} counts={counts!} />
-            // Resultado chegando (assíncrono): esqueleto no lugar das opções, com rótulo para leitor de tela.
-            : busy && !counts ? <Skeleton linhas={opcoes.length} rotulo="Carregando resultado da enquete" />
-            : <EnqueteOpcoes opcoes={opcoes} on={on} disabled={!slug || busy} send={send} />}
+          <EnqueteCorpo opcoes={opcoes} counts={counts} busy={busy} on={on} disabled={!slug || busy} send={send} />
           {on && slug && !voted && <button type="button" className="a2ui-enquete-ver" onClick={peek} disabled={busy}>{counts ? 'Atualizar' : 'Ver resultado'}</button>}
           {!on && slug && <button type="submit" className="a2ui-enquete-votar">Votar</button>}
           {erro && <p role="alert">Não deu para carregar a enquete agora.</p>}
