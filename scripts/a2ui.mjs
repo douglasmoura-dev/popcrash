@@ -927,13 +927,20 @@ function simulador(c, source, ev) {
 // ciclo vira "rede". Tipo de relação (lista fechada RELACOES) só com pista na frase que liga os dois nós. Custo de
 // habilidade só com o número na frase da habilidade.
 const DIAG_TIPOS = new Set(['fluxo', 'arquitetura', 'hierarquia', 'rede', 'habilidades']);
+function diagDetalheOk(x, ev) {
+  if (!x.detalhe || !ev) return !!x.detalhe;
+  const best = rumorSentence(ev, x.detalhe);
+  return !!best && publicoNaFrase(x.rotulo, best.t) && ev.keep(trecho(ev, best.s));
+}
+function diagCustoOk(x, source, ev, nomes) {
+  if (!/\d/.test(x.custo) || !digitsInSource(x.custo, source)) return false;
+  return !ev || ev.keep(supports(ev.src, x.rotulo, x.custo, [x.rotulo, ...nomes]));
+}
 function diagNo(n, source, ev, comCusto, nomes = []) {
   const x = { id: str(n?.id, 24), rotulo: str(n?.rotulo, 50), detalhe: str(n?.detalhe, 180), custo: str(n?.custo, 24) };
   if (!SIM_ID.test(x.id) || !x.rotulo || !inSource(x.rotulo, source)) return null;
-  const best = x.detalhe && ev ? rumorSentence(ev, x.detalhe) : null;
-  const detalheOk = x.detalhe && (!ev || (best && publicoNaFrase(x.rotulo, best.t) && ev.keep(trecho(ev, best.s))));
-  const custoOk = comCusto && /\d/.test(x.custo) && digitsInSource(x.custo, source) && (!ev || ev.keep(supports(ev.src, x.rotulo, x.custo, [x.rotulo, ...nomes])));
-  return { id: x.id, rotulo: x.rotulo, ...(detalheOk ? { detalhe: x.detalhe } : {}), ...(custoOk ? { custo: x.custo } : {}) };
+  const custoOk = comCusto && diagCustoOk(x, source, ev, nomes);
+  return { id: x.id, rotulo: x.rotulo, ...(diagDetalheOk(x, ev) ? { detalhe: x.detalhe } : {}), ...(custoOk ? { custo: x.custo } : {}) };
 }
 function diagrama(c, source, ev) {
   const pedido = DIAG_TIPOS.has(c.tipo) ? c.tipo : 'fluxo';
@@ -967,37 +974,43 @@ function diagrama(c, source, ev) {
 // Chaveamento (#204, TournamentBracket): fases e confrontos de um torneio. Times citados e na mesma frase; vencedor
 // só quando a frase diz quem venceu (vencedorNaFrase); placar orientado pelo vencedor; data na frase do confronto.
 // Estado de cada confronto, eliminados e campeão são do código (regrasChave). Fase: nome da fonte ou "Fase N".
+// Limites do Chaveamento e do Draft (por bloco; o orçamento da matéria continua em LIMITS).
+const CHAVE = { fases: 5, porFase: 8, total: 15 };
+const DRAFT = { entrada: 24, max: 20, min: 3 };
+const timesOk = (x, source) => x.a && x.b && norm(x.a) !== norm(x.b) && inSource(x.a, source) && inSource(x.b, source);
+// Na gravação: vencedor e placar da frase da fonte que diz quem venceu (sem outro time no meio).
+function confrontoNaFonte(x, ev, outros) {
+  const fs = ev.src.sentences.map((st) => ev.src.raw.slice(st.start, st.end).trim()).filter((f) => temNome(f, x.a) && temNome(f, x.b));
+  const comVencedor = fs.find((fr) => vencedorNaFrase(fr, x.a, x.b, outros));
+  const frase = comVencedor || fs[0];
+  if (!frase || !ev.keep(frase.slice(0, 200))) return null;
+  const v = comVencedor ? vencedorNaFrase(frase, x.a, x.b, outros) : '';
+  return { v, placar: placarOrientado(placarNaFrase(frase, x.a, x.b, outros), v ? norm(v) === norm(x.a) : null) };
+}
+// Na leitura (sem fonte): fica o que foi gravado, se for coerente.
+function confrontoGravado(x, p) {
+  const placar = str(p?.placar, 12);
+  return { v: [x.a, x.b].find((t) => norm(t) === norm(x.vencedor)) || '', placar: /^\d{1,3} × \d{1,3}$/.test(placar) ? placar : '' };
+}
+function partida(p, source, ev, todos) {
+  const x = { a: str(p?.a, 40), b: str(p?.b, 40), data: str(p?.data, 30), vencedor: str(p?.vencedor, 40) };
+  if (!timesOk(x, source)) return null;
+  const outros = todos.filter((t) => norm(t) !== norm(x.a) && norm(t) !== norm(x.b));
+  const r = ev ? confrontoNaFonte(x, ev, outros) : confrontoGravado(x, p);
+  if (!r) return null;
+  const dataOk = x.data && dateOk(x.data, source) && (!ev || ev.keep(together(ev.src, x.a, x.data)));
+  return { a: x.a, b: x.b, ...(r.placar ? { placar: r.placar } : {}), ...(r.v ? { vencedor: r.v } : {}), ...(dataOk ? { data: x.data } : {}) };
+}
+const partidasDe = (f) => (Array.isArray(f?.partidas) ? f.partidas : []).slice(0, CHAVE.porFase);
 function chaveamento(c, source, ev) {
-  const fasesIn = (Array.isArray(c.fases) ? c.fases : []).slice(0, 5);
-  const todos = fasesIn.flatMap((f) => (Array.isArray(f?.partidas) ? f.partidas : []).flatMap((p) => [str(p?.a, 40), str(p?.b, 40)])).filter(Boolean);
-  // Frases da fonte com os dois times; a que diz quem venceu (sem outro time no meio) é a evidência do confronto.
-  const frasesCom = (a, b) => ev.src.sentences.map((st) => ev.src.raw.slice(st.start, st.end).trim()).filter((f) => temNome(f, a) && temNome(f, b));
+  const fasesIn = (Array.isArray(c.fases) ? c.fases : []).slice(0, CHAVE.fases);
+  const todos = fasesIn.flatMap((f) => partidasDe(f).flatMap((p) => [str(p?.a, 40), str(p?.b, 40)])).filter(Boolean);
   let total = 0;
   const fases = fasesIn.map((f, i) => {
     const nome = str(f?.nome, 30);
-    const partidas = (Array.isArray(f?.partidas) ? f.partidas : []).slice(0, 8).map((p) => {
-      const x = { a: str(p?.a, 40), b: str(p?.b, 40), data: str(p?.data, 30), vencedor: str(p?.vencedor, 40) };
-      if (!x.a || !x.b || norm(x.a) === norm(x.b) || !inSource(x.a, source) || !inSource(x.b, source)) return null;
-      const outros = todos.filter((t) => norm(t) !== norm(x.a) && norm(t) !== norm(x.b));
-      let v = '';
-      let placar = '';
-      if (ev) {
-        const fs = frasesCom(x.a, x.b);
-        const comVencedor = fs.find((fr) => vencedorNaFrase(fr, x.a, x.b, outros));
-        const frase = comVencedor || fs[0];
-        if (!frase || !ev.keep(frase.slice(0, 200))) return null;
-        v = comVencedor ? vencedorNaFrase(frase, x.a, x.b, outros) : '';
-        placar = placarOrientado(placarNaFrase(frase, x.a, x.b, outros), v ? norm(v) === norm(x.a) : null);
-      } else {
-        // Leitura (sem fonte): fica o que foi gravado, se for coerente.
-        v = [x.a, x.b].find((t) => norm(t) === norm(x.vencedor)) || '';
-        placar = /^\d{1,3} × \d{1,3}$/.test(str(p?.placar, 12)) ? str(p.placar, 12) : '';
-      }
-      const dataOk = x.data && dateOk(x.data, source) && (!ev || ev.keep(together(ev.src, x.a, x.data)));
-      return { a: x.a, b: x.b, ...(placar ? { placar } : {}), ...(v ? { vencedor: v } : {}), ...(dataOk ? { data: x.data } : {}) };
-    }).filter(Boolean);
+    const partidas = partidasDe(f).map((p) => partida(p, source, ev, todos)).filter(Boolean);
     return { nome: nome && inSource(nome, source) ? nome : (faseDaFrase(nome) || `Fase ${i + 1}`), partidas };
-  }).filter((f) => f.partidas.length).filter((f) => (total += f.partidas.length) <= 15);
+  }).filter((f) => f.partidas.length).filter((f) => (total += f.partidas.length) <= CHAVE.total);
   const r = regrasChave(fases);
   if (r.fases.reduce((n, f) => n + f.partidas.length, 0) < 2) return null;
   const torneio = str(c.torneio, 80);
@@ -1011,19 +1024,21 @@ function chaveamento(c, source, ev) {
 // Draft (#204, DraftSimulator): ordem de escolhas e vetos de um draft (e-sports ou liga). Equipe e escolha citadas na
 // mesma frase; número da escolha só com o número na frase; veto só com pista de veto/ban na frase. Ordem do código
 // (número ou posição na fonte). O leitor reproduz o draft passo a passo (ilha), sem nada no servidor.
+const numeroPick = (n) => (Number.isInteger(n) && n > 0 && n < 1000 ? n : null);
+function pick(p, source, ev) {
+  const x = { equipe: str(p?.equipe, 40), escolha: str(p?.escolha, 50), numero: numeroPick(p?.numero) };
+  if (!x.equipe || !x.escolha || !inSource(x.equipe, source) || !inSource(x.escolha, source)) return null;
+  const frase = ev ? together(ev.src, x.equipe, x.escolha) : null;
+  if (ev && !ev.keep(frase)) return null;
+  const numeroOk = x.numero !== null && (!ev || numberIn(String(x.numero), norm(frase)));
+  const veto = p?.acao === 'veto' && (!ev || VETO.test(norm(frase)));
+  return { ...(numeroOk ? { numero: x.numero } : {}), equipe: x.equipe, acao: veto ? 'veto' : 'escolha', escolha: x.escolha };
+}
 function draft(c, source, ev) {
-  const picks = (Array.isArray(c.picks) ? c.picks : []).slice(0, 24).map((p) => {
-    const x = { equipe: str(p?.equipe, 40), escolha: str(p?.escolha, 50), numero: Number.isInteger(p?.numero) && p.numero > 0 && p.numero < 1000 ? p.numero : null };
-    if (!x.equipe || !x.escolha || !inSource(x.equipe, source) || !inSource(x.escolha, source)) return null;
-    const frase = ev ? together(ev.src, x.equipe, x.escolha) : null;
-    if (ev && !ev.keep(frase)) return null;
-    const numeroOk = x.numero !== null && (ev ? numberIn(String(x.numero), norm(frase)) : true);
-    const veto = ev ? p?.acao === 'veto' && VETO.test(norm(frase)) : p?.acao === 'veto';
-    return { ...(numeroOk ? { numero: x.numero } : {}), equipe: x.equipe, acao: veto ? 'veto' : 'escolha', escolha: x.escolha };
-  }).filter(Boolean)
+  const picks = (Array.isArray(c.picks) ? c.picks : []).slice(0, DRAFT.entrada).map((p) => pick(p, source, ev)).filter(Boolean)
     .filter((p, i, a) => a.findIndex((y) => norm(y.escolha) === norm(p.escolha)) === i);
-  const ordenados = ordemDraft(picks, source).slice(0, 20);
-  if (ordenados.length < 3 || new Set(ordenados.map((p) => norm(p.equipe))).size < 2) return null;
+  const ordenados = ordemDraft(picks, source).slice(0, DRAFT.max);
+  if (ordenados.length < DRAFT.min || new Set(ordenados.map((p) => norm(p.equipe))).size < 2) return null;
   const evento = str(c.evento, 80);
   return { component: 'Draft', titulo: str(c.titulo, 80) || 'Draft', ...(evento && inSource(evento, source) ? { evento } : {}), picks: ordenados };
 }
