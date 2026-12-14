@@ -1141,19 +1141,32 @@ function memoria(c, source, ev) {
 // quantidade; senão a divisão é do código e o site diz que é ilustrativa (nunca contagem do modelo).
 // Na leitura, "real" só vale com a evidência gravada (trecho da fonte que cita a quantidade de tokens).
 const evidenciaDeTokens = (c, n) => (c?.['@metadata']?.evidencias ?? c?.evidencias ?? []).some((e) => typeof e === 'string' && /token/i.test(e) && new RegExp(`(?<![\\d.,])${n}(?![\\d])`).test(e));
+const semEspaco = (t) => plano(t).replace(/\s+/g, '');
+const tokensPropostos = (c) => (Array.isArray(c.tokens) ? c.tokens.filter((t) => typeof t === 'string' && t.length <= 30).slice(0, 80) : []);
+// A notícia cita a quantidade de tokens (na gravação, frase da fonte; na leitura, evidência gravada).
+function tokensCitados(c, n, source, ev) {
+  if (ev) return !!ev.keep(sameSentenceNumbers(ev.src, [String(n)], 'tokens'));
+  return !source && c.real === true && evidenciaDeTokens(c, n);
+}
+function divisaoReal(c, texto, source, ev) {
+  const propostos = tokensPropostos(c);
+  if (propostos.length < 2 || semEspaco(propostos.join('')) !== semEspaco(texto)) return null;
+  return tokensCitados(c, propostos.length, source, ev) ? propostos : null;
+}
+function janelaTokens(c, source, ev) {
+  const janela = toNum(c.janela);
+  if (!Number.isFinite(janela) || janela < 1000 || (source && !numInSource(janela, source))) return null;
+  return !ev || ev.keep(sameSentenceNumbers(ev.src, [String(janela)], 'tokens')) ? janela : null;
+}
 function tokensBloco(c, source, ev) {
   const texto = str(c.texto, 300);
   if (!texto || plano(texto).length < 8 || !inSource(texto, source)) return null;
-  const propostos = Array.isArray(c.tokens) ? c.tokens.filter((t) => typeof t === 'string' && t.length <= 30).slice(0, 80) : [];
-  const juntos = (l) => plano(l.join('')).replace(/\s+/g, '');
-  const real = propostos.length >= 2 && juntos(propostos) === plano(texto).replace(/\s+/g, '')
-    && (ev ? !!ev.keep(sameSentenceNumbers(ev.src, [String(propostos.length)], 'tokens')) : !source && c.real === true && evidenciaDeTokens(c, propostos.length));
-  const janela = toNum(c.janela);
-  const janelaOk = Number.isFinite(janela) && janela >= 1000 && (!source || numInSource(janela, source)) && (!ev || ev.keep(sameSentenceNumbers(ev.src, [String(janela)], 'tokens')));
+  const real = divisaoReal(c, texto, source, ev);
+  const janela = janelaTokens(c, source, ev);
   const modelo = str(c.modelo, 60);
   return {
     component: 'Tokens', titulo: str(c.titulo, 80) || 'Como o modelo lê o texto', ...(modelo && inSource(modelo, source) ? { modelo } : {}),
-    texto, tokens: real ? propostos : tokensIlustrativos(texto), ...(real ? { real: true } : {}), ...(janelaOk ? { janela } : {}),
+    texto, tokens: real || tokensIlustrativos(texto), ...(real ? { real: true } : {}), ...(janela ? { janela } : {}),
   };
 }
 

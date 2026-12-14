@@ -501,7 +501,7 @@ export function SimuladorInterativo({ titulo, constantes, entradas, formula, res
 
 // #203 (InteractiveCanvas declarativo): curva do resultado ao longo de uma entrada, com as outras no valor atual.
 // Pontos calculados pela mesma fórmula (SSR com os padrões; no navegador, com a escolha do leitor). SVG sem lib.
-function SimCurva({ ast, env, entrada, resultado }: { ast: any; env: Record<string, number>; entrada?: SimEntrada; resultado: { rotulo: string; unidade?: string } }) {
+function SimCurva({ ast, env, entrada, resultado }: { ast: NonNullable<ReturnType<typeof parseFormula>>; env: Record<string, number>; entrada?: SimEntrada; resultado: { rotulo: string; unidade?: string } }) {
   if (!entrada || !(entrada.max > entrada.min)) return null;
   const N = 24;
   const pts = Array.from({ length: N + 1 }, (_, k) => {

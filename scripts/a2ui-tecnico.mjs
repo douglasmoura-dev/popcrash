@@ -103,8 +103,10 @@ export function tokensIlustrativos(texto) {
 const NUM = '(\\d{1,2}(?:[.,]\\d{1,2})?)';
 const TELA = new RegExp(`${NUM}\\s*(?:polegadas|pol\\.?|")[^.]{0,80}?(\\d{3,4})\\s*[x×]\\s*(\\d{3,4})`, 'giu');
 const TELA_INV = new RegExp(`(\\d{3,4})\\s*[x×]\\s*(\\d{3,4})[^.]{0,80}?${NUM}\\s*(?:polegadas|pol\\.?|")`, 'giu');
-const PAL = String.raw`(?:\p{Lu}|\p{Ll}\p{Lu})[\p{L}\d+-]*`;
-const ANTES = new RegExp(String.raw`((?:${PAL})(?:\s+(?:${PAL}|\d+[\p{L}]*|mini)){0,4})\s+(?:tem|traz|terá|tera|conta com|usa|vem com|possui|ganha|adota|aposta em|cobre|alcança|atinge|reproduz)\b[^.]*$`, 'u');
+// Nome de aparelho antes do verbo ("O iPhone 17 Pro tem tela..."): palavras com maiúscula (ou iPhone, eGPU) e números.
+const PAL = '(?:\\p{Lu}|\\p{Ll}\\p{Lu})[\\p{L}\\d+-]*';
+const VERBOS = ['tem', 'traz', 'terá', 'tera', 'conta com', 'usa', 'vem com', 'possui', 'ganha', 'adota', 'aposta em', 'cobre', 'alcança', 'atinge', 'reproduz'];
+const ANTES = new RegExp(['((?:', PAL, ')(?:\\s+(?:', PAL, '|\\d+\\p{L}*|mini)){0,4})\\s+(?:', VERBOS.join('|'), ')\\b[^.]*$'].join(''), 'u');
 const ARTIGO = /^(?:O|A|Os|As|Um|Uma|Esse|Essa|Este|Esta|Novo|Nova|Já|Ja|E)\s+/u;
 const nomeAntes = (trecho) => (trecho.match(ANTES)?.[1] || '').replace(ARTIGO, '').trim();
 const toNum = (s) => Number(String(s).replace(',', '.'));
