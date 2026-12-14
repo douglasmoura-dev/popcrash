@@ -261,7 +261,8 @@ export function CoverStudio({ id, current, groups, q, title, erro, aiReady, r2 }
           </div>
         </form>
 
-      <form method="get" action={`/admin/posts/${id}#capa`} className="adm-search">
+      <form method="get" action={`/admin/posts/${id}`} className="adm-search">
+        <input type="hidden" name="aba" value="capa" />
         <input name="q" defaultValue={q || title} placeholder="Nome do jogo, filme, série… (vários: A + B)" />
         <button className="adm-btn">Buscar imagens</button>
       </form>

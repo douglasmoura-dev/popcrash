@@ -15,9 +15,30 @@ const aoVivoLimiter = createLimiter(20, 60_000);
 const clientIp = (req: NextRequest) =>
   req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
 
-// Todo o /admin exige sessão completa (senha + passkey), menos as telas de login.
-const PUBLIC = new Set(['/admin/login', '/admin/login/passkey']);
+// Todo o backoffice exige sessão completa (senha + passkey), menos as telas de login.
+const PUBLIC = new Set(['/admin/login', '/admin/login/confirmar']);
+// O backoffice mora no subdomínio próprio; no site público /admin não existe (404).
+const BACKOFFICE_HOST = 'backoffice.popcrash.com.br'; // fixo: o matcher abaixo precisa ser estático
+const hostOf = (req: NextRequest) => (req.headers.get('host') || '').split(':')[0].toLowerCase();
+
+// No subdomínio, "/x" é servido por "/admin/x" (rewrite; a URL fica sem /admin).
+async function backoffice(req: NextRequest) {
+  const path = req.nextUrl.pathname;
+  const internal = path === '/admin' || path.startsWith('/admin/') ? path : `/admin${path === '/' ? '' : path}`;
+  if (!PUBLIC.has(internal) && !(await validSession(req.cookies.get(SESSION_COOKIE)?.value))) {
+    const url = req.nextUrl.clone();
+    url.pathname = '/login';
+    url.search = '';
+    return NextResponse.redirect(url);
+  }
+  if (internal === path) return NextResponse.next();
+  const url = req.nextUrl.clone();
+  url.pathname = internal;
+  return NextResponse.rewrite(url);
+}
+
 export async function middleware(req: NextRequest) {
+  if (hostOf(req) === BACKOFFICE_HOST) return backoffice(req);
   if (req.nextUrl.pathname.startsWith('/api/posts') && req.method === 'GET') {
     if (apiLimiter.hit(clientIp(req))) return NextResponse.next();
     return NextResponse.json({ error: 'muitas requisições' }, { status: 429, headers: { 'Retry-After': '60' } });
@@ -40,12 +61,24 @@ export async function middleware(req: NextRequest) {
       headers: { 'Retry-After': '60', 'Content-Type': 'text/plain; charset=utf-8' },
     });
   }
-  if (PUBLIC.has(req.nextUrl.pathname)) return NextResponse.next();
-  if (await validSession(req.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next();
-  const url = req.nextUrl.clone();
-  url.pathname = '/admin/login';
-  url.search = '';
-  return NextResponse.redirect(url);
+  const path = req.nextUrl.pathname;
+  if (path === '/admin' || path.startsWith('/admin/')) {
+    // Fora do subdomínio o backoffice não existe (local/dev: ADMIN_ON_MAIN=1 libera).
+    if (process.env.ADMIN_ON_MAIN !== '1') return new NextResponse(null, { status: 404 });
+    if (PUBLIC.has(path)) return NextResponse.next();
+    if (await validSession(req.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next();
+    const url = req.nextUrl.clone();
+    url.pathname = '/admin/login';
+    url.search = '';
+    return NextResponse.redirect(url);
+  }
+  return NextResponse.next();
 }
 
-export const config = { matcher: ['/api/posts', '/api/posts/:path*', '/api/ao-vivo/:path*', '/admin', '/admin/:path*', '/busca', '/api/newsletter/inscrever'] };
+export const config = {
+  matcher: [
+    // No subdomínio do backoffice, qualquer caminho (menos estáticos) passa por aqui; no site público, só os de sempre.
+    { source: '/((?!_next/static|_next/image|favicon.ico).*)', has: [{ type: 'header', key: 'host', value: 'backoffice\\.popcrash\\.com\\.br(:\\d+)?' }] },
+    '/api/posts', '/api/posts/:path*', '/api/ao-vivo/:path*', '/admin', '/admin/:path*', '/busca', '/api/newsletter/inscrever',
+  ],
+};

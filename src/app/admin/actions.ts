@@ -52,12 +52,12 @@ export async function login(_: string | null, form: FormData): Promise<string | 
   const user = String(form.get('user') ?? '').slice(0, 200);
   const password = String(form.get('password') ?? '');
   // Com passkey cadastrada, usuário e senha não servem para nada: login só pela passkey.
-  if (!(await firstRegistrationOpen())) return 'Use a passkey para entrar.';
+  if (!(await firstRegistrationOpen())) return 'Não foi possível entrar.';
   const ip = await clientIp();
   const wait = loginBlockedFor(ip);
   if (wait > 0) return `Muitas tentativas. Tente de novo em ${Math.ceil(wait / 1000)} s.`;
   const result = await guardedCheck(user, password);
-  if (result === 'busy') return 'Outra tentativa de login em andamento. Tente de novo em alguns segundos.';
+  if (result === 'busy') return 'Tente de novo em alguns segundos.';
   if (result === 'bad') {
     registerLoginFailure(ip);
     console.warn(`[admin] login falhou (ip ${ip})`);
@@ -69,7 +69,7 @@ export async function login(_: string | null, form: FormData): Promise<string | 
   (await cookies()).set(PRE_COOKIE, await signToken('pre', 'ok', 5 * 60_000), {
     httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/admin', maxAge: 300,
   });
-  redirect('/admin/login/passkey');
+  redirect('/admin/login/confirmar');
 }
 
 export async function logout() {
@@ -268,7 +268,7 @@ export async function setMontage(form: FormData) {
     erro = e instanceof Error ? e.message : 'não deu para montar a capa';
   }
   refresh(id);
-  redirect(erro ? `/admin/posts/${id}?erro=${encodeURIComponent(erro.slice(0, 200))}#capa` : `/admin/posts/${id}`);
+  redirect(erro ? `/admin/posts/${id}?aba=capa&erro=${encodeURIComponent(erro.slice(0, 200))}` : `/admin/posts/${id}`);
 }
 
 // Capa recortada à mão (1 a 3 imagens, link ou arquivo do computador, com foco e zoom): gera a imagem final
@@ -315,7 +315,7 @@ export async function setComposite(form: FormData) {
     erro = e instanceof Error ? e.message : 'não deu para montar a capa';
   }
   refresh(id);
-  redirect(erro ? `/admin/posts/${id}?erro=${encodeURIComponent(erro.slice(0, 200))}#capa` : `/admin/posts/${id}#capa`);
+  redirect(erro ? `/admin/posts/${id}?aba=capa&erro=${encodeURIComponent(erro.slice(0, 200))}` : `/admin/posts/${id}?aba=capa`);
 }
 
 // Capa por IA: lê a matéria, gera a ilustração (NVIDIA), sobe no R2 e grava com crédito de ilustração por IA.
@@ -464,7 +464,7 @@ export async function setCover(form: FormData) {
     erro = e instanceof Error ? e.message : 'não deu para trocar a capa';
   }
   refresh(id);
-  redirect(erro ? `/admin/posts/${id}?erro=${encodeURIComponent(erro.slice(0, 200))}#capa` : `/admin/posts/${id}`);
+  redirect(erro ? `/admin/posts/${id}?aba=capa&erro=${encodeURIComponent(erro.slice(0, 200))}` : `/admin/posts/${id}`);
 }
 
 // Edição dos blocos A2UI (issue #95): subir, descer, remover e mudar a posição no texto.
@@ -489,7 +489,7 @@ export async function editBlock(form: FormData) {
     erro = e instanceof Error ? e.message : 'não deu para editar o bloco';
   }
   refresh(id);
-  redirect(erro ? `/admin/posts/${id}?erro_bloco=${encodeURIComponent(erro.slice(0, 200))}#blocos` : `/admin/posts/${id}#blocos`);
+  redirect(erro ? `/admin/posts/${id}?aba=blocos&erro_bloco=${encodeURIComponent(erro.slice(0, 200))}` : `/admin/posts/${id}?aba=blocos`);
 }
 
 // Edição do texto (#95): título, linha fina e corpo. Corpo passa pelo mesmo sanitizador do site;
@@ -519,7 +519,7 @@ export async function editTextAction(form: FormData) {
     erro = e instanceof Error ? e.message : 'não deu para salvar o texto';
   }
   refresh(id);
-  redirect(erro ? `/admin/posts/${id}?erro_texto=${encodeURIComponent(erro.slice(0, 200))}#texto` : `/admin/posts/${id}#texto`);
+  redirect(erro ? `/admin/posts/${id}?aba=texto&erro_texto=${encodeURIComponent(erro.slice(0, 200))}` : `/admin/posts/${id}?aba=texto`);
 }
 
 // "Carregar mais" da busca de capa: próxima página de uma fonte.

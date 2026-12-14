@@ -50,7 +50,7 @@ async function canRegister() {
 // ---------- Login só com a passkey (digital/rosto/PIN do aparelho) ----------
 async function authOptionsRaw() {
   const keys = await storedPasskeys();
-  if (!keys.length) throw new Error('Nenhuma passkey cadastrada ainda. Entre com usuário e senha para cadastrar.');
+  if (!keys.length) throw new Error('Não foi possível entrar.');
   const options = await generateAuthenticationOptions({
     rpID: RP_ID, userVerification: 'required',
     allowCredentials: keys.map((k) => ({ id: k.id, transports: k.transports })),
@@ -81,7 +81,7 @@ function logVerifyError(err: unknown): null {
 
 // ---------- Cadastro de passkey ----------
 async function regOptionsRaw() {
-  if (!(await canRegister())) throw new Error('Cadastro de passkey não permitido agora.');
+  if (!(await canRegister())) throw new Error('Não permitido.');
   const options = await generateRegistrationOptions({
     rpName: RP_NAME, rpID: RP_ID, userName: process.env.ADMIN_USER || 'admin', attestationType: 'none',
     authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
@@ -92,12 +92,12 @@ async function regOptionsRaw() {
 }
 
 async function regVerifyRaw(response: RegistrationResponseJSON): Promise<true> {
-  if (!(await canRegister())) throw new Error('Cadastro de passkey não permitido agora.');
+  if (!(await canRegister())) throw new Error('Não permitido.');
   const expectedChallenge = await takeChallenge('chal-reg');
   const result = await verifyRegistrationResponse({
     response, expectedChallenge, expectedOrigin: ORIGINS, expectedRPID: RP_ID, requireUserVerification: true,
   }).catch(logVerifyError);
-  if (!result?.verified || !result.registrationInfo) throw new Error('Não deu para validar a passkey.');
+  if (!result?.verified || !result.registrationInfo) throw new Error('Não foi possível validar.');
   const ua = (await headers()).get('user-agent') ?? '';
   await savePasskey(result.registrationInfo.credential, ua);
   // Senha + passkey recém-criada com biometria: já entra.

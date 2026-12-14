@@ -28,7 +28,7 @@ export function PasskeyButton({ mode, label, next = '/admin' }: { mode: Mode; la
       window.location.href = next;
     } catch (e) {
       // Cancelar a digital no aparelho cai aqui.
-      setError(e instanceof Error && e.name === 'NotAllowedError' ? 'Cancelado.' : 'Não deu certo, tente de novo.');
+      setError(e instanceof Error && e.name === 'NotAllowedError' ? 'Cancelado.' : 'Não foi possível entrar.');
     } finally {
       setBusy(false);
     }

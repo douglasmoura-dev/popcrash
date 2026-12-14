@@ -3,17 +3,17 @@ import { db } from '@/lib/db';
 import { safeUrl } from '@/lib/html';
 import { formatDate, nicheLabel } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
-import { approvePost, logout, rejectPost, setStatus } from './actions';
-import { PasskeyButton } from './login/passkey/PasskeyClient';
+import { approvePost, rejectPost, setStatus } from './actions';
+import { AdminShell } from './_ui/AdminShell';
 import './admin.css';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Backoffice', robots: { index: false, follow: false } };
 
 const TABS = [
-  { key: 'pendentes', label: 'Pendentes' },
-  { key: 'publicadas', label: 'Publicadas' },
-  { key: 'reprovadas', label: 'Reprovadas' },
+  { key: 'pendentes', label: 'Para revisar', hint: 'Matérias novas esperando aprovação. Abra uma para revisar capa e texto.' },
+  { key: 'publicadas', label: 'Publicadas', hint: 'No ar. Abra para trocar capa, editar ou despublicar.' },
+  { key: 'reprovadas', label: 'Reprovadas', hint: 'Fora do ar. Dá para aprovar de novo.' },
 ] as const;
 
 export default async function AdminPage(props: { searchParams: Promise<{ s?: string; q?: string }> }) {
@@ -23,9 +23,6 @@ export default async function AdminPage(props: { searchParams: Promise<{ s?: str
   const tab = TABS.find((t) => t.key === searchParams.s)?.key ?? 'pendentes';
   const status = statusOf[tab];
 
-  const counts = new Map<string, number>(
-    (await db`SELECT status::text AS s, COUNT(*)::int AS n FROM posts GROUP BY 1`).map((r) => [String(r.s), Number(r.n)]),
-  );
   const q = (searchParams.q ?? '').trim().slice(0, 100);
   // Filtro por título (ILIKE parametrizado; % e _ do texto viram literais).
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -37,36 +34,27 @@ export default async function AdminPage(props: { searchParams: Promise<{ s?: str
     : [];
   const back = `/admin?s=${tab}`;
 
+  const current = TABS.find((t) => t.key === tab)!;
+
   return (
-    <main className="adm">
-      <header className="adm-top">
-        <h1>PopCrash · Backoffice</h1>
-        <div className="adm-actions">
-          <Link href="/admin/ia" className="adm-link">IA: custo e qualidade</Link>
-          <PasskeyButton mode="register" label="Adicionar passkey" next="/admin" />
-          <form action={logout}><button className="adm-link">Sair</button></form>
+    <AdminShell active={tab}>
+      <header className="adm-head">
+        <div>
+          <h1>{current.label}</h1>
+          <p className="adm-hint">{current.hint}</p>
         </div>
+        <form method="get" action="/admin" className="adm-search">
+          <input type="hidden" name="s" value={tab} />
+          <input name="q" type="search" defaultValue={q} placeholder="Buscar pelo título" />
+          <button className="adm-btn">Buscar</button>
+        </form>
       </header>
 
       {!pendingStatus(schema) && (
         <p className="adm-warn">O banco não aceita status de rascunho: as matérias novas continuam indo direto ao ar.</p>
       )}
 
-      <nav className="adm-tabs">
-        {TABS.map((t) => (
-          <Link key={t.key} href={`/admin?s=${t.key}`} className={t.key === tab ? 'is-active' : ''}>
-            {t.label} ({statusOf[t.key] ? (counts.get(statusOf[t.key]!) ?? 0) : '–'})
-          </Link>
-        ))}
-      </nav>
-
-      <form method="get" action="/admin" className="adm-search">
-        <input type="hidden" name="s" value={tab} />
-        <input name="q" defaultValue={q} placeholder="Filtrar pelo título" />
-        <button className="adm-btn">Filtrar</button>
-      </form>
-
-      {rows.length === 0 && <p className="adm-empty">Nada por aqui.</p>}
+      {rows.length === 0 && <p className="adm-empty">{q ? 'Nada com esse título.' : tab === 'pendentes' ? 'Fila vazia. Nada para revisar agora.' : 'Nada por aqui.'}</p>}
 
       <ul className="adm-list">
         {rows.map((p) => {
@@ -84,7 +72,7 @@ export default async function AdminPage(props: { searchParams: Promise<{ s?: str
               <form action={setStatus} className="adm-actions">
                 <input type="hidden" name="id" value={p.id} />
                 <input type="hidden" name="back" value={back} />
-                <Link href={`/admin/posts/${p.id}`} className="adm-btn">Pré-visualizar</Link>
+                <Link href={`/admin/posts/${p.id}`} className="adm-btn adm-primary">Revisar</Link>
                 {tab !== 'publicadas' && <button formAction={approvePost} className="adm-btn adm-approve">Aprovar</button>}
                 {tab !== 'reprovadas' && rejectedStatus(schema) && (
                   <button formAction={rejectPost} className="adm-btn adm-reject">Reprovar</button>
@@ -94,6 +82,6 @@ export default async function AdminPage(props: { searchParams: Promise<{ s?: str
           );
         })}
       </ul>
-    </main>
+    </AdminShell>
   );
 }

@@ -6,17 +6,17 @@ import { PasskeyButton } from './PasskeyClient';
 import '../../admin.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Backoffice', robots: { index: false, follow: false } };
+export const metadata = { title: 'Entrar', robots: { index: false, follow: false } };
 
-// Depois de usuário + senha: só serve para cadastrar a primeira passkey.
-export default async function PasskeyPage() {
+// Depois de usuário + senha: só serve para cadastrar a primeira chave do aparelho.
+export default async function ConfirmarPage() {
   if ((await readToken('pre', (await cookies()).get(PRE_COOKIE)?.value)) !== 'ok') redirect('/admin/login');
   if (!(await firstRegistrationOpen())) redirect('/admin/login');
   return (
     <main className="adm adm-center">
-      <h1>PopCrash · Backoffice</h1>
-      <p>Usuário e senha ok. Agora cadastre a passkey deste aparelho (digital, rosto ou PIN). Nas próximas vezes você entra só com ela.</p>
-      <PasskeyButton mode="register" label="Cadastrar passkey e entrar" />
+      <h1>Confirmar aparelho</h1>
+      <p className="adm-hint">Confirme com a digital, o rosto ou o PIN deste aparelho.</p>
+      <PasskeyButton mode="register" label="Confirmar" />
     </main>
   );
 }
