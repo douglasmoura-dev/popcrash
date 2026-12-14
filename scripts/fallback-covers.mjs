@@ -13,12 +13,15 @@ const PER_NICHE = Math.min(20, Math.max(1, Number(process.env.FALLBACK_PER_NICHE
 // Modelos de imagem saem de linha (HTTP 404/410): tenta na ordem e fica com o primeiro que responder.
 const IMAGE_MODELS = [
   process.env.NVIDIA_IMAGE_MODEL,
+  // 14/12: os três antigos dão 410 no backoffice; FLUX.2 Klein está no catálogo atual da NVIDIA.
+  'black-forest-labs/flux.2-klein-4b',
   'black-forest-labs/flux-3-image-klein',
   'black-forest-labs/flux.1-dev',
   'black-forest-labs/flux.1-schnell',
 ].filter(Boolean);
 // Cada modelo aceita um corpo diferente (o Klein recusa campos extras, como seed).
 const BODIES = {
+  'black-forest-labs/flux.2-klein-4b': (prompt) => ({ prompt, width: 1344, height: 768, steps: 4 }),
   'black-forest-labs/flux-3-image-klein': (prompt) => ({ prompt, width: 1344, height: 768, steps: 20 }),
   'black-forest-labs/flux.1-dev': (prompt) => ({ prompt, width: 1344, height: 768, steps: 30, seed: 0 }),
 };
@@ -80,7 +83,7 @@ async function generate(prompt) {
   let res;
   while (IMAGE_MODELS.length > 0) {
     res = await callModel(IMAGE_MODELS[0], prompt);
-    if (res.status !== 404 && res.status !== 410) break;
+    if (![404, 410, 422].includes(res.status)) break; // 422: corpo que o modelo não aceita, tenta o próximo
     console.error(`[capas] modelo ${IMAGE_MODELS[0]} indisponível (${res.status}), tentando o próximo`);
     IMAGE_MODELS.shift();
   }

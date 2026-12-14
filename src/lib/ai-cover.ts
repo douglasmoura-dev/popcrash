@@ -12,7 +12,7 @@ const STYLE =
   'editorial illustration, bold shapes, cinematic lighting, orange (#FF6A00) and amber accents, wide 16:9 composition, ' +
   'no text, no letters, no logos, no brand marks, no real people, no recognizable faces, no photorealism';
 
-const IMAGE_MODELS = [process.env.NVIDIA_IMAGE_MODEL && process.env.NVIDIA_IMAGE_MODEL in { 'black-forest-labs/flux-3-image-klein': 1, 'black-forest-labs/flux.1-schnell': 1, 'black-forest-labs/flux.1-dev': 1 } ? process.env.NVIDIA_IMAGE_MODEL : '', 'black-forest-labs/flux-3-image-klein', 'black-forest-labs/flux.1-schnell', 'black-forest-labs/flux.1-dev']
+const IMAGE_MODELS = [process.env.NVIDIA_IMAGE_MODEL && process.env.NVIDIA_IMAGE_MODEL in { 'black-forest-labs/flux.2-klein-4b': 1, 'black-forest-labs/flux-3-image-klein': 1, 'black-forest-labs/flux.1-schnell': 1, 'black-forest-labs/flux.1-dev': 1 } ? process.env.NVIDIA_IMAGE_MODEL : '', 'black-forest-labs/flux.2-klein-4b', 'black-forest-labs/flux-3-image-klein', 'black-forest-labs/flux.1-schnell', 'black-forest-labs/flux.1-dev']
   .filter(Boolean) as string[];
 const CHAT_MODELS = [process.env.NVIDIA_MODEL, 'nvidia/nemotron-3.5-lightning-30b-a3b', 'meta/llama-4-maverick-17b-128e-instruct']
   .filter(Boolean) as string[];
@@ -49,6 +49,7 @@ export async function promptFor(post: { title?: unknown; excerpt?: unknown; cont
 // Sem esse cabeçalho a espera padrão é longa e a função da Vercel morria no timeout. Agora o /admin dispara,
 // recebe o reqId e o navegador pergunta de novo a cada poucos segundos (cada chamada cabe folgada no limite).
 const BODY: Record<string, (p: string) => object> = {
+  'black-forest-labs/flux.2-klein-4b': (prompt) => ({ prompt, width: 1344, height: 768, steps: 4 }),
   'black-forest-labs/flux-3-image-klein': (prompt) => ({ prompt, width: 1344, height: 768, steps: 4 }),
   'black-forest-labs/flux.1-schnell': (prompt) => ({ prompt, width: 1344, height: 768, steps: 4, seed: 0 }),
   'black-forest-labs/flux.1-dev': (prompt) => ({ prompt, width: 1344, height: 768, steps: 20, seed: 0 }),
@@ -80,7 +81,7 @@ export async function startImage(prompt: string): Promise<Step> {
       const res = await fetch(`https://ai.api.nvidia.com/v1/genai/${model}`, {
         method: 'POST', headers: pollHeaders(), body: JSON.stringify(body(prompt)), signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
       });
-      if (res.status === 404 || res.status === 410 || res.status >= 500) { last = `NVIDIA imagem ${res.status}`; continue; }
+      if (res.status === 404 || res.status === 410 || res.status === 422 || res.status >= 500) { last = `NVIDIA imagem ${res.status}`; continue; }
       return await read(res);
     } catch (e) {
       last = e instanceof Error ? e.message : 'falha ao falar com a NVIDIA';
