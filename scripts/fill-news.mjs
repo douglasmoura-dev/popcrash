@@ -1007,6 +1007,14 @@ async function skipLater(link) {
 
 // Pergunta curta ao modelo de texto (usada para detectar notícia repetida de outra fonte).
 // maxTokens: a resposta de blocos (catálogo grande) passa de 2000 tokens e o JSON vinha cortado.
+async function askText(prompt, maxTokens = 2000, task = 'curta') {
+  const { text } = await chat({
+    task, version: PROMPT_VERSION, run: RUN, temperature: 0, maxTokens,
+    messages: [{ role: 'system', content: '/no_think' }, { role: 'user', content: prompt }],
+  });
+  return text;
+}
+
 // Telemetria por matéria (modelo, tokens, custo, tempo, componentes, rejeitados, validações).
 // Sempre no log; no banco só com LLM_TELEMETRY_DB=1 (tabela própria llm_runs, posts sem mudança de schema).
 function articleTelemetry(run, out, ms) {
