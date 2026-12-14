@@ -453,12 +453,12 @@ h1, h2, h3 { margin: 0; }
 /* A2UI #208: Controle (runtime de estado) */
 .a2ui-controle label, .a2ui-controle-rotulo { display: block; font-weight: 700; margin: 0 0 .5rem; }
 .a2ui-controle-faixa { display: flex; align-items: center; gap: .75rem; }
-.a2ui-controle-faixa input { flex: 1; accent-color: #FF6A00; min-height: 44px; }
+.a2ui-controle-faixa input { flex: 1; accent-color: var(--orange); min-height: 44px; }
 .a2ui-controle-faixa output { min-width: 4ch; font-weight: 800; text-align: right; }
 .a2ui-controle-opcoes { display: flex; flex-wrap: wrap; gap: .4rem; }
-.a2ui-controle-opcoes button { min-height: 44px; padding: .4rem .9rem; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.a2ui-controle-opcoes button[aria-pressed='true'] { background: #FF6A00; border-color: #FF6A00; color: #0E0E0E; font-weight: 700; }
-.a2ui-controle-opcoes button:focus-visible { outline: 2px solid #FF6A00; outline-offset: 2px; }
+.a2ui-controle-opcoes button { min-height: 44px; padding: .4rem .9rem; border: 1px solid var(--line-3); border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.a2ui-controle-opcoes button[aria-pressed='true'] { background: var(--orange); border-color: var(--orange); color: var(--black); font-weight: 700; }
+.a2ui-controle-opcoes button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 
 /* A2UI #78: Ranking, Notas, Preços e Citação */
 .a2ui-ranking ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
