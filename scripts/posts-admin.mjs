@@ -39,6 +39,19 @@ try {
       const lit = `'${pw}'`; // senha validada acima: só [A-Za-z0-9_-], sem aspas
       await tx.unsafe(`${exists ? 'alter' : 'create'} role ${APP_ROLE} with login nosuperuser nobypassrls nocreaterole nocreatedb noinherit password ${lit}`);
       await tx.unsafe(`grant usage on schema public to ${APP_ROLE}`);
+      // poll_votes nasce no primeiro voto, mas o papel do site não tem CREATE: cria aqui (mesma DDL de src/lib/poll.ts).
+      await tx.unsafe(`create table if not exists poll_votes (
+        post_slug  text not null,
+        poll       text not null,
+        opcao      smallint not null check (opcao between 0 and 3),
+        voter      text not null,
+        created_at timestamptz not null default now(),
+        primary key (post_slug, poll, voter)
+      )`);
+      await tx.unsafe(`do $$ begin
+        if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on poll_votes from anon; end if;
+        if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on poll_votes from authenticated; end if;
+      end $$`);
       const tables = await existingAppTables(tx);
       for (const t of tables) {
         const privs = APP_TABLES[t] === 'rw' ? 'select, insert, update, delete' : 'select';
