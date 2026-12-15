@@ -128,8 +128,8 @@ test('Plano: AoVivo vai para o topo (depois do 1º parágrafo) e escolhe os bloc
   const plan = planBlocks(v, { niche: 'games', content });
   assert.equal(plan[0].component, 'AoVivo');
   assert.equal(plan[0].apos, 1);
-  // 6 parágrafos = orçamento de 3 blocos; a Citacao (menor valor) fica de fora.
-  assert.deepEqual(plan.map((b: any) => b.component), ['AoVivo', 'Perspectivas', 'Glossario']);
+  // 6 parágrafos = orçamento de 5 blocos (UI First): cabem os 4, AoVivo primeiro e a Citacao (menor valor) por último.
+  assert.deepEqual(plan.map((b: any) => b.component), ['AoVivo', 'Perspectivas', 'Glossario', 'Citacao']);
 });
 
 test('Gatilhos do prompt dinâmico: oferece AoVivo, Glossario, Perspectivas e Spoiler só quando o texto pede', () => {

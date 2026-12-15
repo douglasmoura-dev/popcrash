@@ -11,7 +11,8 @@ const destaques = { component: 'Destaques', itens: ['Sai para PC e Switch', 'Ven
 
 test('#144 orçamento visual pelo tamanho do texto', () => {
   assert.equal(orcamento(paragraphs(p(2))), 2);
-  assert.equal(orcamento(paragraphs(p(6))), 3);
+  assert.equal(orcamento(paragraphs(p(6))), 5);
+  assert.equal(orcamento(paragraphs(p(4))), 3);
   assert.equal(orcamento(paragraphs(p(20))), 5);
   assert.equal(orcamento([]), 5);
   const curto = planBlocks([barras, ficha, numeros, crono, destaques], { niche: 'games', content: p(3) });
