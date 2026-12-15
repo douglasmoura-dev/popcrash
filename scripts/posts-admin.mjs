@@ -16,12 +16,17 @@
 //   node scripts/posts-admin.mjs unpublish <id> ... -> volta a rascunho (como o Despublicar do /admin; desfaz no /admin)
 //   node scripts/posts-admin.mjs gj-undo <id> ...  -> tira o documento (volta ao visual legado; o HTML nunca muda)
 //   node scripts/posts-admin.mjs fuse-check <id> [nome no TMDB] -> só leitura: simula o "Fundir em uma arte" (nada é gravado)
+//   node scripts/posts-admin.mjs cobertura [dias] [--posts] -> só leitura (#265): blocos A2UI gravados nas publicadas
+//                                                  (uso por componente, sem bloco, gráfico, abas, imagem no corpo)
+//   node scripts/posts-admin.mjs reprovar-rascunhos <AAAA-MM-DD> -> rascunhos pendentes criados até essa data (UTC) vão
+//                                                  para Reprovadas. Simula; grava só com WRITE=1. Desfaz no /admin.
 import postgres from 'postgres';
 import { fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 import { nearDuplicates } from './same-story.mjs';
 import { fuseCheck } from './fuse-check.mjs';
 import { surfaceBlocks, readSurface } from './a2ui.mjs';
 import { consistencyChecks, materiasRelacionadas } from './consistencia.mjs';
+import { cobertura } from './cobertura.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
 const db = postgres(process.env.DATABASE_URL);
@@ -215,10 +220,42 @@ try {
     const rows = await db.unsafe("select id, content from posts where id::text = any($1::text[]) and content like '%<!--pcdoc:%'", [ids]);
     for (const r of rows) await db.unsafe('update posts set content = $1 where id = $2', [stripDoc(r.content), r.id]);
     console.log(`documento removido de ${rows.length} post(s):`, rows.map((r) => r.id).join(', '));
+  } else if (cmd === 'cobertura') {
+    const dias = Math.min(Math.max(Number(args[0]) || 3650, 1), 3650);
+    const rows = await db.unsafe(
+      "select id, niche, status::text as status, content from posts where status::text = 'published' and created_at > now() - make_interval(days => $1) order by created_at desc",
+      [dias],
+    );
+    const { posts, ...resumo } = cobertura(rows);
+    console.log(JSON.stringify(resumo, null, 1));
+    if (args.includes('--posts')) for (const p of posts) console.log(`${p.id} ${p.niche} blocos=${p.blocos} ${p.grafico ? 'G' : '-'}${p.abas ? 'A' : '-'}${p.imagemNoCorpo ? 'I' : '-'} ${p.folhas.join(',')}`);
+  } else if (cmd === 'reprovar-rascunhos') {
+    const ate = args.find((a) => /^\d{4}-\d{2}-\d{2}$/.test(a));
+    if (!ate) throw new Error('informe a data limite AAAA-MM-DD');
+    // Status de reprovada que o banco aceita (enum, CHECK ou texto livre), igual ao /admin (src/lib/post-status.ts).
+    const enumRows = await db.unsafe(
+      "select e.enumlabel as v from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_enum e on e.enumtypid = a.atttypid where c.relname = 'posts' and a.attname = 'status'",
+    );
+    const aceitos = enumRows.map((r) => r.v);
+    const reprovado = aceitos.length ? ['archived', 'rejected'].find((v) => aceitos.includes(v)) : 'archived';
+    const pendentes = aceitos.length ? ['draft', 'pending'].filter((v) => aceitos.includes(v)) : ['draft', 'pending'];
+    if (!reprovado) throw new Error('o banco não tem status de reprovada');
+    const rows = await db.unsafe(
+      "select id, title, created_at from posts where status::text = any($1::text[]) and created_at < ($2::date + 1) order by created_at",
+      [pendentes, ate],
+    );
+    for (const r of rows) console.log(`${r.id} ${new Date(r.created_at).toISOString().slice(0, 16)} ${r.title}`);
+    if (process.env.WRITE === '1' && rows.length) {
+      const done = await db.unsafe(
+        "update posts set status = $1 where id::text = any($2::text[]) and status::text = any($3::text[]) returning id",
+        [reprovado, rows.map((r) => String(r.id)), pendentes],
+      );
+      console.log(`reprovados ${done.length} rascunho(s) até ${ate} (status ${reprovado}).`);
+    } else console.log(`${rows.length} rascunho(s) até ${ate} seriam reprovados (status ${reprovado}). Rode com WRITE=1 para gravar.`);
   } else if (cmd === 'fuse-check') {
     await fuseCheck(db, Number(args[0]), args.slice(1).join(' '));
   } else {
-    console.error('uso: list [horas] | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
+    console.error('uso: list [horas] | cobertura [dias] [--posts] | reprovar-rascunhos <AAAA-MM-DD> | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
     process.exitCode = 1;
   }
 } finally {
