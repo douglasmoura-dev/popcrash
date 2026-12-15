@@ -35,24 +35,29 @@ export function blockEntities(b) {
   out.push(b.figura?.pedido?.entidade, b.universo, b.obra);
   return out.filter((x) => typeof x === 'string' && x.trim());
 }
-const blockNumbers = (b) => (CONTAINERS.has(b.component) ? new Set((b.filhos || []).flatMap((f) => [...blockNumbers(f)])) : new Set([
-  ...(b.pontos || []).flatMap((p) => nums(p.valor)),
-  ...(b.itens || []).flatMap((i) => (typeof i === 'object' ? [...nums(i.valor), ...(i.antes === undefined ? [] : [...nums(i.antes), ...nums(i.depois)])] : [])),
-  // Barras empilhadas: as partes e o total de cada item (a Tabela de onde veio fica redundante).
-  ...(b.component === 'BarrasEmpilhadas' ? (b.itens || []).flatMap((i) => [...(i.valores || []).flatMap(nums), ...nums(i.total ?? '')]) : []),
-  // Notas e Medidor: a nota (e a de estreia) contam para achar o parágrafo e a repetição entre os dois.
-  ...(b.component === 'Notas' || b.component === 'Medidor' ? (b.itens || []).flatMap((i) => [...nums(i.nota ?? ''), ...nums(i.estreia ?? '')]) : []),
-  ...(b.component === 'MapaCalor' ? [] : (b.linhas || []).flatMap((l) => l.slice(1).flatMap(nums))),
-  // #198/#207: mesmos números em outra forma (Linhas x Tabela, Treemap x Barras) contam como repetição.
+// Números de cada forma de bloco (separados por grupo para a função ficar simples).
+const numsDosItens = (b) => (b.itens || []).flatMap((i) => (typeof i === 'object' ? [...nums(i.valor), ...(i.antes === undefined ? [] : [...nums(i.antes), ...nums(i.depois)])] : []));
+// Notas e Medidor: a nota (e a de estreia) contam para achar o parágrafo e a repetição entre os dois.
+const numsDasNotas = (b) => (b.component === 'Notas' || b.component === 'Medidor' ? (b.itens || []).flatMap((i) => [...nums(i.nota ?? ''), ...nums(i.estreia ?? '')]) : []);
+// Barras empilhadas: as partes e o total de cada item (a Tabela de onde veio fica redundante).
+const numsEmpilhadas = (b) => (b.component === 'BarrasEmpilhadas' ? (b.itens || []).flatMap((i) => [...(i.valores || []).flatMap(nums), ...nums(i.total ?? '')]) : []);
+const numsDasLinhas = (b) => (b.component === 'MapaCalor' ? [] : (b.linhas || []).flatMap((l) => l.slice(1).flatMap(nums)));
+// #198/#207: mesmos números em outra forma (Linhas x Tabela, Treemap x Barras) contam como repetição.
+const numsDeGraficos = (b) => [
   ...(b.series || []).flatMap((x) => (x.valores || []).flatMap((v) => (v === null ? [] : nums(v)))),
   ...(b.valores || []).flat().flatMap((v) => (v === null ? [] : nums(v))),
   ...(b.faixas || []).flatMap((f) => nums(f.valor)),
-  ...(b.pontos || []).flatMap((p) => (p.x === undefined ? [] : [...nums(p.x), ...nums(p.y)])),
+  ...(b.pontos || []).flatMap((p) => [...nums(p.valor ?? ''), ...(p.x === undefined ? [] : [...nums(p.x), ...nums(p.y)])]),
+];
+const numsDeFluxo = (b) => [
   ...(b.passos || []).flatMap((p) => (typeof p.valor === 'number' ? nums(Math.abs(p.valor)) : [])),
   ...(b.inicio ? nums(b.inicio.valor) : []),
   ...(b.fluxos || []).flatMap((f) => nums(f.valor)),
   ...(typeof b.preco === 'number' ? nums(b.preco) : []),
-]));
+];
+const blockNumbers = (b) => (CONTAINERS.has(b.component)
+  ? new Set((b.filhos || []).flatMap((f) => [...blockNumbers(f)]))
+  : new Set([...numsDosItens(b), ...numsDasNotas(b), ...numsEmpilhadas(b), ...numsDasLinhas(b), ...numsDeGraficos(b), ...numsDeFluxo(b)]));
 
 // Bloco redundante: todos os números (ou todos os nomes) dele já estão num bloco de mais valor.
 function redundant(b, kept) {

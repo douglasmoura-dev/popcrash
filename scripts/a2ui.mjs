@@ -452,7 +452,7 @@ function ilustracao(c) {
 function serieDoNumero(i, source) {
   const serie = Array.isArray(i?.serie) ? i.serie.slice(0, 12).map(numOuNaN) : [];
   const ultimo = numOuNaN(String(i?.valor ?? '').match(/\d+(?:[.,]\d+)?/)?.[0]);
-  const ok = serie.length >= 3 && serie.every((v) => Number.isFinite(v) && numInSource(v, source)) && serie.at(-1) === ultimo;
+  const ok = serie.length >= 3 && serie.every((v) => Number.isFinite(v) && numInSource(v, source)) && Math.abs(serie.at(-1) - ultimo) < 1e-6;
   return ok ? { serie } : {};
 }
 function numeros(c, source, ev) {
@@ -1067,16 +1067,22 @@ function proporcao(c, source, ev) {
 const ESCALA_AGREGADOR = [[/^(metacritic|metascore|opencritic|anilist|rotten tomatoes|tomatometro|steam)/, 100], [/^(imdb|myanimelist)/, 10], [/^letterboxd/, 5]];
 const numOuNaN = (v) => (v === undefined || v === null || String(v).trim() === '' ? NaN : toNum(v));
 const escalaDoAgregador = (fonte) => ESCALA_AGREGADOR.find(([re]) => re.test(norm(fonte)))?.[1];
+// Escala: a do agregador ou a citada na fonte.
+function escalaDoMedidor(fonte, c, source) {
+  const fixa = escalaDoAgregador(fonte);
+  if (fixa) return fixa;
+  const citada = numOuNaN(c?.escala);
+  return Number.isFinite(citada) && numInSource(citada, source) ? citada : undefined;
+}
+const notaOk = (x, escala, source) => Boolean(x.fonte) && Number.isFinite(x.nota) && x.nota >= 0 && x.nota <= escala && inSource(x.fonte, source) && numInSource(x.nota, source);
+const estreiaOk = (x, escala, source, ev) => Number.isFinite(x.estreia) && x.estreia !== x.nota && x.estreia <= escala && numInSource(x.estreia, source)
+  && (!ev || ev.keep(sameSentenceNumbers(ev.src, [String(x.nota), String(x.estreia)], x.fonte)));
 function medidorItem(i, c, source, ev) {
   const x = { fonte: str(i?.fonte, 40), nota: numOuNaN(i?.nota), estreia: numOuNaN(i?.estreia) };
-  if (!x.fonte || !Number.isFinite(x.nota) || x.nota < 0 || !inSource(x.fonte, source) || !numInSource(x.nota, source)) return null;
-  const citada = numOuNaN(c?.escala);
-  const escala = escalaDoAgregador(x.fonte) ?? (Number.isFinite(citada) && numInSource(citada, source) ? citada : undefined);
-  if (!escala || x.nota > escala) return null;
+  const escala = x.fonte ? escalaDoMedidor(x.fonte, c, source) : undefined;
+  if (!escala || !notaOk(x, escala, source)) return null;
   if (ev && !ev.keep(sameSentenceNumbers(ev.src, [String(x.nota)], x.fonte))) return null;
-  const estreiaOk = Number.isFinite(x.estreia) && x.estreia !== x.nota && x.estreia <= escala && numInSource(x.estreia, source)
-    && (!ev || ev.keep(sameSentenceNumbers(ev.src, [String(x.nota), String(x.estreia)], x.fonte)));
-  return { fonte: x.fonte, nota: x.nota, escala, pct: Math.round((x.nota / escala) * 1000) / 10, ...(estreiaOk ? { estreia: x.estreia } : {}) };
+  return { fonte: x.fonte, nota: x.nota, escala, pct: Math.round((x.nota / escala) * 1000) / 10, ...(estreiaOk(x, escala, source, ev) ? { estreia: x.estreia } : {}) };
 }
 function medidor(c, source, ev) {
   const itens = (Array.isArray(c.itens) ? c.itens : []).slice(0, 6).map((i) => medidorItem(i, c, source, ev)).filter(Boolean)

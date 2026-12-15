@@ -109,7 +109,7 @@ function numerosComSerie(b, blocos) {
   let mudou = false;
   const itens = (b.itens || []).map((i) => {
     const v = toNum(i?.valor);
-    const s = Number.isFinite(v) && !i.serie && series.find((x) => x.at(-1) === v);
+    const s = Number.isFinite(v) && !i.serie && series.find((x) => Math.abs(x.at(-1) - v) < 1e-6);
     if (!s) return i;
     mudou = true;
     return { ...i, serie: s.slice(-12) };

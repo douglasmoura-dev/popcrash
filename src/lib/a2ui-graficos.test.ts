@@ -45,7 +45,7 @@ test('Take-Two: gráfico de tempo, números e medidor ficam no mesmo parágrafo 
   const folhas = plano.flatMap((b) => (b.filhos ? b.filhos : [b]));
   for (const c of ['Barras', 'Numeros', 'Medidor']) assert.ok(folhas.some((b) => b.component === c), c);
   const doParagrafo = plano.filter((b) => b.apos === 3).flatMap((b) => (b.filhos ? b.filhos : [b])).map((b) => b.component);
-  assert.ok(doParagrafo.includes('Barras'), JSON.stringify(plano.map((b) => [b.component, b.apos])));
+  for (const c of ['Barras', 'Numeros', 'Medidor']) assert.ok(doParagrafo.includes(c), `${c}: ${JSON.stringify(plano.map((b) => [b.component, b.apos]))}`);
 });
 
 test('barras empilhadas: tabela com coluna Total que confere vira empilhada; total calculado pelo código', () => {
@@ -54,6 +54,8 @@ test('barras empilhadas: tabela com coluna Total que confere vira empilhada; tot
   const [e] = promocoes([tabela], fonte) as any[];
   assert.equal(e.component, 'BarrasEmpilhadas');
   assert.deepEqual(e.partes, ['PS5', 'Xbox']);
+  assert.equal(e.unidade, 'milhões');
+  assert.deepEqual(e.itens.map((i: any) => i.rotulo), ['Jogo A', 'Jogo B']);
   const [v] = validBlocks([e], fonte) as any[];
   assert.deepEqual(v.itens.map((i: any) => i.total), [15, 12]);
 });
@@ -74,4 +76,24 @@ test('sparkline: cartão ganha a série do mesmo número; valor fora da fonte ti
   assert.deepEqual(n.itens[0].serie, [20, 40, 60]);
   const [x] = validBlocks([{ component: 'Numeros', itens: [{ valor: '60 milhões', rotulo: 'cópias', serie: [10, 40, 60] }, { valor: 'US$ 2 bilhões', rotulo: 'custo' }] }], fonte) as any[];
   assert.equal(x.itens[0].serie, undefined);
+});
+
+test('sparkline: dois cartões, cada um com a série do seu número', () => {
+  const fonte = 'Vendeu 20 milhões, depois 40 milhões e chegou a 60 milhões. A receita foi de 1 bilhão, 2 bilhões e 3 bilhões.';
+  const ia = [
+    { component: 'Numeros', itens: [{ valor: '60 milhões', rotulo: 'cópias' }, { valor: '3 bilhões', rotulo: 'receita' }] },
+    { component: 'Serie', titulo: 'Vendas', pontos: [{ rotulo: 'mês 1', valor: 20 }, { rotulo: 'mês 2', valor: 40 }, { rotulo: 'mês 3', valor: 60 }] },
+    { component: 'Serie', titulo: 'Receita', pontos: [{ rotulo: 'mês 1', valor: 1 }, { rotulo: 'mês 2', valor: 2 }, { rotulo: 'mês 3', valor: 3 }] },
+  ];
+  const [n] = validBlocks(comFallback(ia, { source: fonte }).filter((b: any) => b.component === 'Numeros'), fonte) as any[];
+  assert.deepEqual(n.itens.map((i: any) => i.serie), [[20, 40, 60], [1, 2, 3]]);
+});
+
+test('meio lugar: números e medidor cabem junto de 5 blocos de um lugar', () => {
+  const html = Array.from({ length: 8 }, (_, i) => `<p>Parágrafo ${i + 1} com texto.</p>`).join('');
+  const um = ['Barras', 'Ranking', 'FichaJogo', 'Premiacao', 'Cronologia'].map((c) => ({ component: c }));
+  // Só o orçamento (5 lugares): 4 blocos de 1 lugar + 2 de meio lugar = 5 (contando 1 cada, seriam 6 e um sairia).
+  const plano = planBlocks([...um.slice(0, 4), { component: 'Numeros', itens: [{ valor: '1', rotulo: 'a' }, { valor: '2', rotulo: 'b' }] }, { component: 'Medidor', itens: [{ fonte: 'Metacritic', nota: 90, escala: 100, pct: 90 }] }] as any, { niche: 'games', content: html }) as any[];
+  const folhas = plano.flatMap((b) => (b.filhos ? b.filhos : [b])).map((b) => b.component);
+  assert.ok(folhas.includes('Numeros') && folhas.includes('Medidor'), JSON.stringify(folhas));
 });
