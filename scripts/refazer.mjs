@@ -7,7 +7,7 @@
 import { readBackup, withBackup, surfaceMark, fromMark, stripSurface, splitContent, leaves } from './a2ui.mjs';
 
 // Sobe quando o motor muda o bastante para valer refazer o acervo (épico #264, 15/12).
-export const MOTOR_VERSAO = '2026-12-15.4';
+export const MOTOR_VERSAO = '2026-12-15.5';
 
 const NUMERO = /\d+(?:[.,]\d+)?\s*(?:%|milh|bilh|mil\b|pontos|dias|anos|horas|GB|TB|fps)|(?:R\$|US\$|€)\s?\d/gi;
 const textoDe = (content) => stripSurface(content).replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();

@@ -26,13 +26,23 @@ export function valorDoCard(valor) {
 }
 
 // Valor da métrica numa frase da referência (EN ou PT). Moeda: "$800 million", "US$ 1 bilhão". Cópias: "11 million copies".
-export function valorNaFrase(frase, tipo) {
+// Com 2+ quantias ("US$ 800 milhões no primeiro dia e US$ 1 bilhão em três dias"), vale a do trecho (entre vírgula,
+// ponto e vírgula ou "e/and") que tem a métrica (ref), se só um trecho tiver métrica e uma quantia; senão fica fora.
+const QUANTIA = {
+  moeda: /(?:us\$|\$)\s?(\d+(?:[.,]\d+)?)\s?(thousand|million|billion|mil|milhao|milhoes|bilhao|bilhoes)\b/g,
+  copias: /(\d+(?:[.,]\d+)?)\s?(thousand|million|milhao|milhoes)\s+(?:de\s+)?(?:copies|units|copias|unidades)\b/g,
+};
+const quantias = (t, tipo) => [...t.matchAll(QUANTIA[tipo === 'moeda' ? 'moeda' : 'copias'])]
+  .map((m) => num(m[1], /thousand|million|billion/.test(m[2])) * ESCALA[m[2]]);
+/** @param {string} frase @param {string} tipo @param {RegExp | null} [ref] */
+export function valorNaFrase(frase, tipo, ref = null) {
   const t = sem(frase);
-  const re = tipo === 'moeda'
-    ? /(?:us\$|\$)\s?(\d+(?:[.,]\d+)?)\s?(thousand|million|billion|mil|milhao|milhoes|bilhao|bilhoes)\b/g
-    : /(\d+(?:[.,]\d+)?)\s?(thousand|million|milhao|milhoes)\s+(?:de\s+)?(?:copies|units|copias|unidades)\b/g;
-  const achados = [...t.matchAll(re)].map((m) => num(m[1], /[a-z]/.test(m[2]) && /thousand|million|billion/.test(m[2])) * ESCALA[m[2]]);
-  return achados.length === 1 ? achados[0] : null; // duas quantias na frase: ambíguo, fica fora
+  const achados = quantias(t, tipo);
+  if (achados.length === 1) return achados[0];
+  if (achados.length < 2 || !ref) return null;
+  const nosTrechos = t.split(/[,;]|\s(?:and|e)\s/).filter((x) => ref.test(x)).map((x) => quantias(x, tipo))
+    .filter((q) => q.length === 1);
+  return nosTrechos.length === 1 ? nosTrechos[0][0] : null;
 }
 
 // "Em US$" com a escala certa para mostrar: 800e6 -> "US$ 800 milhões"; 3,79e9 -> "US$ 3,79 bilhões".
@@ -102,8 +112,9 @@ export async function referenciaDe(titulo, metrica, buscar = paginaWikipedia) {
     debug(`"${titulo}" (${lang}): ${frasesComNota(pag.html).filter((f) => metrica.ref.test(f.frase)).length} frase(s) com "${metrica.titulo}"`);
     for (const { frase, nota } of frasesComNota(pag.html)) {
       if (!metrica.ref.test(frase) || !nota?.url) continue;
-      const v = valorNaFrase(frase, metrica.tipo);
-      if (v) return { v, url: nota.url, fonte: `${nota.veiculo || host(nota.url)}, via Wikipedia`, frase };
+      const v = valorNaFrase(frase, metrica.tipo, metrica.ref);
+      if (!v) { debug(`"${titulo}" (${lang}): número não lido em "${frase.slice(0, 160)}"`); continue; }
+      return { v, url: nota.url, fonte: `${nota.veiculo || host(nota.url)}, via Wikipedia`, frase };
     }
   }
   return null;
