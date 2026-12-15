@@ -60,32 +60,112 @@ export function readToken(token: unknown, sign: NewsletterEnv['mac'], now = Date
 export const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-export function confirmEmailHtml(link: string): string {
-  const href = escapeHtml(link);
-  return `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#0e0e0e">
-<p>Oi! Falta só um passo para receber a newsletter do PopCrash.</p>
-<p><a href="${href}" style="display:inline-block;background:#ff6a00;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">Confirmar inscrição</a></p>
-<p style="font-size:13px;color:#555">Se não foi você, ignore este e-mail. O link vale por 24 horas.</p>
-</div>`;
+// Visual dos e-mails: identidade do DS (fundo #0e0e0e, laranja #ff6a00, Barlow Condensed itálica + Inter).
+// HTML de e-mail: tabelas, CSS inline e fontes com fallback (Outlook e Gmail ignoram web font).
+// Tema escuro declarado (color-scheme) para o app do Outlook não inverter as cores; o botão usa
+// background-image além do background-color porque os clientes que forçam dark mode não mexem em imagem.
+const C = { bg: '#0e0e0e', surface: '#161616', line: '#2a2a2a', orange: '#ff6a00', amber: '#ffb000', text: '#f5f5f5', text2: '#bdbdbd', muted: '#8a8a8a' };
+const DISPLAY = "'Barlow Condensed','Arial Narrow',Impact,Arial,sans-serif";
+const BODY = "Inter,-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
+// Fontes servidas pelo próprio site (sem Google Fonts: não vaza IP/UA do leitor para terceiros).
+const fontFaces = (site: string) =>
+  [
+    ['Barlow Condensed', 800, 'italic', 'barlow-condensed-latin-800-italic'],
+    ['Barlow Condensed', 900, 'italic', 'barlow-condensed-latin-900-italic'],
+    ['Inter', 400, 'normal', 'inter-latin-400-normal'],
+    ['Inter', 700, 'normal', 'inter-latin-700-normal'],
+  ]
+    .map(([f, w, st, file]) => `@font-face{font-family:'${f}';font-weight:${w};font-style:${st};font-display:swap;src:url(${site}/fonts/email/${file}.woff2) format('woff2')}`)
+    .join('');
+
+// Só https, sem credenciais na URL (sem '@') e sem caracteres que quebrem o atributo.
+const safeHttps = (u: string | null | undefined) => (u && /^https:\/\/[^\s"'<>@\\]+$/.test(u) ? u : null);
+
+export function emailButton(href: string, label: string): string {
+  const h = escapeHtml(href);
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td bgcolor="${C.orange}" style="background-color:${C.orange};background-image:linear-gradient(${C.orange},${C.orange});border-radius:6px">
+<a href="${h}" style="display:inline-block;padding:14px 28px;font-family:${DISPLAY};font-size:20px;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:.02em;color:${C.bg};text-decoration:none;border-radius:6px">${escapeHtml(label)}</a>
+</td></tr></table>`;
 }
 
-export type DigestPost = { title: string; slug: string; excerpt: string | null };
+export function emailLayout(opts: { siteUrl: string; title: string; preheader: string; body: string; footer: string }): string {
+  const site = escapeHtml(opts.siteUrl);
+  return `<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
+<title>${escapeHtml(opts.title)}</title>
+<style>${fontFaces(site)}
+:root{color-scheme:dark;supported-color-schemes:dark}body{margin:0;padding:0;background:${C.bg}}a{color:${C.orange}}
+@media (max-width:620px){.pc-pad{padding-left:20px!important;padding-right:20px!important}.pc-h1{font-size:30px!important}}</style>
+</head>
+<body style="margin:0;padding:0;background-color:${C.bg}" bgcolor="${C.bg}">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${C.bg}">${escapeHtml(opts.preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.bg}" style="background-color:${C.bg}"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:${C.surface};border-top:4px solid ${C.orange}" bgcolor="${C.surface}">
+<tr><td class="pc-pad" style="padding:28px 40px 8px">
+<a href="${site}" style="text-decoration:none"><img src="${site}/brand/logo-header.png" width="180" height="61" alt="PopCrash" style="display:block;border:0;width:180px;height:auto;color:${C.orange};font-family:${DISPLAY};font-size:28px;font-weight:900;font-style:italic"></a>
+</td></tr>
+<tr><td class="pc-pad" style="padding:16px 40px 32px;font-family:${BODY};font-size:16px;line-height:1.6;color:${C.text}">
+${opts.body}
+</td></tr>
+<tr><td class="pc-pad" style="padding:20px 40px 28px;border-top:1px solid ${C.line};font-family:${BODY};font-size:12px;line-height:1.6;color:${C.muted}">
+${opts.footer}
+</td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
+}
+
+const h1 = (t: string) =>
+  `<h1 class="pc-h1" style="margin:0 0 12px;font-family:${DISPLAY};font-size:36px;line-height:1.05;font-weight:900;font-style:italic;text-transform:uppercase;color:${C.text}">${t}</h1>`;
+
+export function confirmEmailHtml(link: string, siteUrl = 'https://www.popcrash.com.br'): string {
+  const body = `${h1(`Falta <span style="color:${C.orange}">um passo</span>`)}
+<p style="margin:0 0 24px;color:${C.text2}">Confirme seu e-mail para receber toda sexta o melhor da semana em games, filmes, séries, animes e tecnologia.</p>
+${emailButton(link, 'Confirmar inscrição')}
+<p style="margin:24px 0 0;font-size:13px;color:${C.muted}">Se o botão não abrir, copie este link no navegador:<br><a href="${escapeHtml(link)}" style="color:${C.amber};word-break:break-all">${escapeHtml(link)}</a></p>`;
+  return emailLayout({
+    siteUrl,
+    title: 'Confirme sua inscrição',
+    preheader: 'Falta só um clique para receber a newsletter do PopCrash.',
+    body,
+    footer: 'Se não foi você, ignore este e-mail. O link vale por 24 horas.',
+  });
+}
+
+export type DigestPost = { title: string; slug: string; excerpt: string | null; cover_url?: string | null };
 
 export function digestHtml(posts: DigestPost[], siteUrl: string): string {
   const items = posts
-    .map((p) => {
+    .map((p, i) => {
       const url = escapeHtml(`${siteUrl}/posts/${encodeURIComponent(p.slug)}`);
-      const excerpt = p.excerpt ? `<p style="margin:4px 0 0;color:#444">${escapeHtml(p.excerpt)}</p>` : '';
-      return `<li style="margin:0 0 18px"><a href="${url}" style="color:#ff6a00;font-weight:bold;text-decoration:none">${escapeHtml(p.title)}</a>${excerpt}</li>`;
+      const cover = safeHttps(p.cover_url);
+      const img = cover
+        ? `<a href="${url}" style="text-decoration:none"><img src="${escapeHtml(cover)}" width="520" alt="" style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:6px;margin:0 0 12px"></a>`
+        : '';
+      const excerpt = p.excerpt ? `<p style="margin:6px 0 0;color:${C.text2};font-size:15px">${escapeHtml(p.excerpt)}</p>` : '';
+      const sep = i === 0 ? '' : `border-top:1px solid ${C.line};`;
+      return `<tr><td style="${sep}padding:20px 0">${i === 0 ? img : ''}
+<a href="${url}" style="font-family:${DISPLAY};font-size:${i === 0 ? 28 : 22}px;line-height:1.1;font-weight:800;font-style:italic;color:${C.text};text-decoration:none">${escapeHtml(p.title)}</a>${excerpt}
+<p style="margin:10px 0 0"><a href="${url}" style="font-family:${DISPLAY};font-size:15px;font-weight:800;font-style:italic;text-transform:uppercase;color:${C.orange};text-decoration:none">Ler matéria &rarr;</a></p>
+</td></tr>`;
     })
     .join('\n');
-  return `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#0e0e0e;max-width:600px">
-<h1 style="font-size:22px">O melhor da semana no PopCrash</h1>
-<ul style="padding-left:18px">
+  const body = `<p style="margin:0 0 4px;font-family:${DISPLAY};font-size:15px;font-weight:800;font-style:italic;text-transform:uppercase;color:${C.amber}">Resumo semanal</p>
+${h1(`O melhor <span style="color:${C.orange}">da semana</span>`)}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 ${items}
-</ul>
-<p style="font-size:13px;color:#555">Você recebe este e-mail porque se inscreveu em popcrash.com.br. <a href="{{{RESEND_UNSUBSCRIBE_URL}}}">Cancelar inscrição</a>.</p>
-</div>`;
+</table>
+<div style="margin-top:12px">${emailButton(siteUrl, 'Ver tudo no site')}</div>`;
+  return emailLayout({
+    siteUrl,
+    title: 'O melhor da semana no PopCrash',
+    preheader: posts[0] ? posts[0].title : 'O melhor da semana no PopCrash.',
+    body,
+    footer: `Você recebe este e-mail porque se inscreveu em popcrash.com.br. <a href="{{{RESEND_UNSUBSCRIBE_URL}}}" style="color:${C.muted};text-decoration:underline">Cancelar inscrição</a>.`,
+  });
 }
 
 export class ResendError extends Error {
@@ -111,10 +191,10 @@ async function resend(env: NewsletterEnv, path: string, init: { method: string; 
   return res.json().catch(() => ({}));
 }
 
-export const sendConfirmation = (env: NewsletterEnv, email: string, link: string) =>
+export const sendConfirmation = (env: NewsletterEnv, email: string, link: string, siteUrl?: string) =>
   resend(env, '/emails', {
     method: 'POST',
-    body: { from: env.from, to: [email], subject: 'Confirme sua inscrição na newsletter do PopCrash', html: confirmEmailHtml(link) },
+    body: { from: env.from, to: [email], subject: 'Confirme sua inscrição na newsletter do PopCrash', html: confirmEmailHtml(link, siteUrl) },
   });
 
 // Cria o contato no segmento; se já existir (inscrito antes ou descadastrado), reativa e põe no segmento.
