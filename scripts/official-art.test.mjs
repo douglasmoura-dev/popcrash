@@ -42,3 +42,18 @@ test('Epic: todos fora do ar = null (fonte pulada), sem exceção', async () => 
   assert.equal(await epicSearch('X', fetchJson, ['https://a.epicgames.com/graphql'], dead), null);
   assert.equal(dead.size, 1);
 });
+
+test('freeStock specific: não busca a foto genérica da categoria (plateia de cinema na capa tripla)', async () => {
+  const { freeStock } = await import('./official-art.mjs');
+  const asked = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) => { asked.push(decodeURIComponent(String(url))); return new Response(JSON.stringify({ results: [], photos: [] }), { status: 200, headers: { 'content-type': 'application/json' } }); };
+  try {
+    assert.equal(await freeStock('Marcus Buaiz', 'filmes', async () => true, new Set(), { specific: true }), null);
+    assert.ok(asked.length > 0);
+    assert.ok(asked.every((u) => !/movie theater/.test(u)));
+    asked.length = 0;
+    await freeStock('Marcus Buaiz', 'filmes', async () => true, new Set());
+    assert.ok(asked.some((u) => /movie theater/.test(u)));
+  } finally { globalThis.fetch = real; }
+});
