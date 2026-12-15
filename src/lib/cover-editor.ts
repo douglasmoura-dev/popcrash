@@ -116,3 +116,42 @@ export function logoQuery(hint: string): string {
     .filter((n) => n.length > 1);
   return [...new Set(names)].slice(0, 4).map((n) => `${n} logo`).join(' + ');
 }
+
+// Marcas reais que a IA de imagem não desenha (o filtro da NVIDIA recusa ou sai logo falso). Pedido com uma delas
+// gera a cena com ícones genéricos e oferece buscar os logos oficiais para pôr como camada.
+const BRANDS = [
+  'iFood', 'Uber', 'Uber Eats', '99', 'Rappi', 'Wellhub', 'Gympass', 'Nubank', 'Itaú', 'Bradesco', 'Santander', 'Caixa',
+  'Banco do Brasil', 'PicPay', 'Mercado Livre', 'Mercado Pago', 'Shopee', 'Shein', 'AliExpress', 'Temu', 'Magalu',
+  'Americanas', 'Netflix', 'Disney+', 'Disney', 'HBO', 'Max', 'Prime Video', 'Amazon', 'Globoplay', 'Spotify', 'Deezer',
+  'YouTube', 'Google', 'Gmail', 'Android', 'Apple', 'iPhone', 'iOS', 'Samsung', 'Xiaomi', 'Motorola', 'Microsoft',
+  'Windows', 'Xbox', 'PlayStation', 'Sony', 'Nintendo', 'Steam', 'Epic Games', 'Facebook', 'Instagram', 'WhatsApp',
+  'Threads', 'Meta', 'TikTok', 'Twitter', 'X', 'Kwai', 'Telegram', 'Discord', 'Twitch', 'LinkedIn', 'Pinterest',
+  'Snapchat', 'OpenAI', 'ChatGPT', 'Gemini', 'Claude', 'Copilot', 'Tesla', 'Nike', 'Adidas', 'Coca-Cola', 'Pepsi',
+  "McDonald's", 'Burger King', 'Starbucks', 'Airbnb', 'Booking', 'Waze', 'Pix',
+];
+const BRAND_RE = new RegExp(
+  `(^|[^\\p{L}\\p{N}])(${[...BRANDS].sort((a, b) => b.length - a.length).map((b) => b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?=$|[^\\p{L}\\p{N}])`,
+  'giu',
+);
+// Só conta "X" e "Max" e "99" e "Meta" e "Claude" e "Pix" quando escritos como marca (maiúscula), para não pegar palavra comum.
+const CASE_ONLY = new Set(['X', 'Max', '99', 'Meta', 'Claude', 'Threads', 'Gemini', 'Booking', 'Apple', 'Pix']);
+
+export function brandsIn(text: string): string[] {
+  const out = new Map<string, string>();
+  for (const m of String(text ?? '').matchAll(BRAND_RE)) {
+    const hit = m[2];
+    const canon = BRANDS.find((b) => b.toLowerCase() === hit.toLowerCase()) ?? hit;
+    if (CASE_ONLY.has(canon) && hit !== canon) continue;
+    out.set(canon.toLowerCase(), canon);
+  }
+  return [...out.values()];
+}
+
+// Tira as marcas do pedido e troca por "app icon" genérico, para a IA desenhar a cena sem logo.
+export function withoutBrands(text: string): string {
+  return String(text ?? '').replace(BRAND_RE, (all, pre: string, hit: string) => {
+    const canon = BRANDS.find((b) => b.toLowerCase() === hit.toLowerCase()) ?? hit;
+    if (CASE_ONLY.has(canon) && hit !== canon) return all;
+    return `${pre}generic app`;
+  });
+}

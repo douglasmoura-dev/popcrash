@@ -20,8 +20,50 @@ test('cleanHint tira marcação e quebras', async () => {
 });
 
 test('promptFor: direção longa vai inteira, sem resumo', async () => {
-  const { promptFor } = await import('./ai-cover.ts');
-  const hint = 'Cena: ' + 'moedas e servidores '.repeat(100) + 'FIM';
+  const { promptFor, HINT_MAX, PROMPT_MAX } = await import('./ai-cover.ts');
+  const hint = ('Cena: ' + 'moedas e servidores '.repeat(100)).slice(0, HINT_MAX - 3) + 'FIM';
   const p = await promptFor({ title: 'Big Techs' }, hint);
   assert.ok(p.includes('FIM') && p.includes('Big Techs'));
+  assert.ok(p.length <= PROMPT_MAX, `prompt com ${p.length} caracteres passa do limite do FLUX`);
+});
+
+test('promptFor: marcas reais saem do pedido (filtro da NVIDIA)', async () => {
+  const { promptFor } = await import('./ai-cover.ts');
+  const p = await promptFor({ title: 'Apps de benefício' }, 'pessoa segurando um celular com os apps: ifood, uber e wellhub');
+  assert.ok(!/ifood|uber|wellhub/i.test(p), p);
+  assert.ok(p.includes('generic app'));
+});
+
+test('parseImage: lê FLUX, SD 3.5 e Cosmos; filtro vira erro claro', async () => {
+  const { parseImage, FilteredError } = await import('./ai-cover.ts');
+  const png = Buffer.from('iVBORw0KGgo=', 'utf8').toString();
+  assert.equal(parseImage({ artifacts: [{ base64: png, finishReason: 'SUCCESS' }] }).type, 'image/png');
+  assert.equal(parseImage({ image: '/9j/4AAQ', finish_reason: 'SUCCESS' }).type, 'image/jpeg');
+  assert.equal(parseImage({ b64_image: '/9j/4AAQ' }).type, 'image/jpeg');
+  assert.throws(() => parseImage({ artifacts: [{ base64: '', finishReason: 'CONTENT_FILTERED' }] }), FilteredError);
+  assert.throws(() => parseImage({ artifacts: [{ base64: '', finishReason: 'ERROR' }] }), /não terminou/);
+  assert.throws(() => parseImage({}), /não devolveu/);
+});
+
+test('startImage: pula modelos fora do ar e explica recusa do filtro', async () => {
+  process.env.NVIDIA_API_KEY = 'teste';
+  const { startImage } = await import('./ai-cover.ts');
+  const real = globalThis.fetch;
+  const seen: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    seen.push(String(url));
+    if (String(url).includes('flux.2')) return new Response(JSON.stringify({ artifacts: [{ base64: '', finishReason: 'CONTENT_FILTERED' }] }), { status: 200 });
+    if (String(url).includes('flux-3')) return new Response('', { status: 410 });
+    if (String(url).includes('stable-diffusion')) return new Response('', { status: 404 });
+    return new Response(JSON.stringify({ b64_image: '/9j/4AAQ' }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const ok = await startImage('cena');
+    assert.ok('img' in ok);
+    assert.equal(seen.length, 4);
+    globalThis.fetch = (async () => new Response(JSON.stringify({ artifacts: [{ base64: '', finishReason: 'CONTENT_FILTERED' }] }), { status: 200 })) as typeof fetch;
+    await assert.rejects(startImage('cena'), /filtro de conteúdo.*Tire nomes de marcas/);
+  } finally {
+    globalThis.fetch = real;
+  }
 });
