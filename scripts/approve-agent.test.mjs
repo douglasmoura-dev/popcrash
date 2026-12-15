@@ -55,6 +55,16 @@ test('assunto pelo título: nomes próprios do começo', async () => {
   assert.equal(subjectFromTitle('Senado aprova taxa de 3% para streaming'), 'Senado');
   assert.equal(subjectFromTitle('Star Wars: Knights of the Old Republic'), 'Star Wars');
   assert.equal(subjectFromTitle('amigo secreto tech'), '');
+  assert.equal(subjectFromTitle('Como imprimir peças coloridas em 3D: 4 métodos'), '');
+  assert.equal(subjectFromTitle('O Cara Que Estou a Fim Não É um Cara!? estreia na Crunchyroll'), '');
+});
+
+test('recusa da IA não vira assunto de capa', async () => {
+  const { parseSubjects } = await import('./approve-agent.mjs');
+  assert.deepEqual(parseSubjects('Não houver.'), []);
+  assert.deepEqual(parseSubjects('NENHUM'), []);
+  assert.deepEqual(parseSubjects('Não há'), []);
+  assert.deepEqual(parseSubjects('Não Me Perturbe\nAndroid'), ['Não Me Perturbe', 'Android']);
 });
 
 test('#267: matéria com inconsistência não é aprovada pelo agente (fica para revisão)', () => {
