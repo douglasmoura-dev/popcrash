@@ -5,7 +5,7 @@ import { tecnicoCandidates } from './a2ui-tecnico.mjs';
 import { semInvisiveis } from './texto.mjs';
 
 import { chaveamentoCandidates } from './grafos.mjs';
-import { promocoes } from './chart-plan.mjs';
+import { promocoes, cartoesComSerie } from './chart-plan.mjs';
 import { uiFirstCandidates, mesclaPremiacao, rankingComAssunto, premiacaoCandidates } from './ui-first.mjs';
 
 const NUM = /\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?/.source;
@@ -151,6 +151,31 @@ export function simuladorCandidates(source = '') {
   }];
 }
 
+// Medidor (Douglas, 15/12): nota de agregador citada no texto ("No Metacritic, o jogo estreou com 99 pontos e está
+// em 98"). A nota atual é a que vem depois de "está/segue/caiu para/subiu para ... em"; sem ela, a da estreia ou a única.
+// O validador confere a escala do agregador e a frase.
+const AGREGADOR = /\b(Metacritic|Metascore|OpenCritic|IMDb|Rotten Tomatoes|Letterboxd|MyAnimeList|AniList)\b/i;
+const NOTA_N = '(\\d{1,3}(?:[.,]\\d)?)';
+const ATUAL = new RegExp(`\\b(?:est[aá]|segue|aparece|ficou|caiu|subiu|recuou)\\s+(?:\\p{L}+\\s+){0,2}?(?:em|com|para|a)\\s+${NOTA_N}`, 'iu');
+const ESTREIA = new RegExp(`\\b(?:estre\\p{L}*|lan[cç]\\p{L}*|chegou)\\s+(?:\\p{L}+\\s+){0,2}?com\\s+${NOTA_N}`, 'iu');
+const NOTA_UNICA = new RegExp(`${NOTA_N}\\s*(?:pontos|de nota|/\\s*(?:5|10|100)|%)`, 'iu');
+const NOME_AGREGADOR = { metacritic: 'Metacritic', metascore: 'Metacritic', opencritic: 'OpenCritic', imdb: 'IMDb', 'rotten tomatoes': 'Rotten Tomatoes', letterboxd: 'Letterboxd', myanimelist: 'MyAnimeList', anilist: 'AniList' };
+export function medidorCandidates(text = '') {
+  const itens = [];
+  for (const f of frasesDe(text)) {
+    const ag = f.match(AGREGADOR);
+    if (!ag) continue;
+    const atual = f.match(ATUAL)?.[1];
+    const estreia = f.match(ESTREIA)?.[1];
+    const nota = atual ?? estreia ?? f.match(NOTA_UNICA)?.[1];
+    const fonte = NOME_AGREGADOR[ag[1].toLowerCase()];
+    if (!nota || itens.some((i) => i.fonte === fonte)) continue;
+    itens.push({ fonte, nota: toNum(nota), ...(atual && estreia ? { estreia: toNum(estreia) } : {}) });
+  }
+  if (!itens.length) return [];
+  return [{ component: 'Medidor', titulo: itens.length === 1 ? `Nota no ${itens[0].fonte}` : 'Notas da crítica', itens: itens.slice(0, 3) }];
+}
+
 /**
  * Fallbacks determinísticos do motor (assinatura comum): blocos candidatos a partir do texto, sem IA.
  * Quem chama valida (validBlocks com a fonte) e planeja (planBlocks); aqui só se propõe.
@@ -163,7 +188,7 @@ export function fromText({ source = '', html = '' } = {}) {
   const materia = html ? String(html).replace(/<[^>]+>/g, ' ') : text;
   // Prêmios também lidos da fonte: ela pode dar o nome oficial da categoria que a matéria encurtou (mesclaPremiacao junta).
   const daFonte = source && html ? premiacaoCandidates(source) : [];
-  return [...variacaoCandidates(text), ...serieCandidates(text), ...simuladorCandidates(text), ...chaveamentoCandidates(text), ...tecnicoCandidates(text), ...uiFirstCandidates(materia), ...daFonte];
+  return [...variacaoCandidates(text), ...serieCandidates(text), ...simuladorCandidates(text), ...medidorCandidates(text), ...chaveamentoCandidates(text), ...tecnicoCandidates(text), ...uiFirstCandidates(materia), ...daFonte];
 }
 
 // Blocos da IA + fallbacks do motor. A IA vem primeiro: se o bloco dela passar na validação, o plano fica com ele
@@ -172,5 +197,8 @@ export function fromText({ source = '', html = '' } = {}) {
 export function comFallback(blocos, ctx = {}) {
   // UI First (14/12): prêmios da IA e do motor viram uma premiação só; o assunto entra no ranking que persegue.
   const materia = ctx.html ? String(ctx.html).replace(/<[^>]+>/g, ' ') : ctx.source || '';
-  return rankingComAssunto(mesclaPremiacao([...blocos, ...promocoes(blocos, ctx.source || ''), ...fromText(ctx)]), materia);
+  const doTexto = fromText(ctx);
+  // Sparkline (15/12): cartão de número da IA ganha a série do mesmo número (Serie da IA ou do texto).
+  const ia = cartoesComSerie(blocos, doTexto);
+  return rankingComAssunto(mesclaPremiacao([...ia, ...promocoes(ia, ctx.source || ''), ...doTexto]), materia);
 }
