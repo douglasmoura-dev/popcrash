@@ -10,12 +10,33 @@ const MIN = 3;
 const MAX_TITULOS = 8;
 const NICHOS_TITULOS = new Set(['filmes', 'animes', 'cultura_pop']);
 
+// Negrito que não é nome de obra (Douglas, 15/12: "5 de janeiro" virou busca de trailer e trouxe o Maui de Moana
+// numa matéria de série): data, dia da semana, mês, ano, número/valor, plataforma de streaming ou canal.
+const MESES = 'janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|january|february|march|april|may|june|july|august|september|october|november|december';
+const DIAS = 'domingo|segunda|terca|quarta|quinta|sexta|sabado|monday|tuesday|wednesday|thursday|friday|saturday|sunday';
+const PLATAFORMAS = 'disney|netflix|prime video|amazon prime video|amazon prime|max|hbo max|hbo|apple tv|globoplay|paramount|crunchyroll|star|youtube|twitch|steam|playstation|xbox|nintendo switch|game pass|playstation plus|ps plus|cinemas?|tv globo|globo|sbt|record|band|multishow|telecine|spotify';
+const NAO_TITULO = [
+  new RegExp(`^(dia )?\\d{1,2}(º|o)? (de )?(${MESES})( (de )?\\d{4})?$`),
+  new RegExp(`^(${MESES})( (de )?\\d{4})?$`),
+  new RegExp(`^(${DIAS})(-feira)?( \\(?\\d{1,2}(/\\d{1,2})?\\)?)?$`),
+  new RegExp(`^(${PLATAFORMAS})\\+?$`),
+  /^(hoje|amanha|ontem)$/,
+];
+const sem = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+/** true se o negrito pode ser nome de obra (não data, mês, dia, número ou plataforma). */
+export function pareceTitulo(t = '') {
+  const s = sem(String(t));
+  if (!/\p{L}{2}/u.test(s.replace(/\d+/g, ''))) return false;
+  if (/^(r\$|us\$|\$|€)|\d%|\d+ (mil|milhoes|milhao|bilhoes|bilhao)\b/.test(s)) return false;
+  return !NAO_TITULO.some((re) => re.test(s));
+}
+
 /** Títulos em negrito no texto da matéria, na ordem, sem repetir. */
 export function titulosDoTexto(html = '') {
   const vistos = new Set();
   return [...String(html).matchAll(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi)]
     .map((m) => m[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim())
-    .filter((t) => t.length >= 3 && t.length <= 80 && /\p{L}/u.test(t))
+    .filter((t) => t.length >= 3 && t.length <= 80 && /\p{L}/u.test(t) && pareceTitulo(t))
     .filter((t) => !vistos.has(t.toLowerCase()) && vistos.add(t.toLowerCase()));
 }
 
