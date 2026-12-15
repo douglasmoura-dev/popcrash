@@ -13,6 +13,8 @@ export const dynamic = 'force-dynamic';
 
 export const metadata = { alternates: { canonical: '/' } };
 
+const MIN_SECTION = 2;
+
 export default async function HomePage(props: { searchParams: Promise<{ niche?: string }> }) {
   const searchParams = await props.searchParams;
   // URLs antigas (/?niche=games) passam para a página de categoria indexável.
@@ -54,10 +56,13 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
   const topics = topTopics(trendInput.filter((p) => new Date(p.created_at).getTime() >= since));
 
   const sectionCards = bySection.map(toCard);
-  const sections = NICHES.map((n) => ({
-    niche: n.key as string,
-    posts: sectionCards.filter((p) => p.niche === n.key && !featuredIds.includes(p.id)),
-  })).filter((s) => s.posts.length >= 3);
+  // Toda editoria com 2+ matérias no mês ganha seção própria (#267: Animes sumia da home com poucas matérias).
+  // Se tirar os destaques deixar a seção com menos de 2, ela mostra também os que estão no carrossel.
+  const sections = NICHES.map((n) => {
+    const all = sectionCards.filter((p) => p.niche === n.key);
+    const rest = all.filter((p) => !featuredIds.includes(p.id));
+    return { niche: n.key as string, posts: rest.length >= MIN_SECTION ? rest : all };
+  }).filter((s) => s.posts.length >= MIN_SECTION);
 
   const site = {
     '@context': 'https://schema.org',

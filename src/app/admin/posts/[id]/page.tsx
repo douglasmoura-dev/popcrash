@@ -8,7 +8,7 @@ import { renderContent } from '@/lib/render';
 import { MateriaBody, splitContent } from '@/components/A2uiBlocks';
 import { NicheTag } from '@/components/PostCard';
 import { ArticleCover } from '@/components/ArticleCover';
-import { formatDate, isoDate } from '@/components/niches';
+import { NICHES, formatDate, isoDate } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { searchCovers } from '@/lib/cover-search';
 import { coverKeywords } from '@/lib/cover-keywords';
@@ -19,7 +19,8 @@ import { PontosEditor } from './PontosEditor';
 import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
 import { aiCoverReady } from '@/lib/ai-cover';
 import { r2Ready } from '@/lib/r2';
-import { approvePost, editBlock, editTextAction, rejectPost, setStatus, unpublishPost } from '../../actions';
+import { approvePost, editBlock, editTextAction, rejectPost, setNiche, setStatus, unpublishPost } from '../../actions';
+import { relatedPosts } from '@/lib/consistencia';
 import { bodyForEdit, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
 import { paragraphs } from '../../../../../scripts/visual-plan.mjs';
 import { AdminShell } from '../../_ui/AdminShell';
@@ -77,9 +78,10 @@ function Preview({ post }: { post: Post }) {
   );
 }
 
-// Checagem editorial: o que impede ou pede atenção antes de aprovar (capa, crédito, fonte, dado sem evidência).
-function Checks({ post }: { post: Post }) {
-  const { ok, issues } = editorialChecks(post);
+// Checagem editorial: o que impede ou pede atenção antes de aprovar (capa, crédito, fonte, dado sem evidência)
+// e consistência (#267: datas entre matérias, prêmios x texto, ranking, unidades, nicho), com troca de categoria.
+function Checks({ id, post, outras }: { id: number; post: Post; outras: Row[] }) {
+  const { ok, issues } = editorialChecks(post, { outras });
   return (
     <section className="adm-checks" aria-label="Checagem editorial">
       <h2>{ok ? (issues.length ? 'Pronta, com avisos' : 'Pronta para publicar') : 'Não publicar ainda'}</h2>
@@ -88,6 +90,15 @@ function Checks({ post }: { post: Post }) {
           {issues.map((x, i) => <li key={i} className={`adm-check-${x.level}`}>{x.level === 'bloqueia' ? 'Bloqueia' : 'Aviso'}: {x.msg}</li>)}
         </ul>
       )}
+      <form action={setNiche} className="adm-fields">
+        <input type="hidden" name="id" value={id} />
+        <label>Categoria{' '}
+          <select name="niche" defaultValue={String(post.niche ?? '')}>
+            {NICHES.map((n) => <option key={n.key} value={n.key}>{n.label}</option>)}
+          </select>
+        </label>
+        <button className="adm-btn">Trocar categoria</button>
+      </form>
     </section>
   );
 }
@@ -249,8 +260,8 @@ async function nextPending(id: number, post: Post): Promise<number | null> {
 
 const SECTION_LABEL = { pendentes: 'Para revisar', publicadas: 'Publicadas', reprovadas: 'Reprovadas' } as const;
 
-function CheckPill({ post }: { post: Post }) {
-  const { ok, issues } = editorialChecks(post);
+function CheckPill({ post, outras }: { post: Post; outras: Row[] }) {
+  const { ok, issues } = editorialChecks(post, { outras });
   if (!ok) return <span className="adm-pill-bad">Falta coisa</span>;
   return issues.length ? <span className="adm-pill-warn">{issues.length} aviso(s)</span> : <span className="adm-pill-ok">Pronta</span>;
 }
@@ -265,7 +276,7 @@ function TabLabel({ aba, post }: { aba: Aba; post: Post }) {
 }
 
 // Cabeçalho fixo: volta para a fila, status, checagem, título, abas e ações.
-async function PostHeader({ id, post, aba, section }: { id: number; post: Post; aba: Aba; section: keyof typeof SECTION_LABEL }) {
+async function PostHeader({ id, post, aba, section, outras }: { id: number; post: Post; aba: Aba; section: keyof typeof SECTION_LABEL; outras: Row[] }) {
   const status = String(post.status ?? '');
   const nextId = section === 'pendentes' ? await nextPending(id, post) : null;
   const next = nextId ? `/admin/posts/${nextId}` : '/admin?s=pendentes';
@@ -274,7 +285,7 @@ async function PostHeader({ id, post, aba, section }: { id: number; post: Post; 
       <div className="adm-crumbs">
         <Link href={`/admin?s=${section}`} className="adm-link">← {SECTION_LABEL[section]}</Link>
         <span className={`adm-status adm-status-${status}`}>{LABEL[status] ?? status}</span>
-        <CheckPill post={post} />
+        <CheckPill post={post} outras={outras} />
         {nextId && <Link href={next} className="adm-link adm-next">Pular para a próxima →</Link>}
       </div>
       <h1 className="adm-post-title">{post.title}</h1>
@@ -310,14 +321,15 @@ export default async function PreviewPage(props: { params: Promise<{ id: string 
   if (!post) notFound();
   const section = SECTION[String(post.status ?? '')] ?? 'pendentes';
   const aba = pickAba(searchParams);
+  const outras = await relatedPosts(post).catch(() => [] as Row[]);
   return (
     <AdminShell active={section}>
-      <PostHeader id={id} post={post} aba={aba} section={section} />
+      <PostHeader id={id} post={post} aba={aba} section={section} outras={outras} />
       {searchParams.erro_status && <p className="adm-error" role="alert">{searchParams.erro_status.slice(0, 200)}</p>}
       <div className="adm-layout">
         <div className="adm-main"><TabBody id={id} post={post} aba={aba} sp={searchParams} /></div>
         <aside className="adm-side">
-          <Checks post={post} />
+          <Checks id={id} post={post} outras={outras} />
           <Structure post={post} />
         </aside>
       </div>

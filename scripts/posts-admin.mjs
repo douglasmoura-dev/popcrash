@@ -12,6 +12,7 @@
 //                                                  (auto: n publicados recentes com blocos A2UI, padrão 4, máx 10)
 //   node scripts/posts-admin.mjs show <id> ...      -> só leitura: blocos A2UI gravados (componente, apos, resumo)
 //   node scripts/posts-admin.mjs dupes [dias]      -> só leitura: publicadas com título quase igual (fica a mais antiga)
+//   node scripts/posts-admin.mjs consistencia [dias] -> só leitura: validador de consistência (#267) nas publicadas
 //   node scripts/posts-admin.mjs unpublish <id> ... -> volta a rascunho (como o Despublicar do /admin; desfaz no /admin)
 //   node scripts/posts-admin.mjs gj-undo <id> ...  -> tira o documento (volta ao visual legado; o HTML nunca muda)
 //   node scripts/posts-admin.mjs fuse-check <id> [nome no TMDB] -> só leitura: simula o "Fundir em uma arte" (nada é gravado)
@@ -24,6 +25,7 @@ import { fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 import { nearDuplicates } from './same-story.mjs';
 import { fuseCheck } from './fuse-check.mjs';
 import { surfaceBlocks, readSurface } from './a2ui.mjs';
+import { consistencyChecks, materiasRelacionadas } from './consistencia.mjs';
 import { cobertura } from './cobertura.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -160,6 +162,19 @@ try {
     const pairs = nearDuplicates(rows);
     for (const { keep, dupe } of pairs) console.log(`fica ${keep.id} | repetida ${dupe.id} | "${dupe.title}" | ${dupe.source_url}`);
     console.log(`${pairs.length} repetida(s) em ${rows.length} publicada(s) nos últimos ${days} dia(s)`);
+  } else if (cmd === 'consistencia') {
+    // #267, só leitura: roda o validador de consistência nas publicadas dos últimos N dias (padrão 30, máx 180).
+    const days = Math.min(Math.max(Number(args[0]) || 30, 1), 180);
+    const rows = await db.unsafe(
+      "select id, title, excerpt, niche, tags, content, created_at from posts where status::text = 'published' and created_at > now() - make_interval(days => $1) order by id",
+      [days],
+    );
+    let n = 0;
+    for (const r of rows) {
+      const outras = await materiasRelacionadas(db, r);
+      for (const x of consistencyChecks(r, { outras })) { n++; console.log(`${r.id} | ${x.level} | ${x.tipo} | ${x.msg}`); }
+    }
+    console.log(`${n} achado(s) em ${rows.length} publicada(s) nos últimos ${days} dia(s)`);
   } else if (cmd === 'unpublish') {
     const ids = args.filter((a) => /^[\w-]{1,64}$/.test(a));
     if (ids.length === 0) throw new Error('informe os ids');
