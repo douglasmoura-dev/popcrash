@@ -43,7 +43,16 @@ test('Instagram: bloco do código, fora da conta de blocos, depois do parágrafo
   assert.equal(surfaceBlocks(buildSurface(tres)).length, 2);
 });
 
-test('Instagram: validação do bloco (id, tipo, autor)', () => {
+test('Instagram: limites e validação nos pontos de entrada (detecção, página de embed, withEmbeds)', async () => {
+  assert.deepEqual(instagramIds('https://www.instagram.com/stories/capcom/123 https://www.instagram.com/p/abc/'), [], 'story e shortcode curto não contam');
+  assert.equal(instagramMeta('<span class="UsernameText"><script>x</script></span>')?.autor, undefined, 'autor fora do formato cai');
+  const tres = ['DAbc123_xy1', 'DAbc123_xy2', 'DAbc123_xy3'].map((c) => `https://www.instagram.com/p/${c}/`).join(' ');
+  const ok = (async () => ({ ok: true, status: 200, text: async () => PAGINA })) as unknown as typeof fetch;
+  assert.equal(surfaceBlocks(await withEmbeds(null, tres, ok)).length, 2, 'withEmbeds põe no máximo 2 posts');
+});
+
+// O que vem do banco não é confiável: buildSurface/surfaceBlocks revalidam o bloco na leitura.
+test('Instagram: validação do bloco gravado (id, tipo, autor)', () => {
   assert.equal(buildSurface([{ component: 'Instagram', provedor: 'instagram', tipo: 'story', midia: 'DAbc123_xyZ' }]), null);
   assert.equal(buildSurface([{ component: 'Instagram', provedor: 'instagram', tipo: 'p', midia: 'a/b' }]), null);
   const [b] = surfaceBlocks(buildSurface([{ component: 'Instagram', provedor: 'instagram', tipo: 'p', midia: 'DAbc123_xyZ', autor: '<script>' }]));
