@@ -27,6 +27,7 @@ import { composeMulti, multiCredit } from './multi-cover.mjs';
 import { runApprovalAgent, fixGenericCover } from './approve-agent.mjs';
 import { isPublicHttps } from './safe-url.mjs';
 import { fetchPublic, pageText } from './fonte.mjs';
+import { semInvisiveis } from './texto.mjs';
 import { carimbarAoVivo } from './ao-vivo.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { weakCoverName } from './cover-filter.mjs';
@@ -173,7 +174,7 @@ const tag = (xml, name) => {
   return m ? decode(m[1]) : '';
 };
 
-const stripHtml = (s = '') => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const stripHtml = (s = '') => semInvisiveis(s).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 function parseFeed(xml) {
   const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || xml.match(/<entry[\s>][\s\S]*?<\/entry>/gi) || [];
@@ -278,7 +279,23 @@ async function imagemDoBloco(req) {
 }
 // #206: carimbo de hora (captura) nas entradas do AoVivo, feito pelo código ao gravar.
 // ctx { content, niche }: a galeria de vários títulos lê os nomes em negrito do texto da matéria.
-const enrichSurface = async (surface, ctx = {}) => carimbarAoVivo(await withWatchLinks(await withGallery(await withGeo(await withCastPhotos(await withImages(surface, imagemDoBloco))), undefined, ctx), findPublishedSlug));
+// Cada etapa é independente: uma que falha (rede, 429) não derruba as outras (antes, um erro na galeria
+// descartava também as fotos do elenco já buscadas).
+const etapa = (nome, fn) => async (s) => {
+  try { return (await fn(s)) ?? s; } catch (e) { console.log(`[a2ui] enrich ${nome} falhou: ${e?.message || e}`); return s; }
+};
+const enrichSurface = async (surface, ctx = {}) => {
+  let s = surface;
+  for (const f of [
+    etapa('imagens', (x) => withImages(x, imagemDoBloco)),
+    etapa('elenco', (x) => withCastPhotos(x)),
+    etapa('geo', (x) => withGeo(x)),
+    etapa('galeria', (x) => withGallery(x, undefined, ctx)),
+    etapa('onde-assistir', (x) => withWatchLinks(x, findPublishedSlug)),
+    etapa('ao-vivo', (x) => carimbarAoVivo(x)),
+  ]) s = await f(s);
+  return s;
+};
 
 // IA sem blocos (ou com blocos inválidos) não deixa a matéria sem visual: o motor tenta o fallback determinístico.
 function surfaceFor(o, item) {

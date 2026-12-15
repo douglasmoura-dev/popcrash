@@ -6798,5 +6798,32 @@
       "Abas(Sinopse|Secao:row(FichaTitulo+Notas)|Elenco|OndeAssistir)"
     ],
     "proibidos": []
+  },
+  {
+    "id": "real-265-govbr-serie-anual",
+    "nicho": "tech_ai",
+    "shot": true,
+    "nota": "#265: matéria real (gov.br 300 milhões) publicada sem nenhum bloco; a série anual vira Serie com título 'Assinaturas por ano'.",
+    "source": "O serviço de assinatura digital do Gov.br registrou 300 milhões de documentos assinados apenas em 2026, segundo dados divulgados pelo Ministério da Gestão e da Inovação em Serviços Públicos (MGI). Desde o lançamento em 2021, a ferramenta acumula 705 milhões de assinaturas com validade jurídica. A evolução mostra salto expressivo: foram 300 mil assinaturas no ano de estreia, 17 milhões em 2022, 51,7 milhões em 2023, 122 milhões em 2024, 214 milhões em 2025 e agora 300 milhões em 2026. O MGI afirma ter investido em infraestrutura, com apoio do Instituto Nacional de Tecnologia da Informação (ITI), para atender à demanda crescente. O serviço gratuito permite assinar PDFs e outros documentos eletrônicos pelo celular ou computador, com a mesma validade legal de assinatura física e reconhecimento de firma em cartório.",
+    "conteudo": "<p>O serviço de assinatura digital do Gov.br registrou 300 milhões de documentos assinados apenas em 2026, segundo dados divulgados pelo Ministério da Gestão e da Inovação em Serviços Públicos (MGI). Desde o lançamento em 2021, a ferramenta acumula 705 milhões de assinaturas com validade jurídica.</p><p>A evolução mostra salto expressivo: foram 300 mil assinaturas no ano de estreia, 17 milhões em 2022, 51,7 milhões em 2023, 122 milhões em 2024, 214 milhões em 2025 e agora 300 milhões em 2026.</p><p>O MGI afirma ter investido em infraestrutura, com apoio do Instituto Nacional de Tecnologia da Informação (ITI), para atender à demanda crescente.</p><p>O serviço gratuito permite assinar PDFs e outros documentos eletrônicos pelo celular ou computador, com a mesma validade legal de assinatura física e reconhecimento de firma em cartório.</p>",
+    "blocos": [],
+    "esperado": [
+      "Serie"
+    ]
+  },
+  {
+    "id": "real-265-gta6-metacritic-hifen-suave",
+    "nicho": "games",
+    "nota": "#265: produção mostrou Variacao 'Tulo' (hífen suave na fonte). O assunto tem que começar no início da palavra.",
+    "source": "A média de GTA 6 no Metacritic caiu e o jogo perdeu o tí­tulo: a nota do tí­tulo caiu de 99 para 98 pontos após novas críticas.",
+    "conteudo": "<p>A nota do título caiu de 99 para 98 pontos no Metacritic após novas críticas.</p>",
+    "blocos": [],
+    "esperado": [
+      "Variacao"
+    ],
+    "proibidos": [
+      "\"tulo\"",
+      "\"Tulo\""
+    ]
   }
 ]

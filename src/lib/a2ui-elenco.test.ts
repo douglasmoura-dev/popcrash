@@ -50,3 +50,22 @@ test('#75 FichaTitulo: plataformas citadas', () => {
   const [b] = validBlocks([{ component: 'FichaTitulo', nome: 'Duna: Parte Três', tipo: 'filme', plataformas: ['HBO Max', 'Prime Video', 'Netflix'], estreia: 'dezembro' }], src + ' Chega em dezembro.');
   assert.deepEqual(b.plataformas, ['HBO Max', 'Prime Video']);
 });
+
+test('homônimos: vale o dominante em popularidade; empate continua ambíguo', async () => {
+  const fake = (results: unknown[]) => async () => ({ results });
+  const brad = await personPhoto('Brad Pitt', fake([
+    { id: 287, name: 'Brad Pitt', profile_path: '/bp.jpg', popularity: 40 },
+    { id: 9, name: 'Brad Pitt', profile_path: '/x.jpg', popularity: 0.6 },
+  ]));
+  assert.equal(brad?.pagina, 'https://www.themoviedb.org/person/287');
+  assert.equal(await personPhoto('Ana Souza', fake([
+    { id: 1, name: 'Ana Souza', profile_path: '/a.jpg', popularity: 5 },
+    { id: 2, name: 'Ana Souza', profile_path: '/b.jpg', popularity: 4 },
+  ])), null);
+});
+
+test('erro do TMDB (429): tenta de novo uma vez', async () => {
+  let n = 0;
+  const flaky = async () => { if (n++ === 0) throw new Error('429'); return { results: [{ id: 3, name: 'Carla Gugino', profile_path: '/c.jpg' }] }; };
+  assert.equal((await personPhoto('Carla Gugino', flaky, 1))?.pagina, 'https://www.themoviedb.org/person/3');
+});
