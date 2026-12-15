@@ -57,6 +57,7 @@ import sanitizeHtml from 'sanitize-html';
 import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { consistencyChecks, nichoSugerido, materiasRelacionadas } from './consistencia.mjs';
 
 // Modelos saem de linha (HTTP 410). Escolhe no início um que esteja na lista da conta.
 const PREFERRED_MODELS = [
@@ -584,6 +585,17 @@ function slugBase(title) {
   if (full.length <= 75) return full || 'noticia';
   const cut = full.slice(0, 76);
   return cut.slice(0, cut.lastIndexOf('-') > 30 ? cut.lastIndexOf('-') : 75) || 'noticia';
+}
+
+// #267: loga o que o validador de consistência acha na matéria nova (datas, prêmios, unidades, nicho e
+// estreia com data diferente em outra matéria publicada). O /admin mostra os mesmos avisos.
+async function logConsistencia(post) {
+  try {
+    const outras = await materiasRelacionadas(db, post);
+    for (const x of consistencyChecks(post, { outras })) console.log(`  [consistência] ${x.level}: ${x.msg}`);
+  } catch (e) {
+    console.error(`  [consistência] não conferiu: ${errMsg(e)}`);
+  }
 }
 
 async function insertPost(fullRow) {
@@ -1138,7 +1150,14 @@ for (const feed of feedOrder) {
           await skipLater(item.link);
           continue;
         }
-        const niche = out.categoria || feed.niche;
+        let niche = out.categoria || feed.niche;
+        // #267: categoria pelo vocabulário (games em Tech & IA, anime fora de Animes). Só troca com sinal forte;
+        // sinal fraco vira aviso no /admin e segura o agente de aprovação.
+        const sug = nichoSugerido({ niche, title: out.title, excerpt: out.excerpt, tags: out.tags, content: out.content });
+        if (sug?.forte) {
+          console.log(`  [consistência] categoria ${niche} -> ${sug.niche} (${JSON.stringify(sug.sinais)})`);
+          niche = sug.niche;
+        }
         out.surface = surfaceWithTrailer(out.surface, await trailerFor(item, out));
         // #202: áudio (Spotify) e 3D (Sketchfab) citados na fonte; oEmbed oficial na geração, player só sob demanda.
         if (out.surface) out.surface = await withEmbeds(out.surface, await embedHtml(item)).catch(() => out.surface);
@@ -1156,6 +1175,7 @@ for (const feed of feedOrder) {
           niche: dbNiche(niche), tags: out.tags, meta_description: out.meta_description,
           source_url: item.link, source_article_id: item.link,
         });
+        await logConsistencia({ id: post?.id, niche, title: out.title, excerpt: out.excerpt, tags: out.tags, content: out.content, created_at: new Date() });
         if (VISUAL !== 'off') await recordCoverUse((await visualDeps()).db, cover, post?.id).catch(() => {});
         await saveTelemetry(post?.id, articleTelemetry(RUN, out, Date.now() - t0));
         recentTitles.push(out.title);

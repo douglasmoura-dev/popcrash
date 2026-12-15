@@ -5,6 +5,7 @@ import { CODE_ONLY, buildSurface, withSurface, splitContent } from './a2ui.mjs';
 import { paragraphs } from './visual-plan.mjs';
 import { CONTAINERS, mapLeaves } from './a2ui-catalog.mjs';
 import { readDoc, fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
+import { consistencyChecks } from './consistencia.mjs';
 
 // Origem de cada bloco, para o editor separar evidência de ilustração:
 // - codigo: montado e conferido pelo código (vídeo oficial, imagens com licença), nunca pela IA;
@@ -134,7 +135,8 @@ const MIN_PARAGRAPHS = 3;
 
 // Checagem editorial antes de publicar: lista de problemas com nível (bloqueia/aviso).
 // "bloqueia" = não deveria ir ao ar assim; "aviso" = o editor confere.
-export function editorialChecks(post) {
+/** @param {any} post @param {{ outras?: any[] }} [opts] */
+export function editorialChecks(post, { outras = [] } = {}) {
   const issues = [];
   const add = (level, msg) => issues.push({ level, msg });
   const { html, blocks } = splitContent(stripDoc(post?.content));
@@ -149,6 +151,9 @@ export function editorialChecks(post) {
     if (FACTUAL.has(b.component) && provenance(b).kind === 'ilustracao') add('aviso', `Bloco ${i + 1} (${b.component}) afirma dados sem evidência gravada: confira na fonte.`);
     if (Number.isInteger(b.apos) && b.apos > paras) add('aviso', `Bloco ${i + 1} (${b.component}) aponta para depois do parágrafo ${b.apos}, mas o texto tem ${paras}: vai para o fim.`);
   });
+  // #267: consistência factual e taxonomia (datas, prêmios, ranking, unidades, nicho). `outras` = matérias publicadas
+  // que podem citar a mesma estreia (o /admin busca no banco); sem elas, só as checagens da própria matéria.
+  for (const x of consistencyChecks(post, { outras })) add(x.level, x.msg);
   return { ok: !issues.some((x) => x.level === 'bloqueia'), issues };
 }
 

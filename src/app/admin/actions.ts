@@ -23,6 +23,7 @@ import { searchCovers, type PagedResult } from '@/lib/cover-search';
 import { coverKeywords } from '@/lib/cover-keywords';
 import { editContent, editText, editorialChecks } from '../../../scripts/editorial.mjs';
 import { cleanHtml } from '@/lib/html';
+import { NICHES } from '@/components/niches';
 import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage, startImage, aiImageProblem, HINT_MAX } from '@/lib/ai-cover';
 import { composeCover, previewAll, seedFor, COVER_DIRECTIONS } from '../../../scripts/visual/cover-engine.mjs';
 
@@ -513,6 +514,18 @@ export async function editBlock(form: FormData) {
   }
   refresh(id);
   redirect(erro ? `/admin/posts/${id}?aba=blocos&erro_bloco=${encodeURIComponent(erro.slice(0, 200))}` : `/admin/posts/${id}?aba=blocos`);
+}
+
+// Troca de categoria (#267): o validador avisa quando o nicho parece errado (ex.: games em Tech & IA).
+export async function setNiche(form: FormData) {
+  await requireAdmin();
+  const id = postId(form);
+  const niche = String(form.get('niche') ?? '');
+  if (!NICHES.some((n) => n.key === niche)) throw new Error('categoria inválida');
+  await db.unsafe('UPDATE posts SET niche = $1 WHERE id = $2', [niche, id]);
+  console.info(`[admin] post ${id}: categoria -> ${niche}`);
+  refresh(id);
+  redirect(`/admin/posts/${id}`);
 }
 
 // Edição do texto (#95): título, linha fina e corpo. Corpo passa pelo mesmo sanitizador do site;
