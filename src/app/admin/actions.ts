@@ -666,3 +666,36 @@ export async function findCovers(raw: string): Promise<PagedResult[]> {
   }
 }
 
+
+// Foto do meio da matéria (Ilustração, Galeria, imagem de bloco) feita no mesmo editor da capa: sobe o JPG no R2
+// e troca só aquela foto no bloco (ref de fotosDosBlocos), com a trava md5 do content.
+export async function saveBlockPhoto(postIdRaw: number, version: string, ref: string, dataUrl: string, credits: EditorCredit[]): Promise<{ ok: true } | { error: string }> {
+  await requireAdmin();
+  const id = Number(postIdRaw);
+  if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
+  try {
+    if (!r2Ready()) throw new Error('salvar a foto precisa do R2 configurado na Vercel');
+    const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl ?? ''));
+    if (!m || m[2].length > EDITOR_MAX * 1.4) throw new Error('imagem inválida ou grande demais');
+    const list = (Array.isArray(credits) ? credits.slice(0, 6) : []).map((c) => ({ c: str(c?.c, 300), l: str(c?.l, 120), s: str(c?.s, 2000) }));
+    if (!list.length || list.some((c) => !c.c)) throw new Error('toda imagem da arte precisa de crédito');
+    const [post] = await db.unsafe('SELECT content, md5(content) AS v FROM posts WHERE id = $1', [id]);
+    if (!post) throw new Error('matéria não encontrada');
+    if (post.v !== String(version)) throw new Error('a matéria mudou desde que a página abriu; recarregue e tente de novo');
+    const url = await globalSlot('save', async () => {
+      const jpg = await sharp(Buffer.from(m[2], 'base64'), { limitInputPixels: 2400 * 1260 }).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
+      return uploadR2(`admin/${id}-foto-${Date.now()}-${randomUUID().slice(0, 8)}.jpg`, jpg, 'image/jpeg');
+    });
+    const ai = list.every((c) => c.c === AI_CREDIT);
+    const credit = montageCredit(list.map((c) => ({ cover_credit: c.c, cover_license: c.l, cover_source_url: null })));
+    const value = JSON.stringify({ ref: str(ref, 40), url, credito: ai ? AI_CREDIT : credit.cover_credit, licenca: ai ? AI_LICENSE : credit.cover_license, width: 1200, height: 630 });
+    const content = editContent(String(post.content ?? ''), { type: 'foto', value } as Parameters<typeof editContent>[1]);
+    const res = await db.unsafe('UPDATE posts SET content = $1 WHERE id = $2 AND md5(content) = $3', [content, id, post.v]);
+    if (!res.count) throw new Error('a matéria mudou desde que a página abriu; recarregue e tente de novo');
+    console.info(`[admin] post ${id}: foto ${ref} trocada`);
+    refresh(id);
+    return { ok: true };
+  } catch (e) {
+    return { error: (e instanceof Error ? e.message : 'não deu para salvar a foto').slice(0, 200) };
+  }
+}

@@ -137,10 +137,55 @@ function novoBloco(value) {
   return { ...props, licenca: 'Inserido pela redação no /admin' };
 }
 
+// Fotos do meio da matéria (Ilustração, Galeria, imagem de Secao/fichas, figuras): cada uma com um endereço
+// "bloco:nó:campo:posição" (nó = ordem do bloco e dos filhos dele, em profundidade) para o /admin trocar.
+const CAMPOS_FOTO = ['imagem', 'figura', 'imagens', 'paginas', 'quadros'];
+function nos(b, out = []) {
+  out.push(b);
+  if (Array.isArray(b?.filhos)) for (const f of b.filhos) nos(f, out);
+  return out;
+}
+export function fotosDosBlocos(blocks) {
+  const out = [];
+  (Array.isArray(blocks) ? blocks : []).forEach((b, i) => nos(b).forEach((no, n) => {
+    for (const campo of CAMPOS_FOTO) {
+      const v = no?.[campo];
+      const lista = Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : [];
+      lista.forEach((img, k) => {
+        if (typeof img?.url === 'string' && img.url) {
+          out.push({ ref: `${i}:${n}:${campo}:${k}`, bloco: no.component, url: img.url, alt: String(img.alt ?? ''), credito: String(img.credito ?? ''), licenca: String(img.licenca ?? ''), pagina: String(img.pagina ?? '') });
+        }
+      });
+    }
+  }));
+  return out;
+}
+function trocaFoto(list, value) {
+  let v;
+  try { v = typeof value === 'string' ? JSON.parse(value) : value; } catch { throw new Error('foto inválida'); }
+  const [i, n, campo, k] = String(v?.ref ?? '').split(':');
+  const bi = Number(i), ni = Number(n), ki = Number(k);
+  if (!CAMPOS_FOTO.includes(campo) || ![bi, ni, ki].every(Number.isInteger) || !list[bi]) throw new Error('foto não encontrada');
+  const clone = structuredClone(list[bi]);
+  const no = nos(clone)[ni];
+  const alvo = Array.isArray(no?.[campo]) ? no[campo][ki] : ki === 0 ? no?.[campo] : null;
+  if (!alvo || typeof alvo.url !== 'string') throw new Error('foto não encontrada');
+  const credito = String(v.credito ?? '').trim();
+  if (!credito) throw new Error('falta o crédito da foto');
+  Object.assign(alvo, { url: String(v.url ?? ''), credito, licenca: String(v.licenca ?? '').trim() || alvo.licenca || 'Uso editorial' });
+  if (typeof v.alt === 'string' && v.alt.trim()) alvo.alt = v.alt.trim();
+  delete alvo.pagina;
+  if (typeof v.pagina === 'string' && v.pagina) alvo.pagina = v.pagina;
+  for (const d of ['width', 'height']) { if (Number.isInteger(v[d]) && v[d] > 0) alvo[d] = v[d]; else delete alvo[d]; }
+  list[bi] = clone;
+  return list;
+}
+
 // Aplica uma operação do editor na lista de blocos. Devolve lista nova (não muda a original).
 // op: { type: 'up'|'down'|'remove', index } ou { type: 'apos', index, value } (parágrafo depois do qual entra).
 export function editBlocks(blocks, op, { total = MAX_APOS } = {}) {
   const list = blocks.map((b) => ({ ...b }));
+  if (op?.type === 'foto') return trocaFoto(list, op.value);
   if (op?.type === 'add') {
     const v = Number(op.apos);
     return [...list, { ...novoBloco(op.value), ...(Number.isInteger(v) ? { apos: clampApos(v, total) } : {}) }];
@@ -182,6 +227,10 @@ export function editContent(content, op) {
   const edited = contentWithBlocks(stripDoc(content), next);
   if (op?.type === 'add' && splitContent(edited).blocks.length < next.length) {
     throw new Error('o bloco não passou na validação: confira os campos do exemplo (ou a matéria já está no limite de blocos)');
+  }
+  if (op?.type === 'foto') {
+    const url = JSON.parse(String(op.value)).url;
+    if (!fotosDosBlocos(splitContent(edited).blocks).some((f) => f.url === url)) throw new Error('a foto nova não passou na validação (endereço, texto alternativo ou crédito)');
   }
   const atual = readDoc(content);
   if (atual.origem !== 'documento') return edited;

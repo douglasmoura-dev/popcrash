@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CATALOGO_ADMIN, editBlocks, editContent, editorialChecks, exemploBloco, provenance } from '../../scripts/editorial.mjs';
+import { CATALOGO_ADMIN, fotosDosBlocos, editBlocks, editContent, editorialChecks, exemploBloco, provenance } from '../../scripts/editorial.mjs';
 import { buildSurface, splitContent, withSurface } from '../../scripts/a2ui.mjs';
 
 const FONTE = 'A Embracer demitiu 1.400 pessoas e a EA cortou 670 vagas.';
@@ -141,4 +141,24 @@ test('catálogo da redação tem exemplo para cada bloco e deixa de fora os do c
   assert.ok(!nomes.includes('Trailer') && !nomes.includes('Galeria') && !nomes.includes('Secao'));
   for (const c of CATALOGO_ADMIN) assert.equal(c.exemplo.component, c.name);
   assert.deepEqual(exemploBloco('Barras').itens, [{ rotulo: '', valor: 0 }]);
+});
+
+test('fotos do meio da matéria: lista e troca uma só, com crédito', () => {
+  const img = (n: string) => ({ url: `https://img.popcrash.com.br/x/${n}.jpg`, alt: `foto ${n}`, credito: `Autor ${n}`, licenca: 'CC BY 4.0' });
+  const content = withSurface(texto, buildSurface([
+    { component: 'Ilustracao', imagem: img('a') },
+    { component: 'Galeria', titulo: 'Fotos', imagens: [img('b'), img('c')] },
+  ]));
+  const fotos = fotosDosBlocos(splitContent(content).blocks);
+  assert.deepEqual(fotos.map((f: any) => f.url.split('/').pop()), ['a.jpg', 'b.jpg', 'c.jpg']);
+  const ref = fotos[2].ref;
+  const nova = JSON.stringify({ ref, url: 'https://img.popcrash.com.br/admin/1-foto.jpg', credito: 'Steam', licenca: 'Divulgação' });
+  const depois = fotosDosBlocos(splitContent(editContent(content, { type: 'foto', value: nova })).blocks);
+  assert.equal(depois[2].url, 'https://img.popcrash.com.br/admin/1-foto.jpg');
+  assert.equal(depois[2].credito, 'Steam');
+  assert.equal(depois[2].alt, 'foto c');
+  assert.equal(depois[1].url, fotos[1].url);
+  assert.throws(() => editContent(content, { type: 'foto', value: JSON.stringify({ ref, url: 'https://evil.example/x.jpg', credito: 'x' }) }), /validação/);
+  assert.throws(() => editContent(content, { type: 'foto', value: JSON.stringify({ ref, url: 'https://img.popcrash.com.br/y.jpg', credito: '' }) }), /crédito/);
+  assert.throws(() => editContent(content, { type: 'foto', value: JSON.stringify({ ref: '9:0:imagem:0', url: 'https://img.popcrash.com.br/y.jpg', credito: 'x' }) }), /não encontrada/);
 });

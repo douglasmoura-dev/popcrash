@@ -23,7 +23,7 @@ import { aiCoverReady } from '@/lib/ai-cover';
 import { r2Ready } from '@/lib/r2';
 import { approvePost, editBlock, editTextAction, rejectPost, setNiche, setStatus, unpublishPost } from '../../actions';
 import { relatedPosts } from '@/lib/consistencia';
-import { CATALOGO_ADMIN, bodyForEdit, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
+import { CATALOGO_ADMIN, bodyForEdit, fotosDosBlocos, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
 import { paragraphs } from '../../../../../scripts/visual-plan.mjs';
 import { AdminShell } from '../../_ui/AdminShell';
 import '../../admin.css';
@@ -203,6 +203,30 @@ function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string
   );
 }
 
+// Fotos do meio da matéria (Ilustração, Galeria, imagens dos blocos): escolhe uma e edita no mesmo editor da capa.
+type Foto = { ref: string; bloco: string; url: string; alt: string; credito: string; licenca: string; pagina: string };
+function PhotoEditor({ id, post, q, foto }: { id: number; post: Post; q?: string; foto?: string }) {
+  const fotos = fotosDosBlocos(splitContent(post.content).blocks) as Foto[];
+  if (!fotos.length) return <p className="adm-empty">Esta matéria não tem fotos no meio do texto. Para pôr uma, use a aba Blocos.</p>;
+  const atual = fotos.find((f) => f.ref === foto);
+  return (
+    <section className="adm-blocks" id="fotos">
+      <h2>Fotos do meio da matéria</h2>
+      <ul className="adm-fotos">
+        {fotos.map((f) => (
+          <li key={f.ref} className={f.ref === foto ? 'is-on' : ''}>
+            <Link href={`/admin/posts/${id}?aba=fotos&foto=${encodeURIComponent(f.ref)}`}>
+              <img src={safeUrl(f.url) ?? ''} alt={f.alt} loading="lazy" />
+              <span>{f.bloco} · {f.credito || 'sem crédito'}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {atual ? <CoverPicker id={id} post={post} q={q} foto={atual} /> : <p className="adm-empty">Escolha uma foto para trocar ou editar.</p>}
+    </section>
+  );
+}
+
 // Capa feita no editor guarda o projeto ao lado (R2, .json): a aba Capa reabre a arte com as fotos e posições.
 async function savedProject(coverUrl: string | null): Promise<Project | null> {
   const at = coverUrl && projectUrlFor(coverUrl, process.env.IMG_PUBLIC_URL || 'https://img.popcrash.com.br');
@@ -216,7 +240,7 @@ async function savedProject(coverUrl: string | null): Promise<Project | null> {
   }
 }
 
-async function CoverPicker({ id, post, q: typed, erro }: { id: number; post: Post; q?: string; erro?: string }) {
+async function CoverPicker({ id, post, q: typed, erro, foto }: { id: number; post: Post; q?: string; erro?: string; foto?: Foto }) {
   // Sem busca digitada: já busca sozinho pelas palavras-chave do assunto (tags/nomes próprios), não pelo título inteiro.
   const q = typed?.trim() || coverKeywords(post);
   // Vários assuntos separados por + ou ; (ex.: "Embracer + EA"): busca cada um, para montar a capa dividida.
@@ -231,6 +255,14 @@ async function CoverPicker({ id, post, q: typed, erro }: { id: number; post: Pos
   // A capa atual entra primeiro na biblioteca: "fundir" parte do que já está na matéria, nunca de busca sem relação.
   const credit = String(post.cover_credit ?? '') || creditFromContent(String(post.content ?? '')).credit;
   if (url && credit) own.unshift({ cover_url: url, cover_credit: credit, cover_license: '', cover_source_url: null, label: 'Capa atual' });
+  if (foto) {
+    const start = { cover_url: foto.url, cover_credit: foto.credito, cover_license: foto.licenca, cover_source_url: foto.pagina || null, label: 'Foto atual' };
+    return (
+      <CoverEditor id={id} q={q} own={own.filter((o) => o.cover_url !== foto.url)} groups={groups} project={null}
+        current={{ url: foto.url, credit: foto.credito }} aiReady={aiCoverReady()} r2={r2Ready()}
+        target={{ ref: foto.ref, version: String(post.content_version ?? ''), start }} />
+    );
+  }
   return (
     <>
       {erro && <p className="adm-error" role="alert">{erro}</p>}
@@ -245,6 +277,7 @@ const ABAS = [
   { key: 'capa', label: 'Capa' },
   { key: 'texto', label: 'Texto' },
   { key: 'blocos', label: 'Blocos' },
+  { key: 'fotos', label: 'Fotos' },
 ] as const;
 type Aba = (typeof ABAS)[number]['key'];
 
@@ -252,7 +285,7 @@ const SECTION: Record<string, 'pendentes' | 'publicadas' | 'reprovadas'> = {
   published: 'publicadas', draft: 'pendentes', pending: 'pendentes', archived: 'reprovadas', rejected: 'reprovadas',
 };
 
-type Search = { aba?: string; q?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string };
+type Search = { aba?: string; q?: string; foto?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string };
 
 // Aba aberta: a pedida, ou a do erro que voltou da ação (capa, bloco, texto), ou Revisar.
 function pickAba(sp: Search): Aba {
@@ -326,6 +359,7 @@ function TabBody({ id, post, aba, sp }: { id: number; post: Post; aba: Aba; sp: 
     case 'capa': return <CoverPicker id={id} post={post} q={sp.q} erro={err(sp.erro)} />;
     case 'texto': return <TextEditor id={id} post={post} erro={err(sp.erro_texto)} />;
     case 'blocos': return <BlockEditor id={id} post={post} erro={err(sp.erro_bloco)} />;
+    case 'fotos': return <PhotoEditor id={id} post={post} q={sp.q} foto={sp.foto} />;
     default: return <Preview post={post} />;
   }
 }
