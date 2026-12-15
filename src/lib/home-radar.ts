@@ -35,8 +35,10 @@ export function blocosDe(p: Pick<RadarPost, 'content'>): Bloco[] {
 }
 
 // Hoje em Brasília (o servidor roda em UTC), em ISO aaaa-mm-dd.
+// Intl com America/Sao_Paulo (respeita horário de verão se ele voltar); en-CA formata como aaaa-mm-dd.
+const DIA_SP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
 export function hojeBrasilia(now = Date.now()) {
-  return new Date(now - 3 * H).toISOString().slice(0, 10);
+  return DIA_SP.format(new Date(now));
 }
 
 // ---------- Próximos lançamentos ----------
@@ -53,58 +55,60 @@ export type ItemAgendaHome = {
   niche: string | null;
 };
 
-// Datas de lançamento/estreia gravadas nos blocos (Calendario, Contagem, FichaJogo, FichaTitulo). Só data completa
-// (dia/mês/ano) e de hoje em diante. Mesmo título em várias matérias: vale a matéria MAIS RECENTE (a data pode ter
-// mudado, ex.: adiamento), e não a data mais cedo.
+type Quando = Omit<ItemAgendaHome, 'href' | 'materia' | 'niche'>;
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const horarioDe = (b: Bloco) => (b.horario && b.fuso ? { horario: b.horario, fuso: b.fuso } : {});
+const ondeDe = (b: Bloco): string[] => (b.plataformas?.length ? b.plataformas : typeof b.onde === 'string' ? [b.onde] : Array.isArray(b.onde) ? b.onde : []);
+const comOnde = (onde: string[]) => (onde.length ? { onde } : {});
+
+// Ficha sem data: usa o evento da Cronologia da MESMA matéria que cita o título e fala de estreia/lançamento
+// (dado já validado na fonte; ex.: post 281, FichaTitulo sem estreia e Cronologia com "Estreia oficial de ...").
+function dataDaCronologia(blocos: Bloco[], nome: string) {
+  const n = norm(nome);
+  const eventos = blocos.filter((c) => c.component === 'Cronologia' && Array.isArray(c.eventos)).flatMap((c) => c.eventos as Bloco[]);
+  const e = eventos.find((e) => typeof e?.iso === 'string' && typeof e?.texto === 'string' && norm(e.texto).includes(n) && LANCA.test(norm(e.texto)));
+  return e ? { data: String(e.data), iso: String(e.iso) } : null;
+}
+
+const doCalendario = (b: Bloco): Quando[] => (Array.isArray(b.itens) ? b.itens : [])
+  .filter((i: Bloco) => typeof i?.nome === 'string' && typeof i?.iso === 'string')
+  .map((i: Bloco) => ({ nome: i.nome, data: i.data, iso: i.iso, ...comOnde(i.onde ?? []), ...horarioDe(i), ...(i.status === 'adiado' ? { status: 'adiado' } : {}) }));
+
+function daFicha(b: Bloco, blocos: Bloco[]): Quando[] {
+  const texto = b.component === 'FichaJogo' ? b.lancamento : b.estreia;
+  const iso = typeof texto === 'string' ? parseDataBr(texto) : null;
+  const quando = iso ? { data: texto as string, iso } : dataDaCronologia(blocos, b.nome);
+  return quando ? [{ nome: b.nome, ...quando, ...comOnde(ondeDe(b)) }] : [];
+}
+
+// Itens de data de um bloco (Calendario, Contagem, FichaJogo, FichaTitulo); outros blocos não dão data.
+function datasDoBloco(b: Bloco, blocos: Bloco[]): Quando[] {
+  if (b.component === 'Calendario') return doCalendario(b);
+  if (typeof b.nome !== 'string') return [];
+  if (b.component === 'Contagem') return typeof b.iso === 'string' ? [{ nome: b.nome, data: b.data, iso: b.iso, ...horarioDe(b) }] : [];
+  if (b.component === 'FichaJogo' || b.component === 'FichaTitulo') return daFicha(b, blocos);
+  return [];
+}
+
+// Datas de lançamento/estreia gravadas nos blocos. Só data completa (dia/mês/ano) e de hoje em diante.
+// Mesmo título em várias matérias: vale a matéria MAIS RECENTE (a data pode ter mudado, ex.: adiamento).
 export function agenda(posts: RadarPost[], { now = Date.now(), niche = null as string | null, limite = 8, horizonteDias = 730 } = {}): ItemAgendaHome[] {
   const hoje = hojeBrasilia(now);
   const fim = new Date(ms(hoje) + horizonteDias * 24 * H).toISOString().slice(0, 10);
-  const porNome = new Map<string, ItemAgendaHome & { t: number }>();
-  const recentes = [...posts].filter((p) => !niche || p.niche === niche).sort((a, b) => ms(b.created_at) - ms(a.created_at));
+  const porNome = new Map<string, ItemAgendaHome>();
+  const recentes = posts.filter((p) => !niche || p.niche === niche).sort((a, b) => ms(b.created_at) - ms(a.created_at));
   for (const p of recentes) {
-    const base = { href: `/posts/${p.slug}`, materia: p.title, niche: p.niche };
-    const itens: Omit<ItemAgendaHome, 'href' | 'materia' | 'niche'>[] = [];
     const blocos = blocosDe(p);
-    // Ficha sem data: usa o evento da Cronologia da MESMA matéria que cita o título e fala de estreia/lançamento
-    // (dado já validado na fonte; ex.: post 281, FichaTitulo sem estreia e Cronologia com "Estreia oficial de ...").
-    const daCronologia = (nome: string) => {
-      const n = norm(nome);
-      for (const c of blocos) {
-        if (c.component !== 'Cronologia' || !Array.isArray(c.eventos)) continue;
-        const e = c.eventos.find((e: Bloco) => typeof e?.iso === 'string' && typeof e?.texto === 'string' && norm(e.texto).includes(n) && LANCA.test(norm(e.texto)));
-        if (e) return { data: String(e.data), iso: String(e.iso) };
-      }
-      return null;
-    };
-    for (const b of blocos) {
-      if (b.component === 'Calendario' && Array.isArray(b.itens)) {
-        for (const i of b.itens) {
-          if (typeof i?.nome === 'string' && typeof i?.iso === 'string') {
-            itens.push({ nome: i.nome, data: i.data, iso: i.iso, ...(i.onde?.length ? { onde: i.onde } : {}), ...(i.horario && i.fuso ? { horario: i.horario, fuso: i.fuso } : {}), ...(i.status === 'adiado' ? { status: 'adiado' } : {}) });
-          }
-        }
-      } else if (b.component === 'Contagem' && typeof b.nome === 'string' && typeof b.iso === 'string') {
-        itens.push({ nome: b.nome, data: b.data, iso: b.iso, ...(b.horario && b.fuso ? { horario: b.horario, fuso: b.fuso } : {}) });
-      } else if ((b.component === 'FichaJogo' || b.component === 'FichaTitulo') && typeof b.nome === 'string') {
-        const texto = b.component === 'FichaJogo' ? b.lancamento : b.estreia;
-        const iso = typeof texto === 'string' ? parseDataBr(texto) : null;
-        const quando = iso ? { data: texto as string, iso } : daCronologia(b.nome);
-        const onde = b.plataformas?.length ? b.plataformas : typeof b.onde === 'string' ? [b.onde] : [];
-        if (quando) itens.push({ nome: b.nome, ...quando, ...(onde.length ? { onde } : {}) });
-      }
-    }
-    for (const i of itens) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(i.iso) || !i.data) continue;
+    const base = { href: `/posts/${p.slug}`, materia: p.title, niche: p.niche };
+    for (const i of blocos.flatMap((b) => datasDoBloco(b, blocos))) {
       const k = norm(i.nome);
-      if (!k || porNome.has(k)) continue; // a matéria mais recente já definiu a data deste título
-      porNome.set(k, { ...i, ...base, t: ms(p.created_at) });
+      if (k && i.data && ISO.test(i.iso) && !porNome.has(k)) porNome.set(k, { ...i, ...base });
     }
   }
   return [...porNome.values()]
     .filter((i) => i.iso >= hoje && i.iso <= fim)
     .sort((a, b) => a.iso.localeCompare(b.iso) || a.nome.localeCompare(b.nome))
-    .slice(0, limite)
-    .map(({ t, ...i }) => i);
+    .slice(0, limite);
 }
 
 // ---------- Radar editorial (tendências com metodologia) ----------

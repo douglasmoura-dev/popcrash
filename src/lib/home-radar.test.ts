@@ -84,7 +84,10 @@ test('resumoDoDia: usa o 1º item do Em resumo, varia editorias e some com menos
 test('enqueteRecente: enquete da matéria mais recente dos 7 dias, inclusive dentro de Secao', () => {
   const antiga = post({ hours: 24 * 8, blocks: [{ component: 'Enquete', pergunta: 'Velha?', opcoes: ['Sim', 'Não'] }] });
   assert.equal(enqueteRecente([antiga], { now: NOW }), null);
-  const nova = post({ hours: 5, blocks: [{ component: 'Enquete', pergunta: 'Vai jogar GTA 6 no lançamento?', opcoes: ['Sim', 'Não', 'Depois'] }] });
+  const nova = post({ hours: 5, blocks: [{ component: 'Secao', layout: 'split', filhos: [
+    { component: 'Enquete', pergunta: 'Vai jogar GTA 6 no lançamento?', opcoes: ['Sim', 'Não', 'Depois'] },
+    { component: 'Destaques', titulo: 'Em resumo', itens: ['um', 'dois'] },
+  ] }] });
   const e = enqueteRecente([antiga, nova], { now: NOW })!;
   assert.equal(e.slug, nova.slug);
   assert.equal(e.opcoes.length, 3);
