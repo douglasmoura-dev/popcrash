@@ -21,7 +21,7 @@ export function usoA2ui(rows = []) {
     const texto = String(r.content || '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ');
     const folhas = leaves(blocks);
     if (!comps.has('Simulador') && simuladorCandidates(texto).length) elegiveis.Simulador.push(r.id);
-    if (!folhas.some((b) => b.component === 'Barras' && ['dias', 'semanas', 'meses', 'anos'].includes(b.unidade)) && tempoCandidates(texto).length) elegiveis.ComparacaoTempo.push(r.id);
+    if (!folhas.some((b) => b.component === 'Barras' && ['dias', 'semanas', 'meses', 'anos', 'horas'].includes(b.unidade)) && tempoCandidates(texto).length) elegiveis.ComparacaoTempo.push(r.id);
     const trailer = folhas.find((b) => b.component === 'Trailer');
     if (anunciosDoTexto(texto).length >= 2 && !(trailer?.outros || []).some((o) => o.quem)) elegiveis.Anuncios.push(r.id);
   }
