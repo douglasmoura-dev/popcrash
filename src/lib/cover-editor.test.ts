@@ -62,3 +62,11 @@ test('logoQuery: pedido de logos vira busca por marca', async () => {
   assert.equal(logoQuery('Logos da Amazon, do Google, Facebook e Netflix'), 'Amazon logo + Google logo + Facebook logo + Netflix logo');
   assert.equal(logoQuery('praia ao pôr do sol'), '');
 });
+
+test('brandsIn/withoutBrands: acha marcas em minúscula sem pegar palavra comum', async () => {
+  const { brandsIn, withoutBrands } = await import('./cover-editor.ts');
+  assert.deepEqual(brandsIn('coloque os apps no celular: ifood, uber e wellhub'), ['iFood', 'Uber', 'Wellhub']);
+  assert.deepEqual(brandsIn('no max 3 pessoas, meta de x vendas'), []);
+  assert.deepEqual(brandsIn('Uber Eats e Netflix'), ['Uber Eats', 'Netflix']);
+  assert.equal(withoutBrands('apps ifood e uber'), 'apps generic app e generic app');
+});

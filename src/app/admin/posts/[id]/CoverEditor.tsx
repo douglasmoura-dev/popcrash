@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { findCovers, loadImage, pollAi, saveEditorCover, startAi } from '../../actions';
 import { composeScreens, detectScreens } from './screens';
-import { H, W, TONE_FILTER, applyPreset, logoQuery, box, hit, visibleCredits, type Fade, type Fill, type Layer, type Look, type Preset, type Screen } from '@/lib/cover-editor';
+import { H, W, TONE_FILTER, applyPreset, logoQuery, brandsIn, box, hit, visibleCredits, type Fade, type Fill, type Layer, type Look, type Preset, type Screen } from '@/lib/cover-editor';
 
 type Item = { cover_url: string; cover_credit: string; cover_license: string; cover_source_url?: string | null; label?: string };
 type Group = { source: string; error?: string; items: Item[] };
 type Tab = 'materia' | 'busca' | 'arquivo' | 'ia';
 
 const AI_CREDIT = 'Ilustração gerada por IA / PopCrash';
+const HINT_MAX = 1600; // igual ao de src/lib/ai-cover.ts (limite do FLUX na NVIDIA)
 const LOOK0: Look = { bg: 'blur', shade: true, tone: 'original' };
 
 // ---------- desenho ----------
@@ -216,6 +217,7 @@ function AiTab({ id, onLayer, onSearch }: { id: number; onLayer: (src: string, m
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const logos = logoQuery(hint);
+  const brands = logos ? [] : brandsIn(hint);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
   async function run() {
@@ -237,8 +239,16 @@ function AiTab({ id, onLayer, onSearch }: { id: number; onLayer: (src: string, m
   }
   return (
     <div className="ce-form">
-      <textarea className="ce-prompt" rows={10} maxLength={4000} value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Direção para a IA (pode ser longa e estruturada: cena, elementos, clima, cores, composição...)" />
-      <small className="adm-hint">{hint.length} / 4000 caracteres. O texto vai inteiro para a IA, sem resumo.</small>
+      <textarea className="ce-prompt" rows={10} maxLength={HINT_MAX} value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Direção para a IA (pode ser longa e estruturada: cena, elementos, clima, cores, composição...)" />
+      <small className="adm-hint">{hint.length} / {HINT_MAX} caracteres. O texto vai inteiro para a IA, sem resumo.</small>
+      {brands.length > 0 && (
+        <p className="adm-hint">
+          A IA não desenha marcas reais ({brands.join(', ')}): a ilustração sai com ícones genéricos no lugar.
+          Para os logos oficiais, gere a cena e depois{' '}
+          <button type="button" className="adm-link" onClick={() => onSearch(brands.slice(0, 4).map((b) => `${b} logo`).join(' + '))}>busque os logos</button>{' '}
+          para pôr como camadas.
+        </p>
+      )}
       {logos && <p className="adm-hint">A IA não desenha logos de marca. Vou buscar os logos oficiais (com crédito) para você pôr como camadas.</p>}
       <button type="button" className="adm-btn adm-approve" disabled={busy} onClick={run}>{busy ? 'Gerando…' : logos ? 'Buscar logos' : 'Gerar ilustração'}</button>
       <small className="adm-hint">Sem pessoas reais, rostos, texto ou logos. Não troca a capa: entra no editor para você ver antes.</small>
