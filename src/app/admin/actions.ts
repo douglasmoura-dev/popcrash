@@ -27,6 +27,7 @@ import { cleanHtml } from '@/lib/html';
 import { NICHES } from '@/components/niches';
 import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage, startImage, aiImageProblem, HINT_MAX } from '@/lib/ai-cover';
 import { composeCover, previewAll, seedFor, COVER_DIRECTIONS } from '../../../scripts/visual/cover-engine.mjs';
+import { coverTaken } from '../../../scripts/visual/bank.mjs';
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
 async function requireAdmin() {
@@ -215,9 +216,9 @@ type CoverValues = { url: string; credit: string; license: string; sourceUrl: st
 
 async function saveCover(form: FormData, id: number) {
   const url = await assertImage(parseCoverUrl(field(form, 'cover_url', 2000)));
-  // Capa não se repete (Douglas 15/12): a mesma imagem já é capa de outra matéria.
-  const [other] = await db.unsafe('SELECT id FROM posts WHERE cover_url = $1 AND id <> $2 LIMIT 1', [url.toString(), id]);
-  if (other) throw new Error(`essa imagem já é capa da matéria ${other.id}; escolha outra`);
+  // Capa não se repete (Douglas 15/12): a mesma imagem (endereço ou pHash no banco de imagens) já é capa de outra matéria.
+  const other = await coverTaken(db, { cover_url: url.toString() }, { postId: id });
+  if (other) throw new Error(`essa imagem já é capa da matéria ${other}; escolha outra`);
   const source = field(form, 'cover_source_url', 2000);
   await writeCover(id, {
     url: url.toString(),

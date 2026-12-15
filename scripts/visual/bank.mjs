@@ -58,6 +58,16 @@ export async function ingestImage(db, cand, { entities = [], postId = null, role
   const bytes = await fetch(cand.url);
   const sha256 = sha(bytes);
   const ph = await phash(bytes);
+  if (role !== 'cover' || dry) return saveImage(db, cand, { bytes, sha256, ph, entities, postId, role, store, dry });
+  // Capa: conferir e registrar o uso numa transação com trava (fill-news, posts-admin e /admin podem rodar juntos);
+  // sem ela, duas matérias podiam passar na conferência ao mesmo tempo com a mesma imagem.
+  return db.begin(async (tx) => {
+    await tx.unsafe("select pg_advisory_xact_lock(hashtext('popcrash-banco-capa'))");
+    return saveImage(tx, cand, { bytes, sha256, ph, entities, postId, role, store, dry });
+  });
+}
+
+async function saveImage(db, cand, { bytes, sha256, ph, entities, postId, role, store, dry }) {
   const dup = await findDuplicate(db, { sha256, phash: ph });
   if (dup && role === 'cover') {
     const other = await coverUsedBy(db, dup.id, postId);
@@ -90,6 +100,10 @@ export async function ingestPost(db, post, { names, store, fetch, dry = false, l
 /**
  * A capa escolhida (caminho antigo, sem o agente) já é capa de outra matéria? Confere URL e a imagem (pHash), para
  * pegar a mesma foto vinda de outro endereço. Montagem/arte do R2 é única por matéria: não confere.
+ * @param {any} db
+ * @param {{ cover_url?: string | null }} cover
+ * @param {{ postId?: number | null, fetch?: (url: string) => Promise<Buffer> }} [opts]
+ * @returns {Promise<number | string | null>}
  */
 export async function coverTaken(db, cover, { postId = null, fetch = fetchImage } = {}) {
   const url = cover?.cover_url;
