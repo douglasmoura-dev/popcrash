@@ -42,3 +42,18 @@ export function makeCoverJudge({ ask, subjectOf = (t) => t }) {
     return { identidade, relevancia, ok: identidade !== false && relevancia !== false };
   };
 }
+
+/**
+ * Segunda passada, em série e com pausa, para as notas que ficaram null (429 da NVIDIA com as perguntas em paralelo).
+ * results[i] é a nota de jobs[i]; redo(i) julga de novo. Só troca o campo que estava null.
+ */
+export async function fillMissing(results, redo, { pause = 1500, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  const out = [...results];
+  for (const [i, v] of results.entries()) {
+    if (!v || (v.identidade !== null && v.relevancia !== null)) continue;
+    await wait(pause);
+    const again = await redo(i).catch(() => null);
+    if (again) out[i] = { ...v, identidade: v.identidade ?? again.identidade, relevancia: v.relevancia ?? again.relevancia };
+  }
+  return out;
+}

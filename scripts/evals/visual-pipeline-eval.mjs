@@ -186,7 +186,12 @@ if (mode === 'corpus') {
   const rows = await pool(items, async (it) => ({ it, id: it.id, url: it.cover_url, ...(await inspect(it.cover_url)) }));
   const dup = markDuplicates(rows);
   // Juiz de visão em paralelo (2 perguntas por capa): em série, 110 capas passavam de 30 min e a tarefa morria sem log.
-  const visions = await pool(rows, (r) => (judge && r.url && !r.erro ? judge(r.it, r.url) : null));
+  const first = await pool(rows, (r) => (judge && r.url && !r.erro ? judge(r.it, r.url) : null));
+  // Notas que voltaram null (429 com 4 em paralelo): segunda passada em série, para não ficarem "não medido".
+  const { fillMissing } = await import('../visual/cover-judge.mjs');
+  const pendentes = first.filter((v) => v && (v.identidade === null || v.relevancia === null)).length;
+  if (pendentes) console.log(`Juiz: ${pendentes} nota(s) sem resposta; segunda passada em série`);
+  const visions = judge ? await fillMissing(first, (i) => judge(rows[i].it, rows[i].url)) : first;
   const scores = [];
   for (const [i, r] of rows.entries()) {
     const vision = mergeVision(visions[i], humanVision(r.id));
