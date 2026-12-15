@@ -222,3 +222,17 @@ export function projectUrlFor(coverUrl: string, publicBase: string): string | nu
   const m = /^(.+\/admin\/\d+-\d+-[0-9a-f]{8})\.jpg$/.exec(coverUrl);
   return m && m[1].startsWith(`${base}/admin/`) ? `${m[1]}.json` : null;
 }
+
+// Capa montada antiga (2-3 fotos lado a lado com faixa de 8px entre elas, scripts/multi-cover.mjs):
+// fatias na largura natural da imagem, sem as faixas.
+export function stripRects(n: number, iw: number) {
+  const gap = Math.round((8 / W) * iw);
+  const w = Math.floor((iw - gap * (n - 1)) / n);
+  return Array.from({ length: n }, (_, i) => ({ x: i * (w + gap), w: i === n - 1 ? iw - i * (w + gap) : w }));
+}
+
+// "A, B e C" -> [A, B, C] quando bate com o número de fotos; senão repete o crédito inteiro.
+export function splitCredits(credit: string, n: number) {
+  const parts = credit.split(/,\s*|\s+e\s+/).map((s) => s.trim()).filter(Boolean);
+  return parts.length === n ? parts : Array(n).fill(credit);
+}
