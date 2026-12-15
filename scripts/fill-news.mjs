@@ -27,6 +27,7 @@ import { composeMulti, multiCredit } from './multi-cover.mjs';
 import { runApprovalAgent, fixGenericCover } from './approve-agent.mjs';
 import { isPublicHttps } from './safe-url.mjs';
 import { fetchPublic, pageText } from './fonte.mjs';
+import { semInvisiveis } from './texto.mjs';
 import { carimbarAoVivo } from './ao-vivo.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { weakCoverName } from './cover-filter.mjs';
@@ -173,7 +174,7 @@ const tag = (xml, name) => {
   return m ? decode(m[1]) : '';
 };
 
-const stripHtml = (s = '') => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const stripHtml = (s = '') => semInvisiveis(s).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 function parseFeed(xml) {
   const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || xml.match(/<entry[\s>][\s\S]*?<\/entry>/gi) || [];

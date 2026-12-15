@@ -1,6 +1,7 @@
 // Leitura da página de origem, compartilhada pelo fill-news e pela atualização ao vivo (#206).
 // Só https público (sem IP privado), redirecionamento manual com limite, tempo máximo de 20 s.
 import { isPublicHttps, assertPublicHost } from './safe-url.mjs';
+import { semInvisiveis } from './texto.mjs';
 
 export async function fetchPublic(url, hops = 3, visited = new Set()) {
   if (!isPublicHttps(url)) throw new Error(`redirecionamento para URL não permitida: ${url}`);
@@ -19,7 +20,7 @@ export async function fetchPublic(url, hops = 3, visited = new Set()) {
   return res;
 }
 
-const stripHtml = (s = '') => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const stripHtml = (s = '') => semInvisiveis(s).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 // Texto da página (o <article>, quando existe), sem script/estilo, até 12 mil caracteres.
 export function pageText(html = '') {
