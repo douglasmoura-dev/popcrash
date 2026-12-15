@@ -135,7 +135,7 @@ const MIN_PARAGRAPHS = 3;
 
 // Checagem editorial antes de publicar: lista de problemas com nível (bloqueia/aviso).
 // "bloqueia" = não deveria ir ao ar assim; "aviso" = o editor confere.
-/** @param {any} post @param {{ outras?: any[] }} [opts] */
+/** @param {Record<string, unknown>} post @param {{ outras?: Record<string, unknown>[] }} [opts] */
 export function editorialChecks(post, { outras = [] } = {}) {
   const issues = [];
   const add = (level, msg) => issues.push({ level, msg });
