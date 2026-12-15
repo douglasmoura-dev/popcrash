@@ -157,7 +157,7 @@ export function valorNum(v = '') {
 // principal da matéria"). A frase "<Título> atingiu 60 milhões de cópias" dá nome e valor; ele entra na posição do
 // valor e fica marcado (destaque). Só quando todos os valores do ranking são números comparáveis.
 const VERBO_MARCA = /(.{2,80}?)\s+(?:(?:já|ainda|agora|também)\s+)?(?:atinge|atingiu|alcança|alcançou|chega a|chegou a|vende|vendeu|ultrapassa|ultrapassou|supera|superou|soma|somou|bateu|passou de|passa de)\s+(?:a marca de\s+)?(\d+(?:,\d+)?\s+(?:milhões|milhão|bilhões|bilhão|mil))\b/iu;
-function assuntoComValor(text) {
+export function assuntoComValor(text) {
   for (const f of frases(text)) {
     const m = limpa(f.split(/[,;]\s*/).find((p) => VERBO_MARCA.test(p)) || '').match(VERBO_MARCA);
     if (!m) continue;
