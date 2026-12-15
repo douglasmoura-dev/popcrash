@@ -497,11 +497,46 @@ h1, h2, h3 { margin: 0; }
 .newsletter-label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 8px; }
 .newsletter-row { display: flex; gap: 8px; }
 .newsletter-row input[type='email'] { flex: 1; min-width: 0; padding: 10px 12px; border: 2px solid currentColor; border-radius: 0; font: inherit; background: transparent; color: inherit; }
-.newsletter-row button { padding: 10px 18px; border: 0; background: var(--orange); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.newsletter-row input[type='email']:focus-visible { outline: none; border-color: var(--orange); }
+.newsletter-row button {
+  padding: 10px 22px; border: 0; background: var(--orange); color: var(--black); cursor: pointer;
+  font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 20px; letter-spacing: .02em;
+}
+.newsletter-row button:hover { background: var(--amber); }
+.newsletter-row button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .newsletter-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
-.newsletter-msg { padding: 10px 14px; border-left: 4px solid var(--orange); }
-.newsletter-msg.is-error { border-left-color: #c62828; }
-.newsletter-msg.is-ok { border-left-color: #2e7d32; }
+
+/* ---------- Página /newsletter ---------- */
+.nl-hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 48px; align-items: start; margin: 16px 0 64px; }
+.nl-title { margin: 16px 0 16px; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(40px, 7vw, 68px); line-height: .95; color: var(--white); }
+.nl-title em { display: block; font-style: italic; color: var(--orange); }
+.nl-lede { margin: 0 0 24px; font-size: 18px; line-height: 1.6; color: var(--text-2); max-width: 560px; }
+.nl-page .newsletter-form { margin-top: 0; }
+.nl-page .newsletter-row input[type='email'] { padding: 14px 16px; background: var(--surface); border-color: var(--line); }
+.nl-page .newsletter-row input[type='email']:focus-visible { border-color: var(--orange); }
+.nl-beneficios { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 8px; font-size: 14px; color: var(--text-2); }
+.nl-beneficios li::before { content: '■'; color: var(--orange); margin-right: 10px; font-size: 9px; vertical-align: 2px; }
+.nl-estado { background: var(--surface); border: 1px solid var(--line); border-left: 6px solid var(--orange); padding: 20px 22px; margin: 0 0 24px; }
+.nl-estado strong { display: block; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 26px; line-height: 1.1; color: var(--white); }
+.nl-estado p { margin: 6px 0 0; color: var(--text-2); line-height: 1.6; }
+.nl-estado.is-sucesso { border-left-color: var(--orange); }
+.nl-estado.is-sucesso strong::before { content: '✓ '; color: var(--orange); }
+.nl-estado.is-aguardando { border-left-color: var(--amber); }
+.nl-estado.is-aguardando strong::before { content: '✉ '; color: var(--amber); }
+.nl-estado.is-erro strong { color: var(--orange); }
+.nl-voltar { display: inline-block; margin-top: 14px; font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 17px; color: var(--orange); }
+.nl-voltar:hover { color: var(--amber); }
+.nl-previa { background: var(--surface); border-top: 4px solid var(--orange); padding: 22px 24px; }
+.nl-previa-kicker { margin: 0; font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 14px; color: var(--amber); }
+.nl-previa-h { margin: 2px 0 12px; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 28px; color: var(--white); }
+.nl-previa ol { list-style: none; margin: 0; padding: 0; }
+.nl-previa li { padding: 14px 0; border-top: 1px solid var(--line); }
+.nl-previa li.is-destaque { border-top: 0; padding-top: 4px; }
+.nl-previa img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 10px; }
+.nl-previa a { font-family: var(--display); font-weight: 800; font-style: italic; font-size: 20px; line-height: 1.15; color: var(--white); }
+.nl-previa li.is-destaque a { font-size: 24px; }
+.nl-previa a:hover { color: var(--orange); }
+@media (max-width: 860px) { .nl-hero { grid-template-columns: 1fr; gap: 32px; } }
 
 /* A2UI Secao (#82): composição de 2 ou 3 blocos */
 .a2ui-secao > h3 { margin: 0 0 .5rem; font-size: 1.05rem; }

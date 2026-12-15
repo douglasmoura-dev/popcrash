@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   if (!email) return back('email-invalido');
   const link = `${SITE_URL}/api/newsletter/confirmar?t=${encodeURIComponent(makeToken(email, env.mac))}`;
   try {
-    await sendConfirmation(env, email, link);
+    await sendConfirmation(env, email, link, SITE_URL);
   } catch (err) {
     console.error('newsletter: falha ao enviar confirmação', (err as Error).message);
     return back('erro');

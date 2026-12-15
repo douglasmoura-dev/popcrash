@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ResendError, digestHtml, isDuplicateContact, makeToken, newsletterEnv, normalizeEmail, readToken } from './newsletter.ts';
+import { ResendError, confirmEmailHtml, digestHtml, isDuplicateContact, makeToken, newsletterEnv, normalizeEmail, readToken } from './newsletter.ts';
 
 const BASE = { RESEND_API_KEY: 'k', RESEND_SEGMENT_ID: 's', NEWSLETTER_FROM: 'f', NEWSLETTER_SECRET: 'x'.repeat(40) };
 const env = newsletterEnv(BASE)!;
@@ -53,4 +53,22 @@ test('digestHtml escapa conteúdo e traz o link de descadastro', () => {
   assert.ok(html.includes('https://s/posts/a%20b'));
   assert.ok(html.includes('&quot;oi&quot;'));
   assert.ok(html.includes('{{{RESEND_UNSUBSCRIBE_URL}}}'));
+});
+
+test('e-mails usam a marca, tema escuro e só aceitam capa https', () => {
+  const c = confirmEmailHtml('https://s/api/newsletter/confirmar?t=a"b', 'https://s');
+  assert.ok(c.includes('https://s/brand/logo-header.png'));
+  assert.ok(c.includes('name="color-scheme" content="dark"'));
+  assert.ok(c.includes('t=a&quot;b'));
+  assert.equal(c.includes('a"b'), false);
+  const d = digestHtml(
+    [
+      { title: 'a', slug: 'a', excerpt: null, cover_url: 'javascript:alert(1)' },
+      { title: 'b', slug: 'b', excerpt: null, cover_url: 'https://img.popcrash.com.br/b.jpg' },
+    ],
+    'https://s',
+  );
+  assert.equal(d.includes('javascript:'), false);
+  const e = digestHtml([{ title: 'a', slug: 'a', excerpt: null, cover_url: 'https://img.popcrash.com.br/a.jpg' }], 'https://s');
+  assert.ok(e.includes('src="https://img.popcrash.com.br/a.jpg"'));
 });

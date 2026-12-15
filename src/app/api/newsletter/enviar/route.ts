@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
 
   // Consulta fixa, sem nenhuma entrada do usuário.
   const rows = await db`
-    SELECT title, slug, excerpt FROM posts
+    SELECT title, slug, excerpt, cover_url FROM posts
     WHERE status = 'published' AND created_at > now() - interval '7 days'
     ORDER BY created_at DESC LIMIT 10
   `;
@@ -32,6 +32,7 @@ export async function GET(req: NextRequest) {
     title: String(r.title),
     slug: String(r.slug),
     excerpt: typeof r.excerpt === 'string' ? r.excerpt : null,
+    cover_url: typeof r.cover_url === 'string' ? r.cover_url : null,
   }));
   const date = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
   try {
