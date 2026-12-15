@@ -46,3 +46,11 @@ test('segunda passada do juiz: só refaz as notas null e não troca o que já ti
   assert.deepEqual(out[1], { identidade: false, relevancia: false });
   assert.equal(out[2], null);
 });
+
+test('crédito da capa montada leva o nome da entidade validada (prova de identidade não se perde)', async () => {
+  const { creditWithEntity } = await import('./pipeline.mjs');
+  assert.equal(creditWithEntity({ credit: 'Foto de Fulano / Wikimedia Commons', entities: [{ name: 'Alanis Morissette' }] }), 'Alanis Morissette: Foto de Fulano / Wikimedia Commons');
+  assert.equal(creditWithEntity({ credit: "Racionais MC's (divulgação / Spotify)", entities: [{ name: "Racionais MC's" }] }), "Racionais MC's (divulgação / Spotify)");
+  assert.equal(creditWithEntity({ credit: 'X', entities: [] }), 'X');
+  assert.equal(identityByMetadata('Alanis Morissette', { cover_credit: 'Alanis Morissette: Foto de Fulano / Wikimedia Commons' }), true);
+});

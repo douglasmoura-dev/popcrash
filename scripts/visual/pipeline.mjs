@@ -61,9 +61,19 @@ export async function buildDeps({ db, ask, askVision, parseYes, store, clip = nu
   };
 }
 
+// Prova de identidade (#150): o agente só usa a imagem depois de validar que ela é da entidade (nome na fonte, 2 provas
+// para pessoa). O crédito leva o nome da entidade para essa prova não se perder na capa montada (o juiz lê o crédito).
+const lower = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function creditWithEntity(a) {
+  const name = String(a.entities?.[0]?.name || '').trim();
+  const credit = String(a.credit || '').trim();
+  if (!name || lower(credit).includes(lower(name))) return a.credit;
+  return credit ? `${name}: ${credit}` : name;
+}
+
 const toOldCover = (a) => ({
   cover_url: a.url,
-  cover_credit: a.credit,
+  cover_credit: creditWithEntity(a),
   cover_license: a.license || a.rights,
   cover_source_url: a.sourcePage || null,
   assetId: a.id || null,
