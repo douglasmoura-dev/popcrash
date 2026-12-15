@@ -84,11 +84,13 @@ export function EmptyState({ aoVivo = false, children }: { aoVivo?: boolean; chi
 }
 
 // StatCard: número grande com o rótulo. O número vem da matéria; o código só formata.
-export function StatCard({ valor, rotulo }: { valor: ReactNode; rotulo: ReactNode }) {
+// grafico: linha pequena do mesmo número no tempo (sparkline), decorativa; o valor segue em texto.
+export function StatCard({ valor, rotulo, grafico }: { valor: ReactNode; rotulo: ReactNode; grafico?: ReactNode }) {
   return (
     <div className="a2ui-stat">
       <strong>{valor}</strong>
       <span>{rotulo}</span>
+      {grafico}
     </div>
   );
 }

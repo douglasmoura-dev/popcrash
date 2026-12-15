@@ -30,7 +30,7 @@ const PAPEL_DO_BLOCO = {
   Trailer: 'abertura', Galeria: 'evidencia', Ilustracao: 'evidencia', Quiz: 'conclusao', Enquete: 'conclusao', Secao: 'evidencia', Abas: 'evidencia', Acordeao: 'evidencia', Carrossel: 'evidencia', Passos: 'evidencia', Mapa: 'evidencia',
   // Blocos #85-#92: Requisitos, Premiacao e HistoricoPrecos ficam no padrão (evidencia).
   Rumores: 'contexto', Episodios: 'contexto', Recomendacoes: 'conclusao', Patches: 'contexto', TierList: 'conclusao', Objetos: 'contexto', Cenas: 'evidencia',
-  Variacao: 'evidencia', Proporcao: 'evidencia',
+  Variacao: 'evidencia', Proporcao: 'evidencia', Medidor: 'evidencia', BarrasEmpilhadas: 'evidencia',
 };
 
 // Limites por matéria (protegem o render e o tamanho do content, nunca cortam texto de matéria normal):

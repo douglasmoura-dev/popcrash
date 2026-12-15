@@ -4,7 +4,7 @@
 import { surfaceBlocks, readSurface, readBackup } from './a2ui.mjs';
 import { COMPONENTS, CONTAINERS, leaves, isNav } from './a2ui-catalog.mjs';
 
-export const GRAFICOS = new Set(['Barras', 'Serie', 'Variacao', 'Proporcao', 'Linhas', 'Radar', 'MapaCalor', 'Treemap', 'Dispersao', 'Cascata', 'Histograma', 'CustoDetalhado', 'Fluxos', 'Ranking', 'HistoricoPrecos', 'DueloTempo']);
+export const GRAFICOS = new Set(['Barras', 'Serie', 'Variacao', 'Proporcao', 'Linhas', 'Radar', 'MapaCalor', 'Treemap', 'Dispersao', 'Cascata', 'Histograma', 'CustoDetalhado', 'Fluxos', 'Ranking', 'HistoricoPrecos', 'DueloTempo', 'Medidor', 'BarrasEmpilhadas']);
 const IMAGENS = new Set(['Galeria', 'Ilustracao', 'Elenco', 'Personagens', 'ImagemAnotada', 'ComparacaoImagens', 'Camadas', 'Storyboard', 'Panorama', 'Quadrinhos']);
 
 const temNav = (blocks) => blocks.some((b) => b && (isNav(b.component) || (Array.isArray(b.filhos) && temNav(b.filhos))));

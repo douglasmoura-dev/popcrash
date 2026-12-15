@@ -6825,5 +6825,57 @@
       "\"tulo\"",
       "\"Tulo\""
     ]
+  },
+  {
+    "id": "real-308-take-two-graficos",
+    "nicho": "games",
+    "nota": "Douglas 15/12: a seção 'Números oficiais da Take-Two' ficou sem gráfico. Tempo até US$ 1 bilhão em barras e a nota do Metacritic em medidor (estreia 99, atual 98).",
+    "source": "GTA 6 vendeu 60 milhões de cópias em 21 dias e entrou na lista dos mais vendidos. A Rockstar comemorou o resultado nas redes. A publicadora Take-Two divulgou dados oficiais: 32,5 milhões de cópias em pré-venda e US$ 3,79 bilhões de receita no primeiro dia. GTA 5 levou três dias para atingir US$ 1 bilhão em 2013, enquanto Vingadores: Ultimato precisou de cinco dias nas bilheteiras. No Metacritic, o jogo estreou com 99 pontos e está temporariamente em 98. A versão de PC ainda não tem data.",
+    "conteudo": "<p>GTA 6 vendeu 60 milhões de cópias em 21 dias e entrou na lista dos mais vendidos.</p><p>A Rockstar comemorou o resultado nas redes.</p><p>A publicadora Take-Two divulgou dados oficiais: 32,5 milhões de cópias em pré-venda e US$ 3,79 bilhões de receita no primeiro dia. GTA 5 levou três dias para atingir US$ 1 bilhão em 2013, enquanto Vingadores: Ultimato precisou de cinco dias nas bilheteiras. No Metacritic, o jogo estreou com 99 pontos e está temporariamente em 98.</p><p>A versão de PC ainda não tem data.</p>",
+    "blocos": [],
+    "esperado": [
+      "Barras",
+      "Medidor",
+      "Numeros"
+    ],
+    "proibidos": []
+  },
+  {
+    "id": "graficos-empilhadas-plataforma",
+    "nicho": "games",
+    "nota": "15/12: itens divididos nas mesmas partes viram barras empilhadas.",
+    "source": "O jogo vendeu 10 milhões de cópias, dos quais 6 milhões no PS5 e 4 milhões no Xbox. A sequência vendeu 8 milhões, dos quais 5 milhões no PS5 e 3 milhões no Xbox.",
+    "conteudo": "<p>O jogo vendeu 10 milhões de cópias, dos quais 6 milhões no PS5 e 4 milhões no Xbox. A sequência vendeu 8 milhões, dos quais 5 milhões no PS5 e 3 milhões no Xbox.</p>",
+    "blocos": [
+      {
+        "component": "Tabela",
+        "titulo": "Vendas por plataforma",
+        "unidade": "milhões",
+        "colunas": [
+          "Jogo",
+          "PS5",
+          "Xbox",
+          "Total"
+        ],
+        "linhas": [
+          [
+            "O jogo",
+            "6",
+            "4",
+            "10"
+          ],
+          [
+            "A sequência",
+            "5",
+            "3",
+            "8"
+          ]
+        ]
+      }
+    ],
+    "esperado": [
+      "BarrasEmpilhadas"
+    ],
+    "proibidos": []
   }
 ]

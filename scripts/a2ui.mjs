@@ -447,9 +447,17 @@ function ilustracao(c) {
   return { component: 'Ilustracao', imagem: { ...imagem, ...(pagina ? { pagina } : {}) }, ...(legenda ? { legenda } : {}) };
 }
 
+// Sparkline do número (Douglas, 15/12): 3 a 12 valores do mesmo número no tempo, todos na fonte, o último igual ao
+// valor do cartão (posto pelo motor a partir de uma Serie ou pela IA). Fora disso o cartão fica sem a linha.
+function serieDoNumero(i, source) {
+  const serie = Array.isArray(i?.serie) ? i.serie.slice(0, 12).map(numOuNaN) : [];
+  const ultimo = numOuNaN(String(i?.valor ?? '').match(/\d+(?:[.,]\d+)?/)?.[0]);
+  const ok = serie.length >= 3 && serie.every((v) => Number.isFinite(v) && numInSource(v, source)) && serie.at(-1) === ultimo;
+  return ok ? { serie } : {};
+}
 function numeros(c, source, ev) {
   const itens = (Array.isArray(c.itens) ? c.itens : [])
-    .map((i) => ({ valor: str(i?.valor, 24), rotulo: str(i?.rotulo, 90) }))
+    .map((i) => ({ valor: str(i?.valor, 24), rotulo: str(i?.rotulo, 90), ...serieDoNumero(i, source) }))
     .filter((i) => i.valor && i.rotulo && digitsInSource(i.valor, source))
     // Número com a mesma unidade da fonte ("R$ 1 trilhão" não passa se a fonte fala em milhões).
     .filter((i) => !ev || ev.keep(numberWithUnit(ev.src, i.valor)))
@@ -1051,6 +1059,46 @@ function proporcao(c, source, ev) {
   const out = proporcoes(itens);
   if (!out) return null;
   return { component: 'Proporcao', titulo: str(c.titulo, 80), ...(base && baseOk(base, source) ? { base } : {}), itens: out.itens, ...fonteOf(c, source) };
+}
+
+// Medidor (Douglas, 15/12: "medidor de avaliação"): nota de agregador (Metacritic, OpenCritic, IMDb...) num arco.
+// Escala pela regra do agregador (Metacritic 0-100, IMDb 0-10, Letterboxd 0-5) ou citada na fonte; nota e nota de
+// estreia na mesma frase do agregador. O PopCrash não dá nota: só mostra a que a notícia cita, de quem deu.
+const ESCALA_AGREGADOR = [[/^(metacritic|metascore|opencritic|anilist|rotten tomatoes|tomatometro|steam)/, 100], [/^(imdb|myanimelist)/, 10], [/^letterboxd/, 5]];
+const numOuNaN = (v) => (v === undefined || v === null || String(v).trim() === '' ? NaN : toNum(v));
+const escalaDoAgregador = (fonte) => ESCALA_AGREGADOR.find(([re]) => re.test(norm(fonte)))?.[1];
+function medidorItem(i, c, source, ev) {
+  const x = { fonte: str(i?.fonte, 40), nota: numOuNaN(i?.nota), estreia: numOuNaN(i?.estreia) };
+  if (!x.fonte || !Number.isFinite(x.nota) || x.nota < 0 || !inSource(x.fonte, source) || !numInSource(x.nota, source)) return null;
+  const citada = numOuNaN(c?.escala);
+  const escala = escalaDoAgregador(x.fonte) ?? (Number.isFinite(citada) && numInSource(citada, source) ? citada : undefined);
+  if (!escala || x.nota > escala) return null;
+  if (ev && !ev.keep(sameSentenceNumbers(ev.src, [String(x.nota)], x.fonte))) return null;
+  const estreiaOk = Number.isFinite(x.estreia) && x.estreia !== x.nota && x.estreia <= escala && numInSource(x.estreia, source)
+    && (!ev || ev.keep(sameSentenceNumbers(ev.src, [String(x.nota), String(x.estreia)], x.fonte)));
+  return { fonte: x.fonte, nota: x.nota, escala, pct: Math.round((x.nota / escala) * 1000) / 10, ...(estreiaOk ? { estreia: x.estreia } : {}) };
+}
+function medidor(c, source, ev) {
+  const itens = (Array.isArray(c.itens) ? c.itens : []).slice(0, 6).map((i) => medidorItem(i, c, source, ev)).filter(Boolean)
+    .filter((i, k, a) => a.findIndex((y) => norm(y.fonte) === norm(i.fonte)) === k).slice(0, 3);
+  return itens.length ? { component: 'Medidor', titulo: str(c.titulo, 80), itens } : null;
+}
+
+// Barras empilhadas (Douglas, 15/12): 2 a 8 itens, cada um dividido nas mesmas 2 a 5 partes (vendas por plataforma de
+// cada jogo, receita por região de cada filme). Cada valor ligado ao item na fonte; o total de cada barra é a soma
+// calculada pelo código. Parte sem dado não entra: sem completar o que falta.
+function barrasEmpilhadas(c, source, ev) {
+  const partes = (Array.isArray(c.partes) ? c.partes : []).map((x) => str(x, 30)).filter((x) => x && inSource(x, source)).slice(0, 5);
+  if (partes.length < 2 || partes.length !== (c.partes || []).length) return null;
+  const raw = (Array.isArray(c.itens) ? c.itens : []).slice(0, 8)
+    .map((i) => ({ rotulo: str(i?.rotulo, 40), valores: (Array.isArray(i?.valores) ? i.valores : []).map(numOuNaN) }));
+  const names = raw.map((i) => i.rotulo);
+  const ok = (i) => i.rotulo && inSource(i.rotulo, source) && i.valores.length === partes.length
+    && i.valores.every((v) => Number.isFinite(v) && v >= 0 && numInSource(v, source) && (!ev || ev.keep(supports(ev.src, i.rotulo, String(v), names))));
+  const itens = raw.filter(ok).filter((i, k, a) => a.findIndex((y) => norm(y.rotulo) === norm(i.rotulo)) === k)
+    .map((i) => ({ ...i, total: Math.round(i.valores.reduce((n, v) => n + v, 0) * 100) / 100 }));
+  if (itens.length < 2 || itens.length < raw.length) return null;
+  return { component: 'BarrasEmpilhadas', titulo: str(c.titulo, 80), unidade: str(c.unidade, 24), partes, itens, ...fonteOf(c, source) };
 }
 
 // Simulador (#141, InteractiveCalculator): fórmula declarativa (formula.mjs: só + - * / e parênteses) sobre
@@ -1996,7 +2044,7 @@ const VALIDATORS = {
   FichaJogo: fichaJogo, Trailer: trailer, Comparacao: comparacao, Destaques: destaques, Numeros: numeros, Barras: barras, Tabela: tabela,
   FichaTitulo: fichaTitulo, Elenco: elenco, Cronologia: cronologia, Calendario: calendario, Galeria: galeria, Ilustracao: ilustracao, Quiz: quiz, Enquete: enquete,
   Citacao: citacao, Ranking: ranking, Notas: notas, Precos: precos, Personagens: personagens, Contagem: contagem, Serie: serie, Maratona: maratona, Rumores: rumores, Requisitos: requisitos, Recomendacoes: recomendacoes, Episodios: episodios, Premiacao: premiacao, HistoricoPrecos: historicoPrecos, Guia: guia, Patches: patches, TierList: tierList, Objetos: objetos, Cenas: cenas,
-  Variacao: variacao, Proporcao: proporcao, Simulador: simulador, Diagrama: diagrama, Sinopse: sinopse, OndeAssistir: ondeAssistir, Controle: controle, Chaveamento: chaveamento, Draft: draft,
+  Variacao: variacao, Proporcao: proporcao, Medidor: medidor, BarrasEmpilhadas: barrasEmpilhadas, Simulador: simulador, Diagrama: diagrama, Sinopse: sinopse, OndeAssistir: ondeAssistir, Controle: controle, Chaveamento: chaveamento, Draft: draft,
   AoVivo: aoVivo, Spoiler: spoilerBloco, Perspectivas: perspectivas, Glossario: glossario,
   Codigo: codigo, Terminal: terminal, Formula: formula, Telas: telas, Gamut: gamut, Memoria: memoria, Tokens: tokensBloco, Especificacoes: especificacoes,
   Checklist: checklist, Decisao: decisao,

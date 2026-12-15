@@ -4,6 +4,7 @@
 // A validação de fatos contra a fonte continua em a2ui.mjs (buildSurface).
 
 import { ligaEstado } from './a2ui-state.mjs';
+import { tempoPorExtenso } from './evidence.mjs';
 import { rotuloPainel } from './a2ui.mjs';
 import { NICHES, nicheComponents, valueOf, intentsOf, CONTAINERS, containerOf, isNav, isLayout, leaves as leavesOf, escolherLayout, pesoDe, CARTOES } from './a2ui-catalog.mjs';
 
@@ -37,6 +38,10 @@ export function blockEntities(b) {
 const blockNumbers = (b) => (CONTAINERS.has(b.component) ? new Set((b.filhos || []).flatMap((f) => [...blockNumbers(f)])) : new Set([
   ...(b.pontos || []).flatMap((p) => nums(p.valor)),
   ...(b.itens || []).flatMap((i) => (typeof i === 'object' ? [...nums(i.valor), ...(i.antes === undefined ? [] : [...nums(i.antes), ...nums(i.depois)])] : [])),
+  // Barras empilhadas: as partes e o total de cada item (a Tabela de onde veio fica redundante).
+  ...(b.component === 'BarrasEmpilhadas' ? (b.itens || []).flatMap((i) => [...(i.valores || []).flatMap(nums), ...nums(i.total ?? '')]) : []),
+  // Notas e Medidor: a nota (e a de estreia) contam para achar o parágrafo e a repetição entre os dois.
+  ...(b.component === 'Notas' || b.component === 'Medidor' ? (b.itens || []).flatMap((i) => [...nums(i.nota ?? ''), ...nums(i.estreia ?? '')]) : []),
   ...(b.component === 'MapaCalor' ? [] : (b.linhas || []).flatMap((l) => l.slice(1).flatMap(nums))),
   // #198/#207: mesmos números em outra forma (Linhas x Tabela, Treemap x Barras) contam como repetição.
   ...(b.series || []).flatMap((x) => (x.valores || []).flatMap((v) => (v === null ? [] : nums(v)))),
@@ -67,11 +72,32 @@ export function paragraphs(html = '') {
   return [...String(html).matchAll(/<(p|ul|ol|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) => norm(m[2].replace(/<[^>]+>/g, ' ')));
 }
 
+// Gráfico vai depois do parágrafo que cita os números dele (Douglas, 15/12: o duelo de tempo do GTA ia para o 1º
+// parágrafo, onde o nome aparece, e a seção "Números oficiais" ficava sem gráfico). Vale o parágrafo com mais números
+// do bloco (mínimo 2 distintos); "três dias" conta como 3. Sem isso, a posição segue pelo nome.
+const MIN_NUMEROS_PARAGRAFO = 2;
+const numsDoParagrafo = (p) => new Set(nums(tempoPorExtenso(p)));
+export function paragrafoDosNumeros(b, paras) {
+  if (!DADOS.has(b.component) && b.component !== 'Medidor') return -1;
+  const alvo = blockNumbers(b);
+  if (alvo.size < MIN_NUMEROS_PARAGRAFO) return -1;
+  let melhor = -1;
+  let max = MIN_NUMEROS_PARAGRAFO - 1;
+  paras.forEach((p, k) => {
+    const tem = numsDoParagrafo(p);
+    const n = [...alvo].filter((x) => tem.has(x)).length;
+    if (n > max) { max = n; melhor = k; }
+  });
+  return melhor;
+}
+
 // Posição: o parágrafo onde o primeiro nome do bloco aparece; Destaques vai no fim; sem pista, espalha.
 function place(b, paras, i, count) {
   if (TOPO.has(b.component)) return Math.min(1, paras.length);
   if (Number.isInteger(b.apos)) return b.apos;
   if (EXTRA.has(b.component)) return paras.length;
+  const dosNumeros = paragrafoDosNumeros(b, paras);
+  if (dosNumeros >= 0) return dosNumeros + 1;
   const names = blockEntities(b).map(norm);
   const at = paras.findIndex((p) => names.some((n) => n.length > 2 && p.includes(n)));
   return at >= 0 ? at + 1 : Math.round(((i + 1) * paras.length) / (count + 1));
@@ -113,7 +139,7 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
     .filter((b) => !repeteTexto(b, paras) || (process.env.A2UI_DEBUG === '1' && console.log(`[a2ui-debug] plano: ${b.component} fora (repete o texto)`), false))
     .map((b) => porAssunto(b, paras))
     .filter(Boolean);
-  const ordered = comMidia(emAbasCompeticao(emPainelDados(emAbas(semSubconjunto(candidates))))).sort((a, b) => rank(a) - rank(b));
+  const ordered = comMidia(emAbasCompeticao(emPainelDados(emAbas(semSubconjunto(medidorNoLugar(candidates)))))).sort((a, b) => rank(a) - rank(b));
   const max = orcamento(paras);
   const kept = [];
   for (const b of ordered) {
@@ -297,13 +323,24 @@ function emAbasCompeticao(blocks) {
 // Painel de dados (#198): 3 ou mais gráficos soltos (sem números repetidos entre si) viram um bloco Abas "Os números",
 // um gráfico por aba, o mais informativo primeiro (aberto). Ocupa 1 lugar no orçamento: a matéria pode trazer a
 // evolução, a divisão e a distribuição sem empilhar gráficos no texto. Só gráficos com rótulo de aba no registro.
-const DADOS = new Set(['Barras', 'Serie', 'Variacao', 'Proporcao', 'Linhas', 'Radar', 'MapaCalor', 'Treemap', 'Dispersao', 'Cascata', 'Histograma', 'CustoDetalhado', 'Fluxos']);
+const DADOS = new Set(['Barras', 'BarrasEmpilhadas', 'Medidor', 'Serie', 'Variacao', 'Proporcao', 'Linhas', 'Radar', 'MapaCalor', 'Treemap', 'Dispersao', 'Cascata', 'Histograma', 'CustoDetalhado', 'Fluxos']);
 // Gráfico cujos números estão todos dentro de outro gráfico com mais números (Serie de 1 linha dentro do MapaCalor,
 // Barras dentro do Treemap) sai antes do plano: o maior já mostra tudo, e o menor só repetiria.
 function semSubconjunto(blocks) {
   const graf = blocks.filter((b) => DADOS.has(b.component)).map((b) => ({ b, n: blockNumbers(b) }));
   const contido = (a, o) => a.n.size > 0 && a.n.size < o.n.size && [...a.n].every((x) => o.n.has(x));
   return blocks.filter((b) => { const a = graf.find((g) => g.b === b); return !a || !graf.some((o) => o !== a && contido(a, o)); });
+}
+// Medidor x Notas/Variacao (15/12): a mesma nota não aparece duas vezes. Notas da crítica com a nota do agregador
+// já mostra a barra na escala: o Medidor sai. Variacao só da nota (99 para 98) cabe inteira no Medidor com a nota de
+// estreia (arco + "Estreou com 99"): a Variacao sai.
+const contem = (a, b) => b.size > 0 && [...b].every((x) => a.has(x));
+function medidorNoLugar(blocks) {
+  const m = blocks.find((b) => b.component === 'Medidor');
+  if (!m) return blocks;
+  const nm = blockNumbers(m);
+  if (blocks.some((b) => b.component === 'Notas' && contem(blockNumbers(b), nm))) return blocks.filter((b) => b !== m);
+  return blocks.filter((b) => !(b.component === 'Variacao' && contem(nm, blockNumbers(b))));
 }
 const MIN_PAINEL = 3;
 function emPainelDados(blocks) {
@@ -365,7 +402,11 @@ function containerFor(b, allowed) {
 }
 // Cabe no plano: limite de blocos, um de cada componente, até 2 por intenção e sem redundância.
 // Navegação (Abas) ocupa um lugar só no orçamento visual (um painel aparece por vez); as folhas contam no resto.
-const slots = (list) => list.reduce((n, x) => n + (isNav(x.component) ? 1 : leavesOf([x]).length), 0);
+// Cartões compactos (números, medidor) ocupam meio lugar: cabem ao lado de um gráfico no mesmo parágrafo (a composição
+// junta os dois numa Secao) sem tirar outro bloco do plano (Douglas, 15/12: os cartões da Take-Two saíam por orçamento).
+const MEIO_LUGAR = new Set(['Numeros', 'Medidor']);
+const lugar = (f) => (MEIO_LUGAR.has(f.component) ? 0.5 : 1);
+const slots = (list) => list.reduce((n, x) => n + (isNav(x.component) ? 1 : leavesOf([x]).reduce((k, f) => k + lugar(f), 0)), 0);
 function foraDoPlano(b, kept, max = MAX_PLANNED) {
   const mine = leavesOf([b]);
   const have = leavesOf(kept);

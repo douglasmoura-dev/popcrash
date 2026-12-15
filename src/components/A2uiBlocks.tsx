@@ -123,7 +123,7 @@ function Numeros({ b }: { b: Block }) {
   return (
     <section className="a2ui-block a2ui-numeros" aria-label="Números">
       {b.itens.map((n: Block, i: number) => (
-        <StatCard key={i} valor={n.valor} rotulo={n.rotulo} />
+        <StatCard key={i} valor={n.valor} rotulo={n.rotulo} grafico={Array.isArray(n.serie) && n.serie.length >= 3 ? <Sparkline valores={n.serie} /> : undefined} />
       ))}
     </section>
   );
@@ -538,6 +538,70 @@ function Variacao({ b }: { b: Block }) {
   );
 }
 
+// Mesmas cores das classes .a2ui-pilha-N (tokens do DS), na mesma ordem.
+const PALETA = ['var(--orange)', 'var(--amber)', 'var(--white)', 'var(--muted)', 'var(--chart-5)', 'var(--chart-6)'];
+const MAX_FATIAS_ROSCA = 5;
+
+// Medidor (15/12): nota de agregador num arco (0 a escala), número em texto, e a variação desde a estreia.
+const fmtNota = (n: number) => n.toLocaleString('pt-BR');
+function Medidor({ b }: { b: Block }) {
+  const itens: Block[] = Array.isArray(b.itens) ? b.itens : [];
+  return (
+    <figure className="a2ui-block a2ui-medidor">
+      {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
+      <div className="a2ui-medidor-grid">
+        {itens.map((i, k) => {
+          const dif = typeof i.estreia === 'number' ? Math.round((i.nota - i.estreia) * 10) / 10 : null;
+          return (
+            <div key={k} className="a2ui-medidor-item">
+              <svg className="a2ui-medidor-arco" viewBox="0 0 120 68" aria-hidden="true" focusable="false">
+                <path className="a2ui-medidor-trilho" d="M10 60 A50 50 0 0 1 110 60" pathLength={100} />
+                <path className="a2ui-medidor-valor" d="M10 60 A50 50 0 0 1 110 60" pathLength={100} strokeDasharray={`${Math.max(1, i.pct)} 100`} />
+              </svg>
+              <p className="a2ui-medidor-nota"><strong>{fmtNota(i.nota)}</strong> de {fmtNota(i.escala)}</p>
+              <p className="a2ui-medidor-fonte">{i.fonte}</p>
+              {dif !== null && (
+                <p className={`a2ui-delta a2ui-delta-${dif > 0 ? 'alta' : 'queda'}`}>
+                  <Icon nome={dif > 0 ? 'alta' : 'queda'} /> Estreou com {fmtNota(i.estreia)} ({dif > 0 ? '+' : '−'}{fmtNota(Math.abs(dif))})
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <Callout>Nota como a notícia cita, de quem deu. O PopCrash não dá nota.</Callout>
+    </figure>
+  );
+}
+
+// Barras empilhadas (15/12): cada item dividido nas mesmas partes; largura pelo maior total; valores em texto na lista.
+function BarrasEmpilhadas({ b }: { b: Block }) {
+  const itens: Block[] = Array.isArray(b.itens) ? b.itens : [];
+  const partes: string[] = Array.isArray(b.partes) ? b.partes : [];
+  const max = Math.max(...itens.map((i) => i.total)) || 1;
+  const fmt = (v: number) => `${fmtNum(v)}${b.unidade ? ` ${b.unidade}` : ''}`;
+  return (
+    <figure className="a2ui-block a2ui-empilhadas">
+      {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
+      <ul className="a2ui-pilha-lista a2ui-empilhadas-legenda">
+        {partes.map((p, k) => <li key={k}><span className={`a2ui-pilha-cor a2ui-pilha-${k % 6}`} aria-hidden="true" />{p}</li>)}
+      </ul>
+      <ol className="a2ui-empilhadas-itens">
+        {itens.map((i, k) => (
+          <li key={k}>
+            <p className="a2ui-empilhadas-rotulo"><span>{i.rotulo}</span><strong>{fmt(i.total)}</strong></p>
+            <div className="a2ui-pilha" aria-hidden="true" style={{ width: `${Math.max(4, (i.total / max) * 100)}%` }}>
+              {i.valores.map((v: number, j: number) => <span key={j} className={`a2ui-pilha-${j % 6}`} style={{ width: `${i.total ? (v / i.total) * 100 : 0}%` }} />)}
+            </div>
+            <p className="a2ui-empilhadas-valores">{partes.map((p, j) => `${p}: ${fmt(i.valores[j])}`).join(' · ')}</p>
+          </li>
+        ))}
+      </ol>
+      <Callout>Valores citados na notícia; total de cada item somado pelo PopCrash.{b.periodo ? ` ${b.periodo}.` : ''}{b.fonte ? ` Fonte: ${b.fonte}.` : ''}</Callout>
+    </figure>
+  );
+}
+
 // Proporcao (#137): 1 percentual vira anel; 2+ viram barra empilhada com a lista. O valor sempre em texto. Sem JS.
 function Proporcao({ b }: { b: Block }) {
   const itens = Array.isArray(b.itens) ? b.itens : [];
@@ -550,6 +614,30 @@ function Proporcao({ b }: { b: Block }) {
           <span className="a2ui-anel" aria-hidden="true" style={{ background: `conic-gradient(var(--orange) ${i.valor * 3.6}deg, var(--line) 0)` }}><span /></span>
           <p><strong>{fmtNum(i.valor)}%</strong> {i.rotulo}{b.base ? ` (${b.base})` : ''}</p>
         </div>
+        <Fonte b={b} />
+      </figure>
+    );
+  }
+  // 2 a 5 partes: rosca (as fatias se leem bem); 6+: barra empilhada (fatias finas demais num círculo).
+  if (itens.length <= MAX_FATIAS_ROSCA) {
+    let acc = 0;
+    const fatias = itens.map((i: Block, k: number) => {
+      const de = acc;
+      acc += i.valor;
+      return `${i.calculado ? 'var(--line)' : PALETA[k % PALETA.length]} ${(de * 3.6).toFixed(1)}deg ${(acc * 3.6).toFixed(1)}deg`;
+    });
+    return (
+      <figure className="a2ui-block a2ui-proporcao">
+        {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
+        <div className="a2ui-anel-wrap a2ui-rosca">
+          <span className="a2ui-anel" aria-hidden="true" style={{ background: `conic-gradient(${fatias.join(', ')})` }}><span /></span>
+          <ul className="a2ui-pilha-lista">
+            {itens.map((i: Block, k: number) => (
+              <li key={k}><span className={`a2ui-pilha-cor a2ui-pilha-${k % 6}${i.calculado ? ' a2ui-pilha-resto' : ''}`} aria-hidden="true" />{i.rotulo}: <strong>{fmtNum(i.valor)}%</strong>{i.calculado ? ' (calculado: o que a notícia não detalha)' : ''}</li>
+            ))}
+          </ul>
+        </div>
+        {b.base && <Callout>Total: {b.base}</Callout>}
         <Fonte b={b} />
       </figure>
     );
@@ -1282,7 +1370,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Mapa, Checklist, Decisao, Chaveamento, Draft, ImagemAnotada, ComparacaoImagens, Camadas, Storyboard, Panorama, Quadrinhos, Audio, Modelo3D,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Medidor, BarrasEmpilhadas, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Mapa, Checklist, Decisao, Chaveamento, Draft, ImagemAnotada, ComparacaoImagens, Camadas, Storyboard, Panorama, Quadrinhos, Audio, Modelo3D,
   Codigo, Terminal, Formula, Telas, Gamut, Memoria, Tokens, Especificacoes, AoVivo, Spoiler, Perspectivas, Glossario,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Ilustracao, Quiz, Enquete,
   Linhas, Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, CustoDetalhado, Fluxos, Produto, Download,

@@ -6,6 +6,8 @@
 //   Tabela 1-3 itens x 3+ critérios de nota, fonte com nota -> Radar
 //   Tabela 3+ x 3+ números do mesmo tipo                    -> MapaCalor
 //   Tabela 4+ itens x 2 medidas, fonte relaciona as duas    -> Dispersao
+//   Tabela 2-8 itens x 2-5 partes que somam o total (coluna Total ou "dos quais") -> BarrasEmpilhadas
+//   Numeros + Serie do mesmo número (último valor igual)    -> sparkline no cartão
 //   Barras com faixas numéricas (0 a 10 h, 1 estrela...)    -> Histograma
 //   Barras 3+ partes e total citado ("ao todo", "total")    -> Treemap
 //   Barras de valores em moeda com total citado (custos)    -> CustoDetalhado
@@ -46,10 +48,24 @@ const radarDe = (t, n, fonte) => (NOTA.test(fonte) && n.cab.length >= 3 && n.ite
 // Grade 3x3 ou maior do mesmo número: mapa de calor.
 const calorDe = (t, n) => (n.itens.length >= 3 && n.cab.length >= 3
   ? [{ component: 'MapaCalor', titulo: t.titulo || '', unidade: t.unidade || '', linhas: n.itens, colunas: n.cab, valores: n.vals }] : []);
+// Partes de um todo por item: a última coluna "Total" é a soma das outras (sai do gráfico), ou a fonte diz que o
+// número se divide ("dos quais", "divididos entre"). 2 a 5 partes, 2 a 8 itens, nenhuma célula vazia.
+const PARTES = /\b(dos quais|das quais|divid\w*|repartid\w*|distribuid\w*|sendo \d)/;
+const somaConfere = (v) => Math.abs(v.slice(0, -1).reduce((a, x) => a + x, 0) - v.at(-1)) <= Math.max(0.01, v.at(-1) * 0.005);
+function empilhadasDe(t, n, fonte) {
+  if (n.vals.some((v) => v.some((x) => x === null)) || n.itens.length < 2 || n.itens.length > 8) return [];
+  const comTotal = /^total/.test(norm(n.cab.at(-1))) && n.vals.every(somaConfere);
+  const partes = comTotal ? n.cab.slice(0, -1) : n.cab;
+  if (partes.length < 2 || partes.length > 5 || (!comTotal && !PARTES.test(fonte))) return [];
+  return [{ component: 'BarrasEmpilhadas', titulo: t.titulo || '', unidade: t.unidade || '', partes,
+    itens: n.itens.map((rotulo, i) => ({ rotulo, valores: comTotal ? n.vals[i].slice(0, -1) : n.vals[i] })) }];
+}
 function deTabela(t, fonte) {
   const n = numerica(t);
   if (!n) return [];
   if (n.cab.every((c) => PERIODO.test(norm(c).trim()))) return linhasDe(t, n);
+  const empilhadas = empilhadasDe(t, n, fonte);
+  if (empilhadas.length) return empilhadas;
   const radar = radarDe(t, n, fonte);
   return radar.length ? radar : calorDe(t, n);
 }
@@ -84,6 +100,25 @@ function deBarras(b, fonte) {
   }
   return [{ component: 'Treemap', titulo: b.titulo || '', unidade: b.unidade || '', total, itens: itens.map((i) => ({ rotulo: i.rotulo, valor: toNum(i.valor) })) }];
 }
+
+// Sparkline no cartão: o Numeros ganha a série do mesmo número quando há uma Serie cujo último ponto é o valor do
+// cartão (60 milhões depois de 20, 40, 60). O validador confere de novo cada valor na fonte.
+function numerosComSerie(b, blocos) {
+  const series = blocos.filter((x) => x?.component === 'Serie' && Array.isArray(x.pontos))
+    .map((x) => x.pontos.map((p) => toNum(p?.valor)).filter(Number.isFinite)).filter((v) => v.length >= 3);
+  let mudou = false;
+  const itens = (b.itens || []).map((i) => {
+    const v = toNum(i?.valor);
+    const s = Number.isFinite(v) && !i.serie && series.find((x) => x.at(-1) === v);
+    if (!s) return i;
+    mudou = true;
+    return { ...i, serie: s.slice(-12) };
+  });
+  return mudou ? { ...b, itens } : null;
+}
+
+/** Blocos da IA com a série posta nos cartões de número (o resto igual). */
+export const cartoesComSerie = (blocos = [], outros = []) => blocos.map((b) => (b?.component === 'Numeros' ? numerosComSerie(b, [...blocos, ...outros]) || b : b));
 
 /** Candidatas promovidas a partir dos blocos da IA (sem validação: quem chama passa por validBlocks). */
 export function promocoes(blocos = [], source = '') {

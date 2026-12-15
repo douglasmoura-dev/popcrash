@@ -9,7 +9,7 @@
 export const CATALOG_V1 = 'https://popcrash.com.br/a2ui/catalog/v1';
 export const CATALOG_ID = 'https://popcrash.com.br/a2ui/catalog/v2';
 // v2 continua o id: a árvore nova (Abas, profundidade 3) é aditiva; superfície antiga relê igual.
-export const CATALOG_VERSION = '3.5.0';
+export const CATALOG_VERSION = '3.6.0';
 
 // Primitivos do design system (classes .a2ui-* em globals.css).
 export const PRIMITIVES = ['card', 'grid', 'gallery', 'chart', 'selector', 'timeline', 'form', 'state', 'media', 'diagram', 'code'];
@@ -58,9 +58,9 @@ export const normLayout = (l) => (Object.hasOwn(LAYOUT_ALIAS, l) ? LAYOUT_ALIAS[
 
 // Peso visual de cada folha: 'largo' (gráfico, tabela, mídia, lista longa) pede a largura toda ou o slot principal;
 // o resto é compacto (ficha, número, citação). Usado no plano visual (escolherLayout) e no layout da matéria (#94).
-export const LARGOS = new Set(['Tabela', 'Barras', 'Serie', 'Comparacao', 'Cronologia', 'Calendario', 'Galeria', 'Trailer', 'Elenco', 'Quiz', 'Variacao', 'Proporcao', 'HistoricoPrecos', 'Diagrama', 'Simulador', 'TierList', 'Episodios', 'Ranking', 'Cenas', 'Guia', 'Patches', 'Maratona', 'Personagens', 'Requisitos', 'Linhas', 'Radar', 'MapaCalor', 'Treemap', 'Dispersao', 'Cascata', 'Histograma', 'CustoDetalhado', 'Fluxos', 'Checklist', 'Decisao', 'Mapa', 'Codigo', 'Terminal', 'Telas', 'Gamut', 'Memoria', 'Tokens', 'Especificacoes', 'AoVivo', 'Perspectivas', 'Glossario']);
+export const LARGOS = new Set(['Tabela', 'Barras', 'Serie', 'Comparacao', 'Cronologia', 'Calendario', 'Galeria', 'Trailer', 'Elenco', 'Quiz', 'Variacao', 'Proporcao', 'HistoricoPrecos', 'Diagrama', 'Simulador', 'TierList', 'Episodios', 'Ranking', 'Cenas', 'Guia', 'Patches', 'Maratona', 'Personagens', 'Requisitos', 'Linhas', 'BarrasEmpilhadas', 'Radar', 'MapaCalor', 'Treemap', 'Dispersao', 'Cascata', 'Histograma', 'CustoDetalhado', 'Fluxos', 'Checklist', 'Decisao', 'Mapa', 'Codigo', 'Terminal', 'Telas', 'Gamut', 'Memoria', 'Tokens', 'Especificacoes', 'AoVivo', 'Perspectivas', 'Glossario']);
 // Compactos que funcionam como cartão de destaque (stat card): bons em fileira e sobre imagem.
-export const CARTOES = new Set(['Numeros', 'Contagem', 'Citacao', 'Notas', 'Precos', 'OndeAssistir', 'Destaques']);
+export const CARTOES = new Set(['Numeros', 'Medidor', 'Contagem', 'Citacao', 'Notas', 'Precos', 'OndeAssistir', 'Destaques']);
 export const CONTROLES = new Set(['Controle']);
 // Gráfico, diagrama, galeria, mídia e cronologia são largos por natureza (componentes novos já entram certos).
 const PRIMITIVOS_LARGOS = new Set(['chart', 'diagram', 'gallery', 'timeline', 'media']);
@@ -216,6 +216,14 @@ export const COMPONENTS = {
   Proporcao: { primitive: 'chart', intents: ['quantificar'], niches: ALL, origem: 'ia', interactive: false, value: 1.5,
     props: { titulo: 'string', base: 'string (denominador)', itens: 'object[]{rotulo,valor:number (0-100)}', fonte: 'string', periodo: 'string' },
     prompt: '{"component":"Proporcao","titulo":"...","base":"do que é o percentual, ex.: jogadores da Steam","itens":[{"rotulo":"parte","valor":42}]} (1 percentual, ou 2 a 8 partes do mesmo total, todos com % na notícia; não complete o que falta)' },
+  // Douglas, 15/12: medidor de avaliação (nota de agregador num arco, com a nota de estreia se a notícia der).
+  Medidor: { primitive: 'card', intents: ['avaliar'], niches: ALL, origem: 'ia', interactive: false, value: 1.2,
+    props: { titulo: 'string', escala: 'number (só se a notícia disser)', itens: 'object[]{fonte,nota:number,estreia?:number}' },
+    prompt: '{"component":"Medidor","titulo":"...","itens":[{"fonte":"Metacritic","nota":98,"estreia":99}]} (1 a 3 notas de agregador ou veículo citadas na notícia, como Metacritic, OpenCritic, IMDb ou Rotten Tomatoes; estreia só se a notícia der a nota de lançamento e a atual; escala só se a notícia disser, ex.: de 0 a 10)' },
+  // Douglas, 15/12: barras empilhadas (cada item dividido nas mesmas partes; total de cada barra calculado pelo código).
+  BarrasEmpilhadas: { primitive: 'chart', intents: ['quantificar', 'comparar'], niches: ALL, origem: 'ia', interactive: false, value: 0.5,
+    props: { titulo: 'string', unidade: 'string', partes: 'string[] (2-5)', itens: 'object[]{rotulo,valores:number[]}', fonte: 'string', periodo: 'string' },
+    prompt: '{"component":"BarrasEmpilhadas","titulo":"...","unidade":"ex.: milhões de cópias","partes":["PS5","Xbox"],"itens":[{"rotulo":"item citado","valores":[10,5]}]} (2 a 8 itens, cada um dividido nas MESMAS 2 a 5 partes citadas na notícia, como vendas por plataforma de cada jogo ou bilheteria por região de cada filme; todos os valores citados; o site soma o total)' },
   // #141: simulador declarativo (fórmula só com + - * / e parênteses, formula.mjs); constantes citadas, entradas = premissas.
   Simulador: { primitive: 'form', intents: ['interagir', 'quantificar'], niches: ALL, origem: 'ia', interactive: true, value: 6.4,
     estado: { liga: { $entradas: 'numero' } },
@@ -446,7 +454,7 @@ export const ABA_ROTULO = {
   // #198: painéis de dados (gráficos em Abas, ver chart-plan.mjs).
   Barras: 'Por item', Serie: 'No tempo', Variacao: 'Antes e depois', Proporcao: 'Fatias', Tabela: 'Tabela', Ranking: 'Ranking',
   Linhas: 'Evolução', Radar: 'Perfil', MapaCalor: 'Mapa de calor', Treemap: 'Divisão', Dispersao: 'Relação', Cascata: 'Da origem ao resultado', Histograma: 'Distribuição',
-  CustoDetalhado: 'Custos', Fluxos: 'Fluxos', Produto: 'Produto',
+  CustoDetalhado: 'Custos', Fluxos: 'Fluxos', Produto: 'Produto', Medidor: 'Nota', BarrasEmpilhadas: 'Por parte',
   Glossario: 'Glossário', Spoiler: 'Spoiler',
 };
 export const abaRotulo = (component) => (Object.hasOwn(ABA_ROTULO, component) ? ABA_ROTULO[component] : '');

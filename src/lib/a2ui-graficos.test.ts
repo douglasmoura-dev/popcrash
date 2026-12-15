@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { validBlocks } from '../../scripts/a2ui.mjs';
+import { planBlocks, paragrafoDosNumeros } from '../../scripts/visual-plan.mjs';
+import { medidorCandidates, comFallback } from '../../scripts/quant-extract.mjs';
+import { promocoes } from '../../scripts/chart-plan.mjs';
+import { tempoCandidates } from '../../scripts/ui-first.mjs';
+
+// Texto da matéria 308 (GTA 6), resumido: a comparação de tempo e a nota estão na seção "Números oficiais".
+const P = [
+  'GTA 6 vendeu 60 milhões de cópias em 21 dias e entrou na lista dos mais vendidos.',
+  'A Rockstar comemorou o resultado nas redes.',
+  'A publicadora Take-Two divulgou dados oficiais: 32,5 milhões de cópias em pré-venda e US$ 3,79 bilhões de receita no primeiro dia. GTA 5 levou três dias para atingir US$ 1 bilhão em 2013, enquanto Vingadores: Ultimato precisou de cinco dias nas bilheteiras. No Metacritic, o jogo estreou com 99 pontos e está temporariamente em 98.',
+  'O jogo venceu o The Game Awards 2026.',
+  'A versão de PC ainda não tem data.',
+];
+const html = P.map((p) => `<p>${p}</p>`).join('');
+const texto = P.join(' ');
+
+test('gráfico vai para o parágrafo que cita os números dele, não para o 1º que cita o nome', () => {
+  const [barras] = validBlocks(tempoCandidates(texto), texto) as any[];
+  assert.equal(barras.component, 'Barras');
+  assert.equal(paragrafoDosNumeros(barras, P.map((p) => p.toLowerCase())), 2);
+  const plano = planBlocks([barras], { niche: 'games', content: html }) as any[];
+  assert.equal(plano[0].apos, 3);
+});
+
+test('medidor: nota atual e de estreia do Metacritic, escala do agregador', () => {
+  const cand = medidorCandidates(texto);
+  const [m] = validBlocks(cand, texto) as any[];
+  assert.equal(m.component, 'Medidor');
+  assert.deepEqual(m.itens[0], { fonte: 'Metacritic', nota: 98, escala: 100, pct: 98, estreia: 99 });
+});
+
+test('medidor recusa nota fora da escala ou que não está na frase do agregador', () => {
+  const fonte = 'No IMDb, o filme tem 85 pontos. A bilheteria chegou a 7.';
+  assert.equal(validBlocks([{ component: 'Medidor', itens: [{ fonte: 'IMDb', nota: 85 }] }], fonte).length, 0);
+  assert.equal(validBlocks([{ component: 'Medidor', itens: [{ fonte: 'IMDb', nota: 7 }] }], fonte).length, 0);
+});
+
+test('Take-Two: gráfico de tempo, números e medidor ficam no mesmo parágrafo (composição), nada cai por orçamento', () => {
+  const ia = [{ component: 'Numeros', itens: [{ valor: '32,5 milhões', rotulo: 'cópias em pré-venda' }, { valor: 'US$ 3,79 bilhões', rotulo: 'receita no primeiro dia' }] }];
+  const blocos = validBlocks(comFallback(ia, { html, source: texto }), texto) as any[];
+  const plano = planBlocks(blocos, { niche: 'games', content: html }) as any[];
+  const folhas = plano.flatMap((b) => (b.filhos ? b.filhos : [b]));
+  for (const c of ['Barras', 'Numeros', 'Medidor']) assert.ok(folhas.some((b) => b.component === c), c);
+  const doParagrafo = plano.filter((b) => b.apos === 3).flatMap((b) => (b.filhos ? b.filhos : [b])).map((b) => b.component);
+  assert.ok(doParagrafo.includes('Barras'), JSON.stringify(plano.map((b) => [b.component, b.apos])));
+});
+
+test('barras empilhadas: tabela com coluna Total que confere vira empilhada; total calculado pelo código', () => {
+  const fonte = 'Jogo A vendeu 10 milhões no PS5 e 5 milhões no Xbox, 15 milhões no total. Jogo B vendeu 8 milhões no PS5 e 4 milhões no Xbox, 12 milhões no total.';
+  const tabela = { component: 'Tabela', titulo: 'Vendas por plataforma', unidade: 'milhões', colunas: ['Jogo', 'PS5', 'Xbox', 'Total'], linhas: [['Jogo A', '10', '5', '15'], ['Jogo B', '8', '4', '12']] };
+  const [e] = promocoes([tabela], fonte) as any[];
+  assert.equal(e.component, 'BarrasEmpilhadas');
+  assert.deepEqual(e.partes, ['PS5', 'Xbox']);
+  const [v] = validBlocks([e], fonte) as any[];
+  assert.deepEqual(v.itens.map((i: any) => i.total), [15, 12]);
+});
+
+test('barras empilhadas recusam item com parte faltando (sem completar)', () => {
+  const fonte = 'Jogo A vendeu 10 milhões no PS5 e 5 milhões no Xbox. Jogo B vendeu 8 milhões no PS5.';
+  const b = { component: 'BarrasEmpilhadas', partes: ['PS5', 'Xbox'], itens: [{ rotulo: 'Jogo A', valores: [10, 5] }, { rotulo: 'Jogo B', valores: [8, 9] }] };
+  assert.equal(validBlocks([b], fonte).length, 0);
+});
+
+test('sparkline: cartão ganha a série do mesmo número; valor fora da fonte tira a série', () => {
+  const fonte = 'O jogo vendeu 20 milhões na 1ª semana, 40 milhões na 2ª semana e 60 milhões na 3ª semana. Custou US$ 2 bilhões.';
+  const ia = [
+    { component: 'Numeros', itens: [{ valor: '60 milhões', rotulo: 'cópias' }, { valor: 'US$ 2 bilhões', rotulo: 'custo' }] },
+    { component: 'Serie', titulo: 'Vendas', pontos: [{ rotulo: '1ª semana', valor: 20 }, { rotulo: '2ª semana', valor: 40 }, { rotulo: '3ª semana', valor: 60 }] },
+  ];
+  const [n] = validBlocks(comFallback(ia, { source: fonte }).filter((b: any) => b.component === 'Numeros'), fonte) as any[];
+  assert.deepEqual(n.itens[0].serie, [20, 40, 60]);
+  const [x] = validBlocks([{ component: 'Numeros', itens: [{ valor: '60 milhões', rotulo: 'cópias', serie: [10, 40, 60] }, { valor: 'US$ 2 bilhões', rotulo: 'custo' }] }], fonte) as any[];
+  assert.equal(x.itens[0].serie, undefined);
+});
