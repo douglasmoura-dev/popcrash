@@ -162,7 +162,8 @@ const DATA_ANUNCIO = /\b(?:previst[oa]s?\s+para|chega(?:rá)?\s+(?:em|a)|lançam
 export function anunciosDoTexto(content = '') {
   const texto = String(content).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const out = [];
-  for (const f of texto.split(/(?<=[.!?])\s+/)) {
+  // Frases cortadas em 400 caracteres e texto em 60 mil: as regex rodam só sobre trechos curtos (ReDoS).
+  for (const f of texto.slice(0, 60_000).split(/(?<=[.!?])\s+/).map((x) => x.slice(0, 400))) {
     const m = f.match(ANUNCIO);
     if (!m) continue;
     const titulo = m[2].replace(/\s+(?:para|no|na|em|durante)$/i, '').trim();

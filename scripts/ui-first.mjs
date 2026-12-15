@@ -8,7 +8,9 @@
 
 import { tempoPorExtenso } from './evidence.mjs';
 
-const frases = (t) => String(t).replace(/\s+/g, ' ').split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú"“])/u);
+// Frases longas demais (texto colado sem pontuação) são cortadas: as regex rodam sobre trechos curtos (ReDoS).
+const MAX_FRASE = 600;
+const frases = (t) => String(t).slice(0, 60_000).replace(/\s+/g, ' ').split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú"“])/u).map((f) => f.slice(0, MAX_FRASE));
 const limpa = (s = '') => s.replace(/^[\s,;:]+|[\s,;:.]+$/g, '').trim();
 
 // Sujeito: o nome logo antes do verbo, depois da última vírgula ("Na quinta-feira (11), GTA 6 levou" -> "GTA 6").
@@ -67,45 +69,56 @@ const VERBO_TEMPO = /\b(atinge|atingiu|alcança|alcançou|chega|chegou|bateu|ven
 const MARCA = /((?:US\$|R\$)\s?\d+(?:,\d+)?\s+(?:milhões|milhão|bilhões|bilhão)|\d+(?:,\d+)?\s+(?:milhões|milhão|mil|bilhões|bilhão)(?:\s+de\s+[\p{L}]+)?)/u;
 const ESTIMA = /\b(estimativa|estima|estimad[oa]s?|segundo (?:a|o) (?:agência|consultoria|empresa de pesquisa)|de acordo com (?:a|o) (?:agência|consultoria))\b/i;
 const oracoes = (f) => f.split(/,\s*(?:enquanto|ao passo que|mas|já)\s+|;\s+/i);
-export function tempoCandidates(text = '') {
-  text = tempoPorExtenso(text);
-  // Um grupo por marco: a oração sem marco herda o da oração anterior da mesma frase ("enquanto X precisou de...").
+// Item de uma oração: "<Sujeito> levou N dias". null se a oração não mede tempo até um marco.
+function itemDeTempo(f) {
+  const t = f.match(TEMPO);
+  const v = f.match(VERBO_TEMPO);
+  if (!t || !v || v.index > t.index) return null;
+  const rotulo = sujeitoAntes(f.slice(0, v.index));
+  return rotulo && rotulo.length <= 40 ? { rotulo, valor: Number(t[1].replace(/\./g, '')), unidade: UNID[t[2].toLowerCase()] } : null;
+}
+// "60 milhões de cópias" e "a mesma marca de 60 milhões" são o mesmo marco.
+const chaveMarco = (marca, unidade) => `${/\$/.test(marca) ? '$' : ''}${marca ? valorNum(marca) : ''}|${unidade}`;
+// Um grupo por marco: a oração sem marco herda o da oração anterior da mesma frase ("enquanto X precisou de...").
+function gruposDeTempo(text) {
   const grupos = new Map();
   for (const frase of frases(text)) {
+    // Número de estimativa (agência, consultoria) fica marcado: o leitor vê que não é dado oficial (#266).
+    const estimado = ESTIMA.test(frase);
     let herdada = '';
     for (const f of oracoes(frase)) {
-      const t = f.match(TEMPO);
-      const v = f.match(VERBO_TEMPO);
       const propria = f.match(MARCA)?.[1] || '';
-      if (propria) herdada = propria;
-      if (!t || !v || v.index > t.index) continue;
-      const rotulo = sujeitoAntes(f.slice(0, v.index));
-      if (!rotulo || rotulo.length > 40) continue;
-      const marca = propria || herdada;
-      const unidade = UNID[t[2].toLowerCase()];
-      // "60 milhões de cópias" e "a mesma marca de 60 milhões" são o mesmo marco.
-      const chave = `${/\$/.test(marca) ? '$' : ''}${marca ? valorNum(marca) : ''}|${unidade}`;
-      const g = grupos.get(chave) || { marca, unidade, itens: [] };
-      if (marca.length > g.marca.length) g.marca = marca;
-      // Número de estimativa (agência, consultoria) fica marcado: o leitor vê que não é dado oficial (#266).
-      const estimado = ESTIMA.test(frase);
-      if (!g.itens.some((i) => i.rotulo === rotulo)) g.itens.push({ rotulo, valor: Number(t[1].replace(/\./g, '')), ...(estimado ? { estimado } : {}) });
+      herdada = propria || herdada;
+      const item = itemDeTempo(f);
+      if (!item) continue;
+      const chave = chaveMarco(herdada, item.unidade);
+      const g = grupos.get(chave) || { marca: herdada, unidade: item.unidade, itens: [] };
+      if (herdada.length > g.marca.length) g.marca = herdada;
+      if (!g.itens.some((i) => i.rotulo === item.rotulo)) g.itens.push({ rotulo: item.rotulo, valor: item.valor, ...(estimado ? { estimado } : {}) });
       grupos.set(chave, g);
     }
   }
-  // Fica o grupo com mais itens; no empate, o marco em dinheiro.
-  const melhor = [...grupos.values()].sort((x, y) => y.itens.length - x.itens.length || /\$/.test(y.marca) - /\$/.test(x.marca))[0];
-  if (!melhor) return [];
-  const { marca, unidade, itens } = melhor;
-  // "US$ 3,79 bilhões de receita no primeiro dia": passou de "US$ 1 bilhão" em 1 dia.
+  return [...grupos.values()];
+}
+// "US$ 3,79 bilhões de receita no primeiro dia": o assunto passou de "US$ 1 bilhão" em 1 dia.
+const VALOR_US = /(?:US|R)\$\s?\d+(?:,\d+)?\s+(?:milhões|milhão|bilhões|bilhão)/gu;
+function assuntoNoPrimeiroDia({ marca, unidade, itens }, text) {
+  if (unidade !== 'dias' || !/^(US|R)\$/.test(marca)) return null;
   const a = assuntoComValor(text);
-  if (unidade === 'dias' && /^(US|R)\$/.test(marca) && a && !itens.some((i) => i.rotulo === a.nome)) {
-    const alvo = valorNum(marca);
-    const dia1 = frases(text).find((f) => /\b1 dia\b/i.test(f) && (f.match(/(?:US|R)\$\s?\d+(?:,\d+)?\s+(?:milhões|milhão|bilhões|bilhão)/gu) || [])
-      .some((m) => valorNum(m) >= alvo));
-    if (dia1) itens.unshift({ rotulo: a.nome, valor: 1 });
-  }
+  if (!a || itens.some((i) => i.rotulo === a.nome)) return null;
+  const alvo = valorNum(marca);
+  const dia1 = frases(text).some((f) => /\b1 dia\b/i.test(f) && (f.match(VALOR_US) || []).some((m) => valorNum(m) >= alvo));
+  return dia1 ? { rotulo: a.nome, valor: 1 } : null;
+}
+export function tempoCandidates(text = '') {
+  text = tempoPorExtenso(text);
+  // Fica o grupo com mais itens; no empate, o marco em dinheiro.
+  const melhor = gruposDeTempo(text).sort((x, y) => y.itens.length - x.itens.length || /\$/.test(y.marca) - /\$/.test(x.marca))[0];
+  if (!melhor) return [];
+  const extra = assuntoNoPrimeiroDia(melhor, text);
+  const itens = extra ? [extra, ...melhor.itens] : melhor.itens;
   if (itens.length < 2) return [];
+  const { marca, unidade } = melhor;
   return [{ component: 'Barras', titulo: marca ? `Quanto tempo até ${marca}` : `Tempo até o marco, em ${unidade}`, unidade, itens }];
 }
 

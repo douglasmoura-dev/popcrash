@@ -90,7 +90,8 @@ const POR = /(R\$|US\$|€|£)\s?(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)\
 const PCT = /\b(perde|perdem|perder|perda de|reduz|reduzem|redução de|queda de|cai|caem|corte de|desconto de|economia de|aumento de|alta de|sobe|sobem|reajuste de)\s+(?:de\s+)?(?:até\s+|cerca de\s+|em\s+|quase\s+)?(\d+(?:,\d+)?)\s?%\s+(?:d[aoe]s?|n[ao]s?|em)\s+([\p{L}-]{4,})/giu;
 const GANHO = /^(aumento|alta|sobe|sobem|reajuste)/i;
 const BASE = /(R\$|US\$)\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?|(\d{1,3}(?:\.\d{3})+|\d+)\s?(km|kWh|mAh|GB|TB|horas|fps|W)\b/u;
-const frasesDe = (t) => String(t).replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/);
+// Texto limitado e frases cortadas em 400 caracteres: as regex rodam só sobre trechos curtos (ReDoS).
+const frasesDe = (t) => String(t).slice(0, 60_000).replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).map((f) => f.slice(0, 400));
 export function percentualCandidates(source = '') {
   const frases = frasesDe(source);
   const achados = frases.flatMap((f) => [...f.matchAll(PCT)].map((m) => ({ f, verbo: m[1], pct: toNum(m[2]), assunto: m[3].toLowerCase() })))

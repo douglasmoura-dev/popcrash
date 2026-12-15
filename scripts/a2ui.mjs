@@ -758,6 +758,19 @@ function naListaDoVencedor(src, v, cat) {
   }
   return null;
 }
+// Destaque (código): quem venceu 2+ categorias; o site marca o troféu dele e as que ele perdeu (UI First, 14/12).
+function destaqueDaPremiacao(categorias) {
+  const vitorias = new Map();
+  categorias.forEach((k) => k.vencedor && vitorias.set(norm(k.vencedor), (vitorias.get(norm(k.vencedor)) || 0) + 1));
+  const max = Math.max(0, ...vitorias.values());
+  const top = max >= 2 ? categorias.find((k) => k.vencedor && vitorias.get(norm(k.vencedor)) === max) : null;
+  return { top, ganhou: max };
+}
+// Total de vitórias do destaque ("oito estatuetas"): só se a fonte diz esse total, e maior que as listadas.
+function totalDaPremiacao(total, ganhou, source) {
+  if (!Number.isInteger(total) || total <= ganhou || total > 50) return 0;
+  return !source || totalDePremios(source) === total || frasesComTotal(source, total) ? total : 0;
+}
 const frasesComTotal = (source, n) => String(source).split(/(?<=[.!?])\s+/).some((f) => totalDePremios(f) === n);
 function premiacao(c, source, ev) {
   const raw = (Array.isArray(c.categorias) ? c.categorias : [])
@@ -785,13 +798,8 @@ function premiacao(c, source, ev) {
   if (!categorias.length) return null;
   const evento = str(c.evento, 80);
   const data = str(c.data, 30);
-  // Destaque (código): quem venceu 2+ categorias; o site marca o troféu dele e as que ele perdeu (UI First, 14/12).
-  const vitorias = new Map();
-  categorias.forEach((k) => k.vencedor && vitorias.set(norm(k.vencedor), (vitorias.get(norm(k.vencedor)) || 0) + 1));
-  const top = categorias.find((k) => k.vencedor && vitorias.get(norm(k.vencedor)) >= 2 && vitorias.get(norm(k.vencedor)) === Math.max(...vitorias.values()));
-  // Total de vitórias do destaque ("oito estatuetas"): só se a fonte diz esse total, e maior que as listadas.
-  const total = Number.isInteger(c.total) && top && c.total > vitorias.get(norm(top.vencedor)) && c.total <= 50
-    && (!source || totalDePremios(source) === c.total || frasesComTotal(source, c.total)) ? c.total : 0;
+  const { top, ganhou } = destaqueDaPremiacao(categorias);
+  const total = top ? totalDaPremiacao(c.total, ganhou, source) : 0;
   return { component: 'Premiacao', titulo: str(c.titulo, 80) || 'Indicados e vencedores', ...(top ? { destaque: top.vencedor } : {}), ...(total ? { total } : {}), ...(evento && inSource(evento, source) ? { evento } : {}), ...(data && inSource(data, source) ? { data } : {}), categorias };
 }
 
