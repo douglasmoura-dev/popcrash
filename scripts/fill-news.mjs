@@ -194,7 +194,7 @@ function parseFeed(xml) {
     const link = tag(b, 'link') || (linkAttr ? linkAttr[1] : '');
     const body = tag(b, 'content:encoded') || tag(b, 'description') || tag(b, 'summary') || tag(b, 'content');
     const e = embedIds(body);
-    return { title: tag(b, 'title'), link: link.trim(), text: stripHtml(body).slice(0, 6000), videos: youtubeIds(body), embeds: e.spotify.length || e.sketchfab.length ? body.slice(0, 200_000) : '' };
+    return { title: tag(b, 'title'), link: link.trim(), text: stripHtml(body).slice(0, 6000), videos: youtubeIds(body), embeds: e.spotify.length || e.sketchfab.length || e.instagram.length ? body.slice(0, 200_000) : '' };
   }).filter((i) => i.title && i.link);
 }
 
@@ -927,7 +927,8 @@ if (REFAZER) {
 }
 
 // HTML com links de áudio/3D: o corpo do RSS; sem link nele, a página da fonte só quando o texto fala de podcast/3D.
-const FALA_DE_EMBED = /podcast|epis[oó]dio|spotify|trilha sonora|\b3d\b|sketchfab|modelo (3d|tridimensional)/i;
+// Instagram (Douglas, 15/12): post citado na fonte vai para a matéria; o texto costuma dizer "publicou"/"redes sociais".
+const FALA_DE_EMBED = /podcast|epis[oó]dio|spotify|trilha sonora|\b3d\b|sketchfab|modelo (3d|tridimensional)|instagram|redes sociais|publicou|postou|publica[çc][ãa]o/i;
 async function embedHtml(item) {
   if (item.embeds) return item.embeds;
   if (!FALA_DE_EMBED.test(`${item.title} ${item.text}`) || !isPublicHttps(item.link)) return '';
@@ -1071,6 +1072,8 @@ async function addBlocks(row) {
     surface = surfaceComOutrosTrailers(surface, outros, rotuloDoPrincipal(content, t, titleSubject(row.title)));
   }
   surface = await comTrailersNaGaleria(surface, content);
+  // Áudio, 3D e post do Instagram citados na fonte (o HTML da página já está aqui).
+  surface = await withEmbeds(surface, html, fetch, content).catch(() => surface);
   // #273: no REFAZER, a superfície anterior fica guardada para rollback (posts-admin a2ui-rollback) e a matéria
   // fica marcada com a versão do motor (rodar de novo não refaz). Simulação só loga.
   const novo = REFAZER ? comRollback(row.content, withSurface(content, surface)) : withSurface(content, surface);
@@ -1233,8 +1236,8 @@ for (const feed of feedOrder) {
           niche = sug.niche;
         }
         out.surface = surfaceWithTrailer(out.surface, await trailerFor(item, out));
-        // #202: áudio (Spotify) e 3D (Sketchfab) citados na fonte; oEmbed oficial na geração, player só sob demanda.
-        if (out.surface) out.surface = await withEmbeds(out.surface, await embedHtml(item)).catch(() => out.surface);
+        // #202: áudio (Spotify), 3D (Sketchfab) e post do Instagram citados na fonte; player só sob demanda.
+        out.surface = await withEmbeds(out.surface, await embedHtml(item), fetch, out.content).catch(() => out.surface);
         // Fotos do elenco vêm do TMDB pelo código (#75); sem foto confiável, fica só o nome.
         // Fotos, galeria e links são extras: se falharem, fica a superfície já validada.
         if (out.surface) out.surface = await enrichSurface(out.surface, { content: out.content, niche }).catch(() => out.surface);

@@ -1212,6 +1212,23 @@ function Modelo3D({ b }: { b: Block }) {
     </section>
   );
 }
+// Instagram (Douglas, 15/12): post público citado na fonte. SSR = cartão com @autor, legenda (crédito ao autor) e link
+// oficial; o post oficial (iframe de embed do Instagram) só carrega no clique, sem peso na visita.
+function Instagram({ b }: { b: Block }) {
+  const link = `https://www.instagram.com/${b.tipo}/${b.midia}/`;
+  return (
+    <section className="a2ui-block a2ui-instagram" aria-label={`Post no Instagram${b.autor ? ` de @${b.autor}` : ''}`}>
+      <EmbedSobDemanda src={`${link}embed/captioned/`} titulo={`Post no Instagram${b.autor ? ` de @${b.autor}` : ''}`} rotulo="Ver o post" classe="a2ui-embed-ig">
+        <div>
+          <p className="a2ui-kicker">No Instagram</p>
+          {b.autor && <p className="a2ui-embed-titulo">@{b.autor}</p>}
+          {b.legenda && <blockquote className="a2ui-ig-legenda"><p>{b.legenda}</p></blockquote>}
+          <p className="a2ui-credito">{b.autor ? `Post de @${b.autor} · ` : ''}<a href={link} target="_blank" rel="noopener noreferrer">Abrir no Instagram</a></p>
+        </div>
+      </EmbedSobDemanda>
+    </section>
+  );
+}
 
 // Abas (#197, navegação): rádios + CSS, sem JS. O HTML traz todas as abas (SEO e leitor de tela leem tudo);
 // sem CSS, os painéis aparecem em sequência. Cada painel é um bloco ou uma Secao (composição completa).
@@ -1379,7 +1396,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Medidor, BarrasEmpilhadas, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Mapa, Checklist, Decisao, Chaveamento, Draft, ImagemAnotada, ComparacaoImagens, Camadas, Storyboard, Panorama, Quadrinhos, Audio, Modelo3D,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Medidor, BarrasEmpilhadas, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Mapa, Checklist, Decisao, Chaveamento, Draft, ImagemAnotada, ComparacaoImagens, Camadas, Storyboard, Panorama, Quadrinhos, Audio, Modelo3D, Instagram,
   Codigo, Terminal, Formula, Telas, Gamut, Memoria, Tokens, Especificacoes, AoVivo, Spoiler, Perspectivas, Glossario,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Ilustracao, Quiz, Enquete,
   Linhas, Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, CustoDetalhado, Fluxos, Produto, Download,

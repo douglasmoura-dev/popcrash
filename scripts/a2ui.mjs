@@ -2026,6 +2026,17 @@ function modelo3D(c) {
   const capa = capaDe(c.capa, 'media.sketchfab.com');
   return { component: 'Modelo3D', provedor: 'sketchfab', midia: id, titulo: str(c.titulo, 120) || 'Modelo 3D', ...(str(c.autor, 80) ? { autor: str(c.autor, 80) } : {}), ...(capa ? { capa } : {}) };
 }
+// Instagram (Douglas, 15/12): post público citado na fonte. Shortcode e tipo do link; autor e legenda da página de
+// embed oficial (texto do autor do post, mostrado com crédito; não entra no anti-cópia). Nada de imagem do CDN
+// (URL assinada que expira): o post aparece pelo embed oficial, no clique.
+const IG_TIPOS = new Set(['p', 'reel', 'tv']);
+function instagram(c) {
+  const id = String(c.midia ?? '');
+  if (c.provedor !== 'instagram' || !IG_TIPOS.has(c.tipo) || !/^[A-Za-z0-9_-]{5,40}$/.test(id)) return null;
+  const autor = /^[A-Za-z0-9_.]{1,30}$/.test(String(c.autor ?? '')) ? c.autor : '';
+  const legenda = str(c.legenda, 300);
+  return { component: 'Instagram', provedor: 'instagram', tipo: c.tipo, midia: id, ...(autor ? { autor } : {}), ...(legenda ? { legenda } : {}) };
+}
 
 // Mapa (#208, mapas): lugares reais citados na fonte; camada (tipo do lugar) só se citada. Coordenadas só do
 // código (Wikidata, ver geo.mjs): a IA nunca manda lat/lon. Mapa fictício (mundo de jogo) usa a imagem oficial
@@ -2063,7 +2074,7 @@ const VALIDATORS = {
   Linhas: linhas, Radar: radar, MapaCalor: mapaCalor, Treemap: treemapBloco, Dispersao: dispersao, Cascata: cascataBloco, Histograma: histogramaBloco,
   CustoDetalhado: custoDetalhado, Fluxos: fluxos, Produto: produto, Download: download,
   ImagemAnotada: imagemAnotada, ComparacaoImagens: comparacaoImagens, Camadas: camadas, Storyboard: storyboard,
-  Panorama: panorama, Quadrinhos: quadrinhos, Audio: audio, Modelo3D: modelo3D,
+  Panorama: panorama, Quadrinhos: quadrinhos, Audio: audio, Modelo3D: modelo3D, Instagram: instagram,
   Mapa: mapa,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
@@ -2235,10 +2246,12 @@ export const validBlocks = (blocks, source = '') => (Array.isArray(blocks) ? blo
 // Container que perde filhos e fica com 1 vira o próprio filho (na posição dele); sem filhos, some.
 function withinBudget(valid) {
   const seen = new Set();
-  const n = { leaves: 0, items: 0, visible: 0, visibleItems: 0, imagens: 0, figuras: 0, ilustracoes: 0 };
+  const n = { leaves: 0, items: 0, visible: 0, visibleItems: 0, imagens: 0, figuras: 0, ilustracoes: 0, instagram: 0 };
   const fits = (b, vis) => {
     // Ilustração: várias por matéria (uma por assunto), só no nível de cima e fora da conta de blocos.
     if (b.component === 'Ilustracao') return vis && n.ilustracoes < LIMITS.maxIlustracoes && ++n.ilustracoes > 0;
+    // Post do Instagram da fonte: sempre entra (até maxInstagram, post diferente), fora da conta de blocos.
+    if (b.component === 'Instagram') return vis && n.instagram < LIMITS.maxInstagram && !seen.has(`ig:${b.midia}`) && seen.add(`ig:${b.midia}`) && ++n.instagram > 0;
     const k = itemCount(b);
     const figs = figurasOf(b).length;
     // Barras com referência externa (referencia.mjs, só o código) é outro gráfico: convive com as Barras da IA.

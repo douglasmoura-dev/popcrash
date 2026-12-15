@@ -1,14 +1,77 @@
 // #202 Áudio e 3D citados na fonte (Free First: decidido na geração, nunca por visita). Só provedores com player
 // oficial embutível: Spotify (episódio, faixa, programa, álbum, playlist) e Sketchfab (modelo). O link tem que estar no
 // HTML da notícia original; título, autor e capa vêm do oEmbed oficial do provedor. A IA nunca escolhe mídia.
-import { buildSurface, surfaceBlocks } from './a2ui.mjs';
+// Instagram (Douglas, 15/12): post público citado ou embutido na fonte é reproduzido na matéria (autor e legenda da
+// página de embed oficial; o post em si só no clique).
+import { buildSurface, surfaceBlocks, stripSurface } from './a2ui.mjs';
+import { paragraphs } from './visual-plan.mjs';
 
 export function embedIds(html = '') {
   const t = String(html).replace(/\\\//g, '/');
   const spotify = [...t.matchAll(/open\.spotify\.com\/(?:embed\/)?(episode|track|show|album|playlist)\/([A-Za-z0-9]{22})/g)].map((m) => ({ tipo: m[1], id: m[2] }));
   const sketchfab = [...t.matchAll(/sketchfab\.com\/(?:models\/|3d-models\/[a-z0-9-]*-)([0-9a-f]{32})/g)].map((m) => m[1]);
   const uniq = (a, k) => a.filter((x, i) => a.findIndex((y) => k(y) === k(x)) === i);
-  return { spotify: uniq(spotify, (x) => x.id), sketchfab: [...new Set(sketchfab)] };
+  return { spotify: uniq(spotify, (x) => x.id), sketchfab: [...new Set(sketchfab)], instagram: instagramIds(t) };
+}
+
+// Posts (não perfis) do Instagram no HTML: link, blockquote do embed (data-instgrm-permalink) ou iframe /embed.
+// instagram.com/<usuario>/p/<código> também vale. Reels viram "reel".
+export function instagramIds(html = '') {
+  const t = String(html).replace(/\\\//g, '/');
+  const out = [];
+  for (const m of t.matchAll(/instagram\.com\/(?:[A-Za-z0-9_.]{1,30}\/)?(p|reels?|tv)\/([A-Za-z0-9_-]{5,40})/g)) {
+    const tipo = m[1].startsWith('reel') ? 'reel' : m[1];
+    if (!out.some((x) => x.id === m[2])) out.push({ tipo, id: m[2] });
+  }
+  return out;
+}
+
+const ENTIDADES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
+const decodifica = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+|#39);/gi, (all, e) => {
+  if (Object.hasOwn(ENTIDADES, e.toLowerCase())) return ENTIDADES[e.toLowerCase()];
+  const n = e[0] === '#' ? (e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : NaN;
+  return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : all;
+});
+const corta = (s, max) => (s.length <= max ? s : `${s.slice(0, max).replace(/\s+\S*$/, '')}…`);
+
+/**
+ * Autor e legenda da página de embed oficial (instagram.com/p/<código>/embed/captioned/). null = post removido ou
+ * privado (o Instagram mostra "EmbedIsBroken"). Campos que não aparecem ficam de fora.
+ */
+export function instagramMeta(html = '') {
+  const t = String(html);
+  if (/EmbedIsBroken|EmbedBrokenMedia/.test(t)) return null;
+  const autor = (t.match(/class="UsernameText"[^>]*>\s*([A-Za-z0-9_.]{1,30})\s*</)
+    || t.match(/class="CaptionUsername"[^>]*>\s*([A-Za-z0-9_.]{1,30})\s*</)
+    || t.match(/\\?"username\\?"\s*:\s*\\?"([A-Za-z0-9_.]{1,30})\\?"/))?.[1] || '';
+  const bruto = t.match(/class="Caption"[^>]*>([\s\S]*?)<div class="CaptionComments"/)?.[1] || '';
+  const legenda = corta(decodifica(bruto.replace(/<a[^>]*class="CaptionUsername"[\s\S]*?<\/a>/, ' ').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ').trim(), 280);
+  return { ...(autor ? { autor } : {}), ...(legenda ? { legenda } : {}) };
+}
+
+const UA = 'Mozilla/5.0 (compatible; PopCrashBot/1.0; +https://popcrash.com.br)';
+// Post removido/privado (404 ou embed quebrado) = null. Rede fora, 429 ou login = post entra sem autor/legenda.
+async function instagramBloco({ tipo, id }, fetchFn) {
+  let meta = {};
+  try {
+    const res = await fetchFn(`https://www.instagram.com/${tipo}/${id}/embed/captioned/`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(8000) });
+    if (res.status === 404 || res.status === 410) return null;
+    if (res.ok) {
+      const m = instagramMeta(await res.text());
+      if (!m) return null;
+      meta = m;
+    }
+  } catch { /* sem rede: entra só com o link */ }
+  return { component: 'Instagram', provedor: 'instagram', tipo, midia: id, ...meta };
+}
+
+// Parágrafo da matéria que fala do post (Instagram, rede social ou o @ do autor); sem isso, o bloco vai para o fim.
+const FALA_DO_POST = /instagram|redes? soci|publica[çc][ãa]o|postage|postou|publicou|perfil/;
+function aposDoPost(content, autor) {
+  const paras = paragraphs(stripSurface(content));
+  const at = paras.findIndex((p) => (autor && p.includes(autor.toLowerCase())) || FALA_DO_POST.test(p));
+  return at >= 0 ? { apos: at + 1 } : {};
 }
 
 async function oembed(url, fetchFn) {
@@ -24,9 +87,9 @@ async function oembed(url, fetchFn) {
  * Soma Audio e Modelo3D à superfície a partir dos links da fonte (o primeiro de cada provedor). Sem oEmbed (vídeo
  * removido, privado, rede fora), não entra. Superfície inalterada se nada muda.
  */
-export async function withEmbeds(surface, html, fetchFn = fetch) {
-  const { spotify, sketchfab } = embedIds(html);
-  if (!spotify.length && !sketchfab.length) return surface;
+export async function withEmbeds(surface, html, fetchFn = fetch, content = '') {
+  const { spotify, sketchfab, instagram } = embedIds(html);
+  if (!spotify.length && !sketchfab.length && !instagram.length) return surface;
   const blocks = surfaceBlocks(surface);
   const novos = [];
   if (spotify[0] && !blocks.some((b) => b.component === 'Audio')) {
@@ -38,6 +101,11 @@ export async function withEmbeds(surface, html, fetchFn = fetch) {
     const id = sketchfab[0];
     const o = await oembed(`https://sketchfab.com/oembed?url=${encodeURIComponent(`https://sketchfab.com/models/${id}`)}`, fetchFn);
     if (o?.title) novos.push({ component: 'Modelo3D', provedor: 'sketchfab', midia: id, titulo: o.title, ...(o.author_name ? { autor: o.author_name } : {}), ...(o.thumbnail_url ? { capa: o.thumbnail_url } : {}) });
+  }
+  const jaTem = new Set(blocks.filter((b) => b.component === 'Instagram').map((b) => b.midia));
+  for (const ig of instagram.filter((x) => !jaTem.has(x.id)).slice(0, 2)) {
+    const b = await instagramBloco(ig, fetchFn);
+    if (b) novos.push({ ...b, ...aposDoPost(content, b.autor) });
   }
   if (!novos.length) return surface;
   return buildSurface([...blocks, ...novos]) ?? surface;
