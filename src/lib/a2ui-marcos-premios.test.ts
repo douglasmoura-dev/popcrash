@@ -93,3 +93,13 @@ test('tabela com categoria no cabeçalho: cada lista fica com a categoria da sua
   assert.deepEqual(v.map((x: any) => x.categoria), ['Melhor Design de Áudio', 'Melhor Atuação', 'Voz dos Jogadores']);
   assert.match(v[1].vencedor, /Manni L\. Perez – Grand Theft Auto VI/);
 });
+
+// HTML real do parse (15/12): &#160; entre "Auto" e "VI" e <style> dentro do <th> da categoria.
+test('nome com &#160; e cabeçalho com <style> da Wikipedia', () => {
+  const html = '<table class="wikitable"><tbody><tr><th style="x"><a href="/wiki/a">Game of the Year</a>\n</th><th><style data-mw-deduplicate="T">@media screen{html .x{color:inherit!important}}</style><span class="tmp-color">Best Game Direction</span>\n</th></tr>\n<tr>\n'
+    + '<td valign="top">\n<ul><li><b><i><a href="/wiki/G">Grand Theft Auto&#160;VI</a></i> – <a href="/wiki/R">Rockstar Games</a></b>&#160;‡\n<ul><li><i>Outro</i></li></ul></li></ul>\n</td>\n'
+    + '<td valign="top">\n<ul><li><b><i><a href="/wiki/G">Grand Theft Auto&#160;VI</a></i> – <a href="/wiki/R">Rockstar Games</a></b>&#160;‡\n<ul><li><i>Outro</i></li></ul></li></ul>\n</td></tr></tbody></table>';
+  const v = vencedoresDaPagina(html, 'en');
+  assert.deepEqual(v.map((x: any) => x.categoria), ['Jogo do Ano', 'Melhor Direção']);
+  assert.equal(v[0].vencedor, 'Grand Theft Auto VI – Rockstar Games');
+});

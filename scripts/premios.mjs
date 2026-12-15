@@ -7,7 +7,10 @@ import { paginaWikipedia } from './referencia.mjs';
 import { nomeOficial } from './barras-capas.mjs';
 
 const sem = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const limpa = (h) => String(h).replace(/<sup[\s\S]*?<\/sup>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+// Texto da célula: sem <style> (a Wikipedia põe CSS dentro do <th>), sem notas e com entidades (&#160; etc.).
+const limpa = (h) => String(h).replace(/<style[\s\S]*?<\/style>|<sup[\s\S]*?<\/sup>/g, '').replace(/<[^>]+>/g, ' ')
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/[\s\u00a0]+/g, ' ').trim();
 
 // Nomes das categorias do The Game Awards como a imprensa brasileira escreve.
 const PT = {
