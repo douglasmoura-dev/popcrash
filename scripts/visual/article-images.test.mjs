@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSurface, withSurface } from '../a2ui.mjs';
-import { articleImages } from './article-images.mjs';
+import { articleImages, storyPhotos } from './article-images.mjs';
 import { withArticleTarget } from './pipeline.mjs';
 
 const img = (n, host = 'https://image.tmdb.org/t/p/w780') => ({ url: `${host}/abc${n}.jpg`, alt: `Cena de Avengers: Doomsday (${n})`, credito: 'Avengers: Doomsday / TMDB', licenca: 'Divulgação', pagina: 'https://www.themoviedb.org/movie/1003596' });
@@ -76,4 +76,12 @@ test('agente: 3 imagens da matéria viram uma montagem só ("add tudo junto")', 
   }, { compose: async (u) => { urls = u; return 'https://img.popcrash.com.br/m/3.jpg'; }, credit: () => ({ cover_credit: 'TMDB' }) });
   assert.equal(urls.length, 3);
   assert.equal(r.cover.cover_url, 'https://img.popcrash.com.br/m/3.jpg');
+});
+
+test('capa múltipla completa com fotos da matéria, sem repetir e sem banco de imagens', () => {
+  const c = content([ficha, { component: 'Galeria', titulo: 'Imagens', imagens: [img(1), img(2), img(3, 'https://images.pexels.com/photos')] }]);
+  const out = storyPhotos(c, [{ cover_url: 'https://image.tmdb.org/t/p/w1280/abc1.jpg' }]);
+  assert.deepEqual(out.map((x) => x.cover_url), ['https://image.tmdb.org/t/p/w1280/abc2.jpg']);
+  assert.equal(out[0].cover_credit, 'Avengers: Doomsday / TMDB');
+  assert.deepEqual(storyPhotos(null), []);
 });
