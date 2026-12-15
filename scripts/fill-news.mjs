@@ -430,11 +430,12 @@ async function findCover(query, niche, title = query, generic = true) {
     const own = pickFallback(niche);
     if (own && await accept(own, true)) return own;
   }
+  // Sem genérica (capa múltipla, troca por foto real): nada de banco de imagens nem ampliada. Mesmo com o nome do
+  // assunto, Pexels/Unsplash devolvem foto genérica (15/12: "Meta" virou foto de banco na montagem dos posts 260/273).
+  if (!generic) return null;
   const used = new Set((await db.unsafe(
     "select cover_url from posts where created_at > now() - interval '30 days' and coalesce(cover_url, '') <> ''",
   )).map((r) => r.cover_url));
-  // Sem genérica (capa múltipla, troca por foto real): nada de foto da categoria nem ampliada (saía borrada na montagem).
-  if (!generic) return freeStock(query, niche, accept, used, { specific: true });
   return (await freeStock(query, niche, accept, used)) || upscaledCover();
 }
 
