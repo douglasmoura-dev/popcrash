@@ -55,7 +55,7 @@ import { withGeo } from './geo.mjs';
 import { withGallery, comImagensDosTrailers, comIlustracoes } from './gallery.mjs';
 import { withWatchLinks, likePattern } from './watch-links.mjs';
 import { withEmbeds, embedIds } from './embeds.mjs';
-import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer, outrosTrailers, surfaceComOutrosTrailers, rotuloDoPrincipal, imagensDosTrailers } from './trailer.mjs';
+import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer, outrosTrailers, surfaceComOutrosTrailers, rotuloDoPrincipal, imagensDosTrailers, searchTrailer } from './trailer.mjs';
 import slugify from 'slugify';
 // Matéria generativa: documento editorial (#93) e rollout por flag (GJ_MODE, #97). Ver docs/materia-generativa.md.
 import { applyFormat, INTENCOES } from './article-doc.mjs';
@@ -298,7 +298,15 @@ async function capaDaBiblioteca(nome, rotulo) {
     const [a] = await findAssets(db, req, { limit: 1 });
     if (a?.url) return { url: a.url, credito: a.credit || '', pagina: a.sourcePage || '' };
   }
-  return null;
+  return capaDoTrailer(nome);
+}
+// Último recurso da capa da comparação (15/12, GTA 6 sem loja nem biblioteca): imagem do trailer oficial no YouTube
+// (canal oficial, conferido pelo oEmbed em searchTrailer), com crédito do canal. Nunca baixa o vídeo.
+async function capaDoTrailer(nome) {
+  const v = await searchTrailer(nome).catch(() => null);
+  if (!v) return null;
+  const [img] = await imagensDosTrailers([{ ...v, rotulo: nome }]).catch(() => []);
+  return img ? { url: img.url, credito: img.credito, pagina: img.pagina } : null;
 }
 // #206: carimbo de hora (captura) nas entradas do AoVivo, feito pelo código ao gravar.
 // ctx { content, niche }: a galeria de vários títulos lê os nomes em negrito do texto da matéria.
