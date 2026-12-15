@@ -1220,8 +1220,21 @@ function Instagram({ b }: { b: Block }) {
   const titulo = `Post no Instagram${b.autor ? ` de @${b.autor}` : ''}`;
   return (
     <section className="a2ui-block a2ui-instagram" aria-label={titulo}>
-      <iframe className="a2ui-ig-embed" src={`${link}embed/captioned/`} title={titulo} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; fullscreen" />
-      <p className="a2ui-credito">{b.autor ? `Post de @${b.autor} · ` : ''}<a href={link} target="_blank" rel="noopener noreferrer">Abrir no Instagram</a></p>
+      <div className="a2ui-ig-card">
+        <div className="a2ui-ig-dentro">
+          <header className="a2ui-ig-topo">
+            <span className="a2ui-ig-icone" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>
+            </span>
+            <div className="a2ui-ig-quem">
+              <strong>{b.autor ? `@${b.autor}` : 'Instagram'}</strong>
+              <span>{b.tipo === 'reel' ? 'Reel no Instagram' : 'Post no Instagram'}</span>
+            </div>
+            <a className="a2ui-ig-btn" href={link} target="_blank" rel="noopener noreferrer">Ver no Instagram</a>
+          </header>
+          <iframe className="a2ui-ig-embed" src={`${link}embed/captioned/`} title={titulo} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; fullscreen" />
+        </div>
+      </div>
     </section>
   );
 }

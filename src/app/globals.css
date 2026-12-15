@@ -1041,6 +1041,13 @@ ins.a2ui-codigo-linha, del.a2ui-codigo-linha { text-decoration: none; }
   /* #196: legenda sobre imagem e sombra dos blocos do overlay */
   --scrim: rgba(0, 0, 0, .78);
   --sombra-sobre: 0 8px 24px rgba(0, 0, 0, .45);
+  /* Cartão do Instagram: degradê da marca só no ícone e na borda */
+  --ig-amarelo: #feda75;
+  --ig-laranja: #fa7e1e;
+  --ig-rosa: #d62976;
+  --ig-roxo: #962fbf;
+  --ig-azul: #4f5bd5;
+  --ig-degrade: linear-gradient(45deg, var(--ig-amarelo), var(--ig-laranja) 25%, var(--ig-rosa) 50%, var(--ig-roxo) 75%, var(--ig-azul));
 }
 
 /* Badge: texto sempre presente; tom só reforça. */
@@ -1409,7 +1416,19 @@ a.a2ui-cena-tempo { text-decoration: underline; text-underline-offset: 2px; }
 .a2ui-embed-audio > iframe { height: 152px; }
 .a2ui-embed-audio > img { width: 120px; height: 120px; object-fit: cover; flex: none; }
 .a2ui-embed-titulo { margin: 2px 0 0; font-weight: 700; }
-.a2ui-ig-embed { display: block; width: 100%; max-width: 540px; height: 760px; margin: 0 auto; border: 0; background: var(--surface-2); }
+/* Instagram: cartão com borda no degradê da marca, cabeçalho (ícone, @autor, botão) e o embed oficial dentro. */
+.a2ui-instagram { display: flex; justify-content: center; }
+.a2ui-ig-card { width: 100%; max-width: 560px; padding: 2px; border-radius: 18px; background: var(--ig-degrade); box-shadow: var(--sombra-sobre); }
+.a2ui-ig-dentro { border-radius: 16px; background: var(--surface); overflow: hidden; }
+.a2ui-ig-topo { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line-soft); }
+.a2ui-ig-icone { width: 40px; height: 40px; flex: none; border-radius: 12px; background: var(--ig-degrade); display: grid; place-items: center; color: var(--white); }
+.a2ui-ig-quem { min-width: 0; flex: 1; }
+.a2ui-ig-quem > strong { display: block; color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a2ui-ig-quem > span { font-size: var(--fs-sm); color: var(--muted); }
+.a2ui-ig-btn { flex: none; display: inline-flex; align-items: center; min-height: var(--tap-sm); padding: 0 14px; border-radius: var(--radius-pill); background: var(--ig-degrade); color: var(--white); font-weight: 700; font-size: var(--fs-sm); text-decoration: none; }
+.a2ui-ig-btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.a2ui-ig-embed { display: block; width: 100%; height: 720px; border: 0; background: var(--white); }
+@media (max-width: 480px) { .a2ui-ig-embed { height: 620px; } }
 .a2ui-embed-3d { aspect-ratio: 16 / 9; background: var(--surface-2); }
 .a2ui-embed-3d > img, .a2ui-embed-3d > iframe, .a2ui-embed-3d > .a2ui-quadro-num { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .a2ui-embed-btn { position: absolute; right: 10px; bottom: 10px; min-height: 44px; padding: 0 16px; background: var(--orange); color: var(--black); font-weight: 800; border: 0; cursor: pointer; }
