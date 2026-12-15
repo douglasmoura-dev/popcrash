@@ -109,8 +109,13 @@ async function visionJudge() {
   const { makeCoverJudge } = await import('../visual/cover-judge.mjs');
   // Mesmo juiz que o pipeline usa antes de gravar a capa (scripts/visual/cover-judge.mjs).
   const judge = makeCoverJudge({ ask: askVision, subjectOf: titleSubject });
+  const { creditFromText, sourcePageFromUrl } = await import('./visual-pipeline-score.mjs');
   return async (item, url) => {
-    const { identidade, relevancia } = await judge(item, { ...item, cover_url: url });
+    // Banco sem cover_credit/cover_source_url: o crédito está no "Imagem: ..." do texto (o mesmo que o pipeline gravou e
+    // que o juiz do pipeline usou para provar a identidade). Sem isso a régua perguntava à visão, que não reconhece rosto.
+    const cover = { ...item, cover_url: url, cover_credit: item.cover_credit || creditFromText(item.html).credit,
+      cover_source_url: item.cover_source_url || sourcePageFromUrl(url) };
+    const { identidade, relevancia } = await judge(item, cover);
     return { identidade, relevancia };
   };
 }
@@ -186,7 +191,12 @@ if (mode === 'corpus') {
   const rows = await pool(items, async (it) => ({ it, id: it.id, url: it.cover_url, ...(await inspect(it.cover_url)) }));
   const dup = markDuplicates(rows);
   // Juiz de visão em paralelo (2 perguntas por capa): em série, 110 capas passavam de 30 min e a tarefa morria sem log.
-  const visions = await pool(rows, (r) => (judge && r.url && !r.erro ? judge(r.it, r.url) : null));
+  const first = await pool(rows, (r) => (judge && r.url && !r.erro ? judge(r.it, r.url) : null));
+  // Notas que voltaram null (429 com 4 em paralelo): segunda passada em série, para não ficarem "não medido".
+  const { fillMissing } = await import('../visual/cover-judge.mjs');
+  const pendentes = first.filter((v) => v && (v.identidade === null || v.relevancia === null)).length;
+  if (pendentes) console.log(`Juiz: ${pendentes} nota(s) sem resposta; segunda passada em série`);
+  const visions = judge ? await fillMissing(first, (i) => judge(rows[i].it, rows[i].url)) : first;
   const scores = [];
   for (const [i, r] of rows.entries()) {
     const vision = mergeVision(visions[i], humanVision(r.id));

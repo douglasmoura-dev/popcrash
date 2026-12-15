@@ -33,3 +33,16 @@ test('alternativas do juiz: outras direções com as mesmas fotos e depois cada 
   assert.equal(alts.at(-1).picked.length, 1);
   assert.deepEqual(judgeAlternatives([picked[0]], 'cinematic', 'games', 'X').map((a) => a.picked.length), [1, 1]);
 });
+
+test('segunda passada do juiz: só refaz as notas null e não troca o que já tinha resposta', async () => {
+  const { fillMissing } = await import('./cover-judge.mjs');
+  const redone = [];
+  const out = await fillMissing(
+    [{ identidade: true, relevancia: true }, { identidade: null, relevancia: false }, null],
+    async (i) => { redone.push(i); return { identidade: false, relevancia: true }; },
+    { wait: async () => {} },
+  );
+  assert.deepEqual(redone, [1]);
+  assert.deepEqual(out[1], { identidade: false, relevancia: false });
+  assert.equal(out[2], null);
+});
