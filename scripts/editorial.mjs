@@ -160,24 +160,36 @@ export function fotosDosBlocos(blocks) {
   }));
   return out;
 }
-function trocaFoto(list, value) {
+function lerFoto(value) {
   let v;
   try { v = typeof value === 'string' ? JSON.parse(value) : value; } catch { throw new Error('foto inválida'); }
   const [i, n, campo, k] = String(v?.ref ?? '').split(':');
-  const bi = Number(i), ni = Number(n), ki = Number(k);
-  if (!CAMPOS_FOTO.includes(campo) || ![bi, ni, ki].every(Number.isInteger) || !list[bi]) throw new Error('foto não encontrada');
-  const clone = structuredClone(list[bi]);
-  const no = nos(clone)[ni];
-  const alvo = Array.isArray(no?.[campo]) ? no[campo][ki] : ki === 0 ? no?.[campo] : null;
-  if (!alvo || typeof alvo.url !== 'string') throw new Error('foto não encontrada');
-  const credito = String(v.credito ?? '').trim();
+  const pos = { bi: Number(i), ni: Number(n), campo, ki: Number(k) };
+  if (!CAMPOS_FOTO.includes(campo) || ![pos.bi, pos.ni, pos.ki].every(Number.isInteger)) throw new Error('foto não encontrada');
+  const credito = String(v?.credito ?? '').trim();
   if (!credito) throw new Error('falta o crédito da foto');
+  return { v, pos, credito };
+}
+function fotoNo(no, campo, ki) {
+  const val = no?.[campo];
+  const alvo = Array.isArray(val) ? val[ki] : ki === 0 ? val : null;
+  if (!alvo || typeof alvo.url !== 'string') throw new Error('foto não encontrada');
+  return alvo;
+}
+const dimOk = (d) => Number.isInteger(d) && d > 0;
+function aplicaFoto(alvo, v, credito) {
   Object.assign(alvo, { url: String(v.url ?? ''), credito, licenca: String(v.licenca ?? '').trim() || alvo.licenca || 'Uso editorial' });
   if (typeof v.alt === 'string' && v.alt.trim()) alvo.alt = v.alt.trim();
   delete alvo.pagina;
   if (typeof v.pagina === 'string' && v.pagina) alvo.pagina = v.pagina;
-  for (const d of ['width', 'height']) { if (Number.isInteger(v[d]) && v[d] > 0) alvo[d] = v[d]; else delete alvo[d]; }
-  list[bi] = clone;
+  for (const d of ['width', 'height']) { if (dimOk(v[d])) alvo[d] = v[d]; else delete alvo[d]; }
+}
+function trocaFoto(list, value) {
+  const { v, pos, credito } = lerFoto(value);
+  if (!list[pos.bi]) throw new Error('foto não encontrada');
+  const clone = structuredClone(list[pos.bi]);
+  aplicaFoto(fotoNo(nos(clone)[pos.ni], pos.campo, pos.ki), v, credito);
+  list[pos.bi] = clone;
   return list;
 }
 
