@@ -23,25 +23,33 @@ const PT = {
   'players voice': 'Voz dos Jogadores',
 };
 
-/** Vencedores da tabela da página (célula = categoria + lista; o 1º item, em negrito, é o vencedor). */
+/** Vencedores da tabela da página. Dois formatos: categoria no cabeçalho (<th>) e a lista na célula de baixo, na
+ * mesma coluna (página do The Game Awards), ou categoria e lista na mesma célula. O 1º item da lista, em negrito
+ * ou com ‡, é o vencedor. */
 export function vencedoresDaPagina(html, lang = 'en') {
   const out = [];
   for (const tabela of String(html).match(/<table[^>]*class="[^"]*wikitable[\s\S]*?<\/table>/g) || []) {
-    for (const td of tabela.split(/<td[^>]*>/).slice(1)) {
-      const ul = td.indexOf('<ul');
-      if (ul < 0) continue;
-      const nomeCat = limpa(td.slice(0, ul));
-      const li = td.slice(ul).match(/<li[^>]*>([\s\S]*?)(?:<ul|<\/li>)/);
-      if (!nomeCat || nomeCat.length > 60 || !li || !/<b>|‡/.test(li[1])) continue;
-      // Em inglês, só categoria com nome conhecido em PT (sem tradução, podia repetir uma já citada com outro nome).
-      const categoria = lang === 'en' ? PT[sem(nomeCat)] : nomeCat;
-      if (!categoria) continue;
-      out.push({ categoria, vencedor: limpa(li[1]).replace(/\s*‡\s*$/, '') });
+    let cabecalho = [];
+    for (const linha of tabela.split(/<tr[^>]*>/).slice(1)) {
+      const ths = [...linha.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => limpa(m[1]));
+      if (ths.length) { cabecalho = ths; continue; }
+      [...linha.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].forEach((m, i) => {
+        const td = m[1];
+        const ul = td.indexOf('<ul');
+        if (ul < 0) return;
+        const nomeCat = limpa(td.slice(0, ul)) || cabecalho[i] || '';
+        const li = td.slice(ul).match(/<li[^>]*>([\s\S]*?)(?:<ul|<\/li>)/);
+        if (!nomeCat || nomeCat.length > 60 || !li || !/<b>|‡/.test(li[1])) return;
+        // Em inglês, só categoria com nome conhecido em PT (sem tradução, podia repetir uma já citada com outro nome).
+        const categoria = lang === 'en' ? PT[sem(nomeCat)] : nomeCat;
+        if (categoria) out.push({ categoria, vencedor: limpa(li[1]).replace(/\s*‡\s*$/, '') });
+      });
     }
   }
   return out;
 }
 
+const debug = (msg) => process.env.A2UI_DEBUG === '1' && console.log(`[a2ui-debug] prêmios ${msg}`);
 const mesmoNome = (texto, nome) => {
   const t = ` ${sem(texto)} `;
   return [nome, nomeOficial(nome)].some((n) => sem(n) && t.includes(` ${sem(n)} `));
@@ -55,7 +63,8 @@ export async function completaPremiacao(b, buscar = paginaWikipedia) {
   const evento = b.evento || b.titulo;
   for (const lang of ['en', 'pt']) {
     const pag = await buscar(evento, lang).catch(() => null);
-    if (!pag?.html) continue;
+    if (!pag?.html) { debug(`"${evento}" (${lang}): página não encontrada`); continue; }
+    debug(`"${evento}" (${lang}): ${vencedoresDaPagina(pag.html, lang).length} categoria(s) com vencedor na tabela`);
     const tem = new Set(cats.map((k) => sem(k.categoria)));
     const novas = vencedoresDaPagina(pag.html, lang)
       .filter((v) => mesmoNome(v.vencedor, b.destaque) && !tem.has(sem(v.categoria)))

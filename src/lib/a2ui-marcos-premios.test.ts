@@ -81,3 +81,15 @@ test('premiação sem vitórias faltando não busca nada', async () => {
   await withPremios(buildSurface([p]), async () => { chamou = true; return null; });
   assert.equal(chamou, false);
 });
+
+// Formato real da página do The Game Awards 2026: 2 categorias por tabela, nomes no cabeçalho (<th>) e as listas
+// na linha de baixo, na mesma coluna; vencedor em negrito com ‡.
+test('tabela com categoria no cabeçalho: cada lista fica com a categoria da sua coluna', () => {
+  const lista = (venc: string) => `<td><ul><li><b><i><a href="/wiki/y">${venc}</a></i> – Rockstar Games</b> ‡</li><li><i>Outro</i> – Estúdio</li></ul></td>`;
+  const tab = (a: string, b: string, va: string, vb: string) => `<table class="wikitable"><tbody><tr><th style="width:50%"><a href="/wiki/x">${a}</a></th><th>${b}</th></tr><tr>${lista(va)}${lista(vb)}</tr></tbody></table>`;
+  const html = tab('Best Audio Design', 'Best Performance', 'Grand Theft Auto VI', 'Manni L. Perez – Grand Theft Auto VI')
+    + tab('Players\' Voice', 'Best Esports Team', 'Grand Theft Auto VI', 'Team Vitality');
+  const v = vencedoresDaPagina(html, 'en');
+  assert.deepEqual(v.map((x: any) => x.categoria), ['Melhor Design de Áudio', 'Melhor Atuação', 'Voz dos Jogadores']);
+  assert.match(v[1].vencedor, /Manni L\. Perez – Grand Theft Auto VI/);
+});
