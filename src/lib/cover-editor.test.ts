@@ -88,3 +88,12 @@ test('projeto: ida e volta guarda posição e fotos por URL, recusa lixo', async
   assert.equal(projectUrlFor(`${base}/capas/x.jpg`, base), null);
   assert.equal(projectUrlFor('https://evil.com/admin/1-2-ab12cd34.jpg', base), null);
 });
+
+test('separar capa montada: fatias sem faixa e créditos', async () => {
+  const { stripRects, splitCredits } = await import('./cover-editor.ts');
+  const r = stripRects(3, 1200);
+  assert.deepEqual(r.map((p) => p.x), [0, 402, 804]);
+  assert.equal(r[2].x + r[2].w, 1200);
+  assert.deepEqual(splitCredits('Steam, TMDB e Commons', 3), ['Steam', 'TMDB', 'Commons']);
+  assert.deepEqual(splitCredits('Steam e TMDB', 3), ['Steam e TMDB', 'Steam e TMDB', 'Steam e TMDB']);
+});

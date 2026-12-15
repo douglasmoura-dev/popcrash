@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { findCovers, loadImage, pollAi, saveEditorCover, startAi, stashImage } from '../../actions';
 import { composeScreens, detectScreens } from './screens';
-import { H, W, TONE_FILTER, applyPreset, logoQuery, brandsIn, box, hit, visibleCredits, type Fade, type Fill, type Layer, type Look, type Preset, type Project, type Screen, toProject } from '@/lib/cover-editor';
+import { H, W, TONE_FILTER, applyPreset, logoQuery, splitCredits, stripRects, brandsIn, box, hit, visibleCredits, type Fade, type Fill, type Layer, type Look, type Preset, type Project, type Screen, toProject } from '@/lib/cover-editor';
 
 type Item = { cover_url: string; cover_credit: string; cover_license: string; cover_source_url?: string | null; label?: string };
 type Group = { source: string; error?: string; items: Item[] };
@@ -278,7 +278,7 @@ function LayerRow({ l, i, n, sel, onSel, set, move, remove, center }: {
   );
 }
 
-function Controls({ l, set }: { l: Layer; set: (p: Partial<Layer>) => void }) {
+function Controls({ l, set, onSplit }: { l: Layer; set: (p: Partial<Layer>) => void; onSplit: (n: number) => void }) {
   return (
     <div className="ce-controls">
       <label>Zoom <input type="range" min={0.3} max={3} step={0.01} value={l.scale} onChange={(e) => set({ scale: Number(e.target.value) })} /></label>
@@ -290,6 +290,10 @@ function Controls({ l, set }: { l: Layer; set: (p: Partial<Layer>) => void }) {
         </select>
       </label>
       {l.clip && <button type="button" className="adm-link" onClick={() => set({ clip: undefined })}>Soltar da fatia</button>}
+      {!l.screens && <span className="ce-split">Foto montada?
+        <button type="button" className="adm-link" onClick={() => onSplit(2)} title="Separa em 2 fotos lado a lado">Separar em 2</button>
+        <button type="button" className="adm-link" onClick={() => onSplit(3)} title="Separa em 3 fotos lado a lado">Separar em 3</button>
+      </span>}
     </div>
   );
 }
@@ -417,6 +421,24 @@ export function CoverEditor({ id, current, own, groups, q, aiReady, r2, project 
       setMsg({ ok: `Achei ${screens.length} tela(s) verde(s). Escolha uma imagem para a tela 1.` });
     }).catch(() => setMsg({ error: 'Não consegui procurar telas verdes nesta imagem (a camada continua normal).' }));
   }
+  // Capa montada (2-3 fotos lado a lado): vira uma camada por foto, para reusar só uma ou remontar.
+  async function splitLayer(lid: string, n: number) {
+    const l = layers.find((x) => x.id === lid);
+    if (!l) return;
+    const el = new Image();
+    el.src = l.src;
+    try { await el.decode(); } catch { return setMsg({ error: 'Não consegui abrir essa imagem.' }); }
+    const credits = splitCredits(l.c, n);
+    const parts = await Promise.all(stripRects(n, l.iw).map((r, i) => {
+      const cv = document.createElement('canvas');
+      cv.width = r.w; cv.height = l.ih;
+      cv.getContext('2d')!.drawImage(el, r.x, 0, r.w, l.ih, 0, 0, r.w, l.ih);
+      return newLayer(cv.toDataURL('image/jpeg', 0.92), { c: credits[i], l: l.l, s: l.s, label: `${l.label} (${i + 1}/${n})` });
+    }));
+    setLayers((ls) => ls.flatMap((x) => (x.id === lid ? applyPreset('split', parts) : [x])));
+    setSel(parts[0].id);
+    setMsg({ ok: `Separei em ${n} fotos. Apague as que não quiser ou arraste para remontar. Confira os créditos.` });
+  }
   async function addItem(it: Item) {
     setBusy('add'); setMsg({});
     const r = await loadImage(it.cover_url);
@@ -532,7 +554,7 @@ export function CoverEditor({ id, current, own, groups, q, aiReady, r2, project 
             <label><input type="checkbox" checked={look.shade} onChange={(e) => setLook({ ...look, shade: e.target.checked })} /> Sombra embaixo</label>
           </div>
 
-          {selected && <Controls l={selected} set={(p) => set(selected.id, p)} />}
+          {selected && <Controls l={selected} set={(p) => set(selected.id, p)} onSplit={(n) => splitLayer(selected.id, n)} />}
           {selected?.screens?.length ? <ScreensPanel l={selected} armed={armed} onArm={setArmed} onChange={(sc) => updateScreens(selected.id, sc)} /> : null}
 
           <ol className="ce-layers">
