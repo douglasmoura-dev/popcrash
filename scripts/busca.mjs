@@ -27,6 +27,11 @@ const STOP = new Set(('a o as os um uma uns umas de da do das dos e em no na nos
 // Palavras de tipo/intenção: ajudam a recuperar, mas não identificam o assunto.
 const GENERICO = /^(historia|cronologia|linha|tempo|trajetoria|evolucao|filme|filmes|serie|series|jogo|jogos|game|games|anime|animes|estrei\w*|lanc\w*|chega\w*|sai|saem|saira|sairao|gratis|gratuit\w*|graca|free|assistir|ver|jogar|ordem|maratona|data|datas|calendario|novidade\w*)$/;
 const SINONIMOS = { mcu: ['marvel'], gratis: ['gratis', 'gratuito', 'free'], gratuitos: ['gratis', 'gratuito', 'free'], gratuito: ['gratis', 'gratuito', 'free'] };
+// Títulos com nome diferente no Brasil: a entidade casa com qualquer um dos nomes.
+const ALIASES = { doomsday: ['doomsday', 'doutor destino'] };
+const nomesDe = (e) => ALIASES[e] ?? [e];
+// "jogos" na pergunta = só matérias de games (evita app grátis ou Wi-Fi grátis numa pergunta sobre jogos).
+const NICHO_GAMES = /\b(jogo|jogos|game|games)\b/;
 
 export function interpretar(q) {
   const n = norm(q);
@@ -41,22 +46,25 @@ export function interpretar(q) {
   const palavras = [...new Set((n.match(/[\p{L}\p{N}]+/gu) || []).filter((w) => w.length >= 2 && !STOP.has(w) && w !== ano))];
   const termos = [...new Set(palavras.flatMap((w) => SINONIMOS[w] ?? [w]))].slice(0, MAX_TERMOS);
   const entidades = termos.filter((w) => !GENERICO.test(w));
-  return { intencao, termos, entidades, ...(ano ? { ano } : {}) };
+  return { intencao, termos, entidades, ...(ano ? { ano } : {}), ...(NICHO_GAMES.test(n) ? { nicho: 'games' } : {}) };
 }
 
 // tsquery seguro: só letras/números (vindos de interpretar) com prefixo; "&" exige todos, "|" aceita qualquer um.
 const lexema = (w) => `${w.replace(/[^\p{L}\p{N}]/gu, '')}:*`;
+// Entidade com apelido vira grupo: (doomsday:* | doutor:* & destino:*).
+const grupo = (e) => { const ns = nomesDe(e); return ns.length > 1 ? `(${ns.map((n) => n.split(' ').map(lexema).join(' & ')).join(' | ')})` : lexema(e); };
 export function tsQueries(p) {
   const base = p.entidades.length ? p.entidades : p.termos;
   if (!base.length) return null;
-  const todos = [...base, ...(p.ano ? [p.ano] : [])].map(lexema);
-  return { e: todos.join(' & '), ou: [...new Set([...p.termos, ...(p.ano ? [p.ano] : [])])].map(lexema).join(' | ') };
+  const todos = [...base.map(grupo), ...(p.ano ? [lexema(p.ano)] : [])];
+  const ou = [...new Set([...p.termos.flatMap((t) => nomesDe(t).flatMap((n) => n.split(' '))), ...(p.ano ? [p.ano] : [])])].map(lexema);
+  return { e: todos.join(' & '), ou: ou.join(' | ') };
 }
 
 // O post fala do assunto: todas as entidades aparecem no título, resumo ou texto.
 const falaDe = (p, post) => {
   const t = norm(`${post.title} ${post.excerpt || ''} ${splitContent(post.content || '').html}`);
-  return p.entidades.every((e) => t.includes(e));
+  return p.entidades.every((e) => nomesDe(e).some((n) => t.includes(n)));
 };
 const blocosDe = (post) => leaves(splitContent(post.content || '').blocks);
 const anoDe = (t) => Number(String(t ?? '').match(/\b(19|20)\d\d\b/)?.[0] || 0);
@@ -142,7 +150,8 @@ function cronologia(p, posts) {
 }
 
 // Monta a resposta para a pergunta com os posts já ordenados por relevância; null = só a lista de matérias.
-export function responder(p, posts) {
+export function responder(p, todos) {
+  const posts = p.nicho ? todos.filter((post) => post.niche === p.nicho) : todos;
   const doAssunto = p.entidades.length ? posts.filter((post) => falaDe(p, post)) : posts;
   if (p.intencao === 'estreias') return estreias(p, doAssunto);
   if (p.intencao === 'comparar') return comparar(p, doAssunto);

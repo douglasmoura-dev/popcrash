@@ -5,8 +5,8 @@ import * as busca from '../../scripts/busca.mjs';
 
 type Block = Record<string, unknown>;
 export type Intencao = 'estreias' | 'comparar' | 'gratis' | 'maratona' | 'cronologia' | 'lista';
-export type Pergunta = { intencao: Intencao; termos: string[]; entidades: string[]; ano?: string };
-export type PostBusca = { id: number; title: string; slug: string; excerpt?: string | null; content?: string | null; created_at?: string | Date };
+export type Pergunta = { intencao: Intencao; termos: string[]; entidades: string[]; ano?: string; nicho?: string };
+export type PostBusca = { id: number; title: string; slug: string; excerpt?: string | null; content?: string | null; created_at?: string | Date; niche?: string | null };
 export type LinhaBusca = PostBusca & { cover_url: string | null; niche: string | null; created_at: string | Date };
 export type Fonte = { slug: string; title: string };
 export type Resposta = { titulo: string; block: Block; fontes: Fonte[] } | null;
