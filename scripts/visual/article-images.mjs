@@ -99,3 +99,15 @@ function collector(entity) {
 
 /** Adaptador que só devolve as imagens da matéria (vai antes dos adaptadores de busca). */
 export const articleAdapter = (candidates) => ({ name: 'materia', search: async () => candidates });
+
+/**
+ * Fotos que a matéria já mostra, no formato de capa antigo, para completar a capa múltipla (Douglas 15/12: "se já
+ * existir foto na matéria pode usar"). Sem repetir as já escolhidas e sem banco de imagens (foto genérica).
+ */
+export function storyPhotos(content, found = []) {
+  if (!content) return [];
+  const have = new Set(found.map((c) => c.cover_url));
+  return articleImages(content).candidates
+    .filter((c) => !['pexels', 'unsplash'].includes(c.source) && !have.has(c.url))
+    .map((c) => ({ cover_url: c.url, cover_credit: c.credit, cover_license: c.license, cover_source_url: c.sourcePage || null }));
+}

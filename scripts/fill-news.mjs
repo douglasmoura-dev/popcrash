@@ -26,6 +26,7 @@ import { chat as llmChat, chainFromEnv, loadPrices, newRun, parseJsonObject, tel
 import postgres from 'postgres';
 import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX, uploadPublic } from './fallback-covers.mjs';
 import { composeMulti, multiCredit } from './multi-cover.mjs';
+import { storyPhotos } from './visual/article-images.mjs';
 import { runApprovalAgent, fixGenericCover } from './approve-agent.mjs';
 import { isPublicHttps } from './safe-url.mjs';
 import { fetchPublic, pageText } from './fonte.mjs';
@@ -506,6 +507,9 @@ async function currentCoverFor(out, niche, generic = true) {
         else console.log(`[capas] capa múltipla sem foto de "${q}"`);
         if (found.length === 0) break;
       }
+      // Douglas 15/12: "se já existir foto na matéria pode usar". Completa a montagem com fotos do corpo (galeria,
+      // elenco, ficha), que já vieram de fonte com crédito; banco de imagens fica de fora (foto genérica).
+      for (const c of storyPhotos(out.surface && withSurface('', out.surface), found)) if (found.length < 3) found.push(c);
       if (found.length > 1) {
         const { key, ...file } = await composeMulti(found.map((c) => c.cover_url));
         const url = await uploadPublic(key, file);
