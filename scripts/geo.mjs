@@ -9,6 +9,20 @@ const API = 'https://www.wikidata.org/w/api.php';
 const norm = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 export const MIN_PONTOS = 2;
 
+// Região citada como grupo (Douglas, 15/12: "Países europeus" ficou sem ponto): busca o continente/bloco no Wikidata.
+// O rótulo do leitor continua o da matéria; só a busca muda.
+const REGIOES = [
+  [/^(os |as )?(demais |outros |outras |varios |diversos )?(paises|nacoes|mercados) (europeus|da europa)$|^europa( continental| ocidental)?$/, 'Europa'],
+  [/^(a )?uniao europeia$|^(paises|estados[- ]membros) da (ue|uniao europeia)$|^ue$/, 'União Europeia'],
+  [/^(os |as )?(demais |outros )?(paises )?(latino[- ]americanos|da america latina)$|^america latina$/, 'América Latina'],
+  [/^(os |as )?(demais |outros )?paises (asiaticos|da asia)$|^asia$/, 'Ásia'],
+  [/^(os |as )?(demais |outros )?paises (africanos|da africa)$|^africa$/, 'África'],
+  [/^america do norte$/, 'América do Norte'],
+  [/^america do sul$/, 'América do Sul'],
+  [/^oriente medio$/, 'Oriente Médio'],
+];
+export const buscaDoLugar = (nome = '') => REGIOES.find(([re]) => re.test(norm(nome)))?.[1] || nome;
+
 const wikidata = async (params) => {
   const res = await fetch(`${API}?${new URLSearchParams({ format: 'json', ...params })}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`wikidata ${res.status}`);
@@ -53,7 +67,7 @@ async function geoBloco(b, api, marca) {
   marca();
   const locais = [];
   for (const l of b.locais) {
-    const geo = l.geo || (await geocode(l.nome, api).catch(() => null));
+    const geo = l.geo || (await geocode(buscaDoLugar(l.nome), api).catch(() => null));
     locais.push(geo ? { ...l, geo } : l);
   }
   return locais.filter((l) => l.geo).length >= MIN_PONTOS ? { ...b, locais } : null;

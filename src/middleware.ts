@@ -22,6 +22,7 @@ const clientIp = (req: NextRequest) =>
 const PUBLIC = new Set(['/admin/login', '/admin/login/confirmar']);
 // O backoffice mora no subdomínio próprio; no site público /admin não existe (404).
 const BACKOFFICE_HOST = 'backoffice.popcrash.com.br'; // fixo: o matcher abaixo precisa ser estático
+const ARQUIVO_PUBLICO = /^\/(?!admin\/|api\/)[\w\-/]+\.(svg|png|jpe?g|webp|avif|gif|ico|txt|woff2?)$/;
 const hostOf = (req: NextRequest) => (req.headers.get('host') || '').split(':')[0].toLowerCase();
 
 // No subdomínio, "/x" é servido por "/admin/x" (rewrite; a URL fica sem /admin).
@@ -29,6 +30,8 @@ async function backoffice(req: NextRequest) {
   // Sem o JWT do Cloudflare Access (quem tenta ir direto na Vercel), nem chega no login.
   if (!(await verifyAccess(req.headers.get('cf-access-jwt-assertion')))) return new NextResponse(null, { status: 403 });
   const path = req.nextUrl.pathname;
+  // Arquivos de public/ (ex.: /a2ui/mundo.svg, base do bloco Mapa) são os mesmos do site: sem rewrite para /admin.
+  if (ARQUIVO_PUBLICO.test(path)) return NextResponse.next();
   const internal = isAdminPath(path) ? path : `/admin${path === '/' ? '' : path}`;
   if (!PUBLIC.has(internal) && !(await validSession(req.cookies.get(SESSION_COOKIE)?.value))) {
     const url = req.nextUrl.clone();
