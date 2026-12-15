@@ -272,31 +272,52 @@ function Episodios({ b }: { b: Block }) {
   );
 }
 
-// Premiacao (#91): categorias com indicados; vencedor marcado em texto ("Vencedor") e não só por cor. Sem JS.
+// Premiacao (#91): categorias com indicados; vencedor marcado em texto ("Vencedor") e não só por cor. Douglas, 15/12:
+// em slide, um card por vez com setas (rádios + CSS, sem JS, como a Galeria); sem CSS ou na impressão, todos.
+const MAX_SLIDES_PREMIOS = 12;
 function Premiacao({ b }: { b: Block }) {
-  const categorias = Array.isArray(b.categorias) ? b.categorias : [];
+  const categorias: Block[] = (Array.isArray(b.categorias) ? b.categorias : []).slice(0, MAX_SLIDES_PREMIOS);
+  const n = categorias.length;
+  const nome = `premios-${hash(`${b.titulo || ''}|${categorias.map((k) => k.categoria).join('|')}`)}`;
+  const id = (i: number) => `${nome}-${(i + n) % n}`;
+  const card = (k: Block) => (
+    <>
+      <h3>{k.categoria}</h3>
+      {k.vencedor && (b.destaque
+        ? <p className={`a2ui-vencedor ${k.vencedor === b.destaque ? 'a2ui-trofeu-ganho' : 'a2ui-trofeu-perdido'}`}><span className="a2ui-trofeu" aria-hidden="true">🏆</span> {k.vencedor === b.destaque ? <>{k.vencedor}</> : <>Ficou com {k.vencedor}</>}</p>
+        : <p className="a2ui-vencedor"><Badge tom="destaque">Vencedor</Badge> {k.vencedor}</p>)}
+      {k.indicados?.length > 0 && (
+        <ul>{k.indicados.filter((x: string) => x !== k.vencedor).map((x: string) => <li key={x}>{x}</li>)}</ul>
+      )}
+    </>
+  );
   return (
-    <section className="a2ui-block a2ui-premiacao" aria-label={b.titulo}>
+    <section className={`a2ui-block a2ui-premiacao${n > 1 ? ' a2ui-premios-slide' : ''}`} aria-label={b.titulo} aria-roledescription={n > 1 ? 'carrossel' : undefined}>
       <h2 className="a2ui-title">{b.titulo}</h2>
       {(b.evento || b.data) && <Callout>{[b.evento, b.data].filter(Boolean).join(' · ')}</Callout>}
       {b.destaque && (() => {
         const ganhou = categorias.filter((k: Block) => k.vencedor === b.destaque).length;
         // Com o total da fonte ("oito estatuetas"), o placar deixa claro que a lista não tem todas.
-        return <p className="a2ui-premiacao-placar"><strong>{b.destaque}</strong>: {b.total > ganhou ? `${b.total} vitórias, ${ganhou} delas listadas aqui` : `${ganhou} de ${categorias.length} categorias citadas`}</p>;
+        return <p className="a2ui-premiacao-placar"><strong>{b.destaque}</strong>: {b.total > ganhou ? `${b.total} vitórias, ${ganhou} delas listadas aqui` : b.total === ganhou && ganhou > 0 ? `${ganhou} vitórias, todas listadas aqui` : `${ganhou} de ${categorias.length} categorias citadas`}</p>;
       })()}
-      <div className="a2ui-premiacao-grid">
+      {n > 1 && categorias.map((k, i) => (
+        <input key={i} type="radio" className="a2ui-premios-radio" name={nome} id={id(i)} defaultChecked={i === 0} aria-label={`Categoria ${i + 1} de ${n}: ${k.categoria}`} />
+      ))}
+      <div className={n > 1 ? 'a2ui-premios-palco' : 'a2ui-premiacao-grid'}>
         {categorias.map((k: Block, i: number) => (
-          <div key={i} className="a2ui-premiacao-cat">
-            <h3>{k.categoria}</h3>
-            {k.vencedor && (b.destaque
-              ? <p className={`a2ui-vencedor ${k.vencedor === b.destaque ? 'a2ui-trofeu-ganho' : 'a2ui-trofeu-perdido'}`}><span className="a2ui-trofeu" aria-hidden="true">🏆</span> {k.vencedor === b.destaque ? <>{k.vencedor}</> : <>Ficou com {k.vencedor}</>}</p>
-              : <p className="a2ui-vencedor"><Badge tom="destaque">Vencedor</Badge> {k.vencedor}</p>)}
-            {k.indicados?.length > 0 && (
-              <ul>{k.indicados.filter((n: string) => n !== k.vencedor).map((n: string) => <li key={n}>{n}</li>)}</ul>
+          <div key={i} className="a2ui-premiacao-cat" {...(n > 1 ? { 'aria-roledescription': 'slide', 'aria-label': `${i + 1} de ${n}` } : {})}>
+            {card(k)}
+            {n > 1 && (
+              <div className="a2ui-premios-nav">
+                <label className="a2ui-gal-seta a2ui-premios-seta" htmlFor={id(i - 1)} aria-label="Categoria anterior"><span aria-hidden="true">‹</span></label>
+                <span className="a2ui-premios-contador" aria-hidden="true">{i + 1} / {n}</span>
+                <label className="a2ui-gal-seta a2ui-premios-seta" htmlFor={id(i + 1)} aria-label="Próxima categoria"><span aria-hidden="true">›</span></label>
+              </div>
             )}
           </div>
         ))}
       </div>
+      {b.referencia?.url && <p className="a2ui-nota-fonte">Categorias completadas com <a href={hrefSeguro(b.referencia.url)} rel="nofollow noopener" target="_blank">{b.referencia.fonte}</a></p>}
     </section>
   );
 }

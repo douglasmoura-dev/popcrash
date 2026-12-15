@@ -51,6 +51,8 @@ import { planSurface, planSurfaceComTexto } from './engine.mjs';
 import { withCastPhotos } from './cast-photos.mjs';
 import { withBarrasCapas } from './barras-capas.mjs';
 import { withReferencias } from './referencia.mjs';
+import { withLinhaDoTempo } from './linha-do-tempo.mjs';
+import { withPremios } from './premios.mjs';
 import { withGeo } from './geo.mjs';
 import { withGallery, comImagensDosTrailers, comIlustracoes } from './gallery.mjs';
 import { withWatchLinks, likePattern } from './watch-links.mjs';
@@ -321,7 +323,9 @@ const enrichSurface = async (surface, ctx = {}) => {
     etapa('imagens', (x) => withImages(x, imagemDoBloco)),
     etapa('elenco', (x) => withCastPhotos(x)),
     // Gráfico de valores com o número do título comparado, lido de referência citada (referencia.mjs).
+    etapa('linha-do-tempo', (x) => withLinhaDoTempo(x, ctx)),
     etapa('referencias', (x) => withReferencias(x, ctx)),
+    etapa('premios', (x) => withPremios(x)),
     etapa('capas-comparacao', (x) => withBarrasCapas(x, ctx.niche || 'games', undefined, capaDaBiblioteca)),
     etapa('geo', (x) => withGeo(x)),
     etapa('galeria', (x) => withGallery(x, undefined, ctx)),

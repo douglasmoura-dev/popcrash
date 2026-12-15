@@ -20,7 +20,7 @@ const num = (s, en) => Number(en ? s.replace(/,/g, '') : s.replace(/\./g, '').re
 // "US$ 3,79 bilhões" / "32,5 milhões" -> { v (unidades), moeda }
 export function valorDoCard(valor) {
   const t = sem(valor);
-  const m = t.match(/(us\$|\$|r\$)?\s*(\d+(?:[.,]\d+)?)\s*(mil|milhao|milhoes|bilhao|bilhoes)?/);
+  const m = t.match(/(us\$|\$|r\$)?\s*(\d+(?:[.,]\d+)?)\s*(milhoes|milhao|bilhoes|bilhao|mil)?\b/);
   if (!m) return null;
   return { v: num(m[2], false) * (ESCALA[m[3]] || 1), moeda: m[1] ? 'US$' : '' };
 }
@@ -93,7 +93,7 @@ export async function jsonLimitado(r, max = MAX_BYTES) {
   try { return JSON.parse(Buffer.concat(partes).toString('utf8')); } catch { return null; }
 }
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-async function paginaWikipedia(titulo, lang = 'en') {
+export async function paginaWikipedia(titulo, lang = 'en') {
   const url = `https://${lang}.wikipedia.org/w/api.php?action=parse&format=json&redirects=1&prop=text&page=${encodeURIComponent(titulo)}`;
   const r = await fetch(url, { headers: { 'User-Agent': 'PopCrashBot/1.0 (+https://www.popcrash.com.br)' }, signal: AbortSignal.timeout(15000) });
   if (!r.ok) return null;

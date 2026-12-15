@@ -74,7 +74,47 @@ function Legenda({ nomes }: { nomes: string[] }) {
 // ---------- Linhas (multilinha e área) ----------
 const W = 320;
 const DIRECAO: Record<string, string> = { alta: 'em alta', queda: 'em queda', estavel: 'estável', oscila: 'oscila' };
+// Marcos do assunto (linha-do-tempo.mjs): cada série no seu eixo (esquerda e direita), do zero, com o valor escrito
+// em cada ponto. Série de 1 ponto vira só o marcador com o número.
+function LinhasMarcos({ b }: { b: Block }) {
+  const rotulos: string[] = b.rotulos || [];
+  const series: Block[] = b.series || [];
+  const H = 200, L = 44, R = series.length > 1 ? 44 : 12, T = 24, B = 26;
+  const x = (i: number) => L + (rotulos.length > 1 ? (i / (rotulos.length - 1)) * (W - L - R) : (W - L - R) / 2);
+  const escalas = series.map((s) => escala([0, ...s.valores.filter((v: number | null) => v !== null)]));
+  const y = (k: number, v: number) => { const e = escalas[k]; return T + (1 - (v - e.min) / (e.max - e.min)) * (H - T - B); };
+  const caminho = (k: number, vs: (number | null)[]) => vs.map((v, i) => (v === null ? null : [x(i), y(k, v)])).filter(Boolean)
+    .map((p, j) => `${j ? 'L' : 'M'}${(p as number[])[0].toFixed(1)},${(p as number[])[1].toFixed(1)}`).join(' ');
+  const resumo = series.map((s) => `${s.nome}: ${s.valores.map((v: number | null, i: number) => (v === null ? '' : `${s.textos?.[i] || curto(v)} (${rotulos[i]})`)).filter(Boolean).join(', ')}`);
+  return (
+    <figure className="a2ui-block a2ui-grafico a2ui-linhas a2ui-marcos">
+      {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
+      <Legenda nomes={series.map((s, k) => `${s.nome}${series.length > 1 ? ` (eixo da ${k ? 'direita' : 'esquerda'})` : ''}`)} />
+      <svg className="a2ui-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${b.titulo || 'Gráfico de linhas'}. ${resumo.join('. ')}`}>
+        <g className="a2ui-grade">{escalas[0].marcas.map((m: number) => <g key={m}><line x1={L} x2={W - R} y1={y(0, m)} y2={y(0, m)} /><text x={L - 4} y={y(0, m) + 3.5} textAnchor="end">{curto(m)}</text></g>)}</g>
+        {series.length > 1 && <g className="a2ui-grade a2ui-eixo-dir a2ui-s1">{escalas[1].marcas.map((m: number) => <text key={m} x={W - R + 4} y={y(1, m) + 3.5} textAnchor="start">{curto(m)}</text>)}</g>}
+        <g className="a2ui-eixo-x">{rotulos.map((r, i) => <text key={i} x={x(i)} y={H - 8} textAnchor={i === 0 ? 'start' : i === rotulos.length - 1 ? 'end' : 'middle'}>{corta(r, 12)}</text>)}</g>
+        {series.map((s, k) => (
+          <g key={k} className={`a2ui-s${k % 4}`}>
+            <path d={caminho(k, s.valores)} />
+            {s.valores.map((v: number | null, i: number) => v !== null && (
+              <g key={i}>
+                <Marcador k={k} x={x(i)} y={y(k, v)} />
+                <text className="a2ui-marco-valor" x={x(i)} y={y(k, v) - 8} textAnchor={i === 0 ? 'start' : i === rotulos.length - 1 ? 'end' : 'middle'}>{s.textos?.[i] || curto(v)}</text>
+              </g>
+            ))}
+          </g>
+        ))}
+      </svg>
+      <Dados legenda={b.titulo || 'Dados do gráfico'} cab={['Marco', ...series.map((s) => s.nome)]}
+        linhas={rotulos.map((r, i) => [r, ...series.map((s) => (s.valores[i] === null ? '—' : s.textos?.[i] || curto(s.valores[i])))])} />
+      <Fonte b={b} calculo="Números citados na matéria; marco sem número fica sem ponto" />
+    </figure>
+  );
+}
+
 export function Linhas({ b }: { b: Block }) {
+  if (b.marcos) return <LinhasMarcos b={b} />;
   const rotulos: string[] = b.rotulos || [];
   const series: Block[] = b.series || [];
   const H = 180, L = 38, R = 10, T = 10, B = 26;

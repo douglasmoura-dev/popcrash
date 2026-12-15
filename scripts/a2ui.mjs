@@ -782,7 +782,8 @@ function destaqueDaPremiacao(categorias) {
 }
 // Total de vitórias do destaque ("oito estatuetas"): só se a fonte diz esse total, e maior que as listadas.
 function totalDaPremiacao(total, ganhou, source) {
-  if (!Number.isInteger(total) || total <= ganhou || total > 50) return 0;
+  // Igual às listadas só na leitura (completada pelo código, premios.mjs): "8 vitórias, todas listadas aqui".
+  if (!Number.isInteger(total) || total < ganhou || total > 50 || (total === ganhou && source)) return 0;
   return !source || totalDePremios(source) === total || frasesComTotal(source, total) ? total : 0;
 }
 const frasesComTotal = (source, n) => String(source).split(/(?<=[.!?])\s+/).some((f) => totalDePremios(f) === n);
@@ -790,7 +791,7 @@ function premiacao(c, source, ev) {
   const raw = (Array.isArray(c.categorias) ? c.categorias : [])
     .map((k) => ({ categoria: str(k?.categoria, 60), indicados: list(k?.indicados, 8, 60), vencedor: str(k?.vencedor, 60) }))
     .filter((k) => k.categoria && inSource(k.categoria, source))
-    .slice(0, 8);
+    .slice(0, source ? 8 : 12); // 12 só com categorias completadas pelo código (premios.mjs)
   const trechos = source ? nivelTrechos(norm(source), raw.map((k) => k.categoria)) : null;
   const venceu = (k) => {
     if (!k.vencedor) return false;
@@ -814,7 +815,8 @@ function premiacao(c, source, ev) {
   const data = str(c.data, 30);
   const { top, ganhou } = destaqueDaPremiacao(categorias);
   const total = top ? totalDaPremiacao(c.total, ganhou, source) : 0;
-  return { component: 'Premiacao', titulo: str(c.titulo, 80) || 'Indicados e vencedores', ...(top ? { destaque: top.vencedor } : {}), ...(total ? { total } : {}), ...(evento && inSource(evento, source) ? { evento } : {}), ...(data && inSource(data, source) ? { data } : {}), categorias };
+  const referencia = source ? null : referenciaBarra(c.referencia);
+  return { component: 'Premiacao', titulo: str(c.titulo, 80) || 'Indicados e vencedores', ...(top ? { destaque: top.vencedor } : {}), ...(total ? { total } : {}), ...(evento && inSource(evento, source) ? { evento } : {}), ...(data && inSource(data, source) ? { data } : {}), categorias, ...(referencia ? { referencia } : {}) };
 }
 
 // HistoricoPrecos (#92, PriceHistory): preço de um produto em datas diferentes, como a fonte publicou.
@@ -1710,7 +1712,21 @@ const unidadeDe = (c, ev, valores, max = 16) => {
 
 // Linhas (multilinha e área): 2 a 4 séries sobre os mesmos períodos (ou 1 série em área). Cada valor da série no
 // período certo; sem prova vira lacuna. Série com menos de 2/3 dos pontos cai. Tendência de cada série pelo código.
+// Marcos do assunto (scripts/linha-do-tempo.mjs): só o código monta, então só passa sem fonte (leitura/regravação).
+// 1 ou 2 séries, cada uma com a sua unidade e o texto de cada ponto; 2 séries = um eixo para cada.
+function linhasMarcos(c) {
+  const rotulos = list(c.rotulos, 6, 30);
+  if (rotulos.length < 2 || rotulos.length !== c.rotulos.length) return null;
+  const series = (Array.isArray(c.series) ? c.series : []).slice(0, 2).map((s) => ({
+    nome: str(s?.nome, 40), unidade: str(s?.unidade, 16),
+    valores: rotulos.map((_, i) => (Number.isFinite(s?.valores?.[i]) && s.valores[i] >= 0 ? s.valores[i] : null)),
+    textos: rotulos.map((_, i) => str(s?.textos?.[i], 30)),
+  })).filter((s) => s.nome && s.valores.some((v) => v !== null));
+  if (!series.length || !series.some((s) => s.valores.filter((v) => v !== null).length >= 2)) return null;
+  return { component: 'Linhas', titulo: str(c.titulo, 80), unidade: '', forma: 'linha', marcos: true, ...(series.length === 2 ? { eixos: 'duplo' } : {}), rotulos, series };
+}
 function linhas(c, source, ev) {
+  if (c.marcos === true) return source ? null : linhasMarcos(c);
   const rotulos = list(c.rotulos, 12, 30).filter((r) => inSource(r, source));
   const idx = (Array.isArray(c.rotulos) ? c.rotulos : []).map((r) => rotulos.indexOf(str(r, 30)));
   if (rotulos.length < 3) return null;
