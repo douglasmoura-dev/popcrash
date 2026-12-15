@@ -2,10 +2,12 @@ import { db } from '@/lib/db';
 import { TAG_FROM, TAG_TO } from '@/lib/tags';
 
 
-// Matérias publicadas que têm a tag (comparando pelo slug).
+// Matérias publicadas que têm a tag (comparando pelo slug). Com content e crédito da capa: a central da entidade
+// (/tema/<slug>) monta ficha, trailers e notas a partir dos blocos A2UI dessas matérias.
 export async function postsByTag(slug: string, limit = 60) {
   const rows = await db`
-    SELECT id, title, slug, excerpt, cover_url, niche, created_at, tags
+    -- * porque cover_credit/cover_license/cover_source_url podem não existir no banco (fill-news grava só o que há).
+    SELECT *
     FROM posts
     WHERE status = 'published' AND EXISTS (
       SELECT 1 FROM unnest(tags) t
