@@ -1,7 +1,7 @@
 // #265: cobertura A2UI do acervo (só leitura). Mede o que está GRAVADO e é renderizado nas matérias, não o que
 // existe no catálogo: componentes por matéria, matérias sem bloco, gráficos, abas, imagens no corpo e componentes do
 // catálogo que nenhuma matéria usa. Puro (recebe as linhas do banco); posts-admin `cobertura` chama.
-import { surfaceBlocks, readSurface } from './a2ui.mjs';
+import { surfaceBlocks, readSurface, readBackup } from './a2ui.mjs';
 import { COMPONENTS, CONTAINERS, leaves, isNav } from './a2ui-catalog.mjs';
 
 export const GRAFICOS = new Set(['Barras', 'Serie', 'Variacao', 'Proporcao', 'Linhas', 'Radar', 'MapaCalor', 'Treemap', 'Dispersao', 'Cascata', 'Histograma', 'CustoDetalhado', 'Fluxos', 'Ranking', 'HistoricoPrecos', 'DueloTempo']);
@@ -27,6 +27,7 @@ export function coberturaPost(row) {
     grafico: folhas.some((c) => GRAFICOS.has(c)),
     abas: temNav(blocks),
     imagemNoCorpo: leaves(blocks).some(temImagem),
+    versaoMotor: readBackup(row.content)?.v ?? null,
     paragrafos: (String(row.content || '').match(/<p[\s>]/g) || []).length,
   };
 }
@@ -56,6 +57,7 @@ export function cobertura(rows) {
     porNicho,
     uso: Object.fromEntries(Object.entries(uso).sort((a, b) => b[1] - a[1])),
     nuncaUsados: Object.keys(COMPONENTS).filter((c) => !uso[c]).sort(),
+    porVersaoMotor: posts.reduce((m, p) => ({ ...m, [p.versaoMotor ?? 'nunca refeita']: (m[p.versaoMotor ?? 'nunca refeita'] || 0) + 1 }), {}),
     semBloco: posts.filter((p) => !p.blocos).map((p) => p.id),
     posts,
   };

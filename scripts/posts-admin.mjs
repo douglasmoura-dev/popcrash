@@ -18,15 +18,18 @@
 //   node scripts/posts-admin.mjs fuse-check <id> [nome no TMDB] -> só leitura: simula o "Fundir em uma arte" (nada é gravado)
 //   node scripts/posts-admin.mjs cobertura [dias] [--posts] -> só leitura (#265): blocos A2UI gravados nas publicadas
 //                                                  (uso por componente, sem bloco, gráfico, abas, imagem no corpo)
+//   node scripts/posts-admin.mjs a2ui-rollback <id> ...|--versao <v> -> desfaz o reprocessamento (#273): volta a superfície (e o
+//                                                  texto, se o motor mexeu) anterior. Simula; grava só com WRITE=1.
 //   node scripts/posts-admin.mjs reprovar-rascunhos <AAAA-MM-DD> -> rascunhos pendentes criados até essa data (UTC) vão
 //                                                  para Reprovadas. Simula; grava só com WRITE=1. Desfaz no /admin.
 import postgres from 'postgres';
 import { fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 import { nearDuplicates } from './same-story.mjs';
 import { fuseCheck } from './fuse-check.mjs';
-import { surfaceBlocks, readSurface } from './a2ui.mjs';
+import { surfaceBlocks, readSurface, readBackup } from './a2ui.mjs';
 import { consistencyChecks, materiasRelacionadas } from './consistencia.mjs';
 import { cobertura } from './cobertura.mjs';
+import { rollback } from './refazer.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
 const db = postgres(process.env.DATABASE_URL);
@@ -229,6 +232,22 @@ try {
     const { posts, ...resumo } = cobertura(rows);
     console.log(JSON.stringify(resumo, null, 1));
     if (args.includes('--posts')) for (const p of posts) console.log(`${p.id} ${p.niche} blocos=${p.blocos} ${p.grafico ? 'G' : '-'}${p.abas ? 'A' : '-'}${p.imagemNoCorpo ? 'I' : '-'} ${p.folhas.join(',')}`);
+  } else if (cmd === 'a2ui-rollback') {
+    const vi = args.indexOf('--versao');
+    const versao = vi >= 0 ? args[vi + 1] : '';
+    const ids = args.filter((a) => /^\d{1,12}$/.test(a));
+    if (!ids.length && !versao) throw new Error('informe ids ou --versao <v>');
+    const rows = ids.length
+      ? await db.unsafe("select id, title, content from posts where id::text = any($1::text[]) and content like '%<!--a2ui-ant:%'", [ids])
+      : await db.unsafe("select id, title, content from posts where content like '%<!--a2ui-ant:%'");
+    const alvo = rows.filter((r) => !versao || readBackup(r.content)?.v === versao);
+    for (const r of alvo) {
+      const antes = rollback(r.content);
+      if (antes === null) continue;
+      if (process.env.WRITE === '1') await db.unsafe('update posts set content = $1 where id = $2 and content = $3', [antes, r.id, r.content]);
+      console.log(`${process.env.WRITE === '1' ? 'desfeito' : 'desfaria'} ${r.id} (${readBackup(r.content)?.v}) ${r.title}`);
+    }
+    console.log(`${alvo.length} matéria(s)${process.env.WRITE === '1' ? '' : '; rode com WRITE=1 para gravar'}.`);
   } else if (cmd === 'reprovar-rascunhos') {
     const ate = args.find((a) => /^\d{4}-\d{2}-\d{2}$/.test(a));
     if (!ate) throw new Error('informe a data limite AAAA-MM-DD');
@@ -255,7 +274,7 @@ try {
   } else if (cmd === 'fuse-check') {
     await fuseCheck(db, Number(args[0]), args.slice(1).join(' '));
   } else {
-    console.error('uso: list [horas] | cobertura [dias] [--posts] | reprovar-rascunhos <AAAA-MM-DD> | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
+    console.error('uso: list [horas] | cobertura [dias] [--posts] | reprovar-rascunhos <AAAA-MM-DD> | a2ui-rollback <id> ...|--versao <v> | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
     process.exitCode = 1;
   }
 } finally {
