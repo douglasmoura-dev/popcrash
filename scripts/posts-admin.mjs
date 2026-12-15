@@ -3,6 +3,7 @@
 //   node scripts/posts-admin.mjs delete <id> ...   -> apaga os posts com esses ids
 //   node scripts/posts-admin.mjs reset-covers [horas] -> tira a capa dos posts recentes; o fill-news põe outra na próxima rodada
 //   node scripts/posts-admin.mjs reset-cover <id> ... -> tira a capa só desses posts
+//   node scripts/posts-admin.mjs home-pins         -> cria a tabela home_pins (matérias fixadas na home pelo /admin) e libera para o popcrash_web
 //   node scripts/posts-admin.mjs lock-public       -> liga RLS e tira anon/authenticated das tabelas e sequências do schema public
 //   node scripts/posts-admin.mjs app-role          -> cria/atualiza o papel popcrash_web do site (senha em APP_DB_PASSWORD, 32+):
 //                                                  sem BYPASSRLS, só DML nas tabelas do site, policy só para ele
@@ -45,7 +46,7 @@ const db = postgres(process.env.DATABASE_URL);
 
 // Tabelas que o site (Vercel) usa e o acesso de cada uma. llm_runs só é lida pelo /admin/ia.
 const APP_ROLE = 'popcrash_web';
-const APP_TABLES = { posts: 'rw', admin_passkeys: 'rw', poll_votes: 'rw', llm_runs: 'r' };
+const APP_TABLES = { posts: 'rw', admin_passkeys: 'rw', poll_votes: 'rw', home_pins: 'rw', llm_runs: 'r' };
 const POLICY = 'popcrash_web_app';
 
 async function existingAppTables(tx) {
@@ -56,8 +57,33 @@ async function existingAppTables(tx) {
   return rows.map((r) => r.relname);
 }
 
+// DDL da home_pins (Douglas aprovou tabela nova em 15/12). Também roda dentro do app-role.
+async function createHomePins(tx) {
+  await tx.unsafe(`create table if not exists home_pins (
+    post_id   bigint primary key references posts(id) on delete cascade,
+    pinned_at timestamptz not null default now()
+  )`);
+  await tx.unsafe('alter table home_pins enable row level security');
+  await tx.unsafe(`do $$ begin
+    if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on home_pins from anon; end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on home_pins from authenticated; end if;
+  end $$`);
+}
+
 try {
-  if (cmd === 'app-role') {
+  if (cmd === 'home-pins') {
+    // Não mexe na senha do papel do site: só cria a tabela e dá o mesmo acesso das outras tabelas 'rw'.
+    await db.begin(async (tx) => {
+      await createHomePins(tx);
+      const [{ exists }] = await tx.unsafe('select exists (select 1 from pg_roles where rolname = $1) as exists', [APP_ROLE]);
+      if (exists) {
+        await tx.unsafe(`grant select, insert, update, delete on public.home_pins to ${APP_ROLE}`);
+        await tx.unsafe(`drop policy if exists ${POLICY} on public.home_pins`);
+        await tx.unsafe(`create policy ${POLICY} on public.home_pins for all to ${APP_ROLE} using (true) with check (true)`);
+      }
+    });
+    console.log('home_pins pronta');
+  } else if (cmd === 'app-role') {
     const pw = process.env.APP_DB_PASSWORD ?? '';
     if (!/^[A-Za-z0-9_-]{32,128}$/.test(pw)) throw new Error('APP_DB_PASSWORD precisa ter 32-128 caracteres [A-Za-z0-9_-]');
     const done = await db.begin(async (tx) => {
@@ -81,6 +107,7 @@ try {
         if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on poll_votes from anon; end if;
         if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on poll_votes from authenticated; end if;
       end $$`);
+      await createHomePins(tx);
       const tables = await existingAppTables(tx);
       for (const t of tables) {
         const privs = APP_TABLES[t] === 'rw' ? 'select, insert, update, delete' : 'select';

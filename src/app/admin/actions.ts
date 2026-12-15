@@ -26,6 +26,7 @@ import { editContent, editText, editorialChecks } from '../../../scripts/editori
 import { cleanHtml } from '@/lib/html';
 import { NICHES } from '@/components/niches';
 import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage, startImage, aiImageProblem, HINT_MAX } from '@/lib/ai-cover';
+import { MAX_PINS, pin, unpin } from '@/lib/home-pins';
 import { composeCover, previewAll, seedFor, COVER_DIRECTIONS } from '../../../scripts/visual/cover-engine.mjs';
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
@@ -133,6 +134,29 @@ export async function setStatus(form: FormData) {
     await db.unsafe('UPDATE posts SET status = $1 WHERE id = $2', [status, id]);
   }
   console.info(`[admin] post ${id}: ${action} -> ${status}`);
+  refresh(id);
+  redirect(back(form, id));
+}
+
+// Fixar/desafixar na home (home_pins). Só matéria publicada entra; a home só mostra fixadas publicadas.
+export async function pinPost(form: FormData) { form.set('pin', '1'); return setPin(form); }
+export async function unpinPost(form: FormData) { form.set('pin', '0'); return setPin(form); }
+
+async function setPin(form: FormData) {
+  await requireAdmin();
+  const id = postId(form);
+  const fail = (msg: string) => redirect(`/admin/posts/${id}?erro_status=${encodeURIComponent(msg)}`);
+  let r;
+  if (form.get('pin') === '1') {
+    const [post] = await db.unsafe('SELECT status FROM posts WHERE id = $1', [id]);
+    if (String(post?.status ?? '') !== PUBLISHED) fail('só dá para fixar matéria publicada.');
+    r = await pin(id);
+  } else {
+    r = await unpin(id);
+  }
+  if (r === 'cheio') fail(`já tem ${MAX_PINS} fixadas na home: desafixe uma antes.`);
+  if (r === 'sem-tabela') fail('fixar ainda não está ligado: falta criar a tabela home_pins (scripts/posts-admin.mjs home-pins).');
+  console.info(`[admin] post ${id}: ${form.get('pin') === '1' ? 'fixada' : 'desafixada'} na home`);
   refresh(id);
   redirect(back(form, id));
 }
