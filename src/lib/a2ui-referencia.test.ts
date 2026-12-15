@@ -24,6 +24,15 @@ test('frase da referência com nota de rodapé: veículo e link da nota', () => 
   assert.equal(valorNaFrase('It made $800 million and $1 billion', 'moeda'), null);
 });
 
+test('duas quantias na frase: vale a do trecho com a métrica', () => {
+  const ref = /\b(first day|twenty-four hours|primeiro dia)\b/i;
+  const f = 'The game earned US$800 million in its first day and US$1 billion in its first three days.';
+  assert.equal(valorNaFrase(f, 'moeda', ref), 8e8);
+  assert.equal(valorNaFrase('Na primeira semana fez US$ 1 bilhão, e no primeiro dia US$ 800 milhões', 'moeda', ref), 8e8);
+  assert.equal(valorNaFrase('It made between $800 million to $1 billion in its first day', 'moeda', ref), null);
+  assert.equal(valorNaFrase('It made $800 million and $1 billion', 'moeda', ref), null);
+});
+
 test('post 308: card de receita do 1º dia vira barras GTA 6 x GTA 5 com a fonte citada', async () => {
   const out = await withReferencias(surface(), { content }, busca);
   const fs = leaves(surfaceBlocks(out)) as any[];

@@ -1575,3 +1575,28 @@ a.a2ui-cena-tempo { text-decoration: underline; text-underline-offset: 2px; }
 .a2ui-empilhadas-itens .a2ui-pilha { margin: 6px 0 4px; }
 .a2ui-empilhadas-valores { margin: 0; font-size: 13px; color: var(--muted); }
 .a2ui-rosca .a2ui-pilha-lista strong { font-family: inherit; font-style: normal; font-size: 15px; margin: 0; color: var(--white); }
+
+/* Linhas de marcos (linha-do-tempo.mjs): valor escrito em cada ponto, na cor da série; eixo da direita da 2ª série. */
+.a2ui-marcos .a2ui-marco-valor { fill: var(--serie); font-size: 10px; font-weight: 700; stroke: none; }
+.a2ui-marcos .a2ui-eixo-dir text { fill: var(--serie); }
+
+/* Premiacao em slide (Douglas, 15/12): um card por vez, setas e contador; rádios + CSS, sem JS. */
+.a2ui-premios-radio { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.a2ui-premios-palco > .a2ui-premiacao-cat { display: none; }
+.a2ui-premios-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.a2ui-premios-seta.a2ui-gal-seta { position: static; transform: none; }
+.a2ui-premios-contador { color: var(--muted); font-size: 13px; }
+.a2ui-premios-radio:focus-visible ~ .a2ui-premios-palco .a2ui-premiacao-cat { outline: var(--focus-ring); outline-offset: 2px; }
+.a2ui-premios-radio:nth-of-type(1):checked ~ .a2ui-premios-palco > .a2ui-premiacao-cat:nth-child(1),
+.a2ui-premios-radio:nth-of-type(2):checked ~ .a2ui-premios-palco > .a2ui-premiacao-cat:nth-child(2),
+.a2ui-premios-radio:nth-of-type(3):checked ~ .a2ui-premios-palco > .a2ui-premiacao-cat:nth-child(3),
+.a2ui-premios-radio:nth-of-type(4):checked ~ .a2ui-premios-palco > .a2ui-premiacao-cat:nth-child(4),
+.a2ui-premios-radio:nth-of-type(5):checked ~ .a2ui-premios-palco > .a2ui-premiacao-cat:nth-child(5),
+.a2ui-premios-radio:nth-of-type(6):checked ~ .a2ui-premios-palco > .a2ui-premiacao-cat:nth-child(6),
+.a2ui-premios-radio:nth-of-type(7):checked ~ .a2ui-premios-palco > .a2ui-premiacao-cat:nth-child(7),
+.a2ui-premios-radio:nth-of-type(8):checked ~ .a2ui-premios-palco > .a2ui-premiacao-cat:nth-child(8),
+.a2ui-premios-radio:nth-of-type(9):checked ~ .a2ui-premios-palco > .a2ui-premiacao-cat:nth-child(9),
+.a2ui-premios-radio:nth-of-type(10):checked ~ .a2ui-premios-palco > .a2ui-premiacao-cat:nth-child(10),
+.a2ui-premios-radio:nth-of-type(11):checked ~ .a2ui-premios-palco > .a2ui-premiacao-cat:nth-child(11),
+.a2ui-premios-radio:nth-of-type(12):checked ~ .a2ui-premios-palco > .a2ui-premiacao-cat:nth-child(12) { display: block; }
+@media print { .a2ui-premios-palco > .a2ui-premiacao-cat { display: block; } .a2ui-premios-nav { display: none; } }
