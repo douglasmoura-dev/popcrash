@@ -20,7 +20,8 @@ import { PontosEditor } from './PontosEditor';
 import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
 import { aiCoverReady } from '@/lib/ai-cover';
 import { r2Ready } from '@/lib/r2';
-import { approvePost, editBlock, editTextAction, rejectPost, setNiche, setStatus, unpublishPost } from '../../actions';
+import { approvePost, editBlock, editTextAction, pinPost, rejectPost, setNiche, setStatus, unpinPost, unpublishPost } from '../../actions';
+import { pinnedIds } from '@/lib/home-pins';
 import { relatedPosts } from '@/lib/consistencia';
 import { bodyForEdit, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
 import { paragraphs } from '../../../../../scripts/visual-plan.mjs';
@@ -42,11 +43,16 @@ async function StatusBar({ id, post, next }: { id: number; post: Post; next: str
   const rejected = rejectedStatus(schema);
   const pending = pendingStatus(schema);
   const isPublished = status === PUBLISHED;
+  const pinned = (await pinnedIds()).includes(Number(id));
   return (
     <form action={setStatus} className="adm-actions">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="back" value={next} />
       {isPublished && <a href={`${SITE_URL}/posts/${post.slug}`} target="_blank" rel="noopener noreferrer" className="adm-btn">Ver no site ↗</a>}
+      {isPublished && (pinned
+        ? <button formAction={unpinPost} className="adm-btn">Desafixar da home</button>
+        : <button formAction={pinPost} className="adm-btn">Fixar na home</button>)}
+      {!isPublished && pinned && <button formAction={unpinPost} className="adm-btn">Desafixar da home</button>}
       {isPublished && pending && <button formAction={unpublishPost} className="adm-btn">Despublicar</button>}
       {rejected && status !== rejected && <button formAction={rejectPost} className="adm-btn adm-reject">Reprovar</button>}
       {!isPublished && <button formAction={approvePost} className="adm-btn adm-approve">Aprovar e publicar</button>}

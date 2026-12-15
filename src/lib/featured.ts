@@ -97,3 +97,13 @@ export function topTopics(posts: TrendPost[], limit = 8): Topic[] {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     .slice(0, limit);
 }
+
+// Ordem do carrossel com as fixadas no /admin (home_pins): fixadas primeiro, depois o ranking sem repetir, até `limit`.
+export function mergeFeatured(pinned: number[], ranked: number[], limit = 6): number[] {
+  const out = [...new Set(pinned)].slice(0, limit);
+  for (const id of ranked) {
+    if (out.length >= limit) break;
+    if (!out.includes(id)) out.push(id);
+  }
+  return out;
+}
