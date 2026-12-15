@@ -18,7 +18,13 @@ export function nomeOficial(rotulo = '') {
   return `${SIGLAS[m[1].toUpperCase()]}${n ? ` ${n}` : ''}`;
 }
 
-const capa = (art) => (art?.cover_url ? { url: art.cover_url, credito: String(art.cover_credit || '').slice(0, 80), ...(art.cover_source_url ? { pagina: art.cover_source_url } : {}) } : null);
+// Só https (o validador do bloco ainda confere o host da imagem na lista de hosts de imagem do a2ui).
+const https = (u) => { try { return new URL(String(u)).protocol === 'https:' ? String(u) : ''; } catch { return ''; } };
+const capa = (art) => {
+  const url = https(art?.cover_url);
+  const pagina = https(art?.cover_source_url);
+  return url ? { url, credito: String(art.cover_credit || '').slice(0, 80), ...(pagina ? { pagina } : {}) } : null;
+};
 
 export async function withBarrasCapas(surface, niche = 'games', buscar = officialArt) {
   const blocks = surfaceBlocks(surface);

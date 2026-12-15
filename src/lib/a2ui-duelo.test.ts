@@ -75,3 +75,10 @@ test('rótulo que não é nome de título não vira busca de capa', async () => 
   await withBarrasCapas(s, 'games', busca);
   assert.equal(chamadas, 2); // só o GTA 5 (nome oficial e sigla)
 });
+
+test('capa com URL que não é https (javascript:, http:) não entra', async () => {
+  const busca: any = async () => ({ cover_url: 'javascript:alert(1)', cover_credit: 'x', cover_source_url: 'http://10.0.0.1/' });
+  const s = buildSurface([{ component: 'Barras', titulo: 'T', unidade: 'dias', itens: [{ rotulo: 'Jogo A', valor: 1 }, { rotulo: 'Jogo B', valor: 3 }] }]);
+  const [b] = surfaceBlocks(await withBarrasCapas(s, 'games', busca)) as any[];
+  assert.ok(b.itens.every((i: any) => !i.imagem));
+});
