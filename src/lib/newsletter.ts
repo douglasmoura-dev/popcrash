@@ -67,9 +67,19 @@ export const escapeHtml = (s: string) =>
 const C = { bg: '#0e0e0e', surface: '#161616', line: '#2a2a2a', orange: '#ff6a00', amber: '#ffb000', text: '#f5f5f5', text2: '#bdbdbd', muted: '#8a8a8a' };
 const DISPLAY = "'Barlow Condensed','Arial Narrow',Impact,Arial,sans-serif";
 const BODY = "Inter,-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
-const FONTS = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800;1,900&family=Inter:wght@400;700&display=swap';
+// Fontes servidas pelo próprio site (sem Google Fonts: não vaza IP/UA do leitor para terceiros).
+const fontFaces = (site: string) =>
+  [
+    ['Barlow Condensed', 800, 'italic', 'barlow-condensed-latin-800-italic'],
+    ['Barlow Condensed', 900, 'italic', 'barlow-condensed-latin-900-italic'],
+    ['Inter', 400, 'normal', 'inter-latin-400-normal'],
+    ['Inter', 700, 'normal', 'inter-latin-700-normal'],
+  ]
+    .map(([f, w, st, file]) => `@font-face{font-family:'${f}';font-weight:${w};font-style:${st};font-display:swap;src:url(${site}/fonts/email/${file}.woff2) format('woff2')}`)
+    .join('');
 
-const safeHttps = (u: string | null | undefined) => (u && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : null);
+// Só https, sem credenciais na URL (sem '@') e sem caracteres que quebrem o atributo.
+const safeHttps = (u: string | null | undefined) => (u && /^https:\/\/[^\s"'<>@\\]+$/.test(u) ? u : null);
 
 export function emailButton(href: string, label: string): string {
   const h = escapeHtml(href);
@@ -86,8 +96,8 @@ export function emailLayout(opts: { siteUrl: string; title: string; preheader: s
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
 <title>${escapeHtml(opts.title)}</title>
-<link href="${FONTS}" rel="stylesheet">
-<style>:root{color-scheme:dark;supported-color-schemes:dark}body{margin:0;padding:0;background:${C.bg}}a{color:${C.orange}}
+<style>${fontFaces(site)}
+:root{color-scheme:dark;supported-color-schemes:dark}body{margin:0;padding:0;background:${C.bg}}a{color:${C.orange}}
 @media (max-width:620px){.pc-pad{padding-left:20px!important;padding-right:20px!important}.pc-h1{font-size:30px!important}}</style>
 </head>
 <body style="margin:0;padding:0;background-color:${C.bg}" bgcolor="${C.bg}">

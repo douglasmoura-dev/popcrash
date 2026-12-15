@@ -69,6 +69,10 @@ test('e-mails usam a marca, tema escuro e só aceitam capa https', () => {
     'https://s',
   );
   assert.equal(d.includes('javascript:'), false);
+  assert.equal(c.includes('googleapis'), false);
+  assert.ok(c.includes('https://s/fonts/email/barlow-condensed-latin-900-italic.woff2'));
+  const u = digestHtml([{ title: 'a', slug: 'a', excerpt: null, cover_url: 'https://user:pw@evil.example/a.jpg' }], 'https://s');
+  assert.equal(u.includes('evil.example'), false);
   const e = digestHtml([{ title: 'a', slug: 'a', excerpt: null, cover_url: 'https://img.popcrash.com.br/a.jpg' }], 'https://s');
   assert.ok(e.includes('src="https://img.popcrash.com.br/a.jpg"'));
 });
