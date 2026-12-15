@@ -28,7 +28,8 @@ const getTema = cache(async (raw: string) => {
   const name = [...names].sort((a, b) => b[1] - a[1])[0]?.[0] ?? slug;
   // Sigla/apelido da mesma obra (GTA 6 -> Grand Theft Auto VI): uma página só, a do nome da ficha.
   const canonico = nomeCanonico(name, rows.filter((r) => tagSlug(r.tags?.[0] ?? '') === slug));
-  if (canonico) return { redirect: tagSlug(canonico) } as const;
+  // Só redireciona para uma página que existe (tag publicada com matérias); senão fica nesta.
+  if (canonico && (await postsByTag(tagSlug(canonico), 1)).length) return { redirect: tagSlug(canonico) } as const;
   return montarEntidade(name, slug, rows);
 });
 

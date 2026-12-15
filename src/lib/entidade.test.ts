@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSurface, withSurface } from '../../scripts/a2ui.mjs';
-import { montarEntidade, entidadeLd, mesmaObra, nomeCanonico } from './entidade.ts';
+import { montarEntidade, entidadeLd, mesmaObra, nomeCanonico, type PostEntidade } from './entidade.ts';
 
 const fonte = 'Grand Theft Auto VI, da Rockstar Games, ação e aventura para PS5 e Xbox Series, chega em 2026. ' +
   'Metacritic deu 98. O jogo vendeu 60 milhões de cópias. Lucia e Jason são os protagonistas. Trailer oficial.';
-const post = (id: number, title: string, tags: string[], blocos: any[], extra: Record<string, unknown> = {}) => ({
+const post = (id: number, title: string, tags: string[], blocos: Record<string, unknown>[], extra: Partial<PostEntidade> = {}): PostEntidade => ({
   id, title, slug: `post-${id}`, created_at: `2026-12-${String(10 + id).padStart(2, '0')}T12:00:00Z`, tags,
   cover_url: `https://img.popcrash.com.br/${id}.jpg`, cover_credit: `Crédito ${id}`, cover_license: 'CC BY',
   content: withSurface(`<p>${fonte}</p>`, buildSurface(blocos, fonte)), ...extra,
@@ -25,7 +25,7 @@ test('jogo: ficha, números, trailer e personagens só das matérias sobre ele',
       { component: 'Personagens', itens: [{ nome: 'Lucia', descricao: 'protagonista' }, { nome: 'Jason', descricao: 'parceiro de Lucia' }] },
     ]),
   ];
-  const e = montarEntidade('Grand Theft Auto VI', 'grand-theft-auto-vi', posts as any);
+  const e = montarEntidade('Grand Theft Auto VI', 'grand-theft-auto-vi', posts);
   assert.equal(e.tipo, 'jogo');
   assert.deepEqual(e.linha, ['Rockstar Games', 'Ação e aventura']);
   // A nota 50 é de outra matéria (sobre outro jogo) e não entra.
@@ -45,7 +45,7 @@ test('jogo: ficha, números, trailer e personagens só das matérias sobre ele',
 
 test('empresa: aparece como desenvolvedora na ficha de um jogo', () => {
   const posts = [post(2, 'GTA VI', ['Grand Theft Auto VI', 'Rockstar Games'], [ficha])];
-  const e = montarEntidade('Rockstar Games', 'rockstar-games', posts as any);
+  const e = montarEntidade('Rockstar Games', 'rockstar-games', posts);
   assert.equal(e.tipo, 'empresa');
   assert.deepEqual(e.obras.map((o) => [o.nome, o.papel]), [['Grand Theft Auto VI', 'Desenvolvimento']]);
   assert.equal(e.notas.length, 0);
@@ -55,7 +55,7 @@ test('empresa: aparece como desenvolvedora na ficha de um jogo', () => {
 
 test('tema sem ficha nem papel: só notícias, sem dado inventado', () => {
   const posts = [post(1, 'Nota qualquer', ['Indústria'], [])];
-  const e = montarEntidade('Indústria', 'industria', posts as any);
+  const e = montarEntidade('Indústria', 'industria', posts);
   assert.equal(e.tipo, 'tema');
   assert.deepEqual(e.ficha, []);
   assert.deepEqual(e.numeros, [{ valor: '1', rotulo: 'Matéria' }]);
@@ -70,16 +70,28 @@ test('identidade: sigla e número romano são a mesma obra; número diferente n�
 
 test('nomeCanonico: página da sigla aponta para a do nome da ficha, só se a matéria tiver as duas tags', () => {
   const p = post(2, 'GTA 6', ['GTA 6', 'Grand Theft Auto VI'], [ficha]);
-  assert.equal(nomeCanonico('GTA 6', [p] as any), 'Grand Theft Auto VI');
-  assert.equal(nomeCanonico('GTA 6', [post(2, 'GTA 6', ['GTA 6'], [ficha])] as any), null);
-  assert.equal(nomeCanonico('Grand Theft Auto VI', [p] as any), null);
+  assert.equal(nomeCanonico('GTA 6', [p]), 'Grand Theft Auto VI');
+  assert.equal(nomeCanonico('GTA 6', [post(2, 'GTA 6', ['GTA 6'], [ficha])]), null);
+  assert.equal(nomeCanonico('Grand Theft Auto VI', [p]), null);
 });
 
 test('franquia: fichas de 2+ obras com o nome da tag no começo', () => {
   const f = (nome: string) => ({ ...ficha, nome });
   const fonteRe = 'Grand Theft Auto VI e Grand Theft Auto V, da Rockstar Games, ação e aventura para PS5 e Xbox Series, chega em 2026.';
   const mk = (id: number, nome: string) => ({ ...post(id, nome, ['Grand Theft Auto'], []), content: withSurface(`<p>${fonteRe}</p>`, buildSurface([f(nome)], fonteRe)) });
-  const e = montarEntidade('Grand Theft Auto', 'grand-theft-auto', [mk(1, 'Grand Theft Auto VI'), mk(2, 'Grand Theft Auto V')] as any);
+  const e = montarEntidade('Grand Theft Auto', 'grand-theft-auto', [mk(1, 'Grand Theft Auto VI'), mk(2, 'Grand Theft Auto V')]);
   assert.equal(e.tipo, 'franquia');
   assert.deepEqual(e.obras.map((o) => o.nome), ['Grand Theft Auto VI', 'Grand Theft Auto V']);
+});
+
+test('filme e pessoa: FichaTitulo define o tipo; quem dirige vira pessoa com a obra', () => {
+  const fonteF = 'Duna Parte Três, filme dirigido por Denis Villeneuve, ficção científica, estreia em 2026 nos cinemas.';
+  const fichaF = { component: 'FichaTitulo', nome: 'Duna Parte Três', tipo: 'filme', direcao: 'Denis Villeneuve', genero: 'ficção científica', estreia: '2026' };
+  const p = { ...post(1, 'Duna', ['Duna Parte Três', 'Denis Villeneuve'], []), content: withSurface(`<p>${fonteF}</p>`, buildSurface([fichaF], fonteF)) };
+  const filme = montarEntidade('Duna Parte Três', 'duna-parte-tres', [p]);
+  assert.equal(filme.tipo, 'filme');
+  assert.equal(entidadeLd(filme, 'u', (u) => u)['@type'], 'Movie');
+  const pessoa = montarEntidade('Denis Villeneuve', 'denis-villeneuve', [p]);
+  assert.equal(pessoa.tipo, 'pessoa');
+  assert.deepEqual(pessoa.obras.map((o) => [o.nome, o.papel]), [['Duna Parte Três', 'Direção']]);
 });
