@@ -27,9 +27,12 @@ export function quandoDe(data: unknown, iso?: unknown): string | null {
   return null;
 }
 
+// Brasília é UTC-3 o ano todo (sem horário de verão desde 2019).
+const BRASILIA_OFFSET_MS = -3 * 60 * 60 * 1000;
+
 // Ainda vale: dia >= hoje; mês/ano >= mês atual (fuso de Brasília, onde o leitor está).
 export function aindaVale(quando: string, now = new Date()) {
-  const hoje = new Date(now.getTime() - 3 * 36e5).toISOString().slice(0, 10);
+  const hoje = new Date(now.getTime() + BRASILIA_OFFSET_MS).toISOString().slice(0, 10);
   return quando.length === 7 ? quando >= hoje.slice(0, 7) : quando >= hoje;
 }
 
@@ -43,35 +46,48 @@ const curto = (t: unknown, max = 110) => {
 // Capa da matéria de origem vira miniatura do item (a mesma imagem com crédito que já está publicada).
 const fonteDe = (p: HubPost): HubFonte => (p.cover_url ? { slug: p.slug, title: p.title, capa: p.cover_url } : { slug: p.slug, title: p.title });
 
-// Datas futuras citadas nas matérias: fichas (lançamento/estreia), calendários, contagens e eventos datados.
-function agenda(posts: HubPost[], now: Date, tipos?: (b: Block) => boolean): HubItem[] {
-  const out: HubItem[] = [];
-  const add = (p: HubPost, titulo: unknown, data: unknown, iso?: unknown, detalhe?: string) => {
-    const t = txt(titulo);
-    const quando = quandoDe(data, iso);
-    if (!t || !quando || !aindaVale(quando, now)) return;
-    out.push({ titulo: t, data: txt(data) || undefined, quando, detalhe: detalhe || undefined, fonte: fonteDe(p) });
-  };
-  for (const p of posts) {
-    for (const b of leaves(p.blocks)) {
-      if (tipos && !tipos(b)) continue;
-      if (b.component === 'FichaJogo') add(p, b.nome, b.lancamento, undefined, lista(b.plataformas).join(', '));
-      else if (b.component === 'FichaTitulo') add(p, b.nome, b.estreia, undefined, lista(b.plataformas).join(', ') || txt(b.onde));
-      else if (b.component === 'Contagem') add(p, b.nome, b.data);
-      else if (b.component === 'Calendario') for (const i of b.itens || []) add(p, i?.nome, i?.data, i?.iso, lista(i?.onde).join(', '));
-      else if (b.component === 'Premiacao') add(p, b.evento, b.data);
-      else if (b.component === 'Cronologia') for (const e of b.eventos || []) add(p, curto(e?.texto), e?.data, e?.iso);
-    }
-  }
-  // Mesma matéria e mesma data (ficha e cronologia contando o mesmo marco): fica o primeiro bloco, a ficha.
+// Marcos datados de cada bloco: [título, data como na fonte, iso do código, detalhe].
+type Marco = [unknown, unknown, unknown?, string?];
+const MARCOS: Record<string, (b: Block) => Marco[]> = {
+  FichaJogo: (b) => [[b.nome, b.lancamento, undefined, lista(b.plataformas).join(', ')]],
+  FichaTitulo: (b) => [[b.nome, b.estreia, undefined, lista(b.plataformas).join(', ') || txt(b.onde)]],
+  Contagem: (b) => [[b.nome, b.data]],
+  Premiacao: (b) => [[b.evento, b.data]],
+  Calendario: (b) => (b.itens || []).map((i: Block): Marco => [i?.nome, i?.data, i?.iso, lista(i?.onde).join(', ')]),
+  Cronologia: (b) => (b.eventos || []).map((e: Block): Marco => [curto(e?.texto), e?.data, e?.iso]),
+};
+
+function itemDeMarco(p: HubPost, [titulo, data, iso, detalhe]: Marco, now: Date): HubItem | null {
+  const t = txt(titulo);
+  const quando = quandoDe(data, iso);
+  if (!t || !quando || !aindaVale(quando, now)) return null;
+  return { titulo: t, data: txt(data) || undefined, quando, detalhe: detalhe || undefined, fonte: fonteDe(p) };
+}
+
+// Mesma matéria e mesma data (ficha e cronologia contando o mesmo marco): fica o primeiro bloco, a ficha.
+function unicoPorMateriaEData(itens: HubItem[]) {
   const marcos = new Set<string>();
-  const unicos = out.filter((i) => {
+  return itens.filter((i) => {
     const k = `${i.fonte.slug}|${i.quando}`;
     if (marcos.has(k)) return false;
     marcos.add(k);
     return true;
   });
-  return dedupe(unicos).sort((a, b) => a.quando!.localeCompare(b.quando!));
+}
+
+// Datas futuras citadas nas matérias: fichas (lançamento/estreia), calendários, contagens, premiações e cronologias.
+function agenda(posts: HubPost[], now: Date, tipos?: (b: Block) => boolean): HubItem[] {
+  const out: HubItem[] = [];
+  for (const p of posts) {
+    for (const b of leaves(p.blocks)) {
+      const marcos = Object.hasOwn(MARCOS, b.component) && (!tipos || tipos(b)) ? MARCOS[b.component](b) : [];
+      for (const m of marcos) {
+        const item = itemDeMarco(p, m, now);
+        if (item) out.push(item);
+      }
+    }
+  }
+  return dedupe(unicoPorMateriaEData(out)).sort((a, b) => a.quando!.localeCompare(b.quando!));
 }
 
 // Mesmo título citado em várias matérias: fica a mais recente (posts chegam do mais novo para o mais antigo).
