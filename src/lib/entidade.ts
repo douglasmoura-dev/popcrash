@@ -112,155 +112,210 @@ function unicos<T>(xs: T[], chave: (x: T) => string): T[] {
 
 const VENDAS = /vend|c[oó]pias|unidades|jogadores|bilheteria|arrecad|receita|downloads|assinantes|audi[eê]ncia|visualiza/i;
 const AGREGADOR = /metacritic|opencritic|rotten|imdb|myanimelist/i;
+const BLOCOS_EVENTO = new Set(['Premiacao', 'Calendario', 'AoVivo', 'Contagem']);
+const TIPO_TITULO: Record<string, TipoEntidade> = { filme: 'filme', serie: 'serie', anime: 'anime', documentario: 'filme' };
+const MAX = { trailers: 6, personagens: 12, historico: 20, proximas: 8, descricao: 160, numeros: 3 };
 
-export function montarEntidade(nome: string, slug: string, posts: PostEntidade[]): Entidade {
-  const porPost = posts.map((p) => ({ p, bs: blocosDe(p.content) }));
-  // Matéria "sobre" a entidade: ficha com o mesmo nome ou a entidade é a primeira tag.
-  const sobre = porPost.filter(({ p, bs }) => mesmo(s(fichaDe(bs)?.nome), slug) || mesmo(s(p.tags?.[0]), slug));
+type PorPost = { p: PostEntidade; bs: Bloco[] };
+type BlocoDe = { p: PostEntidade; b: Bloco };
+const nomeFicha = (bs: Bloco[]) => s(fichaDe(bs)?.nome);
+const chaveEvento = (e: Evento) => `${e.iso || e.data}|${tagSlug(e.texto)}`;
+const obra = (nome: string, papel: string): Obra => ({ nome, slug: tagSlug(nome), papel });
+const doTipo = (bs: BlocoDe[], component: string) => bs.filter(({ b }) => b.component === component);
 
-  // Tipo: ficha da própria entidade > aparece como pessoa em elenco/direção > como empresa numa ficha de jogo.
-  const comFicha = sobre.find(({ bs }) => mesmo(s(fichaDe(bs)?.nome), slug));
-  const ficha = comFicha && fichaDe(comFicha.bs);
-  const papeis: Obra[] = [];
-  const obrasEmpresa: Obra[] = [];
-  for (const { bs } of porPost) {
-    const f = fichaDe(bs);
-    const obra = s(f?.nome);
-    for (const b of bs) {
-      if (b.component === 'Elenco') for (const x of b.pessoas ?? []) if (mesmo(s(x.nome), slug) && obra) papeis.push({ nome: obra, slug: tagSlug(obra), papel: s(x.papel) });
-    }
-    if (f?.component === 'FichaTitulo' && obra && (mesmo(s(f.direcao), slug) || mesmo(s(f.criacao), slug)))
-      papeis.push({ nome: obra, slug: tagSlug(obra), papel: mesmo(s(f.direcao), slug) ? 'Direção' : 'Criação' });
-    if (f?.component === 'FichaJogo' && obra && (mesmo(s(f.desenvolvedora), slug) || mesmo(s(f.publicadora), slug)))
-      obrasEmpresa.push({ nome: obra, slug: tagSlug(obra), papel: mesmo(s(f.desenvolvedora), slug) ? 'Desenvolvimento' : 'Publicação' });
-  }
-  // Franquia: fichas de 2+ obras diferentes cujo nome começa pelo nome da tag (Resident Evil -> Resident Evil 9, Requiem).
-  const obrasFranquia = unicos(
-    porPost.map(({ bs }) => s(fichaDe(bs)?.nome)).filter((n) => n && tagSlug(n) !== slug && tagSlug(n).startsWith(`${slug}-`)),
-    (n) => tagSlug(n),
-  ).map((n) => ({ nome: n, slug: tagSlug(n) }));
-  const tipo: TipoEntidade = ficha
-    ? ficha.component === 'FichaJogo' ? 'jogo' : (({ filme: 'filme', serie: 'serie', anime: 'anime', documentario: 'filme' } as Record<string, TipoEntidade>)[s(ficha.tipo)] ?? 'filme')
-    : papeis.length ? 'pessoa' : obrasEmpresa.length ? 'empresa' : obrasFranquia.length >= 2 ? 'franquia'
-      : EVENTO.test(nome) && porPost.some(({ bs }) => bs.some((b) => ['Premiacao', 'Calendario', 'AoVivo', 'Contagem'].includes(b.component))) ? 'evento' : 'tema';
+// Onde a entidade aparece como pessoa (elenco, direção, criação) numa obra.
+function papeisEm({ bs }: PorPost, slug: string): Obra[] {
+  const f = fichaDe(bs);
+  const nome = s(f?.nome);
+  if (!nome) return [];
+  const elenco = bs.filter((b) => b.component === 'Elenco').flatMap((b) => b.pessoas ?? [])
+    .filter((x: Bloco) => mesmo(s(x.nome), slug)).map((x: Bloco) => obra(nome, s(x.papel)));
+  if (f?.component !== 'FichaTitulo') return elenco;
+  if (mesmo(s(f.direcao), slug)) return [...elenco, obra(nome, 'Direção')];
+  if (mesmo(s(f.criacao), slug)) return [...elenco, obra(nome, 'Criação')];
+  return elenco;
+}
 
-  // Ficha completa e a linha curta do topo.
-  const fichaItens: Item[] = [];
-  const add = (rotulo: string, v: unknown) => {
-    const valor = Array.isArray(v) ? v.map(s).filter(Boolean).join(', ') : s(v);
-    if (valor) fichaItens.push({ rotulo, valor });
-  };
-  if (ficha?.component === 'FichaJogo') {
-    add('Desenvolvedora', ficha.desenvolvedora); add('Publicadora', ficha.publicadora); add('Gênero', ficha.genero);
-    add('Plataformas', ficha.plataformas); add('Lançamento', ficha.lancamento);
-  } else if (ficha) {
-    add('Tipo', ROTULO_TIPO[tipo]); add('Direção', ficha.direcao); add('Criação', ficha.criacao); add('Gênero', ficha.genero);
-    add('Estreia', ficha.estreia); add('Onde ver', ficha.onde || ficha.plataformas); add('Temporadas', ficha.temporadas);
-    add('Episódios', ficha.episodios); add('Classificação', ficha.classificacao);
-  }
-  const linha = ficha
-    ? ficha.component === 'FichaJogo'
-      ? [s(ficha.desenvolvedora) || s(ficha.publicadora), s(ficha.genero)].filter(Boolean)
-      : [ROTULO_TIPO[tipo], s(ficha.direcao) || s(ficha.criacao), s(ficha.genero)].filter(Boolean)
-    : tipo === 'tema' ? [] : [ROTULO_TIPO[tipo]];
+// Jogos em que a entidade é desenvolvedora ou publicadora.
+function obrasDaEmpresa({ bs }: PorPost, slug: string): Obra[] {
+  const f = fichaDe(bs);
+  const nome = s(f?.nome);
+  if (!nome || f?.component !== 'FichaJogo') return [];
+  if (mesmo(s(f.desenvolvedora), slug)) return [obra(nome, 'Desenvolvimento')];
+  if (mesmo(s(f.publicadora), slug)) return [obra(nome, 'Publicação')];
+  return [];
+}
 
-  const blocosSobre = sobre.flatMap(({ p, bs }) => bs.map((b) => ({ p, b })));
-  const notas = unicos(
-    blocosSobre.filter(({ b }) => b.component === 'Notas').flatMap(({ p, b }) => (b.itens ?? []).map((i: Bloco) => ({ veiculo: s(i.veiculo), nota: s(String(i.nota ?? '')), post: p.slug }))),
-    (n) => tagSlug(n.veiculo),
-  ).filter((n) => n.veiculo && n.nota);
-  const desempenho = unicos(
-    blocosSobre.filter(({ b }) => b.component === 'Numeros').flatMap(({ p, b }) => (b.itens ?? []).map((i: Bloco) => ({ rotulo: s(i.rotulo), valor: s(String(i.valor ?? '')), post: p.slug }))),
-    (i) => tagSlug(i.rotulo),
-  ).filter((i) => i.valor && VENDAS.test(i.rotulo));
+// Franquia: fichas de obras diferentes cujo nome começa pelo nome da tag (Resident Evil -> Resident Evil 9, Requiem).
+function obrasDaFranquia(porPost: PorPost[], slug: string): Obra[] {
+  const nomes = porPost.map(({ bs }) => nomeFicha(bs)).filter((n) => n && tagSlug(n).startsWith(`${slug}-`));
+  return unicos(nomes, tagSlug).map((n) => ({ nome: n, slug: tagSlug(n) }));
+}
 
-  // Números em destaque (como no card de referência): nota de agregador, vendas e ano de lançamento.
-  const numeros: Item[] = [];
-  const nota = notas.find((n) => AGREGADOR.test(n.veiculo)) ?? notas[0];
-  if (nota) numeros.push({ valor: nota.nota, rotulo: nota.veiculo, post: nota.post });
-  if (desempenho[0]) numeros.push(desempenho[0]);
-  const lanc = ano(s(ficha?.lancamento) || s(ficha?.estreia));
-  if (lanc) numeros.push({ valor: lanc, rotulo: tipo === 'jogo' ? 'Lançamento' : 'Estreia' });
-  if (numeros.length < 3) numeros.push({ valor: String(posts.length), rotulo: posts.length === 1 ? 'Matéria' : 'Matérias' });
-  if (tipo === 'pessoa' || tipo === 'empresa') {
-    const n = unicos(tipo === 'pessoa' ? papeis : obrasEmpresa, (o) => o.slug).length;
-    if (n && numeros.length < 3) numeros.push({ valor: String(n), rotulo: n === 1 ? 'Obra' : 'Obras' });
-  }
+function tipoDaFicha(ficha: Bloco): TipoEntidade {
+  if (ficha.component === 'FichaJogo') return 'jogo';
+  return TIPO_TITULO[s(ficha.tipo)] ?? 'filme';
+}
 
-  // Trailers: das matérias sobre a entidade, ou de qualquer matéria quando o título do vídeo cita o nome.
-  const nomeSlug = slug;
-  const trailers = unicos(
-    porPost.flatMap(({ p, bs }) => {
-      const dela = sobre.some((x) => x.p.id === p.id);
-      return bs.filter((b) => b.component === 'Trailer').flatMap((b) => [b, ...(b.outros ?? [])])
-        .filter((v) => dela || tagSlug(s(v.titulo)).includes(nomeSlug))
-        .map((v) => ({ videoId: s(v.videoId), titulo: s(v.titulo) || nome, post: p.slug }));
-    }),
-    (t) => t.videoId,
-  ).filter((t) => /^[\w-]{11}$/.test(t.videoId)).slice(0, 6);
+// Tipo: ficha da própria entidade > pessoa em elenco/direção > empresa numa ficha de jogo > franquia > evento > tema.
+function tipoDe(nome: string, ficha: Bloco | undefined, rel: Relacoes, porPost: PorPost[]): TipoEntidade {
+  if (ficha) return tipoDaFicha(ficha);
+  if (rel.papeis.length) return 'pessoa';
+  if (rel.empresa.length) return 'empresa';
+  if (rel.franquia.length >= 2) return 'franquia';
+  const temBlocoDeEvento = porPost.some(({ bs }) => bs.some((b) => BLOCOS_EVENTO.has(b.component)));
+  return EVENTO.test(nome) && temBlocoDeEvento ? 'evento' : 'tema';
+}
 
-  const personagens = unicos(
-    blocosSobre.flatMap(({ b }) =>
-      b.component === 'Personagens'
-        ? (b.itens ?? []).map((i: Bloco) => ({ nome: s(i.nome), descricao: s(i.descricao) }))
-        : b.component === 'Elenco'
-          ? (b.pessoas ?? []).map((x: Bloco) => ({ nome: s(x.nome), descricao: '', papel: s(x.papel), foto: x.foto?.url ? x.foto : undefined }))
-          : [],
-    ),
-    (x) => tagSlug(x.nome),
-  ).filter((x) => x.nome && !mesmo(x.nome, slug)).slice(0, 12);
-
-  // Histórico: cada matéria é um marco (data de publicação); eventos de Cronologia das matérias sobre ela entram junto.
-  const historico: Evento[] = [
-    ...posts.map((p) => ({ data: dataPt(p.created_at), iso: isoDia(p.created_at), texto: p.title, href: `/posts/${p.slug}` })),
-    ...blocosSobre.filter(({ b }) => b.component === 'Cronologia').flatMap(({ b }) =>
-      (b.eventos ?? []).map((e: Bloco) => ({ data: s(e.data), iso: s(e.iso) || undefined, texto: s(e.texto) }))),
-  ].filter((e) => e.data && e.texto);
-  const ordenado = unicos(historico, (e) => `${e.iso || e.data}|${tagSlug(e.texto)}`)
-    .sort((a, b) => (b.iso || '').localeCompare(a.iso || ''))
-    .slice(0, 20);
-  const hoje = new Date().toISOString().slice(0, 10);
-  const proximas = unicos(
-    blocosSobre.filter(({ b }) => b.component === 'Calendario').flatMap(({ b }) =>
-      (b.itens ?? []).map((i: Bloco) => ({ data: s(i.data), iso: s(i.iso) || undefined, texto: s(i.nome) }))),
-    (e) => `${e.iso || e.data}|${tagSlug(e.texto)}`,
-  ).filter((e) => e.data && e.texto && (!e.iso || e.iso >= hoje)).slice(0, 8);
-
-  const obras = unicos(tipo === 'pessoa' ? papeis : tipo === 'empresa' ? obrasEmpresa : tipo === 'franquia' ? obrasFranquia : [], (o) => o.slug).filter((o) => o.slug && o.slug !== slug);
-
-  // Capa: a da matéria mais recente sobre a entidade; sem ela, a mais recente com capa.
-  const capa = sobre.map(({ p }) => capaDe(p)).find(Boolean) ?? posts.map(capaDe).find(Boolean) ?? null;
-
-  const descricao = [
-    tipo === 'tema' ? `Tudo sobre ${nome} no PopCrash` : `${nome}: ${[ROTULO_TIPO[tipo].toLowerCase(), ...linha.filter((l) => l !== ROTULO_TIPO[tipo])].join(', ')}`,
-    `${posts.length} ${posts.length === 1 ? 'matéria' : 'matérias'}${trailers.length ? `, trailers` : ''}${notas.length ? ', notas da crítica' : ''}${personagens.length ? ', personagens' : ''}.`,
-  ].join('. ').replace(/\.\./g, '.');
-
+type Relacoes = { papeis: Obra[]; empresa: Obra[]; franquia: Obra[] };
+function relacoesDe(porPost: PorPost[], slug: string): Relacoes {
   return {
-    slug, nome, tipo, capa, linha, ficha: fichaItens, fichaPost: comFicha?.p.slug ?? null, numeros: numeros.slice(0, 3), notas, desempenho, trailers,
-    personagens, historico: ordenado, proximas, obras, descricao: descricao.slice(0, 160), posts,
+    papeis: porPost.flatMap((x) => papeisEm(x, slug)),
+    empresa: porPost.flatMap((x) => obrasDaEmpresa(x, slug)),
+    franquia: obrasDaFranquia(porPost, slug),
   };
 }
 
-// JSON-LD do tipo certo (VideoGame, Movie, TVSeries, Person, Organization), só com campos que a página mostra.
-export function entidadeLd(e: Entidade, url: string, absUrl: (u: string) => string) {
-  const tipo = { jogo: 'VideoGame', filme: 'Movie', serie: 'TVSeries', anime: 'TVSeries', pessoa: 'Person', empresa: 'Organization', franquia: 'CreativeWorkSeries', evento: 'Event', tema: 'Thing' }[e.tipo];
-  const f = Object.fromEntries(e.ficha.map((i) => [i.rotulo, i.valor]));
-  const ld: Record<string, unknown> = { '@context': 'https://schema.org', '@type': tipo, name: e.nome, url, description: e.descricao };
-  if (e.capa) ld.image = absUrl(e.capa.url);
+const juntar = (v: unknown) => (Array.isArray(v) ? v.map(s).filter(Boolean).join(', ') : s(v));
+const CAMPOS_JOGO: [string, string][] = [['Desenvolvedora', 'desenvolvedora'], ['Publicadora', 'publicadora'], ['Gênero', 'genero'], ['Plataformas', 'plataformas'], ['Lançamento', 'lancamento']];
+const CAMPOS_TITULO: [string, string][] = [['Direção', 'direcao'], ['Criação', 'criacao'], ['Gênero', 'genero'], ['Estreia', 'estreia'], ['Onde ver', 'onde'], ['Plataformas', 'plataformas'], ['Temporadas', 'temporadas'], ['Episódios', 'episodios'], ['Classificação', 'classificacao']];
+
+function fichaItens(ficha: Bloco | undefined, tipo: TipoEntidade): Item[] {
+  if (!ficha) return [];
+  const jogo = ficha.component === 'FichaJogo';
+  const campos = jogo ? CAMPOS_JOGO : CAMPOS_TITULO;
+  const itens = campos.map(([rotulo, k]) => ({ rotulo, valor: juntar(ficha[k]) })).filter((i) => i.valor);
+  return jogo ? itens : [{ rotulo: 'Tipo', valor: ROTULO_TIPO[tipo] }, ...itens];
+}
+
+function linhaDe(ficha: Bloco | undefined, tipo: TipoEntidade): string[] {
+  if (!ficha) return tipo === 'tema' ? [] : [ROTULO_TIPO[tipo]];
+  if (ficha.component === 'FichaJogo') return [s(ficha.desenvolvedora) || s(ficha.publicadora), s(ficha.genero)].filter(Boolean);
+  return [ROTULO_TIPO[tipo], s(ficha.direcao) || s(ficha.criacao), s(ficha.genero)].filter(Boolean);
+}
+
+function notasDe(blocos: BlocoDe[]): Nota[] {
+  const todas = doTipo(blocos, 'Notas').flatMap(({ p, b }) =>
+    (b.itens ?? []).map((i: Bloco) => ({ veiculo: s(i.veiculo), nota: s(String(i.nota ?? '')), post: p.slug })));
+  return unicos(todas, (n: Nota) => tagSlug(n.veiculo)).filter((n) => n.veiculo && n.nota);
+}
+
+function desempenhoDe(blocos: BlocoDe[]): Item[] {
+  const todos = doTipo(blocos, 'Numeros').flatMap(({ p, b }) =>
+    (b.itens ?? []).map((i: Bloco) => ({ rotulo: s(i.rotulo), valor: s(String(i.valor ?? '')), post: p.slug })));
+  return unicos(todos, (i: Item) => tagSlug(i.rotulo)).filter((i) => i.valor && VENDAS.test(i.rotulo));
+}
+
+// Números em destaque (como no card de referência): nota de agregador, vendas e ano de lançamento;
+// completa com contagens reais (matérias, obras) quando falta dado.
+function numerosDe(x: { notas: Nota[]; desempenho: Item[]; ficha?: Bloco; tipo: TipoEntidade; total: number; obras: number }): Item[] {
+  const nota = x.notas.find((n) => AGREGADOR.test(n.veiculo)) ?? x.notas[0];
+  const lanc = ano(s(x.ficha?.lancamento) || s(x.ficha?.estreia));
+  const itens: (Item | null)[] = [
+    nota ? { valor: nota.nota, rotulo: nota.veiculo, post: nota.post } : null,
+    x.desempenho[0] ?? null,
+    lanc ? { valor: lanc, rotulo: x.tipo === 'jogo' ? 'Lançamento' : 'Estreia' } : null,
+    { valor: String(x.total), rotulo: x.total === 1 ? 'Matéria' : 'Matérias' },
+    x.obras ? { valor: String(x.obras), rotulo: x.obras === 1 ? 'Obra' : 'Obras' } : null,
+  ];
+  return itens.filter((i): i is Item => !!i).slice(0, MAX.numeros);
+}
+
+// Trailers: das matérias sobre a entidade, ou de qualquer matéria quando o título do vídeo cita o nome.
+function trailersDe(porPost: PorPost[], sobre: Set<number>, nome: string, slug: string): Trailer[] {
+  const todos = porPost.flatMap(({ p, bs }) => bs.filter((b) => b.component === 'Trailer')
+    .flatMap((b) => [b, ...(b.outros ?? [])])
+    .filter((v) => sobre.has(p.id) || tagSlug(s(v.titulo)).includes(slug))
+    .map((v) => ({ videoId: s(v.videoId), titulo: s(v.titulo) || nome, post: p.slug })));
+  return unicos(todos, (t: Trailer) => t.videoId).filter((t) => /^[\w-]{11}$/.test(t.videoId)).slice(0, MAX.trailers);
+}
+
+function pessoaDoBloco(b: Bloco): Personagem[] {
+  if (b.component === 'Personagens') return (b.itens ?? []).map((i: Bloco) => ({ nome: s(i.nome), descricao: s(i.descricao) }));
+  if (b.component !== 'Elenco') return [];
+  return (b.pessoas ?? []).map((x: Bloco) => ({ nome: s(x.nome), descricao: '', papel: s(x.papel), foto: x.foto?.url ? x.foto : undefined }));
+}
+
+function personagensDe(blocos: BlocoDe[], slug: string): Personagem[] {
+  return unicos(blocos.flatMap(({ b }) => pessoaDoBloco(b)), (x: Personagem) => tagSlug(x.nome))
+    .filter((x) => x.nome && !mesmo(x.nome, slug)).slice(0, MAX.personagens);
+}
+
+// Histórico: cada matéria é um marco (data de publicação); eventos de Cronologia das matérias sobre ela entram junto.
+function historicoDe(posts: PostEntidade[], blocos: BlocoDe[]): Evento[] {
+  const marcos: Evento[] = posts.map((p) => ({ data: dataPt(p.created_at), iso: isoDia(p.created_at), texto: p.title, href: `/posts/${p.slug}` }));
+  const cronologia: Evento[] = doTipo(blocos, 'Cronologia').flatMap(({ b }) =>
+    (b.eventos ?? []).map((e: Bloco) => ({ data: s(e.data), iso: s(e.iso) || undefined, texto: s(e.texto) })));
+  return unicos([...marcos, ...cronologia].filter((e) => e.data && e.texto), chaveEvento)
+    .sort((a, b) => (b.iso || '').localeCompare(a.iso || ''))
+    .slice(0, MAX.historico);
+}
+
+function proximasDe(blocos: BlocoDe[], hoje = new Date().toISOString().slice(0, 10)): Evento[] {
+  const datas: Evento[] = doTipo(blocos, 'Calendario').flatMap(({ b }) =>
+    (b.itens ?? []).map((i: Bloco) => ({ data: s(i.data), iso: s(i.iso) || undefined, texto: s(i.nome) })));
+  return unicos(datas, chaveEvento).filter((e) => e.data && e.texto && (!e.iso || e.iso >= hoje)).slice(0, MAX.proximas);
+}
+
+function obrasDoTipo(tipo: TipoEntidade, rel: Relacoes, slug: string): Obra[] {
+  const fonte = { pessoa: rel.papeis, empresa: rel.empresa, franquia: rel.franquia } as Partial<Record<TipoEntidade, Obra[]>>;
+  return unicos(fonte[tipo] ?? [], (o: Obra) => o.slug).filter((o) => o.slug !== slug);
+}
+
+function descricaoDe(e: { nome: string; tipo: TipoEntidade; linha: string[]; total: number; trailers: number; notas: number; personagens: number }): string {
+  const rotulo = ROTULO_TIPO[e.tipo];
+  const abre = e.tipo === 'tema' ? `Tudo sobre ${e.nome} no PopCrash` : `${e.nome}: ${[rotulo.toLowerCase(), ...e.linha.filter((l) => l !== rotulo)].join(', ')}`;
+  const extras = [e.trailers && 'trailers', e.notas && 'notas da crítica', e.personagens && 'personagens'].filter(Boolean);
+  const conta = [`${e.total} ${e.total === 1 ? 'matéria' : 'matérias'}`, ...extras].join(', ');
+  return `${abre}. ${conta}.`.slice(0, MAX.descricao);
+}
+
+export function montarEntidade(nome: string, slug: string, posts: PostEntidade[]): Entidade {
+  const porPost: PorPost[] = posts.map((p) => ({ p, bs: blocosDe(p.content) }));
+  // Matéria "sobre" a entidade: ficha com o mesmo nome ou a entidade é a primeira tag.
+  const sobre = porPost.filter(({ p, bs }) => mesmo(nomeFicha(bs), slug) || mesmo(s(p.tags?.[0]), slug));
+  const comFicha = sobre.find(({ bs }) => mesmo(nomeFicha(bs), slug));
+  const ficha = comFicha && fichaDe(comFicha.bs);
+  const rel = relacoesDe(porPost, slug);
+  const tipo = tipoDe(nome, ficha, rel, porPost);
+  const blocosSobre: BlocoDe[] = sobre.flatMap(({ p, bs }) => bs.map((b) => ({ p, b })));
+  const notas = notasDe(blocosSobre);
+  const desempenho = desempenhoDe(blocosSobre);
+  const obras = obrasDoTipo(tipo, rel, slug);
+  const trailers = trailersDe(porPost, new Set(sobre.map(({ p }) => p.id)), nome, slug);
+  const personagens = personagensDe(blocosSobre, slug);
+  const linha = linhaDe(ficha, tipo);
+  // Capa: a da matéria mais recente sobre a entidade; sem ela, a mais recente com capa.
+  const capa = [...sobre.map(({ p }) => p), ...posts].map(capaDe).find(Boolean) ?? null;
+  return {
+    slug, nome, tipo, capa, linha, notas, desempenho, trailers, personagens, obras, posts,
+    ficha: fichaItens(ficha, tipo),
+    fichaPost: comFicha?.p.slug ?? null,
+    numeros: numerosDe({ notas, desempenho, ficha, tipo, total: posts.length, obras: obras.length }),
+    historico: historicoDe(posts, blocosSobre),
+    proximas: proximasDe(blocosSobre),
+    descricao: descricaoDe({ nome, tipo, linha, total: posts.length, trailers: trailers.length, notas: notas.length, personagens: personagens.length }),
+  };
+}
+
+// JSON-LD do tipo certo (VideoGame, Movie, TVSeries, Person, Organization...), só com campos que a página mostra.
+const LD_TIPO: Record<TipoEntidade, string> = { jogo: 'VideoGame', filme: 'Movie', serie: 'TVSeries', anime: 'TVSeries', pessoa: 'Person', empresa: 'Organization', franquia: 'CreativeWorkSeries', evento: 'Event', tema: 'Thing' };
+const org = (name?: string) => (name ? { '@type': 'Organization', name } : undefined);
+
+function camposLd(e: Entidade): Record<string, unknown> {
+  const f: Record<string, string | undefined> = Object.fromEntries(e.ficha.map((i) => [i.rotulo, i.valor]));
+  if (e.tipo === 'jogo') return { author: org(f.Desenvolvedora), publisher: org(f.Publicadora), genre: f['Gênero'], gamePlatform: f.Plataformas?.split(', ') };
+  if (['filme', 'serie', 'anime'].includes(e.tipo)) return { director: f['Direção'] ? { '@type': 'Person', name: f['Direção'] } : undefined, genre: f['Gênero'] };
   // Event exige data; sem data conhecida das matérias, fica como Thing para não gerar dado estruturado inválido.
   if (e.tipo === 'evento') {
     const d = e.proximas.find((p) => p.iso)?.iso;
-    if (d) ld.startDate = d; else ld['@type'] = 'Thing';
+    return d ? { startDate: d } : { '@type': 'Thing' };
   }
-  if (e.tipo === 'jogo') {
-    if (f.Desenvolvedora) ld.author = { '@type': 'Organization', name: f.Desenvolvedora };
-    if (f.Publicadora) ld.publisher = { '@type': 'Organization', name: f.Publicadora };
-    if (f['Gênero']) ld.genre = f['Gênero'];
-    if (f.Plataformas) ld.gamePlatform = f.Plataformas.split(', ');
-  } else if (e.tipo === 'filme' || e.tipo === 'serie' || e.tipo === 'anime') {
-    if (f['Direção']) ld.director = { '@type': 'Person', name: f['Direção'] };
-    if (f['Gênero']) ld.genre = f['Gênero'];
-  }
-  return ld;
+  return {};
+}
+
+export function entidadeLd(e: Entidade, url: string, absUrl: (u: string) => string) {
+  const base: Record<string, unknown> = { '@context': 'https://schema.org', '@type': LD_TIPO[e.tipo], name: e.nome, url, description: e.descricao, image: e.capa ? absUrl(e.capa.url) : undefined };
+  const ld = { ...base, ...camposLd(e) };
+  return Object.fromEntries(Object.entries(ld).filter(([, v]) => v !== undefined));
 }

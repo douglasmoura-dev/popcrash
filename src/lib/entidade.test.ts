@@ -29,7 +29,10 @@ test('jogo: ficha, números, trailer e personagens só das matérias sobre ele',
   assert.equal(e.tipo, 'jogo');
   assert.deepEqual(e.linha, ['Rockstar Games', 'Ação e aventura']);
   // A nota 50 é de outra matéria (sobre outro jogo) e não entra.
-  assert.deepEqual(e.notas.map((n) => n.nota), ['98']);
+  assert.deepEqual(e.notas.map((n) => [n.nota, n.post]), [['98', 'post-2']]);
+  assert.equal(e.desempenho[0]?.post, 'post-2');
+  assert.equal(e.fichaPost, 'post-2');
+  assert.deepEqual(e.numeros.map((n) => n.rotulo), ['Metacritic', 'cópias vendidas', 'Lançamento']);
   assert.deepEqual(e.numeros.map((n) => n.valor), ['98', '60 milhões', '2026']);
   assert.equal(e.trailers[0]?.videoId, 'AAAAAAAAAAA');
   assert.deepEqual(e.personagens.map((p) => p.nome), ['Lucia', 'Jason']);
@@ -46,6 +49,8 @@ test('empresa: aparece como desenvolvedora na ficha de um jogo', () => {
   assert.equal(e.tipo, 'empresa');
   assert.deepEqual(e.obras.map((o) => [o.nome, o.papel]), [['Grand Theft Auto VI', 'Desenvolvimento']]);
   assert.equal(e.notas.length, 0);
+  assert.deepEqual(e.ficha, []);
+  assert.deepEqual(e.linha, ['Empresa']);
 });
 
 test('tema sem ficha nem papel: só notícias, sem dado inventado', () => {
