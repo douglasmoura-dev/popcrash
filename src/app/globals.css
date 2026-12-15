@@ -825,6 +825,30 @@ h1, h2, h3 { margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .carousel-track { scroll-behavior: auto; } }
 
+/* ---------- #268 Home generativa: resumo do dia, agenda, radar e enquete ---------- */
+.home-modulos { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px 32px; margin-bottom: 56px; align-items: start; }
+.home-modulos > * { min-width: 0; }
+.home-modulos > .home-largo { grid-column: 1 / -1; }
+.home-modulos .a2ui-block { margin: 0; }
+.home-resumo ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.home-resumo li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: start; }
+.home-resumo img, .home-resumo-sem { width: 96px; height: 54px; object-fit: cover; background: var(--surface-2); display: block; }
+.home-resumo-meta { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 13px; color: var(--muted); }
+.home-resumo-tit { font-weight: 700; color: var(--white); line-height: 1.3; }
+.home-resumo-tit:hover { color: var(--orange); }
+.home-resumo li p:last-child { margin: 4px 0 0; font-size: 14px; color: var(--text-2); }
+.home-radar-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.home-metodologia { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.home-metodologia a { color: var(--text-2); text-decoration: underline; }
+.a2ui-agenda-fonte { font-size: 13px; color: var(--muted); }
+.a2ui-agenda-fonte a { color: var(--text-2); text-decoration: underline; }
+@media (max-width: 900px) { .home-modulos { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .home-resumo li { grid-template-columns: 72px minmax(0, 1fr); }
+  .home-resumo img, .home-resumo-sem { width: 72px; height: 41px; }
+  .home-resumo li p:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
+
 /* ---------- #203 Técnico: código, terminal, fórmula, telas, gamut, memória, tokens, especificações ---------- */
 :root {
   --tec-marca: rgba(255, 176, 0, .16);

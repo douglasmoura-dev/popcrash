@@ -203,7 +203,8 @@ export function CronologiaInterativa({ titulo, eventos, modo }: { titulo: string
 
 // ---- #206: agenda, glossário e cobertura ao vivo ----
 
-type ItemAgenda = { nome: string; data: string; iso?: string; onde?: string[]; horario?: string; fuso?: string; status?: string };
+// href/materia (#268): na home, cada lançamento leva à matéria de onde a data saiu.
+type ItemAgenda = { nome: string; data: string; iso?: string; onde?: string[]; horario?: string; fuso?: string; status?: string; href?: string; materia?: string };
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 // Uma linha do calendário. hoje/hora vazios até a hidratação (SSR = bloco estático, sem "Já saiu" nem botão).
 const statusAgenda = (i: ItemAgenda, hoje: string) => ({ passou: !!hoje && !!i.iso && i.iso < hoje, ehHoje: !!hoje && i.iso === hoje, adiado: i.status === 'adiado' });
@@ -229,6 +230,7 @@ function ItemAgendaLi({ i, hoje, hora, podeBaixar, baixar }: { i: ItemAgenda; ho
       <BadgesAgenda {...st} />
       {horario && <span>{horario}</span>}
       {i.onde && <span>{i.onde.join(', ')}</span>}
+      {i.href && i.materia && <span className="a2ui-agenda-fonte">Na matéria: <a href={i.href}>{i.materia}</a></span>}
       {botao && <button type="button" className="a2ui-agenda" onClick={() => baixar(i)} aria-label={`Adicionar ${i.nome} à agenda`}>Adicionar à agenda</button>}
     </li>
   );

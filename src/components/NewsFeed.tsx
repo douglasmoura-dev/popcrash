@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 import { FeaturedCard, PostCard, type CardPost } from '@/components/PostCard';
 import { nicheByKey, nichePath } from '@/components/niches';
@@ -10,6 +11,8 @@ export type HomeSections = {
   featured: CardPost[];
   topics: Topic[];
   sections: { niche: string; posts: CardPost[] }[];
+  // Módulos generativos da home (#268): resumo, agenda, radar e enquete (HomeModulos).
+  modulos?: ReactNode;
 };
 
 // Lista de matérias usada na home e nas páginas de categoria.
@@ -80,6 +83,8 @@ export function NewsFeed({ posts, niche, home }: { posts: CardPost[]; niche: str
                     ))}
                   </nav>
                 )}
+
+                {home.modulos}
 
                 {home.sections.map((sec) => (
                   <section key={sec.niche} className="home-section">

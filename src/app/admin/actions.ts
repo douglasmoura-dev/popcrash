@@ -6,7 +6,7 @@ import { lookup } from 'node:dns/promises';
 import { BlockList } from 'node:net';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { db } from '@/lib/db';
 import {
   PRE_COOKIE, SESSION_COOKIE, clearLoginFailures, loginBlockedFor, registerLoginFailure, signToken, validSession,
@@ -92,6 +92,7 @@ const postId = (form: FormData) => {
 
 function refresh(id: number) {
   revalidatePath('/', 'layout');
+  revalidateTag('home-modulos'); // módulos da home (#268), ver lib/home-modulos.ts
   revalidatePath(`/admin/posts/${id}`);
 }
 
