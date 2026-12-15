@@ -275,7 +275,11 @@ function Premiacao({ b }: { b: Block }) {
     <section className="a2ui-block a2ui-premiacao" aria-label={b.titulo}>
       <h2 className="a2ui-title">{b.titulo}</h2>
       {(b.evento || b.data) && <Callout>{[b.evento, b.data].filter(Boolean).join(' · ')}</Callout>}
-      {b.destaque && <p className="a2ui-premiacao-placar"><strong>{b.destaque}</strong>: {categorias.filter((k: Block) => k.vencedor === b.destaque).length} de {categorias.length} categorias citadas</p>}
+      {b.destaque && (() => {
+        const ganhou = categorias.filter((k: Block) => k.vencedor === b.destaque).length;
+        // Com o total da fonte ("oito estatuetas"), o placar deixa claro que a lista não tem todas.
+        return <p className="a2ui-premiacao-placar"><strong>{b.destaque}</strong>: {b.total > ganhou ? `${b.total} vitórias, ${ganhou} delas listadas aqui` : `${ganhou} de ${categorias.length} categorias citadas`}</p>;
+      })()}
       <div className="a2ui-premiacao-grid">
         {categorias.map((k: Block, i: number) => (
           <div key={i} className="a2ui-premiacao-cat">

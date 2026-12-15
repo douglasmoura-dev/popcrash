@@ -6,6 +6,7 @@
 // Catálogo versionado: v2 = v1 + Elenco, Cronologia, Calendario, FichaTitulo, Galeria, Quiz e Enquete; posição e evidências
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
+import { totalDePremios } from './ui-first.mjs';
 import { evidenceSource, tempoPorExtenso, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
 import { RELACAO_TIPOS, tipoRelacao, ehArvore, vencedorNaFrase, placarNaFrase, placarOrientado, estadoPartida, regrasChave, faseDaFrase, VETO, ordemDraft, temNome } from './grafos.mjs';
 import { parseFormula, idsOf, evalFormula } from './formula.mjs';
@@ -755,6 +756,7 @@ function naListaDoVencedor(src, v, cat) {
   }
   return null;
 }
+const frasesComTotal = (source, n) => String(source).split(/(?<=[.!?])\s+/).some((f) => totalDePremios(f) === n);
 function premiacao(c, source, ev) {
   const raw = (Array.isArray(c.categorias) ? c.categorias : [])
     .map((k) => ({ categoria: str(k?.categoria, 60), indicados: list(k?.indicados, 8, 60), vencedor: str(k?.vencedor, 60) }))
@@ -785,7 +787,10 @@ function premiacao(c, source, ev) {
   const vitorias = new Map();
   categorias.forEach((k) => k.vencedor && vitorias.set(norm(k.vencedor), (vitorias.get(norm(k.vencedor)) || 0) + 1));
   const top = categorias.find((k) => k.vencedor && vitorias.get(norm(k.vencedor)) >= 2 && vitorias.get(norm(k.vencedor)) === Math.max(...vitorias.values()));
-  return { component: 'Premiacao', titulo: str(c.titulo, 80) || 'Indicados e vencedores', ...(top ? { destaque: top.vencedor } : {}), ...(evento && inSource(evento, source) ? { evento } : {}), ...(data && inSource(data, source) ? { data } : {}), categorias };
+  // Total de vitórias do destaque ("oito estatuetas"): só se a fonte diz esse total, e maior que as listadas.
+  const total = Number.isInteger(c.total) && top && c.total > vitorias.get(norm(top.vencedor)) && c.total <= 50
+    && (!source || totalDePremios(source) === c.total || frasesComTotal(source, c.total)) ? c.total : 0;
+  return { component: 'Premiacao', titulo: str(c.titulo, 80) || 'Indicados e vencedores', ...(top ? { destaque: top.vencedor } : {}), ...(total ? { total } : {}), ...(evento && inSource(evento, source) ? { evento } : {}), ...(data && inSource(data, source) ? { data } : {}), categorias };
 }
 
 // HistoricoPrecos (#92, PriceHistory): preço de um produto em datas diferentes, como a fonte publicou.

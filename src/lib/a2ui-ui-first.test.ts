@@ -111,3 +111,10 @@ test('tempo: marcos diferentes não se misturam no mesmo gráfico', () => {
   const t = 'GTA 6 atinge 60 milhões de cópias em 21 dias. GTA 5 levou três dias para atingir US$ 1 bilhão.';
   assert.deepEqual(tempoCandidates(t), []);
 });
+
+test('premiação: total da fonte ("oito estatuetas") fica no bloco para o placar dizer quantas faltam', () => {
+  const [p] = validBlocks(premiacaoCandidates(texto), texto) as any[];
+  assert.equal(p.total, 8);
+  const [semTotal] = validBlocks([{ ...p, total: 12 }], texto) as any[];
+  assert.equal(semTotal.total, undefined);
+});

@@ -32,6 +32,11 @@ const LISTA = /(?:estatuetas|pr[eê]mios|trof[eé]us|categorias)[^.]*?\b(?:inclu
 const PERDEU = /(?:única|unica|só|so)\s+categoria\s+(?:que|em que)\s+(?:não|nao)\s+(?:venceu|levou|ganhou)\s+foi\s+([^,]+?),\s*que\s+ficou\s+com\s+([^.]+)/i;
 const EVENTO = /\b(?:no|na|do|da)\s+((?:The\s+)?(?:[A-Z][\p{L}]+\s){0,4}(?:Awards|Prêmio|Premio|Oscar|Globo de Ouro|Emmy|Grammy)(?:\s+\d{4})?)/u;
 
+const EXT = { duas: 2, dois: 2, 'três': 3, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13 };
+export function totalDePremios(f = '') {
+  const m = String(f).match(/\b(\d{1,2}|duas|dois|três|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze)\s+(?:estatuetas|pr[eê]mios|trof[eé]us|categorias)\b/iu);
+  return m ? (EXT[m[1].toLowerCase()] ?? Number(m[1])) : 0;
+}
 export function premiacaoCandidates(text = '') {
   for (const f of frases(text)) {
     const v = f.match(LEVOU);
@@ -46,7 +51,9 @@ export function premiacaoCandidates(text = '') {
     if (perdeu) categorias.push({ categoria: limpa(perdeu[1]), indicados: [], vencedor: limpa(perdeu[2]) });
     if (categorias.length < 2) continue;
     const evento = f.match(EVENTO)?.[1]?.trim();
-    return [{ component: 'Premiacao', titulo: evento ? `Os prêmios no ${evento}` : 'Prêmios por categoria', ...(evento ? { evento } : {}), categorias: categorias.slice(0, 8) }];
+    // "com oito estatuetas": total de vitórias, para o placar dizer "5 das 8" quando o texto não lista todas.
+    const total = totalDePremios(f);
+    return [{ component: 'Premiacao', titulo: evento ? `Os prêmios no ${evento}` : 'Prêmios por categoria', ...(evento ? { evento } : {}), ...(total ? { total } : {}), categorias: categorias.slice(0, 8) }];
   }
   return [];
 }
@@ -178,7 +185,8 @@ export function mesclaPremiacao(blocos) {
     }
   }
   const outra = prems.find((p) => p !== base && p.evento);
-  const junto = { ...base, ...(!base.evento && outra ? { evento: outra.evento } : {}), categorias: categorias.slice(0, 8) };
+  const total = Math.max(0, ...prems.map((p) => Number(p.total) || 0));
+  const junto = { ...base, ...(!base.evento && outra ? { evento: outra.evento } : {}), ...(total ? { total } : {}), categorias: categorias.slice(0, 8) };
   const primeira = blocos.indexOf(prems[0]);
   return blocos.flatMap((b, i) => (b?.component !== 'Premiacao' ? [b] : i === primeira ? [{ ...junto, ...(prems[0].apos === undefined ? {} : { apos: prems[0].apos }) }] : []));
 }
