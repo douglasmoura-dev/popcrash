@@ -153,3 +153,13 @@ test('#137 review: Variacao inválida não vira bloco', () => {
   assert.equal(validBlocks([{ ...ok, antes: '' }], gpu).length, 0);
   assert.equal(validBlocks([{ ...ok, itens: [{ metrica: 'Cyberpunk 2077', antes: 80, depois: 80 }] }], gpu).length, 0);
 });
+
+// #265: produção mostrou Variacao "Tulo" (GTA 6 no Metacritic): a fonte tinha hífen suave dentro de "título".
+test('#265 assunto da Variacao nunca começa no meio da palavra (hífen suave, largura zero)', async () => {
+  const { variacaoCandidates } = await import('../../scripts/quant-extract.mjs');
+  for (const s of ['O tí­tulo caiu de 99 para 98 pontos', 'O tí&shy;tulo caiu de 99 para 98 pontos', 'O tí​tulo caiu de 99 para 98 pontos']) {
+    const [c] = variacaoCandidates(s) as any[];
+    assert.equal(c.titulo, 'Título');
+    assert.equal(c.itens[0].metrica, 'título');
+  }
+});
