@@ -109,8 +109,13 @@ async function visionJudge() {
   const { makeCoverJudge } = await import('../visual/cover-judge.mjs');
   // Mesmo juiz que o pipeline usa antes de gravar a capa (scripts/visual/cover-judge.mjs).
   const judge = makeCoverJudge({ ask: askVision, subjectOf: titleSubject });
+  const { creditFromText, sourcePageFromUrl } = await import('./visual-pipeline-score.mjs');
   return async (item, url) => {
-    const { identidade, relevancia } = await judge(item, { ...item, cover_url: url });
+    // Banco sem cover_credit/cover_source_url: o crédito está no "Imagem: ..." do texto (o mesmo que o pipeline gravou e
+    // que o juiz do pipeline usou para provar a identidade). Sem isso a régua perguntava à visão, que não reconhece rosto.
+    const cover = { ...item, cover_url: url, cover_credit: item.cover_credit || creditFromText(item.html).credit,
+      cover_source_url: item.cover_source_url || sourcePageFromUrl(url) };
+    const { identidade, relevancia } = await judge(item, cover);
     return { identidade, relevancia };
   };
 }
