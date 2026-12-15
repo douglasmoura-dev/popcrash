@@ -1,0 +1,837 @@
+[
+ {
+  "id": 170,
+  "title": "Duna: Parte Três divide crítica com 77% no Rotten Tomatoes e snub no Globo de Ouro",
+  "slug": "duna-parte-tres-divide-critica-com-77porcento-no-rotten-tomatoes-e-snub-no",
+  "niche": "filmes",
+  "created_at": "2026-12-15T03:25:24.775Z",
+  "blocks": [
+   {
+    "component": "FichaTitulo",
+    "nome": "Duna: Parte Três",
+    "tipo": "filme",
+    "onde": "cinema",
+    "direcao": "Denis Villeneuve",
+    "genero": "ficção científica",
+    "apos": 1
+   },
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "127",
+      "rotulo": "resenhas contabilizadas no Rotten Tomatoes"
+     },
+     {
+      "valor": "11",
+      "rotulo": "indicações ao Critics Choice Awards"
+     },
+     {
+      "valor": "1",
+      "rotulo": "indicação ao Globo de Ouro (trilha sonora)"
+     }
+    ],
+    "evidencias": [
+     "Os 77% de aprovação foram calculados a partir de 127 avaliações.",
+     "Na sexta-feira (4), “Duna: Parte Três” conquistou 11 indicações ao Critics Choice Awards, o segundo maior total da competição, empatado com o espanhol “A Bola Preta”.",
+     "Filme | 10 de dezembro de 2026 Duna: Parte Três divide a crítica após revés no Globo de Ouro Desfecho da trilogia de Denis Villeneuve registra 77% de aprovação no Rotten Tomatoes, contra 92% do filme"
+    ],
+    "apos": 5
+   }
+  ]
+ },
+ {
+  "id": 169,
+  "title": "O Cavaleiro dos Sete Reinos tem teaser da 2ª temporada com Viúva Vermelha",
+  "slug": "o-cavaleiro-dos-sete-reinos-tem-teaser-da-2a-temporada-com-viuva-vermelha",
+  "niche": "filmes",
+  "created_at": "2026-12-15T03:25:21.879Z",
+  "blocks": [
+   {
+    "component": "Trailer",
+    "videoId": "3M5m71bTR2Y",
+    "titulo": "O Cavaleiro dos Sete Reinos - Temporada 2 | Teaser Oficial | HBO Max"
+   },
+   {
+    "component": "FichaTitulo",
+    "nome": "O Cavaleiro dos Sete Reinos",
+    "tipo": "serie",
+    "estreia": "21 de fevereiro de 2027",
+    "criacao": "George R.R. Martin",
+    "temporadas": "1",
+    "episodios": "6",
+    "apos": 1
+   },
+   {
+    "component": "Cronologia",
+    "titulo": "Principais datas e marcos",
+    "eventos": [
+     {
+      "data": "10 de dezembro de 2026",
+      "texto": "HBO divulga o primeiro teaser da 2ª temporada revelando Lucy Boynton como Viúva Vermelha",
+      "iso": "2026-12-10"
+     },
+     {
+      "data": "21 de fevereiro de 2027",
+      "texto": "Estreia da 2ª temporada nos Estados Unidos (seis episódios semanais)",
+      "iso": "2027-02-21"
+     },
+     {
+      "data": "Temporada inaugural",
+      "texto": "Registra 94% de aprovação no Rotten Tomatoes com 180 resenhas"
+     }
+    ],
+    "apos": 2
+   },
+   {
+    "component": "Elenco",
+    "titulo": "Elenco principal e novidades",
+    "pessoas": [
+     {
+      "nome": "Lucy Boynton"
+     },
+     {
+      "nome": "Peter Claffey"
+     },
+     {
+      "nome": "Dexter Sol Ansell"
+     },
+     {
+      "nome": "Peter Mullan"
+     },
+     {
+      "nome": "Babou Ceesay"
+     },
+     {
+      "nome": "Tanzyn Crawford"
+     }
+    ],
+    "apos": 1
+   },
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "94%",
+      "rotulo": "Aprovação da crítica no Rotten Tomatoes (temporada 1)"
+     },
+     {
+      "valor": "180",
+      "rotulo": "Resenhas contabilizadas no Rotten Tomatoes"
+     },
+     {
+      "valor": "6",
+      "rotulo": "Episódios na segunda temporada"
+     },
+     {
+      "valor": "4",
+      "rotulo": "Maridos perdidos pela Viúva Vermelha"
+     }
+    ],
+    "apos": 5
+   }
+  ]
+ },
+ {
+  "id": 295,
+  "title": "The Game Awards 2026 revela Tifa em Street Fighter 6, BioShock Remake e elenco de The Witcher 4",
+  "slug": "the-game-awards-2026-revela-tifa-em-street-fighter-6-bioshock-remake-e",
+  "niche": "games",
+  "created_at": "2026-12-14T23:30:00.147Z",
+  "blocks": [
+   {
+    "component": "Trailer",
+    "videoId": "sqdbbYyttqA",
+    "titulo": "C2135 Reveal Trailer | The Game Awards 2026",
+    "fonte": "https://www.estadao.com.br/tecmundo/voxel/resumo-the-game-awards-2026-veja-todos-os-trailers-e-anuncios-do-oscar-dos-games/",
+    "licenca": "Vídeo oficial no YouTube (incorporação)"
+   },
+   {
+    "component": "FichaJogo",
+    "nome": "Street Fighter 6",
+    "plataformas": [
+     "Xbox Series X|S",
+     "PC"
+    ],
+    "desenvolvedora": "Capcom",
+    "publicadora": "Capcom",
+    "genero": "Luta",
+    "apos": 2,
+    "fonte": "https://www.estadao.com.br/tecmundo/voxel/resumo-the-game-awards-2026-veja-todos-os-trailers-e-anuncios-do-oscar-dos-games/",
+    "licenca": "Ilustração editorial do PopCrash"
+   },
+   {
+    "component": "Elenco",
+    "titulo": "Elenco confirmado de The Witcher 4",
+    "pessoas": [
+     {
+      "nome": "Travis Fimmel",
+      "foto": {
+       "url": "https://image.tmdb.org/t/p/w185/kuTSw3I2hqb5N1QqYrXPX8zd8EA.jpg",
+       "credito": "TMDB",
+       "pagina": "https://www.themoviedb.org/person/77700"
+      }
+     },
+     {
+      "nome": "Matthew Lewis"
+     },
+     {
+      "nome": "Lady Gaga",
+      "foto": {
+       "url": "https://image.tmdb.org/t/p/w185/9Y4Pz7AEXhB9qNar2tMsx5EVXML.jpg",
+       "credito": "TMDB",
+       "pagina": "https://www.themoviedb.org/person/237405"
+      }
+     }
+    ],
+    "apos": 4,
+    "fonte": "https://www.estadao.com.br/tecmundo/voxel/resumo-the-game-awards-2026-veja-todos-os-trailers-e-anuncios-do-oscar-dos-games/",
+    "licenca": "Ilustração editorial do PopCrash"
+   },
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "26 de janeiro",
+      "rotulo": "Chegada de Tifa Lockhart a Street Fighter 6"
+     },
+     {
+      "valor": "16 de fevereiro",
+      "rotulo": "Lançamento da versão 1.0 de Witchfire na Steam"
+     }
+    ],
+    "evidencias": [
+     "A personagem chegar&#225; ao jogo da Capcom no dia 26 de janeiro.",
+     "Witchfire O Acesso Antecipado de Witchfire , shooter sombrio em primeira pessoa que traz elementos de RPG, est&#225; com os dias contatos: a vers&#227;o 1.0 chega em 16 de fevereiro na Steam."
+    ],
+    "apos": 5,
+    "fonte": "https://www.estadao.com.br/tecmundo/voxel/resumo-the-game-awards-2026-veja-todos-os-trailers-e-anuncios-do-oscar-dos-games/",
+    "licenca": "Fatos da fonte citada, reescritos pelo PopCrash"
+   },
+   {
+    "component": "Galeria",
+    "titulo": "Imagens de Street Fighter 6",
+    "imagens": [
+     {
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1364780/ss_387137f8cccb048c35a8685634372e97785d40aa.1920x1080.jpg",
+      "alt": "Cena de Street Fighter™ 6 (1)",
+      "credito": "Street Fighter™ 6 / Steam",
+      "licenca": "Divulgação",
+      "pagina": "https://store.steampowered.com/app/1364780/"
+     },
+     {
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1364780/ss_a381f1b3b450c18900d47b991ce8e7456e9cdba5.1920x1080.jpg",
+      "alt": "Cena de Street Fighter™ 6 (2)",
+      "credito": "Street Fighter™ 6 / Steam",
+      "licenca": "Divulgação",
+      "pagina": "https://store.steampowered.com/app/1364780/"
+     },
+     {
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1364780/ss_f62ce93269a6d8e0027853358af4d6368e2c4b93.1920x1080.jpg",
+      "alt": "Cena de Street Fighter™ 6 (3)",
+      "credito": "Street Fighter™ 6 / Steam",
+      "licenca": "Divulgação",
+      "pagina": "https://store.steampowered.com/app/1364780/"
+     },
+     {
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1364780/ss_d186566a92ada8cdb08b04769a8c95cd1e380006.1920x1080.jpg",
+      "alt": "Cena de Street Fighter™ 6 (4)",
+      "credito": "Street Fighter™ 6 / Steam",
+      "licenca": "Divulgação",
+      "pagina": "https://store.steampowered.com/app/1364780/"
+     },
+     {
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1364780/ss_ed46aaa9ed94dd6f35a703070f8df16cee5aef61.1920x1080.jpg",
+      "alt": "Cena de Street Fighter™ 6 (5)",
+      "credito": "Street Fighter™ 6 / Steam",
+      "licenca": "Divulgação",
+      "pagina": "https://store.steampowered.com/app/1364780/"
+     },
+     {
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1364780/ss_10191fb5ab48cee99d7a43e636db9202938f143e.1920x1080.jpg",
+      "alt": "Cena de StreetFighter™ 6 (6)",
+      "credito": "Street Fighter™ 6 / Steam",
+      "licenca": "Divulgação",
+      "pagina": "https://store.steampowered.com/app/1364780/"
+     }
+    ],
+    "fonte": "https://www.estadao.com.br/tecmundo/voxel/resumo-the-game-awards-2026-veja-todos-os-trailers-e-anuncios-do-oscar-dos-games/",
+    "licenca": "Crédito e licença por imagem"
+   }
+  ]
+ },
+ {
+  "id": 313,
+  "title": "Nintendo anuncia fim da eShop para Switch em 2027",
+  "slug": "nintendo-anuncia-fim-da-eshop-para-switch-em-2027",
+  "niche": "games",
+  "created_at": "2026-12-14T23:08:39.154Z",
+  "blocks": [
+   {
+    "component": "Rumores",
+    "titulo": "Status do fechamento",
+    "itens": [
+     {
+      "afirmacao": "Encerramento da eShop em 2027",
+      "status": "confirmado",
+      "fonte": "Nintendo"
+     }
+    ],
+    "evidencias": [
+     "Nintendo anuncia fim da eShop para Switch em 2027 Like Follow Followed Listen Thread Link copied to clipboard By&nbsp; Austin Manchester Published Dec 14, 2026, 3:31 PM EST Austin Manchester is a writ"
+    ],
+    "apos": 1
+   },
+   {
+    "component": "Destaques",
+    "titulo": "Em resumo",
+    "itens": [
+     "Nintendo encerra eShop do Switch em 2027",
+     "Nova diretrizes bloqueiam shovelware e clones",
+     "Fim do redownload após 2027",
+     "Suporte online continua",
+     "Novos jogos físicos seguem"
+    ],
+    "apos": 4
+   }
+  ]
+ },
+ {
+  "id": 284,
+  "title": "Frank Miller abriu portas para mangá nas Américas com Lobo Solitário",
+  "slug": "frank-miller-abriu-portas-para-manga-nas-americas-com-lobo-solitario",
+  "niche": "animes",
+  "created_at": "2026-12-14T21:07:19.325Z",
+  "blocks": [
+   {
+    "component": "FichaTitulo",
+    "nome": "Lobo Solitário (Lone Wolf and Cub)",
+    "tipo": "anime",
+    "estreia": "1970",
+    "onde": "mangá",
+    "criacao": "Kazuo Koike e Goseki Kojima",
+    "apos": 1,
+    "fonte": "https://www.jbox.com.br/2026/12/09/como-frank-miller-ajudou-a-abrir-portas-para-o-manga-nas-americas/",
+    "licenca": "Ilustração editorial do PopCrash"
+   },
+   {
+    "component": "Cronologia",
+    "titulo": "Marcos da chegada do mangá ao Ocidente",
+    "eventos": [
+     {
+      "data": "1970",
+      "texto": "Início da publicação de Lobo Solitário no Japão"
+     },
+     {
+      "data": "1983",
+      "texto": "Frank Miller descobre a obra e lança Ronin pela DC Comics"
+     },
+     {
+      "data": "1987",
+      "texto": "First Comics publica Lobo Solitário nos EUA com capas e texto de Miller"
+     }
+    ],
+    "apos": 3,
+    "fonte": "https://www.jbox.com.br/2026/12/09/como-frank-miller-ajudou-a-abrir-portas-para-o-manga-nas-americas/",
+    "licenca": "Ilustração editorial do PopCrash"
+   }
+  ]
+ },
+ {
+  "id": 283,
+  "title": "Hyundai i30 custaria R$ 141 mil hoje com inflação desde 2009",
+  "slug": "hyundai-i30-custaria-rdollar-141-mil-hoje-com-inflacao-desde-2009",
+  "niche": "tech_ai",
+  "created_at": "2026-12-14T20:55:39.181Z",
+  "blocks": [
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "R$ 141.424",
+      "rotulo": "Preço corrigido pela inflação (IPCA)"
+     },
+     {
+      "valor": "162",
+      "rotulo": "Aumento percentual da inflação"
+     }
+    ],
+    "evidencias": [
+     "Considerando o preço inicial de R$ 54 mil em maio de 2009 e aplicando a variação acumulada do IPCA até outubro de 2026 , o Hyundai i30 custaria aproximadamente R$ 141.424 atualmente.",
+     "Na prática, isso representa uma correção da inflação de cerca de 162% em pouco mais de 17 anos."
+    ],
+    "apos": 1
+   },
+   {
+    "component": "Destaques",
+    "titulo": "Em resumo",
+    "itens": [
+     "A correção da inflação fez o Hyundai i30 de R$ 54 mil em 2009 valer R$ 141 mil hoje",
+     "O modelo foi importado da Coreia do Sul e ajudou a consolidar a marca no Brasil",
+     "A Hyundai oferece o i20 Ultimate como substituto do i30 no mercado atual"
+    ],
+    "apos": 4
+   }
+  ]
+ },
+ {
+  "id": 299,
+  "title": "Bateria de carro elétrico no calor: autonomia cai até 18% e degradação acelera",
+  "slug": "bateria-de-carro-eletrico-no-calor-autonomia-cai-ate-18porcento-e",
+  "niche": "tech_ai",
+  "created_at": "2026-12-14T19:23:21.580Z",
+  "blocks": [
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "5%",
+      "rotulo": "Perda média de autonomia a 32 °C (Recurrent)"
+     },
+     {
+      "valor": "17% a 18%",
+      "rotulo": "Perda de autonomia a 38 °C (Recurrent)"
+     },
+     {
+      "valor": "0,4 ponto percentual",
+      "rotulo": "Aumento do desgaste ao ano em regiões quentes (Geotab)"
+     }
+    ],
+    "evidencias": [
+     "O estudo apontou que, a 32 &deg;C, a perda m&eacute;dia de autonomia fica em torno de 5% , mas pode chegar a 17% ou 18% quando a temperatura alcan&ccedil;a 38 &deg;C.",
+     "Nos ve&iacute;culos que circulam em regi&otilde;es mais quentes, esse desgaste foi 0,4 ponto percentual maior por ano em compara&ccedil;&atilde;o com os que rodam em climas amenos."
+    ],
+    "apos": 1,
+    "fonte": "https://canaltech.com.br/carros/o-que-acontece-com-a-bateria-do-carro-eletrico-no-calor/",
+    "licenca": "Fatos da fonte citada, reescritos pelo PopCrash"
+   },
+   {
+    "component": "Destaques",
+    "titulo": "Em resumo",
+    "itens": [
+     "A 32 °C a autonomia cai cerca de 5%; a 38 °C pode chegar a 18%.",
+     "Ar-condicionado e resfriamento da bateria consomem energia extra.",
+     "Degradação média é de 2,3% ao ano; sobe 0,4 ponto em climas quentes.",
+     "Recarga rápida acima de 100 kW eleva desgaste para até 3% ao ano.",
+     "Estacionar na sombra e pré-resfriar plugado na tomada preserva carga."
+    ],
+    "apos": 4,
+    "fonte": "https://canaltech.com.br/carros/o-que-acontece-com-a-bateria-do-carro-eletrico-no-calor/",
+    "licenca": "Ilustração editorial do PopCrash"
+   }
+  ]
+ },
+ {
+  "id": 308,
+  "title": "GTA 6 atinge 60 milhões de cópias em 21 dias e se aproxima do top 10 histórico",
+  "slug": "gta-6-atinge-60-milhoes-de-copias-em-21-dias-e-se-aproxima-do-top-10",
+  "niche": "games",
+  "created_at": "2026-12-14T19:22:08.226Z",
+  "blocks": [
+   {
+    "component": "Ranking",
+    "titulo": "Jogos mais vendidos da história (top 11 com GTA 6)",
+    "itens": [
+     {
+      "nome": "Tetris (todas as versões)",
+      "valor": "520 milhões"
+     },
+     {
+      "nome": "Minecraft",
+      "valor": "425 milhões"
+     },
+     {
+      "nome": "GTA 5",
+      "valor": "235 milhões"
+     },
+     {
+      "nome": "Red Dead Redemption 2",
+      "valor": "89 milhões"
+     },
+     {
+      "nome": "Wii Sports",
+      "valor": "82,9 milhões"
+     },
+     {
+      "nome": "Mario Kart 8 e Mario Kart 8 Deluxe",
+      "valor": "80,46 milhões"
+     },
+     {
+      "nome": "PUBG: Battlegrounds",
+      "valor": "75 milhões"
+     },
+     {
+      "nome": "Terraria",
+      "valor": "70 milhões"
+     },
+     {
+      "nome": "The Elder Scrolls V: Skyrim",
+      "valor": "65 milhões"
+     },
+     {
+      "nome": "The Witcher 3",
+      "valor": "65 milhões"
+     },
+     {
+      "nome": "GTA 6",
+      "valor": "60 milhões"
+     }
+    ],
+    "unidade": "cópias vendidas",
+    "destaque": "GTA 6",
+    "evidencias": [
+     "Confira a lista dos jogos mais vendidos da história: Tetris (todas as versões) — 520 milhões de cópias Minecraft — 425 milhões de cópias GTA 5 — 235 milhões de cópias Red Dead Redemption 2 — 89 milhõe",
+     "No entanto, o jogo ainda aparece atrás de títulos como The Elder Scrolls V: Skyrim e The Witcher 3 , ambos com aproximadamente 65 milhões de cópias comercializadas.",
+     "GTA 6 atinge 60 milhões de cópias em 21 dias e se aproxima do top 10 histórico GTA 6 alcança 60 milhões de cópias e está quase no top 10 jogos mais vendidos, segundo agência - Estadão TecMundo Jornal"
+    ],
+    "apos": 1
+   },
+   {
+    "component": "FichaJogo",
+    "nome": "Grand Theft Auto VI",
+    "lancamento": "19 de novembro",
+    "desenvolvedora": "Rockstar Games",
+    "publicadora": "Take-Two Interactive",
+    "genero": "Ação e Aventura",
+    "apos": 5
+   },
+   {
+    "component": "Secao",
+    "titulo": "",
+    "layout": "row",
+    "filhos": [
+     {
+      "component": "Premiacao",
+      "titulo": "The Game Awards 2026",
+      "destaque": "GTA 6",
+      "evento": "The Game Awards 2026",
+      "categorias": [
+       {
+        "categoria": "Jogo do Ano",
+        "indicados": [],
+        "vencedor": "GTA 6"
+       },
+       {
+        "categoria": "Melhor Direção",
+        "indicados": [],
+        "vencedor": "GTA 6"
+       },
+       {
+        "categoria": "Melhor Narrativa",
+        "indicados": [],
+        "vencedor": "GTA 6"
+       },
+       {
+        "categoria": "Melhor Trilha Sonora",
+        "indicados": [],
+        "vencedor": "GTA 6"
+       },
+       {
+        "categoria": "Melhor Jogo de Ação e Aventura",
+        "indicados": [],
+        "vencedor": "GTA 6"
+       },
+       {
+        "categoria": "Melhor Direção de Arte",
+        "indicados": [],
+        "vencedor": "The Legend of Zelda: Ocarina of Time Remake"
+       }
+      ],
+      "evidencias": [
+       "Foto: Valdecir Emboava Na última quinta-feira (11), GTA 6 também conquistou o prêmio de Jogo do Ano no The Game Awards 2026 .",
+       "Além do GOTY, a produção da Rockstar venceu em categorias como Melhor Direção, Melhor Narrativa, Melhor Trilha Sonora e Melhor Jogo de Ação e Aventura.",
+       "A única categoria em que não levou o troféu foi Melhor Direção de Arte, vencida por The Legend of Zelda: Ocarina of Time Remake ."
+      ]
+     },
+     {
+      "component": "Numeros",
+      "itens": [
+       {
+        "valor": "32,5 milhões",
+        "rotulo": "cópias em pré-venda (dado oficial Take-Two)"
+       },
+       {
+        "valor": "US$ 3,79 bilhões",
+        "rotulo": "receita no primeiro dia (recorde da indústria)"
+       },
+       {
+        "valor": "98",
+        "rotulo": "pontos no Metacritic (atual)"
+       }
+      ],
+      "evidencias": [
+       "Segundo a publicadora, o jogo vendeu 32,5 milhões de cópias em pré-venda, antes mesmo de chegar às lojas .",
+       "A empresa também informou que o título arrecadou US$ 3,79 bilhões em seu primeiro dia de lançamento.",
+       "A Take-Two também destacou a recepção da crítica, com GTA 6 alcançando 99 pontos no Metacritic no lançamento — que agora caiu para 98 temporariamente ."
+      ]
+     }
+    ],
+    "quebra": "estreita",
+    "alinhar": "esticar",
+    "apos": 3
+   }
+  ]
+ },
+ {
+  "id": 300,
+  "title": "Muse, agente de IA da Meta, chega ao Brasil com versão gratuita no WhatsApp",
+  "slug": "muse-agente-de-ia-da-meta-chega-ao-brasil-com-versao-gratuita-no-whatsapp",
+  "niche": "tech_ai",
+  "created_at": "2026-12-14T16:07:41.832Z",
+  "blocks": [
+   {
+    "component": "Simulador",
+    "titulo": "Simule o custo",
+    "constantes": [
+     {
+      "id": "preco",
+      "rotulo": "preço por mês",
+      "valor": 100,
+      "unidade": "R$"
+     }
+    ],
+    "entradas": [
+     {
+      "id": "quantidade",
+      "rotulo": "Quantidade (meses)",
+      "padrao": 1,
+      "min": 0,
+      "max": 100000,
+      "passo": 1
+     }
+    ],
+    "formula": "quantidade * preco",
+    "resultado": {
+     "rotulo": "Custo estimado",
+     "unidade": "R$"
+    },
+    "premissas": [
+     "Conta direta com o preço citado, sem impostos, descontos ou franquias."
+    ],
+    "evidencias": [
+     ". A chegada do assistente ao Brasil ocorre um dia depois de a OpenAI anunciar que seu agente de IA, o ChatGPT Dot, passou a ser oferecido no plano Plus, que custa R$ 100 por mês"
+    ],
+    "apos": 1,
+    "fonte": "https://g1.globo.com/inovacao/noticia/2026/12/03/muse-ia-da-meta-que-pode-enviar-e-mails-e-reservar-viagens-por-voce-chega-ao-brasil.ghtml",
+    "licenca": "Fatos da fonte citada, reescritos pelo PopCrash"
+   },
+   {
+    "component": "Comparacao",
+    "titulo": "Muse vs ChatGPT Dot no Brasil",
+    "esquerda": {
+     "rotulo": "Muse (Meta)",
+     "itens": [
+      "Grátis para a maioria das tarefas",
+      "Disponível no WhatsApp e app próprio",
+      "Acesso a e-mail, agenda, saúde, pagamentos, casa inteligente",
+      "Requer aprovação antes de executar ações",
+      "Processamento em Muse Secure VM isolada"
+     ]
+    },
+    "direita": {
+     "rotulo": "ChatGPT Dot (OpenAI)",
+     "itens": [
+      "Plano Plus a R$ 100/mês",
+      "Antes restrito ao plano Pro de R$ 500/mês",
+      "Agente com capacidade de uso de computador",
+      "Disponível para assinantes Plus"
+     ]
+    },
+    "apos": 3,
+    "fonte": "https://g1.globo.com/inovacao/noticia/2026/12/03/muse-ia-da-meta-que-pode-enviar-e-mails-e-reservar-viagens-por-voce-chega-ao-brasil.ghtml",
+    "licenca": "Ilustração editorial do PopCrash"
+   },
+   {
+    "component": "Numeros",
+    "itens": [
+     {
+      "valor": "18 anos",
+      "rotulo": "Idade mínima para usar o Muse"
+     },
+     {
+      "valor": "R$ 100/mês",
+      "rotulo": "Preço do plano Plus do ChatGPT Dot no Brasil"
+     }
+    ],
+    "evidencias": [
+     "Segundo a Meta, apenas maiores de 18 anos podem usar o Muse.",
+     ". A chegada do assistente ao Brasil ocorre um dia depois de a OpenAI anunciar que seu agente de IA, o ChatGPT Dot, passou a ser oferecido no plano Plus, que custa R$ 100 por mês"
+    ],
+    "apos": 4,
+    "fonte": "https://g1.globo.com/inovacao/noticia/2026/12/03/muse-ia-da-meta-que-pode-enviar-e-mails-e-reservar-viagens-por-voce-chega-ao-brasil.ghtml",
+    "licenca": "Fatos da fonte citada, reescritos pelo PopCrash"
+   }
+  ]
+ },
+ {
+  "id": 275,
+  "title": "Free Fire: Daybreak estreia grátis no YouTube em abril de 2027",
+  "slug": "free-fire-daybreak-estreia-gratis-no-youtube-em-abril-de-2027",
+  "niche": "animes",
+  "created_at": "2026-12-14T02:27:53.557Z",
+  "blocks": [
+   {
+    "component": "FichaTitulo",
+    "nome": "Free Fire: Daybreak",
+    "tipo": "anime",
+    "estreia": "abril de 2027",
+    "onde": "streaming",
+    "direcao": "Ken Takahashi",
+    "criacao": "Hotaru Asafuji",
+    "plataformas": [
+     "YouTube"
+    ],
+    "apos": 1
+   },
+   {
+    "component": "Cronologia",
+    "titulo": "Cronologia do anúncio e estreia",
+    "eventos": [
+     {
+      "data": "5 de dezembro de 2026",
+      "texto": "Estreia mundial do primeiro episódio durante a CCXP26 em São Paulo",
+      "iso": "2026-12-05"
+     },
+     {
+      "data": "5 de dezembro de 2026",
+      "texto": "Anúncio oficial da distribuição gratuita no YouTube pelo canal da produção",
+      "iso": "2026-12-05"
+     },
+     {
+      "data": "abril de 2027",
+      "texto": "Lançamento da série no YouTube, coincidindo com a temporada de primavera no Japão"
+     }
+    ],
+    "apos": 2
+   },
+   {
+    "component": "Elenco",
+    "titulo": "Personagens principais",
+    "pessoas": [
+     {
+      "nome": "Kelly"
+     },
+     {
+      "nome": "Hayato",
+      "foto": {
+       "url": "https://image.tmdb.org/t/p/w185/wfKUb53ULu6xwspsfofVMkaHcb2.jpg",
+       "credito": "TMDB",
+       "pagina": "https://www.themoviedb.org/person/2358065"
+      }
+     },
+     {
+      "nome": "Moco"
+     }
+    ],
+    "apos": 4
+   },
+   {
+    "component": "Destaques",
+    "titulo": "Em resumo",
+    "itens": [
+     "Free Fire: Daybreak estreia gratuitamente no YouTube em abril de 2027",
+     "Primeiro episódio teve estreia mundial na CCXP26 em São Paulo",
+     "Direção de Ken Takahashi (Jujutsu Kaisen, Demon Slayer) e animação do estúdio Candy Box",
+     "Trama se passa em New Dawn com Kelly, Hayato e Moco enfrentando o Projeto Bloom da Horizon Corporation",
+     "Distribuição global no YouTube elimina barreiras de acesso para o público brasileiro"
+    ],
+    "apos": 7
+   }
+  ]
+ },
+ {
+  "id": 94,
+  "title": "Gotye processa Doechii por sample de Somebody That I Used to Know",
+  "slug": "gotye-processa-doechii-por-sample-de-somebody-that-i-used-to-know",
+  "niche": "cultura_pop",
+  "created_at": "2026-12-13T09:49:04.340Z",
+  "blocks": [
+   {
+    "component": "FichaTitulo",
+    "nome": "Anxiety",
+    "tipo": "filme",
+    "estreia": "4 de março de 2025",
+    "direcao": "Doechii",
+    "criacao": "Doechii",
+    "apos": 1
+   },
+   {
+    "component": "Perspectivas",
+    "titulo": "Entenda por ângulos",
+    "angulos": [
+     {
+      "angulo": "bastidores",
+      "texto": "Em maio de 2025, réus ainda admitiam não ter licença."
+     },
+     {
+      "angulo": "repercussao",
+      "texto": "Doechii venceu Grammy de Melhor Álbum de Rap e Melhor Videoclipe por \"Anxiety\" em janeiro de 2026, enquanto a disputa judicial permanecia sem resolução."
+     }
+    ],
+    "evidencias": [
+     "As negociações continuaram e, em 30 de maio de 2025, os réus ainda reconheciam que não havia um contrato de licença em vigor, chegando a perguntar se poderiam finalmente concluir a liberação do sample",
+     "Vale lembrar que em janeiro de 2026 Doechii conquistou o Grammy de Melhor Álbum de Rap , bem como o prêmio de Melhor Videoclipe pelo single &#8220;Anxiety&#8221;."
+    ],
+    "apos": 3
+   },
+   {
+    "component": "Cronologia",
+    "titulo": "Linha do tempo da disputa",
+    "modo": "narrativa",
+    "eventos": [
+     {
+      "data": "Março de 2025",
+      "texto": "Lançamento da versão final de \"Anxiety\" por Doechii em 4 de março"
+     },
+     {
+      "data": "2 de março de 2025",
+      "texto": "DMG Clearances contata Eleven: A Music Company (gravadora de Gotye) dois dias antes do lançamento",
+      "iso": "2025-03-02"
+     },
+     {
+      "data": "30 de maio de 2025",
+      "texto": "Réus ainda reconheciam não haver contrato de licença em vigor",
+      "iso": "2025-05-30"
+     },
+     {
+      "data": "Janeiro de 2026",
+      "texto": "Doechii vence Grammy de Melhor Álbum de Rap e Melhor Videoclipe por \"Anxiety\""
+     },
+     {
+      "data": "11 de dezembro de 2026",
+      "texto": "Gotye entra com ação judicial de US$ 10 milhões contra Doechii",
+      "iso": "2026-12-11"
+     }
+    ],
+    "apos": 4
+   },
+   {
+    "component": "Galeria",
+    "titulo": "Imagens de Anxiety",
+    "imagens": [
+     {
+      "url": "https://image.tmdb.org/t/p/w780/jAT5xjkOIzn5YivdkKm5RyRcZ6c.jpg",
+      "alt": "Cena de Anxiety (1)",
+      "credito": "Anxiety / TMDB",
+      "licenca": "Divulgação",
+      "pagina": "https://www.themoviedb.org/movie/1396687"
+     },
+     {
+      "url": "https://image.tmdb.org/t/p/w780/kIbiGuJHOywQtaj9JcS5qlnaJEG.jpg",
+      "alt": "Cena de Anxiety (2)",
+      "credito": "Anxiety / TMDB",
+      "licenca": "Divulgação",
+      "pagina": "https://www.themoviedb.org/movie/1396687"
+     },
+     {
+      "url": "https://image.tmdb.org/t/p/w780/ilqujHT8PTV3ukX8BhNmlrNFA5r.jpg",
+      "alt": "Cena de Anxiety (3)",
+      "credito": "Anxiety / TMDB",
+      "licenca": "Divulgação",
+      "pagina": "https://www.themoviedb.org/movie/1396687"
+     }
+    ]
+   }
+  ]
+ }
+]

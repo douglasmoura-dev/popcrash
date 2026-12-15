@@ -6,6 +6,8 @@ import { NewsFeed } from '@/components/NewsFeed';
 import { JsonLd } from '@/components/JsonLd';
 import { nicheBySlug } from '@/components/niches';
 import { SITE_URL } from '@/lib/seo';
+import { CategoryHub } from '@/components/CategoryHub';
+import { hubDoNicho } from '@/lib/category-hub-data';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,11 +30,15 @@ export default async function CategoryPage(props: { params: Promise<{ niche: str
   const niche = nicheBySlug(params.niche);
   if (!niche) notFound();
 
-  const rows = await db`
-    SELECT id, title, slug, excerpt, cover_url, niche, created_at
-    FROM posts WHERE status = 'published' AND niche = ${niche.key}
-    ORDER BY created_at DESC LIMIT 30
-  `;
+  const [rows, modulos] = await Promise.all([
+    db`
+      SELECT id, title, slug, excerpt, cover_url, niche, created_at
+      FROM posts WHERE status = 'published' AND niche = ${niche.key}
+      ORDER BY created_at DESC LIMIT 30
+    `,
+    // Painel do nicho (#269); se falhar, a categoria abre só com a lista.
+    hubDoNicho(niche.key).catch(() => []),
+  ]);
 
   const breadcrumb = {
     '@context': 'https://schema.org',
@@ -46,7 +52,7 @@ export default async function CategoryPage(props: { params: Promise<{ niche: str
   return (
     <>
       <JsonLd data={breadcrumb} />
-      <NewsFeed posts={rows.map(toCard)} niche={niche.key} />
+      <NewsFeed posts={rows.map(toCard)} niche={niche.key} hub={<CategoryHub label={niche.label} modulos={modulos} />} />
     </>
   );
 }

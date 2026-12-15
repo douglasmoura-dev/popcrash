@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 import { FeaturedCard, PostCard, type CardPost } from '@/components/PostCard';
 import { nicheByKey, nichePath } from '@/components/niches';
@@ -14,7 +15,8 @@ export type HomeSections = {
 
 // Lista de matérias usada na home e nas páginas de categoria.
 // Na home (com `home`), o topo vira carrossel de destaques e entram as seções por editoria.
-export function NewsFeed({ posts, niche, home }: { posts: CardPost[]; niche: string | null; home?: HomeSections }) {
+// `hub` (#269): painel A2UI da categoria, entre o destaque e a lista; só no ramo de categoria.
+export function NewsFeed({ posts, niche, home, hub }: { posts: CardPost[]; niche: string | null; home?: HomeSections; hub?: ReactNode }) {
   const featuredIds = new Set(home?.featured.map((p) => p.id));
   const [lead, ...rest] = home ? posts.filter((p) => !featuredIds.has(p.id)) : posts;
   const secondary = home ? [] : rest.slice(0, 2);
@@ -105,6 +107,8 @@ export function NewsFeed({ posts, niche, home }: { posts: CardPost[]; niche: str
                 ))}
               </section>
             )}
+
+            {!home && hub}
 
             {grid.length > 0 && (
               <section>

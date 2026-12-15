@@ -1395,3 +1395,25 @@ a.a2ui-cena-tempo { text-decoration: underline; text-underline-offset: 2px; }
 .a2ui-trofeu { font-size: 18px; }
 .a2ui-trofeu-perdido { color: var(--muted); }
 .a2ui-trofeu-perdido .a2ui-trofeu { filter: grayscale(1); opacity: .5; }
+
+/* Hubs de categoria (#269): painel com módulos A2UI montados das matérias publicadas. */
+.hub { margin: 8px 0 48px; }
+.hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; align-items: start; }
+.hub-grid > * { min-width: 0; }
+.hub-mod-largo { grid-column: 1 / -1; }
+.hub-mod-largo .a2ui { margin: 0 0 8px; }
+.hub-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.hub-item { display: grid; gap: 12px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.hub-item-capa { grid-template-columns: 64px 1fr; }
+.hub-capa { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; background: var(--surface-2); }
+.hub-texto { display: grid; gap: 2px; min-width: 0; }
+.hub-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.hub-data { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--amber); }
+.hub-nome { color: var(--text); font-weight: 700; font-size: 16px; line-height: 1.3; text-decoration: none; min-height: 24px; }
+.hub-nome:hover, .hub-nome:focus-visible { color: var(--orange); text-decoration: underline; }
+.hub-detalhe { color: var(--text-2); font-size: 14px; line-height: 1.4; }
+.hub-bloco { margin-bottom: 20px; }
+.hub-fonte { display: inline-block; font-size: 13px; color: var(--muted); padding: 6px 0; }
+.hub-fonte:hover, .hub-fonte:focus-visible { color: var(--orange); }
+/* No celular, um bloco por módulo largo: o painel não empurra a lista de notícias para longe. */
+@media (max-width: 640px) { .hub-grid { grid-template-columns: 1fr; gap: 14px; } .hub-bloco + .hub-bloco { display: none; } }
