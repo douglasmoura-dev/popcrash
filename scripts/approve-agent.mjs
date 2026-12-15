@@ -69,10 +69,12 @@ export function decide(judge, { genericCover, injected = false, inconsistente = 
 }
 
 // Assuntos da matéria (1 a 3 nomes oficiais) para buscar a capa real quando ela veio genérica.
+// Recusa da IA não é assunto (15/12: "Não houver." virou busca de capa no post 279).
+const REFUSAL = /^(nenhum|nenhuma|nada|n\/?a|n[aã]o h[aá]( nenhum)?|n[aã]o houver|sem assunto)\.?$/i;
 export function parseSubjects(text) {
   const lines = String(text || '').replace(/<think>[\s\S]*?<\/think>/g, '').split('\n')
     .map((l) => l.replace(/^[-*\d.)\s]+/, '').replace(/["“”]/g, '').trim())
-    .filter((l) => l && !/^nenhum$/i.test(l) && l.length <= 80 && /^[\p{L}\p{N} :'&.-]+$/u.test(l));
+    .filter((l) => l && !REFUSAL.test(l) && l.length <= 80 && /^[\p{L}\p{N} :'&.-]+$/u.test(l));
   return [...new Set(lines)].slice(0, 3);
 }
 
@@ -105,8 +107,12 @@ const SUBJECTS_PROMPT = (safe) =>
 // Assunto pelo título sem IA: corte do trailer.mjs (antes de ":" ou do verbo) e, dele, só a sequência inicial de
 // nomes próprios ("Gov.br atinge 300 milhões..." -> "Gov.br").
 const LINK = /^(de|do|da|dos|das|of|the|e|&|and|x|vs\.?)$/i;
+// Manchete que abre com palavra comum ("Como imprimir...", "O Cara Que...") não tem nome próprio no começo:
+// sem assunto pelo título, fica só com as imagens da matéria (15/12: "Como" virou busca de capa no post 289).
+const OPENER = /^(como|o|a|os|as|um|uma|por|porque|para|quando|qual|quais|quem|onde|veja|saiba|entenda|confira|após|com|sem|em|no|na|nos|nas|novo|nova|novos|novas|mais|menos|até|este|esta|esse|essa|isso|tudo|todos|todas)$/i;
 export function subjectFromTitle(title = '') {
   const words = titleSubject(title).split(/\s+/).filter(Boolean);
+  if (OPENER.test(words[0] || '')) return '';
   const out = [];
   for (const w of words) {
     if (/^[\p{Lu}\p{N}]/u.test(w) || (out.length && LINK.test(w))) out.push(w);
