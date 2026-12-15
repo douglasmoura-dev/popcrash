@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSurface, surfaceBlocks, leaves } from '../../scripts/a2ui.mjs';
-import { withReferencias, frasesComNota, valorNaFrase } from '../../scripts/referencia.mjs';
+import { withReferencias, frasesComNota, valorNaFrase, jsonLimitado } from '../../scripts/referencia.mjs';
 
 // Trecho no formato do parse da Wikipedia (frase, nota de rodapé, lista de notas).
 const WIKI = '<p>Within 24 hours of its release, the game generated $800 million in worldwide revenue.<sup class="reference"><a href="#cite_note-rev-1">[1]</a></sup> It was praised.<sup class="reference"><a href="#cite_note-x-2">[2]</a></sup></p>'
@@ -47,4 +47,10 @@ test('referência da IA nunca passa na geração (com fonte)', () => {
   const [b] = leaves(surfaceBlocks(s!)) as any[];
   assert.equal(b.itens[0].referencia, undefined);
   assert.equal(b.itens[0].texto, undefined);
+});
+
+test('resposta acima do teto de bytes não é lida', async () => {
+  assert.deepEqual(await jsonLimitado(new Response('{"a":1}')), { a: 1 });
+  assert.equal(await jsonLimitado(new Response(JSON.stringify({ x: 'y'.repeat(200) })), 100), null);
+  assert.equal(await jsonLimitado(new Response('{}', { headers: { 'content-length': '999999999' } })), null);
 });

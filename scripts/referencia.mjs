@@ -65,12 +65,30 @@ export function frasesComNota(html) {
   return out;
 }
 
+// Página grande demais não é lida (teto de bytes, lido em pedaços): o worker não segura memória por uma referência.
+export const MAX_BYTES = 3_000_000;
+export async function jsonLimitado(r, max = MAX_BYTES) {
+  if (Number(r.headers?.get?.('content-length') || 0) > max) return null;
+  const reader = r.body?.getReader?.();
+  if (!reader) return null;
+  const partes = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) { await reader.cancel().catch(() => {}); return null; }
+    partes.push(value);
+  }
+  try { return JSON.parse(Buffer.concat(partes).toString('utf8')); } catch { return null; }
+}
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 async function paginaWikipedia(titulo, lang = 'en') {
   const url = `https://${lang}.wikipedia.org/w/api.php?action=parse&format=json&redirects=1&prop=text&page=${encodeURIComponent(titulo)}`;
   const r = await fetch(url, { headers: { 'User-Agent': 'PopCrashBot/1.0 (+https://www.popcrash.com.br)' }, signal: AbortSignal.timeout(15000) });
   if (!r.ok) return null;
-  const j = await r.json();
+  const j = await jsonLimitado(r);
+  if (!j) return null;
   const html = j?.parse?.text?.['*'];
   return html ? { html, pagina: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(j.parse.title.replace(/ /g, '_'))}` } : null;
 }
