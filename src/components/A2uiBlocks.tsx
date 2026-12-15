@@ -1212,20 +1212,16 @@ function Modelo3D({ b }: { b: Block }) {
     </section>
   );
 }
-// Instagram (Douglas, 15/12): post público citado na fonte. SSR = cartão com @autor, legenda (crédito ao autor) e link
-// oficial; o post oficial (iframe de embed do Instagram) só carrega no clique, sem peso na visita.
+// Instagram (Douglas, 15/12: "quero um embed mesmo"): o post oficial (iframe de embed do Instagram) aparece direto na
+// matéria, com loading="lazy" (só carrega perto da tela) e caixa de altura fixa (sem CLS). Sem iframe (leitor de feed,
+// bloqueio), fica o @autor, a legenda com crédito e o link oficial logo abaixo.
 function Instagram({ b }: { b: Block }) {
   const link = `https://www.instagram.com/${b.tipo}/${b.midia}/`;
+  const titulo = `Post no Instagram${b.autor ? ` de @${b.autor}` : ''}`;
   return (
-    <section className="a2ui-block a2ui-instagram" aria-label={`Post no Instagram${b.autor ? ` de @${b.autor}` : ''}`}>
-      <EmbedSobDemanda src={`${link}embed/captioned/`} titulo={`Post no Instagram${b.autor ? ` de @${b.autor}` : ''}`} rotulo="Ver o post" classe="a2ui-embed-ig">
-        <div>
-          <p className="a2ui-kicker">No Instagram</p>
-          {b.autor && <p className="a2ui-embed-titulo">@{b.autor}</p>}
-          {b.legenda && <blockquote className="a2ui-ig-legenda"><p>{b.legenda}</p></blockquote>}
-          <p className="a2ui-credito">{b.autor ? `Post de @${b.autor} · ` : ''}<a href={link} target="_blank" rel="noopener noreferrer">Abrir no Instagram</a></p>
-        </div>
-      </EmbedSobDemanda>
+    <section className="a2ui-block a2ui-instagram" aria-label={titulo}>
+      <iframe className="a2ui-ig-embed" src={`${link}embed/captioned/`} title={titulo} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; fullscreen" />
+      <p className="a2ui-credito">{b.autor ? `Post de @${b.autor} · ` : ''}<a href={link} target="_blank" rel="noopener noreferrer">Abrir no Instagram</a></p>
     </section>
   );
 }

@@ -392,7 +392,7 @@ export const COMPONENTS = {
   Modelo3D: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: true, value: 0.3,
     props: { provedor: 'sketchfab', midia: 'string (32 hex)', titulo: 'string', autor: 'string', capa: 'string (url media.sketchfab.com)' } },
   // Douglas, 15/12: post público do Instagram citado/embutido na fonte é reproduzido na matéria. Só código (link no
-  // HTML da fonte); autor e legenda vêm da página de embed oficial; post oficial só no clique (sem peso na visita).
+  // HTML da fonte); autor e legenda vêm da página de embed oficial; o post aparece pelo embed oficial (iframe lazy).
   Instagram: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: true, value: 0.15,
     props: { provedor: 'instagram', tipo: 'p|reel|tv', midia: 'string (shortcode)', autor: 'string (@ sem arroba)', legenda: 'string (legenda do post, com crédito)' } },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,

@@ -2,7 +2,7 @@
 // oficial embutível: Spotify (episódio, faixa, programa, álbum, playlist) e Sketchfab (modelo). O link tem que estar no
 // HTML da notícia original; título, autor e capa vêm do oEmbed oficial do provedor. A IA nunca escolhe mídia.
 // Instagram (Douglas, 15/12): post público citado ou embutido na fonte é reproduzido na matéria (autor e legenda da
-// página de embed oficial; o post em si só no clique).
+// página de embed oficial; o post aparece pelo embed oficial do Instagram).
 import { buildSurface, surfaceBlocks, stripSurface, IG_SHORTCODE } from './a2ui.mjs';
 import { paragraphs } from './visual-plan.mjs';
 
