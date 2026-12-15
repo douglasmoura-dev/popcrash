@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixGenericCover, currentCoverOf } from './approve-agent.mjs';
+import { fixGenericCover, currentCoverOf, decide } from './approve-agent.mjs';
 
 test('troca de capa passa o conteúdo da matéria para a busca (imagens da própria matéria)', async () => {
   let seen = null;
@@ -55,4 +55,10 @@ test('assunto pelo título: nomes próprios do começo', async () => {
   assert.equal(subjectFromTitle('Senado aprova taxa de 3% para streaming'), 'Senado');
   assert.equal(subjectFromTitle('Star Wars: Knights of the Old Republic'), 'Star Wars');
   assert.equal(subjectFromTitle('amigo secreto tech'), '');
+});
+
+test('#267: matéria com inconsistência não é aprovada pelo agente (fica para revisão)', () => {
+  const judge = { decisao: 'aprovar', confianca: 0.95, motivo: 'ok' };
+  assert.equal(decide(judge, { genericCover: false, inconsistente: true }), 'keep');
+  assert.equal(decide(judge, { genericCover: false }), 'approve');
 });

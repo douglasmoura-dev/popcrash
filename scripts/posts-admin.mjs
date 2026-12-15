@@ -12,6 +12,7 @@
 //                                                  (auto: n publicados recentes com blocos A2UI, padrão 4, máx 10)
 //   node scripts/posts-admin.mjs show <id> ...      -> só leitura: blocos A2UI gravados (componente, apos, resumo)
 //   node scripts/posts-admin.mjs dupes [dias]      -> só leitura: publicadas com título quase igual (fica a mais antiga)
+//   node scripts/posts-admin.mjs consistencia [dias] -> só leitura: validador de consistência (#267) nas publicadas
 //   node scripts/posts-admin.mjs unpublish <id> ... -> volta a rascunho (como o Despublicar do /admin; desfaz no /admin)
 //   node scripts/posts-admin.mjs gj-undo <id> ...  -> tira o documento (volta ao visual legado; o HTML nunca muda)
 //   node scripts/posts-admin.mjs find <texto>       -> só leitura: id/status/título de posts cujo título contém o texto
@@ -20,15 +21,19 @@
 //   node scripts/posts-admin.mjs fuse-check <id> [nome no TMDB] -> só leitura: simula o "Fundir em uma arte" (nada é gravado)
 //   node scripts/posts-admin.mjs cobertura [dias] [--posts] -> só leitura (#265): blocos A2UI gravados nas publicadas
 //                                                  (uso por componente, sem bloco, gráfico, abas, imagem no corpo)
+//   node scripts/posts-admin.mjs a2ui-rollback <id> ...|--versao <v> -> desfaz o reprocessamento (#273): volta a superfície (e o
+//                                                  texto, se o motor mexeu) anterior. Simula; grava só com WRITE=1.
 //   node scripts/posts-admin.mjs reprovar-rascunhos <AAAA-MM-DD> -> rascunhos pendentes criados até essa data (UTC) vão
 //                                                  para Reprovadas. Simula; grava só com WRITE=1. Desfaz no /admin.
 import postgres from 'postgres';
 import { fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 import { nearDuplicates } from './same-story.mjs';
 import { fuseCheck } from './fuse-check.mjs';
-import { surfaceBlocks, readSurface } from './a2ui.mjs';
+import { surfaceBlocks, readSurface, readBackup } from './a2ui.mjs';
+import { consistencyChecks, materiasRelacionadas } from './consistencia.mjs';
 import { usoA2ui } from './uso-a2ui.mjs';
 import { cobertura } from './cobertura.mjs';
+import { rollback } from './refazer.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
 const db = postgres(process.env.DATABASE_URL);
@@ -172,6 +177,19 @@ try {
     const pairs = nearDuplicates(rows);
     for (const { keep, dupe } of pairs) console.log(`fica ${keep.id} | repetida ${dupe.id} | "${dupe.title}" | ${dupe.source_url}`);
     console.log(`${pairs.length} repetida(s) em ${rows.length} publicada(s) nos últimos ${days} dia(s)`);
+  } else if (cmd === 'consistencia') {
+    // #267, só leitura: roda o validador de consistência nas publicadas dos últimos N dias (padrão 30, máx 180).
+    const days = Math.min(Math.max(Number(args[0]) || 30, 1), 180);
+    const rows = await db.unsafe(
+      "select id, title, excerpt, niche, tags, content, created_at from posts where status::text = 'published' and created_at > now() - make_interval(days => $1) order by id",
+      [days],
+    );
+    let n = 0;
+    for (const r of rows) {
+      const outras = await materiasRelacionadas(db, r);
+      for (const x of consistencyChecks(r, { outras })) { n++; console.log(`${r.id} | ${x.level} | ${x.tipo} | ${x.msg}`); }
+    }
+    console.log(`${n} achado(s) em ${rows.length} publicada(s) nos últimos ${days} dia(s)`);
   } else if (cmd === 'unpublish') {
     const ids = args.filter((a) => /^[\w-]{1,64}$/.test(a));
     if (ids.length === 0) throw new Error('informe os ids');
@@ -226,6 +244,22 @@ try {
     const { posts, ...resumo } = cobertura(rows);
     console.log(JSON.stringify(resumo, null, 1));
     if (args.includes('--posts')) for (const p of posts) console.log(`${p.id} ${p.niche} blocos=${p.blocos} ${p.grafico ? 'G' : '-'}${p.abas ? 'A' : '-'}${p.imagemNoCorpo ? 'I' : '-'} ${p.folhas.join(',')}`);
+  } else if (cmd === 'a2ui-rollback') {
+    const vi = args.indexOf('--versao');
+    const versao = vi >= 0 ? args[vi + 1] : '';
+    const ids = args.filter((a) => /^\d{1,12}$/.test(a));
+    if (!ids.length && !versao) throw new Error('informe ids ou --versao <v>');
+    const rows = ids.length
+      ? await db.unsafe("select id, title, content from posts where id::text = any($1::text[]) and content like '%<!--a2ui-ant:%'", [ids])
+      : await db.unsafe("select id, title, content from posts where content like '%<!--a2ui-ant:%'");
+    const alvo = rows.filter((r) => !versao || readBackup(r.content)?.v === versao);
+    for (const r of alvo) {
+      const antes = rollback(r.content);
+      if (antes === null) continue;
+      if (process.env.WRITE === '1') await db.unsafe('update posts set content = $1 where id = $2 and content = $3', [antes, r.id, r.content]);
+      console.log(`${process.env.WRITE === '1' ? 'desfeito' : 'desfaria'} ${r.id} (${readBackup(r.content)?.v}) ${r.title}`);
+    }
+    console.log(`${alvo.length} matéria(s)${process.env.WRITE === '1' ? '' : '; rode com WRITE=1 para gravar'}.`);
   } else if (cmd === 'reprovar-rascunhos') {
     const ate = args.find((a) => /^\d{4}-\d{2}-\d{2}$/.test(a));
     if (!ate) throw new Error('informe a data limite AAAA-MM-DD');
@@ -252,7 +286,7 @@ try {
   } else if (cmd === 'fuse-check') {
     await fuseCheck(db, Number(args[0]), args.slice(1).join(' '));
   } else {
-    console.error('uso: list [horas] | cobertura [dias] [--posts] | reprovar-rascunhos <AAAA-MM-DD> | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
+    console.error('uso: list [horas] | cobertura [dias] [--posts] | reprovar-rascunhos <AAAA-MM-DD> | a2ui-rollback <id> ...|--versao <v> | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
     process.exitCode = 1;
   }
 } finally {

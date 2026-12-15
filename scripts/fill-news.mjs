@@ -12,6 +12,8 @@
 //   MAX_PER_RUN      (opcional) padrão 3 notícias novas no total a cada execução (menos volume, matérias mais completas)
 //   AUTO_PUBLISH     (opcional) 1 = publica direto, sem passar pela aprovação do /admin
 //   REFAZER          (opcional) 1 = só refaz matérias antigas (capa genérica -> foto real, blocos A2UI nas publicadas); REFAZER_MAX, REFAZER_GAP_MS
+//   REFAZER_DRY      (opcional, #273) 1 = simula o REFAZER dos blocos: loga antes -> depois e não grava nada
+//   REFAZER_FORCAR   (opcional, #273) 1 = refaz mesmo as matérias já refeitas na versão atual do motor (refazer.mjs)
 //   REFAZER_IDS      (opcional, com REFAZER=1 REFAZER_SO=blocos) ids separados por vírgula: refaz os blocos só desses posts;
 //                    com REFAZER_SO=capas troca a capa desses posts só pelo agente visual (mantém a antiga sem imagem validada)
 //   AUTO_APPROVE     (opcional) 0 = desliga o agente de aprovação (scripts/approve-agent.mjs); APPROVE_MAX, APPROVE_MIN_CONF
@@ -28,6 +30,7 @@ import { runApprovalAgent, fixGenericCover } from './approve-agent.mjs';
 import { isPublicHttps } from './safe-url.mjs';
 import { fetchPublic, pageText } from './fonte.mjs';
 import { semInvisiveis } from './texto.mjs';
+import { comRollback, resumoBlocos, jaRefeita, MOTOR_VERSAO } from './refazer.mjs';
 import { carimbarAoVivo } from './ao-vivo.mjs';
 import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { weakCoverName } from './cover-filter.mjs';
@@ -41,7 +44,7 @@ import { findSameStory } from './same-story.mjs';
 import { isCopy, copiedShare } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
 import { stampProvenance } from './editorial.mjs';
-import { withImages, buildSurface, withSurface, surfaceText, youtubeIds, splitContent, surfaceBlocks, CODE_ONLY } from './a2ui.mjs';
+import { withImages, buildSurface, withSurface, surfaceText, youtubeIds, splitContent, surfaceBlocks, stripSurface, CODE_ONLY } from './a2ui.mjs';
 import { visualNiches } from './visual-plan.mjs';
 import { planSurface, planSurfaceComTexto } from './engine.mjs';
 import { withCastPhotos } from './cast-photos.mjs';
@@ -59,6 +62,7 @@ import sanitizeHtml from 'sanitize-html';
 import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { consistencyChecks, nichoSugerido, materiasRelacionadas } from './consistencia.mjs';
 import { limitaPorHost } from './rate-limit.mjs';
 
 // Toda chamada externa do worker (feeds, lojas, TMDB, YouTube, LLM) passa pelo limite por host.
@@ -569,6 +573,8 @@ const PENDING = process.env.AUTO_PUBLISH === '1' ? null : DRAFT;
 // Troca capa genérica do R2 por foto real (1 a 3 assuntos, capa montada) e põe blocos A2UI também nas publicadas,
 // sem reescrever o texto. REFAZER_MAX limita quantas matérias por tipo; REFAZER_GAP_MS espaça as chamadas (evita 429).
 const REFAZER = process.env.REFAZER === '1';
+const REFAZER_DRY = REFAZER && process.env.REFAZER_DRY === '1';
+const REFAZER_FORCAR = process.env.REFAZER_FORCAR === '1';
 const REFAZER_MAX = Math.min(Math.max(Number(process.env.REFAZER_MAX) || 50, 1), 500);
 const REFAZER_GAP_MS = Math.max(Number(process.env.REFAZER_GAP_MS) || 3000, 1000);
 const pause = () => new Promise((r) => setTimeout(r, REFAZER_GAP_MS));
@@ -607,6 +613,17 @@ function slugBase(title) {
   if (full.length <= 75) return full || 'noticia';
   const cut = full.slice(0, 76);
   return cut.slice(0, cut.lastIndexOf('-') > 30 ? cut.lastIndexOf('-') : 75) || 'noticia';
+}
+
+// #267: loga o que o validador de consistência acha na matéria nova (datas, prêmios, unidades, nicho e
+// estreia com data diferente em outra matéria publicada). O /admin mostra os mesmos avisos.
+async function logConsistencia(post) {
+  try {
+    const outras = await materiasRelacionadas(db, post);
+    for (const x of consistencyChecks(post, { outras })) console.log(`  [consistência] ${x.level}: ${x.msg}`);
+  } catch (e) {
+    console.error(`  [consistência] não conferiu: ${errMsg(e)}`);
+  }
 }
 
 async function insertPost(fullRow) {
@@ -1017,7 +1034,14 @@ async function addBlocks(row) {
     surface = surfaceComOutrosTrailers(surface, outros, rotuloDoPrincipal(content, t, titleSubject(row.title)));
   }
   surface = await comTrailersNaGaleria(surface, content);
-  await db.unsafe('update posts set content = $1 where id = $2', [withSurface(content, surface), row.id]);
+  // #273: no REFAZER, a superfície anterior fica guardada para rollback (posts-admin a2ui-rollback) e a matéria
+  // fica marcada com a versão do motor (rodar de novo não refaz). Simulação só loga.
+  const novo = REFAZER ? comRollback(row.content, withSurface(content, surface)) : withSurface(content, surface);
+  if (REFAZER_DRY) {
+    console.log(`[refazer] simulação post ${row.id}: [${resumoBlocos(row.content).join(', ')}] -> [${resumoBlocos(novo).join(', ')}]${content !== stripSurface(row.content) ? ' (texto muda)' : ''}`);
+    return;
+  }
+  await db.unsafe('update posts set content = $1 where id = $2', [novo, row.id]);
   const names = surface.createSurface.components.slice(1).map((c) => c.component).join(', ');
   console.log(`[blocos] adicionados em "${row.title}": ${names}`);
 }
@@ -1027,7 +1051,9 @@ async function addBlocks(row) {
 const REFAZER_IDS = REFAZER ? String(process.env.REFAZER_IDS || '').split(',').map((s) => s.trim()).filter((s) => /^\d{1,12}$/.test(s)).slice(0, 50) : [];
 
 const needsBlocks = (row, tried) => !tried.has(row.id) && isPublicHttps(row.source_url || '')
-  && (REFAZER_IDS.length > 0 || !splitContent(row.content).blocks.some((b) => b.component !== 'Trailer'));
+  && (REFAZER_IDS.length > 0 || !splitContent(row.content).blocks.some((b) => b.component !== 'Trailer'))
+  // #273: já refeita nesta versão do motor = idempotente (não gasta IA de novo), salvo REFAZER_FORCAR=1.
+  && !(REFAZER && !REFAZER_FORCAR && jaRefeita(row.content, MOTOR_VERSAO));
 
 // Rascunhos (e, refazendo, também as publicadas: só ganham blocos, o texto não muda).
 function blockRows() {
@@ -1161,7 +1187,14 @@ for (const feed of feedOrder) {
           await skipLater(item.link);
           continue;
         }
-        const niche = out.categoria || feed.niche;
+        let niche = out.categoria || feed.niche;
+        // #267: categoria pelo vocabulário (games em Tech & IA, anime fora de Animes). Só troca com sinal forte;
+        // sinal fraco vira aviso no /admin e segura o agente de aprovação.
+        const sug = nichoSugerido({ niche, title: out.title, excerpt: out.excerpt, tags: out.tags, content: out.content });
+        if (sug?.forte) {
+          console.log(`  [consistência] categoria ${niche} -> ${sug.niche} (${JSON.stringify(sug.sinais)})`);
+          niche = sug.niche;
+        }
         out.surface = surfaceWithTrailer(out.surface, await trailerFor(item, out));
         // #202: áudio (Spotify) e 3D (Sketchfab) citados na fonte; oEmbed oficial na geração, player só sob demanda.
         if (out.surface) out.surface = await withEmbeds(out.surface, await embedHtml(item)).catch(() => out.surface);
@@ -1179,6 +1212,7 @@ for (const feed of feedOrder) {
           niche: dbNiche(niche), tags: out.tags, meta_description: out.meta_description,
           source_url: item.link, source_article_id: item.link,
         });
+        await logConsistencia({ id: post?.id, niche, title: out.title, excerpt: out.excerpt, tags: out.tags, content: out.content, created_at: new Date() });
         if (VISUAL !== 'off') await recordCoverUse((await visualDeps()).db, cover, post?.id).catch(() => {});
         await saveTelemetry(post?.id, articleTelemetry(RUN, out, Date.now() - t0));
         recentTitles.push(out.title);

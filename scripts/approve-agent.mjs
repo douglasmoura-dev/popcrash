@@ -6,6 +6,7 @@
 //    Na dúvida, deixa pendente.
 // Variáveis: AUTO_APPROVE=0 desliga; APPROVE_MAX (padrão 5) matérias por rodada; APPROVE_MIN_CONF (padrão 0.8).
 import { aiCliches } from './ai-style.mjs';
+import { consistencyChecks } from './consistencia.mjs';
 import { titleSubject } from './trailer.mjs';
 import { sourcePageFromUrl, creditFromText } from './evals/visual-pipeline-score.mjs';
 
@@ -59,10 +60,11 @@ export const suspicious = (post) => INJECTION.test(`${post.title || ''} ${post.e
 
 // Ação final: aprova só com capa real, confiança mínima e texto sem tentativa de instruir o modelo;
 // reprova só com confiança alta. O modelo nunca decide sozinho: estas regras fixas valem sobre a resposta dele.
-export function decide(judge, { genericCover, injected = false }) {
+// Inconsistência factual ou de categoria (#267) nunca é aprovada pelo agente: fica para revisão humana.
+export function decide(judge, { genericCover, injected = false, inconsistente = false }) {
   if (injected) return 'keep';
   if (judge.decisao === 'reprovar' && judge.confianca >= REJECT_MIN_CONF) return 'reject';
-  if (judge.decisao === 'aprovar' && judge.confianca >= MIN_CONF && !genericCover) return 'approve';
+  if (judge.decisao === 'aprovar' && judge.confianca >= MIN_CONF && !genericCover && !inconsistente) return 'approve';
   return 'keep';
 }
 
@@ -180,9 +182,11 @@ async function reviewPost(post, examples, deps) {
   const judge = injected ? { decisao: 'pendente', confianca: 0, motivo: 'texto com instrução para o modelo' } : await judgePost(examples, post, deps.ask);
   // A resposta do modelo também passa pelo filtro: se ela mesma trouxer instrução, nada muda.
   const echoed = suspicious({ title: judge.motivo });
-  const action = decide(judge, { genericCover, injected: injected || echoed });
+  const incons = consistencyChecks(post);
+  for (const x of incons) console.log(`[aprovação] consistência post ${post.id} (${x.level}): ${x.msg}`);
+  const action = decide(judge, { genericCover, injected: injected || echoed, inconsistente: incons.length > 0 });
   await applyDecision(deps.db, deps.statuses, post, action);
-  console.log(`[aprovação] ${action} (${judge.decisao} ${judge.confianca}) "${post.title}": ${judge.motivo}`);
+  console.log(`[aprovação] ${action} (${judge.decisao} ${judge.confianca}) "${post.title}": ${judge.motivo}${incons.length ? ' [inconsistências: fica para revisão]' : ''}`);
 }
 
 // deps: db, ask (texto), statuses {pending, published, rejected}, fallbackPrefix, realCover(out, niche),
@@ -191,7 +195,7 @@ export async function runApprovalAgent(deps) {
   const { db, statuses } = deps;
   if (process.env.AUTO_APPROVE === '0' || !statuses.pending) return;
   const drafts = await db.unsafe(
-    'select id, title, niche, excerpt, content, source_url, cover_url from posts where status::text = $1 order by created_at limit $2',
+    'select id, title, niche, excerpt, content, source_url, cover_url, tags, created_at from posts where status::text = $1 order by created_at limit $2',
     [statuses.pending, MAX],
   );
   if (drafts.length === 0) return;

@@ -5,11 +5,15 @@ import { NewsFeed } from '@/components/NewsFeed';
 import { JsonLd } from '@/components/JsonLd';
 import { NICHES, nicheByKey, nichePath } from '@/components/niches';
 import { rankFeatured, topTopics } from '@/lib/featured';
+import { HomeModulos } from '@/components/HomeModulos';
+import { modulosHomeCache } from '@/lib/home-modulos';
 import { SITE_NAME, SITE_URL, publisher } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata = { alternates: { canonical: '/' } };
+
+const MIN_SECTION = 2;
 
 export default async function HomePage(props: { searchParams: Promise<{ niche?: string }> }) {
   const searchParams = await props.searchParams;
@@ -17,7 +21,7 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
   if (nicheByKey(searchParams.niche)) permanentRedirect(nichePath(searchParams.niche));
 
   // Últimas 40 publicadas (com tags): base do carrossel de destaques, dos assuntos e da lista de últimas.
-  const [rows, bySection] = await Promise.all([
+  const [rows, bySection, modulos] = await Promise.all([
     db`
       SELECT id, title, slug, excerpt, cover_url, niche, created_at, tags
       FROM posts WHERE status = 'published'
@@ -34,6 +38,8 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
       ) x WHERE rn <= 8
       ORDER BY created_at DESC
     `,
+    // Resumo, agenda, radar e enquete (#268): calculados dos blocos gravados, com cache (sem IA nem query pesada por visita).
+    modulosHomeCache(),
   ]);
 
   const cards = rows.map(toCard);
@@ -50,10 +56,13 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
   const topics = topTopics(trendInput.filter((p) => new Date(p.created_at).getTime() >= since));
 
   const sectionCards = bySection.map(toCard);
-  const sections = NICHES.map((n) => ({
-    niche: n.key as string,
-    posts: sectionCards.filter((p) => p.niche === n.key && !featuredIds.includes(p.id)),
-  })).filter((s) => s.posts.length >= 3);
+  // Toda editoria com 2+ matérias no mês ganha seção própria (#267: Animes sumia da home com poucas matérias).
+  // Se tirar os destaques deixar a seção com menos de 2, ela mostra também os que estão no carrossel.
+  const sections = NICHES.map((n) => {
+    const all = sectionCards.filter((p) => p.niche === n.key);
+    const rest = all.filter((p) => !featuredIds.includes(p.id));
+    return { niche: n.key as string, posts: rest.length >= MIN_SECTION ? rest : all };
+  }).filter((s) => s.posts.length >= MIN_SECTION);
 
   const site = {
     '@context': 'https://schema.org',
@@ -66,7 +75,7 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
   return (
     <>
       <JsonLd data={site} />
-      <NewsFeed posts={cards} niche={null} home={{ featured, topics, sections }} />
+      <NewsFeed posts={cards} niche={null} home={{ featured, topics, sections, modulos: <HomeModulos m={modulos} /> }} />
     </>
   );
 }

@@ -2257,12 +2257,32 @@ const b64 = (s) => Buffer.from(s, 'utf8').toString('base64url');
 const unb64 = (s) => Buffer.from(s, 'base64url').toString('utf8');
 
 // Põe a superfície no começo do content (troca a que já existir).
+// #273: cópia da superfície anterior (rollback do reprocessamento) logo depois do marcador. Quem regrava a superfície
+// (ao vivo, enriquecimento) mantém a cópia; o leitor nunca a vê (stripSurface tira as duas).
+const ANT = /^\s*<!--a2ui-ant:([A-Za-z0-9_-]+)-->/;
 export function withSurface(content, surface) {
+  const ant = String(content || '').replace(MARK, '').match(ANT)?.[0] ?? '';
   const body = stripSurface(content);
-  return surface ? `<!--a2ui:${b64(JSON.stringify(surface))}-->${body}` : body;
+  return surface ? `<!--a2ui:${b64(JSON.stringify(surface))}-->${ant}${body}` : `${ant}${body}`;
 }
 
-export const stripSurface = (content = '') => String(content || '').replace(MARK, '');
+export const stripSurface = (content = '') => String(content || '').replace(MARK, '').replace(ANT, '');
+/** Cópia de rollback gravada pelo reprocessamento (#273): { v, em, ant } ou null. */
+export function readBackup(content = '') {
+  const m = String(content || '').replace(MARK, '').match(ANT);
+  if (!m) return null;
+  try { return JSON.parse(unb64(m[1])); } catch { return null; }
+}
+/** Grava (ou tira, com null) a cópia de rollback, sem mexer na superfície nem no texto. */
+export function withBackup(content, backup) {
+  const c = String(content || '');
+  const mark = c.match(MARK)?.[0] ?? '';
+  const body = c.replace(MARK, '').replace(ANT, '');
+  return `${mark}${backup ? `<!--a2ui-ant:${b64(JSON.stringify(backup))}-->` : ''}${body}`;
+}
+/** Marcador da superfície como está gravado (base64url), ou null. */
+export const surfaceMark = (content = '') => String(content || '').match(MARK)?.[1] ?? null;
+export const fromMark = (mark) => (mark ? `<!--a2ui:${mark}-->` : '');
 
 // Superfície gravada no content (JSON cru, sem revalidar), ou null. Para quem regrava um bloco no lugar (#206 AoVivo).
 export function readSurface(content = '') {

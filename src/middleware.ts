@@ -13,6 +13,8 @@ const newsletterLimiter = createLimiter(5, 60_000);
 const apiLimiter = createLimiter(60, 60_000);
 // Cobertura ao vivo (#206): a página consulta a cada 60 s; 20 por minuto por IP dá folga para várias abas.
 const aoVivoLimiter = createLimiter(20, 60_000);
+// Central da entidade (/tema/<slug>): consulta e monta a página por request; 60/min por IP cobre leitura normal.
+const temaLimiter = createLimiter(60, 60_000);
 const clientIp = (req: NextRequest) =>
   req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
 
@@ -49,6 +51,7 @@ const LIMITS: [(req: NextRequest) => boolean, ReturnType<typeof createLimiter>, 
   [(r) => r.nextUrl.pathname.startsWith('/api/posts') && r.method === 'GET', apiLimiter, tooManyJson],
   [(r) => r.nextUrl.pathname.startsWith('/api/ao-vivo/'), aoVivoLimiter, tooManyJson],
   [(r) => r.nextUrl.pathname === '/api/newsletter/inscrever', newsletterLimiter, () => tooMany('Muitas tentativas. Tente de novo em um minuto.')],
+  [(r) => r.nextUrl.pathname.startsWith('/tema/'), temaLimiter, () => tooMany('Muitas páginas seguidas. Tente de novo em um minuto.')],
   [(r) => r.nextUrl.pathname === '/busca', searchLimiter, () => tooMany('Muitas buscas seguidas. Tente de novo em um minuto.')],
 ];
 
@@ -77,6 +80,6 @@ export const config = {
   matcher: [
     // No subdomínio do backoffice, qualquer caminho (menos estáticos) passa por aqui; no site público, só os de sempre.
     { source: '/((?!_next/static|_next/image|favicon.ico).*)', has: [{ type: 'header', key: 'host', value: 'backoffice\\.popcrash\\.com\\.br(:\\d+)?' }] },
-    '/api/posts', '/api/posts/:path*', '/api/ao-vivo/:path*', '/admin', '/admin/:path*', '/busca', '/api/newsletter/inscrever',
+    '/api/posts', '/api/posts/:path*', '/api/ao-vivo/:path*', '/admin', '/admin/:path*', '/busca', '/api/newsletter/inscrever', '/tema/:path*',
   ],
 };

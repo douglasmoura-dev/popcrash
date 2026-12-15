@@ -241,6 +241,50 @@ h1, h2, h3 { margin: 0; }
 .tema-chip:hover { border-color: var(--orange); color: var(--white); }
 .tema-n { font-size: 11px; font-weight: 800; color: var(--orange); }
 .tema-count { color: var(--muted); margin: -8px 0 24px; }
+/* Central da entidade (/tema/<slug>): capa com crédito, ficha, números e índice das seções. */
+.ent-hero { display: grid; gap: 20px; margin-bottom: 48px; }
+.ent-capa { margin: 0; }
+.ent-capa img { width: 100%; height: auto; aspect-ratio: 1200 / 630; object-fit: cover; display: block; background: var(--surface); }
+.ent-capa figcaption { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.ent-tipo { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--orange); }
+.ent-cab h1 { font-family: var(--display); font-weight: 900; font-size: 48px; line-height: 1.05; margin: 4px 0 6px; }
+.ent-linha { color: var(--text-2); margin: 0; }
+.ent-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.ent-numeros .a2ui-stat strong { font-size: 40px; }
+.ent-indice ul { list-style: none; margin: 0; padding: 0; }
+.ent-indice a { display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 4px; border-bottom: 1px solid var(--line); color: var(--text); font-weight: 600; font-size: 18px; }
+.ent-indice a:hover { color: var(--orange); }
+.ent-secao { margin-top: 56px; scroll-margin-top: 80px; }
+.ent-secao-t { font-family: var(--display); font-weight: 900; font-size: 30px; margin: 0 0 20px; }
+.ent-sub { font-size: 16px; color: var(--text-2); margin: 0 0 8px; }
+.ent-tempo { list-style: none; margin: 0 0 24px; padding: 0 0 0 16px; border-left: 2px solid var(--line); }
+.ent-tempo li { display: grid; gap: 2px; padding: 0 0 16px; }
+.ent-tempo time { font-size: 13px; color: var(--muted); }
+.ent-tempo a:hover { color: var(--orange); }
+.ent-trailers { display: grid; gap: 24px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.ent-trailers figure { margin: 0; }
+.ent-pessoas { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.ent-pessoas li { display: grid; gap: 4px; padding: 14px; background: var(--surface); border: 1px solid var(--line); }
+.ent-pessoas small { color: var(--orange); font-weight: 600; }
+.ent-pessoas span { color: var(--text-2); font-size: 14px; }
+.ent-obras { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+.ent-obras li { display: grid; gap: 2px; }
+.ent-obras small { color: var(--muted); font-size: 12px; }
+.ent-dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 24px; margin: 0 0 20px; }
+.ent-dl div { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ent-dl dt { font-size: 13px; color: var(--muted); }
+.ent-dl dd { margin: 2px 0 0; font-weight: 600; }
+.ent-fonte { font-size: 13px; color: var(--muted); }
+.ent-fonte-link { font-size: 12px; font-weight: 400; color: var(--muted); text-decoration: underline; }
+@media (min-width: 900px) {
+  .ent-hero { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 32px; align-items: start; }
+  .ent-capa { grid-row: span 3; }
+}
+@media (max-width: 640px) {
+  .ent-cab h1 { font-size: 36px; }
+  .ent-numeros .a2ui-stat strong { font-size: 32px; }
+  .ent-trailers { grid-template-columns: 1fr; }
+}
 .related { margin-top: 80px; }
 
 /* ---------- Footer ---------- */
@@ -780,6 +824,30 @@ h1, h2, h3 { margin: 0; }
   .carousel-dots { right: 16px; bottom: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .carousel-track { scroll-behavior: auto; } }
+
+/* ---------- #268 Home generativa: resumo do dia, agenda, radar e enquete ---------- */
+.home-modulos { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px 32px; margin-bottom: 56px; align-items: start; }
+.home-modulos > * { min-width: 0; }
+.home-modulos > .home-largo { grid-column: 1 / -1; }
+.home-modulos .a2ui-block { margin: 0; }
+.home-resumo ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.home-resumo li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: start; }
+.home-resumo img, .home-resumo-sem { width: 96px; height: 54px; object-fit: cover; background: var(--surface-2); display: block; }
+.home-resumo-meta { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 13px; color: var(--muted); }
+.home-resumo-tit { font-weight: 700; color: var(--white); line-height: 1.3; }
+.home-resumo-tit:hover { color: var(--orange); }
+.home-resumo li p:last-child { margin: 4px 0 0; font-size: 14px; color: var(--text-2); }
+.home-radar-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.home-metodologia { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.home-metodologia a { color: var(--text-2); text-decoration: underline; }
+.a2ui-agenda-fonte { font-size: 13px; color: var(--muted); }
+.a2ui-agenda-fonte a { color: var(--text-2); text-decoration: underline; }
+@media (max-width: 900px) { .home-modulos { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .home-resumo li { grid-template-columns: 72px minmax(0, 1fr); }
+  .home-resumo img, .home-resumo-sem { width: 72px; height: 41px; }
+  .home-resumo li p:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
 
 /* ---------- #203 Técnico: código, terminal, fórmula, telas, gamut, memória, tokens, especificações ---------- */
 :root {
@@ -1416,6 +1484,28 @@ a.a2ui-cena-tempo { text-decoration: underline; text-underline-offset: 2px; }
 .a2ui-estimado { font-family: inherit; font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .a2ui-sim-campos { display: grid; grid-template-columns: 1fr 96px; gap: 12px; align-items: center; }
 .a2ui-sim-campos input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--orange); }
+/* Hubs de categoria (#269): painel com módulos A2UI montados das matérias publicadas. */
+.hub { margin: 8px 0 48px; }
+.hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; align-items: start; }
+.hub-grid > * { min-width: 0; }
+.hub-mod-largo { grid-column: 1 / -1; }
+.hub-mod-largo .a2ui { margin: 0 0 8px; }
+.hub-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.hub-item { display: grid; gap: 12px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.hub-item-capa { grid-template-columns: 64px 1fr; }
+.hub-capa { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; background: var(--surface-2); }
+.hub-texto { display: grid; gap: 2px; min-width: 0; }
+.hub-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.hub-data { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--amber); }
+.hub-nome { color: var(--text); font-weight: 700; font-size: 16px; line-height: 1.3; text-decoration: none; min-height: 24px; }
+.hub-nome:hover, .hub-nome:focus-visible { color: var(--orange); text-decoration: underline; }
+.hub-detalhe { color: var(--text-2); font-size: 14px; line-height: 1.4; }
+.hub-bloco { margin-bottom: 20px; }
+.hub-fonte { display: inline-block; font-size: 13px; color: var(--muted); padding: 6px 0; }
+.hub-fonte:hover, .hub-fonte:focus-visible { color: var(--orange); }
+/* No celular, um bloco por módulo largo: o painel não empurra a lista de notícias para longe. */
+@media (max-width: 640px) { .hub-grid { grid-template-columns: 1fr; gap: 14px; } .hub-bloco + .hub-bloco { display: none; } }
+
 /* Busca inteligente: resposta A2UI montada com dados das matérias, acima da lista. */
 .search-answer { margin-bottom: 32px; max-width: 780px; }
 .search-sources { margin-top: 8px; font-size: .9rem; opacity: .8; }
