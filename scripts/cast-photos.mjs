@@ -1,5 +1,7 @@
 // Fotos do elenco (#75): só o código põe foto (a IA nunca escolhe imagem). Fonte: TMDB, perfil da pessoa
 // com nome idêntico ao citado na matéria, com crédito e link para a página da pessoa no TMDB.
+// Sem TMDB (Douglas, 15/12: "quais fontes eu posso pegar das pessoas?"): Wikidata (P18) -> Commons, só licença livre,
+// pessoa (Q5) com o mesmo nome e profissão do entretenimento, única; autor e licença no crédito.
 import { tmdbSearch } from './official-art.mjs';
 import { buildSurface, surfaceBlocks, leaves } from './a2ui.mjs';
 import { mapLeaves } from './a2ui-catalog.mjs';
@@ -32,6 +34,43 @@ export async function personPhoto(name, search = (q) => tmdbSearch('person', q),
   return { url: `https://image.tmdb.org/t/p/w185${p.profile_path}`, credito: 'TMDB', pagina: `https://www.themoviedb.org/person/${p.id}` };
 }
 
+const UA = 'Mozilla/5.0 (compatible; PopCrashBot/1.0; +https://popcrash.com.br)';
+const LIVRE = /^(cc0|pdm?\b|public domain|dom[ií]nio p[uú]blico|(cc[- ]?)?by(-sa)?[- ]?\d)/i;
+// ator, atriz, ator de cinema/TV/teatro/voz, cantor, músico, diretor, roteirista, produtor, comediante, apresentador,
+// modelo, dançarino, youtuber, atleta (esporte também aparece em matéria de série/filme biográfico)
+const PROFISSOES = new Set(['Q33999', 'Q10800557', 'Q10798782', 'Q2259451', 'Q2405480', 'Q177220', 'Q639669', 'Q2526255', 'Q28389',
+  'Q3282637', 'Q245068', 'Q947873', 'Q4610556', 'Q5716684', 'Q17125263', 'Q2066131', 'Q488205', 'Q1028181', 'Q36180']);
+const getJson = async (url) => {
+  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error(`${new URL(url).host} ${res.status}`);
+  return res.json();
+};
+const wikidataApi = (params) => getJson(`https://www.wikidata.org/w/api.php?${new URLSearchParams({ format: 'json', ...params })}`);
+const commonsApi = (params) => getJson(`https://commons.wikimedia.org/w/api.php?${new URLSearchParams({ format: 'json', ...params })}`);
+const ids = (claims = []) => claims.map((c) => c?.mainsnak?.datavalue?.value?.id).filter(Boolean);
+const limpa = (s = '') => String(s).replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+
+export async function commonsPhoto(name, { wd = wikidataApi, cm = commonsApi } = {}) {
+  const busca = await wd({ action: 'wbsearchentities', search: name, language: 'en', uselang: 'en', type: 'item', limit: '7' });
+  const iguais = (busca?.search || []).filter((r) => /^Q\d+$/.test(r?.id || '') && [r.label, r.match?.text].some((t) => norm(t) === norm(name)));
+  if (!iguais.length) return null;
+  const ent = await wd({ action: 'wbgetentities', ids: iguais.map((r) => r.id).join('|'), props: 'claims' });
+  const pessoas = Object.values(ent?.entities || {}).filter((e) => ids(e?.claims?.P31).includes('Q5')
+    && ids(e?.claims?.P106).some((o) => PROFISSOES.has(o)));
+  if (pessoas.length !== 1) return null;
+  const arquivo = pessoas[0].claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+  if (typeof arquivo !== 'string' || !arquivo) return null;
+  const info = await cm({ action: 'query', titles: `File:${arquivo}`, prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '370' });
+  const ii = Object.values(info?.query?.pages || {})[0]?.imageinfo?.[0];
+  const meta = ii?.extmetadata || {};
+  const licenca = limpa(meta.LicenseShortName?.value || '').slice(0, 40);
+  const autor = limpa(meta.Artist?.value || '').slice(0, 100);
+  if (!ii?.thumburl || !LIVRE.test(licenca) || !autor || !/^https:\/\/upload\.wikimedia\.org\//.test(ii.thumburl)) return null;
+  const pagina = String(ii.descriptionurl || '').replace(/^http:/, 'https:');
+  if (!/^https:\/\/commons\.wikimedia\.org\/wiki\/File:[^\s?#]+$/.test(pagina)) return null;
+  return { url: ii.thumburl, credito: `${autor} / Wikimedia Commons`, licenca, pagina };
+}
+
 // IA não manda foto: tira qualquer "foto" que vier dela antes da validação.
 // Recursivo: foto mandada pela IA dentro de Secao ou Abas também sai.
 // Também a capa dos itens das Barras (só o código põe, em barras-capas.mjs).
@@ -46,7 +85,7 @@ export const stripPhotos = (blocks) => mapLeaves(blocks, (b) => {
 });
 
 // Põe as fotos no Elenco já validado. Sem TMDB ou sem foto certa, a pessoa fica só com nome (fallback seguro).
-export async function withCastPhotos(surface, search) {
+export async function withCastPhotos(surface, search, wiki = {}) {
   const blocks = surfaceBlocks(surface);
   const elenco = leaves(blocks).find((b) => b.component === 'Elenco');
   if (!elenco) return surface;
@@ -56,8 +95,9 @@ export async function withCastPhotos(surface, search) {
       if (process.env.A2UI_DEBUG) console.log(`[a2ui] elenco: sem foto de ${p.nome} (${e?.message || e})`);
       return null;
     });
-    if (foto) p.foto = foto;
-    else if (process.env.A2UI_DEBUG) console.log(`[a2ui] elenco: ${p.nome} sem perfil único no TMDB`);
+    const livre = foto ? null : await commonsPhoto(p.nome, wiki).catch(() => null);
+    if (foto || livre) p.foto = foto || livre;
+    else if (process.env.A2UI_DEBUG) console.log(`[a2ui] elenco: ${p.nome} sem perfil único no TMDB nem foto livre no Wikidata`);
   }
   return buildSurface(blocks) ?? surface;
 }

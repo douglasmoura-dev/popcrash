@@ -917,12 +917,12 @@ function Elenco({ b }: { b: Block }) {
         {b.pessoas.map((p: Block, i: number) => (
           <li key={i}>
             {p.foto ? (
-              <Avatar className="a2ui-elenco-foto" src={p.foto.url} alt={p.nome} credito="Foto: TMDB" pagina={p.foto.pagina} />
+              <Avatar className="a2ui-elenco-foto" src={p.foto.url} alt={p.nome} credito={p.foto.credito === 'TMDB' ? 'Foto: TMDB' : `Foto: ${p.foto.credito} (${p.foto.licenca})`} pagina={p.foto.pagina} />
             ) : (
               // Sem foto (Douglas, 14/12): iniciais no mesmo tamanho da foto, para o grid não quebrar.
               <span className="a2ui-elenco-iniciais" aria-hidden="true">{iniciais(p.nome)}</span>
             )}
-            <strong>{p.nome}</strong>{p.papel && <span>{p.papel}</span>}
+            <div className="a2ui-elenco-nome"><strong>{p.nome}</strong>{p.papel && <span>{p.papel}</span>}</div>
           </li>
         ))}
       </ul>
