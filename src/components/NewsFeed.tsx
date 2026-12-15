@@ -11,6 +11,8 @@ export type HomeSections = {
   featured: CardPost[];
   topics: Topic[];
   sections: { niche: string; posts: CardPost[] }[];
+  // Módulos generativos da home (#268): resumo, agenda, radar e enquete (HomeModulos).
+  modulos?: ReactNode;
 };
 
 // Lista de matérias usada na home e nas páginas de categoria.
@@ -82,6 +84,8 @@ export function NewsFeed({ posts, niche, home, hub }: { posts: CardPost[]; niche
                     ))}
                   </nav>
                 )}
+
+                {home.modulos}
 
                 {home.sections.map((sec) => (
                   <section key={sec.niche} className="home-section">

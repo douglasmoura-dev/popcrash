@@ -93,6 +93,7 @@ const postId = (form: FormData) => {
 function refresh(id: number) {
   revalidatePath('/', 'layout');
   revalidateTag('hubs'); // hubs de categoria (#269) ficam em cache por 10 min
+  revalidateTag('home-modulos'); // módulos da home (#268), ver lib/home-modulos.ts
   revalidatePath(`/admin/posts/${id}`);
 }
 
