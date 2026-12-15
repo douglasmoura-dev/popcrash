@@ -5,6 +5,8 @@ import { NewsFeed } from '@/components/NewsFeed';
 import { JsonLd } from '@/components/JsonLd';
 import { NICHES, nicheByKey, nichePath } from '@/components/niches';
 import { rankFeatured, topTopics } from '@/lib/featured';
+import { HomeModulos } from '@/components/HomeModulos';
+import { modulosHomeCache } from '@/lib/home-modulos';
 import { SITE_NAME, SITE_URL, publisher } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +19,7 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
   if (nicheByKey(searchParams.niche)) permanentRedirect(nichePath(searchParams.niche));
 
   // Últimas 40 publicadas (com tags): base do carrossel de destaques, dos assuntos e da lista de últimas.
-  const [rows, bySection] = await Promise.all([
+  const [rows, bySection, modulos] = await Promise.all([
     db`
       SELECT id, title, slug, excerpt, cover_url, niche, created_at, tags
       FROM posts WHERE status = 'published'
@@ -34,6 +36,8 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
       ) x WHERE rn <= 8
       ORDER BY created_at DESC
     `,
+    // Resumo, agenda, radar e enquete (#268): calculados dos blocos gravados, com cache (sem IA nem query pesada por visita).
+    modulosHomeCache(),
   ]);
 
   const cards = rows.map(toCard);
@@ -66,7 +70,7 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
   return (
     <>
       <JsonLd data={site} />
-      <NewsFeed posts={cards} niche={null} home={{ featured, topics, sections }} />
+      <NewsFeed posts={cards} niche={null} home={{ featured, topics, sections, modulos: <HomeModulos m={modulos} /> }} />
     </>
   );
 }

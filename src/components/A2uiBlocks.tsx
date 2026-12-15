@@ -1083,7 +1083,7 @@ const nomeGrupo = (pre: string, b: Block, slug?: string) => `${pre}-${hash(`${sl
 
 // Abas de rádio + CSS (sem JS), compartilhadas por Abas (#197) e Perspectivas (#206): mesmo HTML e mesmo CSS.
 // extra: nó depois dos rádios (ex.: AbasLigadas do runtime #208, que troca a aba pelo estado).
-function RadioTabs({ nome, titulo, padrao = 'Informações', className, paineis, extra }: { nome: string; titulo?: string; padrao?: string; className: string; paineis: { rotulo: string; node: ReactNode }[]; extra?: ReactNode }) {
+export function RadioTabs({ nome, titulo, padrao = 'Informações', className, paineis, extra }: { nome: string; titulo?: string; padrao?: string; className: string; paineis: { rotulo: string; node: ReactNode }[]; extra?: ReactNode }) {
   return (
     <section className={['a2ui-block a2ui-abas', className].filter(Boolean).join(' ')} aria-label={titulo || padrao}>
       {titulo && <h2 className="a2ui-title">{titulo}</h2>}
