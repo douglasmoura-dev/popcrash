@@ -4,7 +4,7 @@ export const W = 1200;
 export const H = 630;
 
 export type Fade = 'none' | 'left' | 'right' | 'both' | 'round';
-export type Fill = { src: string; c: string; l: string; s: string; label: string };
+export type Fill = { src: string; c: string; l: string; s: string; label: string; url?: string };
 // Tela verde achada na foto: cantos (px da foto original), o que vai dentro e o giro (0..3).
 export type Screen = { q: [number, number][]; fill?: Fill; rot: number };
 export type Layer = {
@@ -23,6 +23,7 @@ export type Layer = {
   s: string; // página de origem
   label: string;
   base?: string; // foto original com as telas verdes
+  url?: string; // endereço público da foto (para reabrir a edição depois)
   screens?: Screen[];
 };
 export type Look = { bg: 'blur' | 'dark'; shade: boolean; tone: 'original' | 'quente' | 'frio' | 'pb' | 'dramatico' };
@@ -154,4 +155,70 @@ export function withoutBrands(text: string): string {
     if (CASE_ONLY.has(canon) && hit !== canon) return all;
     return `${pre}generic app`;
   });
+}
+
+// Projeto da capa: o que o editor precisa para reabrir a arte depois (fotos por URL, posições, ajustes).
+// Vai para o R2 junto da imagem (mesmo nome, .json); o banco não muda.
+export type ProjFill = { url: string; c: string; l: string; s: string; label: string };
+export type ProjLayer = Omit<Layer, 'id' | 'src' | 'base' | 'screens' | 'url'> & { url: string; screens?: { q: [number, number][]; rot: number; fill?: ProjFill }[] };
+export type Project = { v: 1; look: Look; layers: ProjLayer[] };
+
+const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+const txt = (v: unknown, max: number) => String(v ?? '').slice(0, max);
+const httpsUrl = (v: unknown) => { const u = txt(v, 2000); return /^https:\/\/[^\s]+$/.test(u) ? u : ''; };
+const FADES: Fade[] = ['none', 'left', 'right', 'both', 'round'];
+const TONES: Look['tone'][] = ['original', 'quente', 'frio', 'pb', 'dramatico'];
+
+function cleanFill(f: unknown): ProjFill | undefined {
+  const o = (f ?? {}) as Record<string, unknown>;
+  const url = httpsUrl(o.url);
+  return url ? { url, c: txt(o.c, 300), l: txt(o.l, 120), s: txt(o.s, 2000), label: txt(o.label, 200) } : undefined;
+}
+
+function cleanScreen(sc: unknown) {
+  const o = (sc ?? {}) as Record<string, unknown>;
+  const q = Array.isArray(o.q) ? o.q.slice(0, 4).map((p) => [num((p as number[])?.[0], -1e5, 1e5, 0), num((p as number[])?.[1], -1e5, 1e5, 0)] as [number, number]) : [];
+  return q.length === 4 ? { q, rot: Math.round(num(o.rot, 0, 3, 0)), fill: cleanFill(o.fill) } : null;
+}
+
+function cleanLayer(l: unknown): ProjLayer | null {
+  const o = (l ?? {}) as Record<string, unknown>;
+  const url = httpsUrl(o.url);
+  if (!url) return null;
+  const clip = o.clip as { x?: unknown; w?: unknown } | undefined;
+  const screens = Array.isArray(o.screens) ? o.screens.slice(0, 8).map(cleanScreen).filter((x) => x !== null) : undefined;
+  return {
+    url, iw: num(o.iw, 1, 20000, 1), ih: num(o.ih, 1, 20000, 1), x: num(o.x, -5 * W, 6 * W, W / 2), y: num(o.y, -5 * H, 6 * H, H / 2),
+    scale: num(o.scale, 0.1, 5, 1), fade: FADES.includes(o.fade as Fade) ? (o.fade as Fade) : 'none', opacity: num(o.opacity, 0, 1, 1),
+    clip: clip ? { x: num(clip.x, 0, W, 0), w: num(clip.w, 1, W, W) } : undefined,
+    c: txt(o.c, 300), l: txt(o.l, 120), s: txt(o.s, 2000), label: txt(o.label, 200), screens,
+  };
+}
+
+// Aceita só o formato esperado (vem do navegador e volta do R2): números limitados, URLs https, no máximo 6 camadas.
+export function cleanProject(raw: unknown): Project | null {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  if (o.v !== 1 || !Array.isArray(o.layers)) return null;
+  const lk = (o.look ?? {}) as Record<string, unknown>;
+  const look: Look = { bg: lk.bg === 'dark' ? 'dark' : 'blur', shade: lk.shade !== false, tone: TONES.includes(lk.tone as Look['tone']) ? (lk.tone as Look['tone']) : 'original' };
+  const layers = o.layers.slice(0, 6).map(cleanLayer).filter((x): x is ProjLayer => x !== null);
+  return layers.length ? { v: 1, look, layers } : null;
+}
+
+// Do estado do editor para o projeto (só camadas com URL pública; as demais o editor sobe antes de salvar).
+export function toProject(layers: Layer[], look: Look): Project {
+  return cleanProject({
+    v: 1, look,
+    layers: layers.map(({ id: _id, src: _src, base: _base, screens, ...l }) => ({
+      ...l,
+      screens: screens?.map((sc) => ({ q: sc.q, rot: sc.rot, fill: sc.fill && { url: sc.fill.url, c: sc.fill.c, l: sc.fill.l, s: sc.fill.s, label: sc.fill.label } })),
+    })),
+  }) ?? { v: 1, look, layers: [] };
+}
+
+// Endereço do projeto salvo ao lado da capa feita no editor (admin/<id>-<tempo>-<hex>.jpg -> .json).
+export function projectUrlFor(coverUrl: string, publicBase: string): string | null {
+  const base = publicBase.replace(/\/$/, '');
+  const m = /^(.+\/admin\/\d+-\d+-[0-9a-f]{8})\.jpg$/.exec(coverUrl);
+  return m && m[1].startsWith(`${base}/admin/`) ? `${m[1]}.json` : null;
 }

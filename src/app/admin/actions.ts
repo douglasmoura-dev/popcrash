@@ -2,6 +2,7 @@
 
 import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
+import { cleanProject } from '@/lib/cover-editor';
 import { lookup } from 'node:dns/promises';
 import { BlockList } from 'node:net';
 import { cookies, headers } from 'next/headers';
@@ -603,7 +604,7 @@ export type EditorCredit = { c: string; l: string; s: string };
 const EDITOR_MAX = 1_500_000;
 
 // Aplica exatamente a arte que o editor mostrou: só pixels (sharp reprocessa), 1200x630, crédito de cada camada.
-export async function saveEditorCover(postIdRaw: number, dataUrl: string, credits: EditorCredit[]): Promise<{ ok: true } | { error: string }> {
+export async function saveEditorCover(postIdRaw: number, dataUrl: string, credits: EditorCredit[], projectRaw?: unknown): Promise<{ ok: true } | { error: string }> {
   await requireAdmin();
   const id = Number(postIdRaw);
   if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
@@ -616,7 +617,11 @@ export async function saveEditorCover(postIdRaw: number, dataUrl: string, credit
     // O editor exporta 1200x630: qualquer coisa muito maior que isso não veio dele.
     const url = await globalSlot('save', async () => {
       const jpg = await sharp(Buffer.from(m[2], 'base64'), { limitInputPixels: 2400 * 1260 }).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
-      return uploadR2(`admin/${id}-${Date.now()}-${randomUUID().slice(0, 8)}.jpg`, jpg, 'image/jpeg');
+      const key = `admin/${id}-${Date.now()}-${randomUUID().slice(0, 8)}`;
+      // Projeto ao lado da imagem: permite reabrir a capa no editor depois (mesmo nome, .json).
+      const project = cleanProject(projectRaw);
+      if (project) await uploadR2(`${key}.json`, Buffer.from(JSON.stringify(project)), 'application/json');
+      return uploadR2(`${key}.jpg`, jpg, 'image/jpeg');
     });
     const ai = list.every((c) => c.c === AI_CREDIT);
     const credit = montageCredit(list.map((c) => ({ cover_credit: c.c, cover_license: c.l, cover_source_url: /^https?:\/\//.test(c.s) ? c.s : null })));
@@ -626,6 +631,24 @@ export async function saveEditorCover(postIdRaw: number, dataUrl: string, credit
     return { ok: true };
   } catch (e) {
     return { error: (e instanceof Error ? e.message : 'não deu para salvar a arte').slice(0, 200) };
+  }
+}
+
+// Foto enviada do computador vira arquivo no R2 (para o projeto da capa guardar só URLs). Reprocessada pelo sharp.
+export async function stashImage(dataUrl: string): Promise<{ url: string } | { error: string }> {
+  await requireAdmin();
+  try {
+    if (!r2Ready()) throw new Error('precisa do R2 configurado na Vercel');
+    const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl ?? ''));
+    if (!m || m[2].length > 4_000_000) throw new Error('imagem inválida ou grande demais');
+    return await globalSlot('load', async () => {
+      const img = sharp(Buffer.from(m[2], 'base64'), { limitInputPixels: MAX_PIXELS }).resize(1600, 1600, { fit: 'inside', withoutEnlargement: true });
+      const png = m[1] === 'png';
+      const buf = png ? await img.png().toBuffer() : await img.jpeg({ quality: 88 }).toBuffer();
+      return { url: await uploadR2(`admin/src-${randomUUID()}.${png ? 'png' : 'jpg'}`, buf, png ? 'image/png' : 'image/jpeg') };
+    });
+  } catch (e) {
+    return { error: (e instanceof Error ? e.message : 'não deu para guardar a imagem').slice(0, 200) };
   }
 }
 
