@@ -104,3 +104,9 @@ test('foto do Commons sem licença livre ou sem página do arquivo é descartada
   const [b] = validBlocks([{ ...elenco, pessoas: [{ nome: 'Zendaya', foto: { ...base, licenca: 'All rights reserved' } }, { nome: 'Timothée Chalamet', foto: { ...base, pagina: 'https://evil.example' } }] }]);
   assert.ok(b.pessoas.every((p: any) => !p.foto));
 });
+
+test('Commons: grafias de licença livre aceitas, NC/ND não', async () => {
+  const um = wdFake({ Q1: { label: 'Joy Woods', p106: ['Q33999'], p18: 'Joy.jpg' } });
+  for (const l of ['CC-BY-4.0', 'CC0-1.0', 'CC0', 'Public domain', 'CC BY-SA 3.0']) assert.ok(await commonsPhoto('Joy Woods', { wd: um, cm: cmFake(l) }), l);
+  for (const l of ['CC-BY-NC-4.0', 'CC BY-NC-SA 2.0', 'CC BY-ND 4.0', 'Copyrighted']) assert.equal(await commonsPhoto('Joy Woods', { wd: um, cm: cmFake(l) }), null, l);
+});
