@@ -345,7 +345,7 @@ function medidorNoLugar(blocks) {
   if (!m) return blocks;
   const nm = blockNumbers(m);
   if (blocks.some((b) => b.component === 'Notas' && contem(blockNumbers(b), nm))) return blocks.filter((b) => b !== m);
-  return blocks.filter((b) => !(b.component === 'Variacao' && contem(nm, blockNumbers(b))));
+  return blocks.filter((b) => !(b.component === 'Variacao' && (b.itens || []).length === 1 && contem(nm, blockNumbers(b))));
 }
 const MIN_PAINEL = 3;
 function emPainelDados(blocks) {

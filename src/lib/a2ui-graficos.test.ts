@@ -97,3 +97,23 @@ test('meio lugar: números e medidor cabem junto de 5 blocos de um lugar', () =>
   const folhas = plano.flatMap((b) => (b.filhos ? b.filhos : [b])).map((b) => b.component);
   assert.ok(folhas.includes('Numeros') && folhas.includes('Medidor'), JSON.stringify(folhas));
 });
+
+test('medidor: a nota tem que estar na MESMA frase do agregador (âncora pelo nome)', () => {
+  const fonte = 'No Metacritic, o jogo tem 90 pontos. Na loja, a avaliação dos jogadores é 85.';
+  const ok = validBlocks([{ component: 'Medidor', itens: [{ fonte: 'Metacritic', nota: 90 }] }], fonte) as any[];
+  assert.equal(ok[0].itens[0].nota, 90);
+  assert.equal(validBlocks([{ component: 'Medidor', itens: [{ fonte: 'Metacritic', nota: 85 }] }], fonte).length, 0);
+  // Estreia fora da frase do agregador não entra (a nota atual fica).
+  const [m] = validBlocks([{ component: 'Medidor', itens: [{ fonte: 'Metacritic', nota: 90, estreia: 85 }] }], fonte) as any[];
+  assert.equal(m.itens[0].estreia, undefined);
+});
+
+test('medidor só tira a Variacao de 1 métrica (a nota); Variacao com mais métricas fica', () => {
+  const html = '<p>No Metacritic, o jogo estreou com 99 pontos e está em 98.</p><p>As vendas foram de 10 para 20 milhões.</p>';
+  const med = { component: 'Medidor', itens: [{ fonte: 'Metacritic', nota: 98, escala: 100, pct: 98, estreia: 99 }] };
+  const so = { component: 'Variacao', antes: 'estreia', depois: 'hoje', itens: [{ metrica: 'nota', antes: 99, depois: 98, calculo: { sentido: 'queda' } }] };
+  const duas = { ...so, itens: [...so.itens, { metrica: 'vendas', antes: 10, depois: 20, calculo: { sentido: 'alta' } }] };
+  const tem = (blocos: any[]) => (planBlocks(blocos, { niche: 'games', content: html }) as any[]).flatMap((b) => (b.filhos ? b.filhos : [b])).map((b) => b.component);
+  assert.ok(!tem([med, so]).includes('Variacao'));
+  assert.ok(tem([med, duas]).includes('Variacao'));
+});
