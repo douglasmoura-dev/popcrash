@@ -10,6 +10,7 @@ import { CONTAINERS, isNav, slotsDe, normLayout } from '../../scripts/a2ui-catal
 import { estadoInicial, normEstado } from '../../scripts/a2ui-state.mjs';
 import { EstadoProvider } from './A2uiEstado';
 import { Codigo, Terminal, Formula, Telas, Gamut, Memoria, Tokens, Especificacoes } from './A2uiTecnico';
+import { menosTempo } from '@/lib/duelo';
 import { Avatar, Badge, Callout, EmptyState, Icon, ProgressBar, Rating, StatCard, type Tom } from './a2ui/ui';
 import { Linhas, Radar, RadarSvg, MapaCalor, Treemap, Dispersao, Cascata, Histograma, Fluxos } from './a2ui/Graficos';
 import { CustoDetalhado, Produto, Download } from './a2ui/Comercio';
@@ -424,8 +425,45 @@ function Citacao({ b }: { b: Block }) {
   );
 }
 
+// Comparação de tempo (Douglas, 15/12, referência do "fenômeno GTA"): capa de cada item, número grande, barra
+// proporcional e o destaque calculado ("97,6% menos tempo que GTA 5"). Conta só com os números do bloco.
+const TEMPO_UNID = new Set(['dias', 'semanas', 'meses', 'anos', 'horas']);
+const UNID_1: Record<string, string> = { dias: 'dia', semanas: 'semana', meses: 'mês', anos: 'ano', horas: 'hora' };
+function DueloTempo({ b }: { b: Block }) {
+  const max = Math.max(...b.itens.map((i: Block) => i.valor));
+  const min = Math.min(...b.itens.map((i: Block) => i.valor));
+  const unid = (v: number) => (v === 1 ? UNID_1[b.unidade] || b.unidade : b.unidade);
+  const d = menosTempo(b.itens);
+  return (
+    <figure className="a2ui-block a2ui-duelo">
+      {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
+      <ul>
+        {b.itens.map((i: Block, k: number) => (
+          <li key={k} className={i.valor === min ? 'a2ui-duelo-vence' : undefined}>
+            {i.imagem
+              ? <Avatar className="a2ui-duelo-capa" src={i.imagem.url} alt={i.rotulo} credito={i.imagem.credito} pagina={i.imagem.pagina} width={84} height={112} />
+              : <span className="a2ui-duelo-capa a2ui-elenco-iniciais" aria-hidden="true">{i.rotulo.length <= 6 ? i.rotulo : iniciais(i.rotulo)}</span>}
+            <div>
+              <span className="a2ui-duelo-nome">{i.rotulo}</span>
+              <strong>{i.valor.toLocaleString('pt-BR')} {unid(i.valor)}</strong>
+              <ProgressBar pct={max ? (i.valor / max) * 100 : 0} minimo={2} secundaria={i.valor !== min} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      {d && (
+        <p className="a2ui-duelo-destaque">
+          <strong>{d.pct}% menos tempo</strong> <span>{d.mais} contra {d.que}. Conta feita com os números da matéria.</span>
+        </p>
+      )}
+      <Fonte b={b} />
+    </figure>
+  );
+}
+
 // Barras horizontais: largura proporcional ao maior valor (só CSS, sem JS).
 function Barras({ b }: { b: Block }) {
+  if (TEMPO_UNID.has(b.unidade) && b.itens.length >= 2 && b.itens.length <= 4) return <DueloTempo b={b} />;
   const max = Math.max(...b.itens.map((i: Block) => i.valor));
   const fmt = (v: number) => `${v.toLocaleString('pt-BR')}${b.unidade ? ` ${b.unidade}` : ''}`;
   return (

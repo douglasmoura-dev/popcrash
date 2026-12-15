@@ -6,7 +6,7 @@
 // Catálogo versionado: v2 = v1 + Elenco, Cronologia, Calendario, FichaTitulo, Galeria, Quiz e Enquete; posição e evidências
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
-import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
+import { evidenceSource, tempoPorExtenso, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
 import { RELACAO_TIPOS, tipoRelacao, ehArvore, vencedorNaFrase, placarNaFrase, placarOrientado, estadoPartida, regrasChave, faseDaFrase, VETO, ordemDraft, temNome } from './grafos.mjs';
 import { parseFormula, idsOf, evalFormula } from './formula.mjs';
 import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE, niveis, escalaNota, mediaPonderada } from './quant.mjs';
@@ -221,10 +221,19 @@ function serie(c, source, ev) {
   return { component: 'Serie', titulo: str(c.titulo, 80), unidade, pontos, ...(t ? { tendencia: t } : {}), ...fonteOf(c, source) };
 }
 
+// Capa oficial de cada item da comparação (Douglas, 15/12): só o código põe (barras-capas.mjs; a IA tem a imagem
+// tirada em stripPhotos), com crédito e página da loja/base.
+const capaBarra = (f) => {
+  const url = imageUrl(f?.url);
+  const pagina = typeof f?.pagina === 'string' && /^https:\/\//.test(f.pagina) ? f.pagina.slice(0, 300) : '';
+  return url && typeof f?.credito === 'string' && f.credito.trim() ? { url, credito: f.credito.trim().slice(0, 80), ...(pagina ? { pagina } : {}) } : null;
+};
+
 // Barras: compara um número entre vários itens (ex.: demissões por publisher). Valores precisam estar na fonte.
 function barras(c, source, ev) {
   const raw = (Array.isArray(c.itens) ? c.itens : [])
-    .map((i) => ({ rotulo: str(i?.rotulo, 40), valor: typeof i?.valor === 'number' ? i.valor : Number(String(i?.valor ?? '').replace(',', '.')) }))
+    .map((i) => ({ rotulo: str(i?.rotulo, 40), valor: typeof i?.valor === 'number' ? i.valor : Number(String(i?.valor ?? '').replace(',', '.')), imagem: capaBarra(i?.imagem) }))
+    .map(({ imagem, ...i }) => (imagem ? { ...i, imagem } : i))
     .filter((i) => i.rotulo && Number.isFinite(i.valor) && i.valor >= 0 && numInSource(i.valor, source));
   // Cada valor tem que ser da entidade certa na fonte (não basta o número existir).
   const names = raw.map((i) => i.rotulo);
@@ -2056,6 +2065,8 @@ function block(c, source, depth = 0) {
     return withPlacement(comEstado(out?.layout ? layoutValido(out, containerOf(out.component)) : out, c), c);
   }
   const validate = Object.hasOwn(VALIDATORS, c?.component) ? VALIDATORS[c.component] : null;
+  // Barras de tempo: "levou três dias" na fonte confere como 3 dias.
+  if (c?.component === 'Barras' && source) source = tempoPorExtenso(source);
   const ev = proofCtx(source);
   const out = validate ? validate(c, source, ev) : null;
   // Evidências: trechos da fonte que sustentam o bloco (gravados em @metadata; na leitura, mantidos como vieram).

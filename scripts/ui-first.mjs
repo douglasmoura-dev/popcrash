@@ -6,12 +6,14 @@
 //   - Barras: o mesmo marco medido em dias/meses/anos para 2+ títulos ("GTA 6 ... em 21 dias", "GTA 5 precisou de
 //     869 dias") vira um gráfico de barras.
 
+import { tempoPorExtenso } from './evidence.mjs';
+
 const frases = (t) => String(t).replace(/\s+/g, ' ').split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú"“])/u);
 const limpa = (s = '') => s.replace(/^[\s,;:]+|[\s,;:.]+$/g, '').trim();
 
 // Sujeito: o nome logo antes do verbo, depois da última vírgula ("Na quinta-feira (11), GTA 6 levou" -> "GTA 6").
 function sujeitoAntes(trecho) {
-  const t = limpa(trecho.split(/[,;:]/).pop() || '');
+  const t = limpa(trecho.split(/[,;]|:(?!\s+[A-ZÀ-Ú])/u).pop() || '');
   const m = t.match(/((?:[A-ZÀ-Ú0-9][\p{L}\p{N}'’:-]*\s?){1,5})$/u);
   return m ? limpa(m[1]) : '';
 }
@@ -49,23 +51,49 @@ export function premiacaoCandidates(text = '') {
   return [];
 }
 
-// Tempo até um marco: "<Título> ... em 21 dias" e "<Título> precisou de 869 dias".
-const TEMPO = /(\d{1,3}(?:\.\d{3})*|\d+)\s+(dias|semanas|meses|anos)\b/i;
+// Tempo até um marco: "<Título> ... em 21 dias", "<Título> precisou de 869 dias", "GTA 5 levou três dias para atingir
+// US$ 1 bilhão, enquanto Vingadores: Ultimato precisou de cinco dias" (por extenso e duas orações na mesma frase).
+// O assunto da matéria entra com 1 dia quando a fonte diz que ele passou do marco em dinheiro já no primeiro dia.
+const TEMPO = /(\d{1,3}(?:\.\d{3})*|\d+)\s+(dias?|semanas?|meses|m[eê]s|anos?)\b/i;
+const UNID = { dia: 'dias', dias: 'dias', semana: 'semanas', semanas: 'semanas', mes: 'meses', 'mês': 'meses', meses: 'meses', ano: 'anos', anos: 'anos' };
 const VERBO_TEMPO = /\b(atinge|atingiu|alcança|alcançou|chega|chegou|bateu|vendeu|precisou de|levou|demorou|ultrapassa|ultrapassou|supera|superou|passou|somou|cruzou|registrou)\b/i;
+const MARCA = /((?:US\$|R\$)\s?\d+(?:,\d+)?\s+(?:milhões|milhão|bilhões|bilhão)|\d+(?:,\d+)?\s+(?:milhões|milhão|mil|bilhões|bilhão)(?:\s+de\s+[\p{L}]+)?)/u;
+const oracoes = (f) => f.split(/,\s*(?:enquanto|ao passo que|mas|já)\s+|;\s+/i);
 export function tempoCandidates(text = '') {
-  const itens = [];
-  let unidade = '';
-  let marca = '';
-  for (const f of frases(text)) {
-    const t = f.match(TEMPO);
-    const v = f.match(VERBO_TEMPO);
-    if (!t || !v || v.index > t.index) continue;
-    if (unidade && t[2].toLowerCase() !== unidade) continue;
-    const rotulo = sujeitoAntes(f.slice(0, v.index));
-    if (!rotulo || rotulo.length > 40 || itens.some((i) => i.rotulo === rotulo)) continue;
-    unidade = t[2].toLowerCase();
-    marca ||= f.match(/(\d+(?:,\d+)?\s+(?:milhões|milhão|mil|bilhões|bilhão)(?:\s+de\s+[\p{L}]+)?)/u)?.[1] || '';
-    itens.push({ rotulo, valor: Number(t[1].replace(/\./g, '')) });
+  text = tempoPorExtenso(text);
+  // Um grupo por marco: a oração sem marco herda o da oração anterior da mesma frase ("enquanto X precisou de...").
+  const grupos = new Map();
+  for (const frase of frases(text)) {
+    let herdada = '';
+    for (const f of oracoes(frase)) {
+      const t = f.match(TEMPO);
+      const v = f.match(VERBO_TEMPO);
+      const propria = f.match(MARCA)?.[1] || '';
+      if (propria) herdada = propria;
+      if (!t || !v || v.index > t.index) continue;
+      const rotulo = sujeitoAntes(f.slice(0, v.index));
+      if (!rotulo || rotulo.length > 40) continue;
+      const marca = propria || herdada;
+      const unidade = UNID[t[2].toLowerCase()];
+      // "60 milhões de cópias" e "a mesma marca de 60 milhões" são o mesmo marco.
+      const chave = `${/\$/.test(marca) ? '$' : ''}${marca ? valorNum(marca) : ''}|${unidade}`;
+      const g = grupos.get(chave) || { marca, unidade, itens: [] };
+      if (marca.length > g.marca.length) g.marca = marca;
+      if (!g.itens.some((i) => i.rotulo === rotulo)) g.itens.push({ rotulo, valor: Number(t[1].replace(/\./g, '')) });
+      grupos.set(chave, g);
+    }
+  }
+  // Fica o grupo com mais itens; no empate, o marco em dinheiro.
+  const melhor = [...grupos.values()].sort((x, y) => y.itens.length - x.itens.length || /\$/.test(y.marca) - /\$/.test(x.marca))[0];
+  if (!melhor) return [];
+  const { marca, unidade, itens } = melhor;
+  // "US$ 3,79 bilhões de receita no primeiro dia": passou de "US$ 1 bilhão" em 1 dia.
+  const a = assuntoComValor(text);
+  if (unidade === 'dias' && /^(US|R)\$/.test(marca) && a && !itens.some((i) => i.rotulo === a.nome)) {
+    const alvo = valorNum(marca);
+    const dia1 = frases(text).find((f) => /\b1 dia\b/i.test(f) && (f.match(/(?:US|R)\$\s?\d+(?:,\d+)?\s+(?:milhões|milhão|bilhões|bilhão)/gu) || [])
+      .some((m) => valorNum(m) >= alvo));
+    if (dia1) itens.unshift({ rotulo: a.nome, valor: 1 });
   }
   if (itens.length < 2) return [];
   return [{ component: 'Barras', titulo: marca ? `Quanto tempo até ${marca}` : `Tempo até o marco, em ${unidade}`, unidade, itens }];
