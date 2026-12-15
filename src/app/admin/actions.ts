@@ -215,6 +215,9 @@ type CoverValues = { url: string; credit: string; license: string; sourceUrl: st
 
 async function saveCover(form: FormData, id: number) {
   const url = await assertImage(parseCoverUrl(field(form, 'cover_url', 2000)));
+  // Capa não se repete (Douglas 15/12): a mesma imagem já é capa de outra matéria.
+  const [other] = await db.unsafe('SELECT id FROM posts WHERE cover_url = $1 AND id <> $2 LIMIT 1', [url.toString(), id]);
+  if (other) throw new Error(`essa imagem já é capa da matéria ${other.id}; escolha outra`);
   const source = field(form, 'cover_source_url', 2000);
   await writeCover(id, {
     url: url.toString(),

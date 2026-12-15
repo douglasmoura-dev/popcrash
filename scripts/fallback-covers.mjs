@@ -107,6 +107,13 @@ async function upload(key, { body, type }) {
 }
 
 // Sobe uma imagem pronta (ex.: capa dupla) e devolve a URL pública; só quando o domínio público serve o bucket.
+// Upload direto (sem depender do lote de artes carregado): usado pelo banco de imagens no posts-admin.
+export async function uploadStored(key, file) {
+  if (!enabled()) return null;
+  await upload(key, file);
+  return `${PUBLIC_URL}/${key}`;
+}
+
 export async function uploadPublic(key, file) {
   if (!enabled() || available.size === 0) return null;
   await upload(key, file);

@@ -80,7 +80,7 @@ test('formato antigo de capa vira candidato com fonte e direito', () => {
 });
 
 const DB = process.env.VISUAL_TEST_DB;
-test('com biblioteca: 2ª matéria da mesma entidade não faz chamada externa; abstenção fica em cache', { skip: !DB && 'sem VISUAL_TEST_DB' }, async () => {
+test('com biblioteca: 2ª matéria da mesma entidade reaproveita imagem do corpo, capa não se repete; abstenção fica em cache', { skip: !DB && 'sem VISUAL_TEST_DB' }, async () => {
   const postgres = (await import('postgres')).default;
   const db = postgres(DB, { max: 1, onnotice: () => {} });
   try {
@@ -89,14 +89,22 @@ test('com biblioteca: 2ª matéria da mesma entidade não faz chamada externa; a
     const img = await sharp({ create: { width: 1920, height: 1080, channels: 3, background: '#345' } }).jpeg().toBuffer();
     let searches = 0;
     const deps = { db, validate: okValidate, fetchImage: async () => img, adapters: [{ name: 'a', search: async () => { searches++; return [steamCand(1)]; } }] };
-    const first = await research(req(), { ...deps, postId: 1 });
+    const inline = { purpose: 'inline' };
+    const first = await research(req(inline), { ...deps, postId: 1 });
     assert.equal(first.from, 'search');
-    const second = await research(req(), { ...deps, postId: 2 });
+    const second = await research(req(inline), { ...deps, postId: 2 });
     assert.equal(second.from, 'library');
     assert.equal(second.cost.externalCalls, 0);
     assert.equal(searches, 1);
     const [{ n }] = await db`select count(*)::int as n from visual_asset_uses`;
     assert.equal(n, 2);
+
+    // Capa (Douglas 15/12, "imagens não podem ser repetidas"): a mesma imagem não vira capa de outra matéria,
+    // nem pela biblioteca nem achada de novo na busca externa.
+    const c1 = await research(req(), { ...deps, postId: 3 });
+    assert.equal(c1.assets.length, 1);
+    const c2 = await research(req(), { ...deps, postId: 4, ignoreCache: true });
+    assert.equal(c2.assets.length, 0);
 
     const none = { ...deps, adapters: [{ name: 'vazio', search: async () => { searches++; return []; } }] };
     const r1 = await research(visualRequest({ entity: { name: 'Jogo Inexistente', kind: 'game' }, purpose: 'cover' }), none);

@@ -19,7 +19,7 @@ const SOURCE_BY_IMAGE_HOST = [
   [/(^|\.)(xbox\.com|s-microsoft\.com|xboxlive\.com)$/, 'xbox'],
   [/(^|\.)anilist\.co$/, 'anilist'],
 ];
-const sourceOfUrl = (u) => {
+export const sourceOfUrl = (u) => {
   try {
     const host = new URL(u).hostname;
     for (const [re, s] of SOURCE_BY_IMAGE_HOST) if (re.test(host)) return s;

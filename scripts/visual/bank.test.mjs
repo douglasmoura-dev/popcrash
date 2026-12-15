@@ -1,0 +1,71 @@
+// Banco de imagens próprio (Douglas 15/12). Funções puras sempre; as de banco com VISUAL_TEST_DB (Postgres descartável).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import sharp from 'sharp';
+import { coverCandidate, postImages, ingestImage, ingestPost, coverTaken, searchBank } from './bank.mjs';
+import { findAssets } from './library.mjs';
+import { visualRequest } from './contracts.mjs';
+
+const steam = { cover_url: 'https://shared.steamstatic.com/a/header.jpg', cover_credit: 'Team Cherry (divulgação)', cover_license: 'divulgação', cover_source_url: 'https://store.steampowered.com/app/1' };
+
+test('capa entra no banco só com fonte e direito conhecidos', () => {
+  assert.equal(coverCandidate(steam).source, 'steam');
+  assert.equal(coverCandidate({ ...steam, cover_url: 'https://img.popcrash.com.br/montagens/x.jpg' }), null);
+  assert.equal(coverCandidate({ ...steam, cover_url: 'https://site-qualquer.com/x.jpg' }), null);
+  assert.equal(coverCandidate({ ...steam, cover_source_url: '' }), null); // sem página de origem: canPublish recusa
+});
+
+test('postImages: capa como cover, com o nome do assunto como entidade', () => {
+  const [c] = postImages({ ...steam, id: 1, niche: 'games', content: '<p>x</p>' }, { names: ['Hollow Knight: Silksong'] });
+  assert.equal(c.role, 'cover');
+  assert.deepEqual(c.entities, [{ kind: 'game', name: 'Hollow Knight: Silksong' }]);
+});
+
+const DB = process.env.VISUAL_TEST_DB;
+test('banco: guarda sem duplicata e capa não se repete', { skip: !DB && 'sem VISUAL_TEST_DB' }, async () => {
+  const postgres = (await import('postgres')).default;
+  const db = postgres(DB, { max: 1, onnotice: () => {} });
+  try {
+    await db.unsafe('drop table if exists visual_searches, visual_asset_uses, visual_asset_entities, visual_assets, posts cascade');
+    await db.unsafe(readFileSync(new URL('../../db/visual.sql', import.meta.url), 'utf8'));
+    await db.unsafe('create table posts (id int primary key, cover_url text)');
+    const img = await sharp({ create: { width: 1600, height: 900, channels: 3, background: '#2a6' } })
+      .composite([{ input: Buffer.from('<svg width="1600" height="900"><circle cx="400" cy="300" r="200" fill="#fff"/></svg>') }]).jpeg().toBuffer();
+    const other = await sharp(img).flop().jpeg().toBuffer();
+    const fetch = async (u) => (u.includes('outra') ? other : img);
+    const stored = [];
+    const store = async (key) => { stored.push(key); return `https://img.popcrash.com.br/${key}`; };
+    const names = ['Hollow Knight: Silksong'];
+
+    const a = await ingestPost(db, { ...steam, id: 1, niche: 'games', content: '' }, { names, fetch, store });
+    assert.deepEqual([a.novas, a.repetidas.length], [1, 0]);
+    assert.ok(stored.some((k) => k.startsWith('biblioteca/')));
+    await db.unsafe("insert into posts values (1, $1)", [steam.cover_url]);
+
+    // Mesma imagem por outro endereço como capa de outra matéria: repetida, não registra uso.
+    const mirror = { ...steam, cover_url: 'https://cdn.akamai.steamstatic.com/b/header.jpg' };
+    const b = await ingestPost(db, { ...mirror, id: 2, niche: 'games', content: '' }, { names, fetch, store });
+    assert.deepEqual(b.repetidas, [1]);
+    assert.equal(await coverTaken(db, mirror, { postId: 2, fetch }), 1);
+    assert.equal(await coverTaken(db, steam, { postId: 1, fetch }), null); // a própria matéria não conta
+    assert.equal(await coverTaken(db, { cover_url: 'https://cdn.akamai.steamstatic.com/outra.jpg' }, { postId: 2, fetch }), null);
+
+    // Reprocessar a mesma matéria não duplica nada.
+    const again = await ingestPost(db, { ...steam, id: 1, niche: 'games', content: '' }, { names, fetch, store });
+    assert.deepEqual([again.novas, again.reaproveitadas], [0, 1]);
+    const [{ n }] = await db.unsafe('select count(*)::int as n from visual_assets');
+    const [{ u }] = await db.unsafe('select count(*)::int as u from visual_asset_uses');
+    assert.deepEqual([n, u], [1, 1]);
+
+    // Busca: agente (capa) e /admin não oferecem imagem que já é capa; bloco no corpo pode.
+    const capa = visualRequest({ entity: { name: names[0], kind: 'game' }, purpose: 'cover' });
+    assert.equal((await findAssets(db, capa)).length, 0);
+    assert.equal((await findAssets(db, visualRequest({ entity: { name: names[0], kind: 'game' }, purpose: 'inline' }))).length, 1);
+    assert.equal((await searchBank(db, 'silksong')).length, 1);
+    assert.equal((await searchBank(db, 'silksong', { freeOnly: true })).length, 0);
+  } finally {
+    await db.unsafe('drop table if exists visual_searches, visual_asset_uses, visual_asset_entities, visual_assets, posts cascade').catch(() => {});
+    await db.end();
+  }
+});
