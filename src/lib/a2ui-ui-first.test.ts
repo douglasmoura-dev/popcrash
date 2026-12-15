@@ -97,3 +97,24 @@ test('lista de prêmios com o vencedor citado de outro jeito, até 3 frases depo
   assert.equal(de('Melhor Jogo de Ação e Aventura'), 'GTA 6');
   assert.equal(de('Melhor Direção de Arte'), 'The Legend of Zelda: Ocarina of Time Remake');
 });
+
+test('tempo até marco em dinheiro: por extenso, duas orações e o assunto no primeiro dia', () => {
+  const fonte = 'GTA 6 atinge 60 milhões de cópias em 21 dias. A Take-Two diz que GTA 6 fez US$ 3,79 bilhões de receita no primeiro dia. '
+    + 'GTA 5 levou três dias para atingir US$ 1 bilhão em 2013, enquanto Vingadores: Ultimato precisou de cinco dias nas bilheterias.';
+  const [b] = validBlocks(tempoCandidates(fonte), fonte) as any[];
+  assert.equal(b.component, 'Barras');
+  assert.equal(b.titulo, 'Quanto tempo até US$ 1 bilhão');
+  assert.deepEqual(b.itens.map((i: any) => [i.rotulo, i.valor]), [['GTA 6', 1], ['GTA 5', 3], ['Vingadores: Ultimato', 5]]);
+});
+
+test('tempo: marcos diferentes não se misturam no mesmo gráfico', () => {
+  const t = 'GTA 6 atinge 60 milhões de cópias em 21 dias. GTA 5 levou três dias para atingir US$ 1 bilhão.';
+  assert.deepEqual(tempoCandidates(t), []);
+});
+
+test('premiação: total da fonte ("oito estatuetas") fica no bloco para o placar dizer quantas faltam', () => {
+  const [p] = validBlocks(premiacaoCandidates(texto), texto) as any[];
+  assert.equal(p.total, 8);
+  const [semTotal] = validBlocks([{ ...p, total: 12 }], texto) as any[];
+  assert.equal(semTotal.total, undefined);
+});

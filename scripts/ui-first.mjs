@@ -6,12 +6,16 @@
 //   - Barras: o mesmo marco medido em dias/meses/anos para 2+ títulos ("GTA 6 ... em 21 dias", "GTA 5 precisou de
 //     869 dias") vira um gráfico de barras.
 
-const frases = (t) => String(t).replace(/\s+/g, ' ').split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú"“])/u);
+import { tempoPorExtenso } from './evidence.mjs';
+
+// Frases longas demais (texto colado sem pontuação) são cortadas: as regex rodam sobre trechos curtos (ReDoS).
+const MAX_FRASE = 600;
+const frases = (t) => String(t).slice(0, 60_000).replace(/\s+/g, ' ').split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú"“])/u).map((f) => f.slice(0, MAX_FRASE));
 const limpa = (s = '') => s.replace(/^[\s,;:]+|[\s,;:.]+$/g, '').trim();
 
 // Sujeito: o nome logo antes do verbo, depois da última vírgula ("Na quinta-feira (11), GTA 6 levou" -> "GTA 6").
 function sujeitoAntes(trecho) {
-  const t = limpa(trecho.split(/[,;:]/).pop() || '');
+  const t = limpa(trecho.split(/[,;]|:(?!\s+[A-ZÀ-Ú])/u).pop() || '');
   const m = t.match(/((?:[A-ZÀ-Ú0-9][\p{L}\p{N}'’:-]*\s?){1,5})$/u);
   return m ? limpa(m[1]) : '';
 }
@@ -30,6 +34,11 @@ const LISTA = /(?:estatuetas|pr[eê]mios|trof[eé]us|categorias)[^.]*?\b(?:inclu
 const PERDEU = /(?:única|unica|só|so)\s+categoria\s+(?:que|em que)\s+(?:não|nao)\s+(?:venceu|levou|ganhou)\s+foi\s+([^,]+?),\s*que\s+ficou\s+com\s+([^.]+)/i;
 const EVENTO = /\b(?:no|na|do|da)\s+((?:The\s+)?(?:[A-Z][\p{L}]+\s){0,4}(?:Awards|Prêmio|Premio|Oscar|Globo de Ouro|Emmy|Grammy)(?:\s+\d{4})?)/u;
 
+const EXT = { duas: 2, dois: 2, 'três': 3, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13 };
+export function totalDePremios(f = '') {
+  const m = String(f).match(/\b(\d{1,2}|duas|dois|três|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze)\s+(?:estatuetas|pr[eê]mios|trof[eé]us|categorias)\b/iu);
+  return m ? (EXT[m[1].toLowerCase()] ?? Number(m[1])) : 0;
+}
 export function premiacaoCandidates(text = '') {
   for (const f of frases(text)) {
     const v = f.match(LEVOU);
@@ -44,30 +53,72 @@ export function premiacaoCandidates(text = '') {
     if (perdeu) categorias.push({ categoria: limpa(perdeu[1]), indicados: [], vencedor: limpa(perdeu[2]) });
     if (categorias.length < 2) continue;
     const evento = f.match(EVENTO)?.[1]?.trim();
-    return [{ component: 'Premiacao', titulo: evento ? `Os prêmios no ${evento}` : 'Prêmios por categoria', ...(evento ? { evento } : {}), categorias: categorias.slice(0, 8) }];
+    // "com oito estatuetas": total de vitórias, para o placar dizer "5 das 8" quando o texto não lista todas.
+    const total = totalDePremios(f);
+    return [{ component: 'Premiacao', titulo: evento ? `Os prêmios no ${evento}` : 'Prêmios por categoria', ...(evento ? { evento } : {}), ...(total ? { total } : {}), categorias: categorias.slice(0, 8) }];
   }
   return [];
 }
 
-// Tempo até um marco: "<Título> ... em 21 dias" e "<Título> precisou de 869 dias".
-const TEMPO = /(\d{1,3}(?:\.\d{3})*|\d+)\s+(dias|semanas|meses|anos)\b/i;
+// Tempo até um marco: "<Título> ... em 21 dias", "<Título> precisou de 869 dias", "GTA 5 levou três dias para atingir
+// US$ 1 bilhão, enquanto Vingadores: Ultimato precisou de cinco dias" (por extenso e duas orações na mesma frase).
+// O assunto da matéria entra com 1 dia quando a fonte diz que ele passou do marco em dinheiro já no primeiro dia.
+const TEMPO = /(\d{1,3}(?:\.\d{3})*|\d+)\s+(dias?|semanas?|meses|m[eê]s|anos?)\b/i;
+const UNID = { dia: 'dias', dias: 'dias', semana: 'semanas', semanas: 'semanas', mes: 'meses', 'mês': 'meses', meses: 'meses', ano: 'anos', anos: 'anos' };
 const VERBO_TEMPO = /\b(atinge|atingiu|alcança|alcançou|chega|chegou|bateu|vendeu|precisou de|levou|demorou|ultrapassa|ultrapassou|supera|superou|passou|somou|cruzou|registrou)\b/i;
-export function tempoCandidates(text = '') {
-  const itens = [];
-  let unidade = '';
-  let marca = '';
-  for (const f of frases(text)) {
-    const t = f.match(TEMPO);
-    const v = f.match(VERBO_TEMPO);
-    if (!t || !v || v.index > t.index) continue;
-    if (unidade && t[2].toLowerCase() !== unidade) continue;
-    const rotulo = sujeitoAntes(f.slice(0, v.index));
-    if (!rotulo || rotulo.length > 40 || itens.some((i) => i.rotulo === rotulo)) continue;
-    unidade = t[2].toLowerCase();
-    marca ||= f.match(/(\d+(?:,\d+)?\s+(?:milhões|milhão|mil|bilhões|bilhão)(?:\s+de\s+[\p{L}]+)?)/u)?.[1] || '';
-    itens.push({ rotulo, valor: Number(t[1].replace(/\./g, '')) });
+const MARCA = /((?:US\$|R\$)\s?\d+(?:,\d+)?\s+(?:milhões|milhão|bilhões|bilhão)|\d+(?:,\d+)?\s+(?:milhões|milhão|mil|bilhões|bilhão)(?:\s+de\s+[\p{L}]+)?)/u;
+const ESTIMA = /\b(estimativa|estima|estimad[oa]s?|segundo (?:a|o) (?:agência|consultoria|empresa de pesquisa)|de acordo com (?:a|o) (?:agência|consultoria))\b/i;
+const oracoes = (f) => f.split(/,\s*(?:enquanto|ao passo que|mas|já)\s+|;\s+/i);
+// Item de uma oração: "<Sujeito> levou N dias". null se a oração não mede tempo até um marco.
+function itemDeTempo(f) {
+  const t = f.match(TEMPO);
+  const v = f.match(VERBO_TEMPO);
+  if (!t || !v || v.index > t.index) return null;
+  const rotulo = sujeitoAntes(f.slice(0, v.index));
+  return rotulo && rotulo.length <= 40 ? { rotulo, valor: Number(t[1].replace(/\./g, '')), unidade: UNID[t[2].toLowerCase()] } : null;
+}
+// "60 milhões de cópias" e "a mesma marca de 60 milhões" são o mesmo marco.
+const chaveMarco = (marca, unidade) => `${/\$/.test(marca) ? '$' : ''}${marca ? valorNum(marca) : ''}|${unidade}`;
+// Um grupo por marco: a oração sem marco herda o da oração anterior da mesma frase ("enquanto X precisou de...").
+function gruposDeTempo(text) {
+  const grupos = new Map();
+  for (const frase of frases(text)) {
+    // Número de estimativa (agência, consultoria) fica marcado: o leitor vê que não é dado oficial (#266).
+    const estimado = ESTIMA.test(frase);
+    let herdada = '';
+    for (const f of oracoes(frase)) {
+      const propria = f.match(MARCA)?.[1] || '';
+      herdada = propria || herdada;
+      const item = itemDeTempo(f);
+      if (!item) continue;
+      const chave = chaveMarco(herdada, item.unidade);
+      const g = grupos.get(chave) || { marca: herdada, unidade: item.unidade, itens: [] };
+      if (herdada.length > g.marca.length) g.marca = herdada;
+      if (!g.itens.some((i) => i.rotulo === item.rotulo)) g.itens.push({ rotulo: item.rotulo, valor: item.valor, ...(estimado ? { estimado } : {}) });
+      grupos.set(chave, g);
+    }
   }
+  return [...grupos.values()];
+}
+// "US$ 3,79 bilhões de receita no primeiro dia": o assunto passou de "US$ 1 bilhão" em 1 dia.
+const VALOR_US = /(?:US|R)\$\s?\d+(?:,\d+)?\s+(?:milhões|milhão|bilhões|bilhão)/gu;
+function assuntoNoPrimeiroDia({ marca, unidade, itens }, text) {
+  if (unidade !== 'dias' || !/^(US|R)\$/.test(marca)) return null;
+  const a = assuntoComValor(text);
+  if (!a || itens.some((i) => i.rotulo === a.nome)) return null;
+  const alvo = valorNum(marca);
+  const dia1 = frases(text).some((f) => /\b1 dia\b/i.test(f) && (f.match(VALOR_US) || []).some((m) => valorNum(m) >= alvo));
+  return dia1 ? { rotulo: a.nome, valor: 1 } : null;
+}
+export function tempoCandidates(text = '') {
+  text = tempoPorExtenso(text);
+  // Fica o grupo com mais itens; no empate, o marco em dinheiro.
+  const melhor = gruposDeTempo(text).sort((x, y) => y.itens.length - x.itens.length || /\$/.test(y.marca) - /\$/.test(x.marca))[0];
+  if (!melhor) return [];
+  const extra = assuntoNoPrimeiroDia(melhor, text);
+  const itens = extra ? [extra, ...melhor.itens] : melhor.itens;
   if (itens.length < 2) return [];
+  const { marca, unidade } = melhor;
   return [{ component: 'Barras', titulo: marca ? `Quanto tempo até ${marca}` : `Tempo até o marco, em ${unidade}`, unidade, itens }];
 }
 
@@ -150,7 +201,8 @@ export function mesclaPremiacao(blocos) {
     }
   }
   const outra = prems.find((p) => p !== base && p.evento);
-  const junto = { ...base, ...(!base.evento && outra ? { evento: outra.evento } : {}), categorias: categorias.slice(0, 8) };
+  const total = Math.max(0, ...prems.map((p) => Number(p.total) || 0));
+  const junto = { ...base, ...(!base.evento && outra ? { evento: outra.evento } : {}), ...(total ? { total } : {}), categorias: categorias.slice(0, 8) };
   const primeira = blocos.indexOf(prems[0]);
   return blocos.flatMap((b, i) => (b?.component !== 'Premiacao' ? [b] : i === primeira ? [{ ...junto, ...(prems[0].apos === undefined ? {} : { apos: prems[0].apos }) }] : []));
 }

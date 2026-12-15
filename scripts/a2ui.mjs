@@ -6,7 +6,8 @@
 // Catálogo versionado: v2 = v1 + Elenco, Cronologia, Calendario, FichaTitulo, Galeria, Quiz e Enquete; posição e evidências
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
-import { evidenceSource, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
+import { totalDePremios } from './ui-first.mjs';
+import { evidenceSource, tempoPorExtenso, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
 import { RELACAO_TIPOS, tipoRelacao, ehArvore, vencedorNaFrase, placarNaFrase, placarOrientado, estadoPartida, regrasChave, faseDaFrase, VETO, ordemDraft, temNome } from './grafos.mjs';
 import { parseFormula, idsOf, evalFormula } from './formula.mjs';
 import { variacao as calcVariacao, proporcoes, tipoUnidade, tendencia, analiseTabela, AUSENTE, niveis, escalaNota, mediaPonderada } from './quant.mjs';
@@ -72,9 +73,11 @@ function trailer(c) {
   if (!YT_ID.test(videoId)) return null;
   const rotulo = str(c.rotulo, 40);
   const outros = (Array.isArray(c.outros) ? c.outros : [])
-    .map((o) => ({ videoId: str(o?.videoId, 11), titulo: str(o?.titulo, 100) || 'Trailer', rotulo: str(o?.rotulo, 40), ...(str(o?.canal, 60) ? { canal: str(o?.canal, 60) } : {}) }))
+    // quem/data (#266): anúncio de evento lido do texto da matéria pelo código ("a Capcom ... previsto para 2027").
+    .map((o) => ({ videoId: str(o?.videoId, 11), titulo: str(o?.titulo, 100) || 'Trailer', rotulo: str(o?.rotulo, 40), ...(str(o?.canal, 60) ? { canal: str(o?.canal, 60) } : {}),
+      ...(str(o?.quem, 40) ? { quem: str(o?.quem, 40) } : {}), ...(str(o?.data, 40) ? { data: str(o?.data, 40) } : {}) }))
     .filter((o, i, a) => YT_ID.test(o.videoId) && o.rotulo && o.videoId !== videoId && a.findIndex((x) => x.videoId === o.videoId) === i)
-    .slice(0, 3);
+    .slice(0, 5);
   const canal = str(c.canal, 60);
   return { component: 'Trailer', videoId, titulo: str(c.titulo, 100) || 'Trailer', ...(rotulo ? { rotulo } : {}), ...(canal ? { canal } : {}), ...(outros.length ? { outros } : {}) };
 }
@@ -221,10 +224,19 @@ function serie(c, source, ev) {
   return { component: 'Serie', titulo: str(c.titulo, 80), unidade, pontos, ...(t ? { tendencia: t } : {}), ...fonteOf(c, source) };
 }
 
+// Capa oficial de cada item da comparação (Douglas, 15/12): só o código põe (barras-capas.mjs; a IA tem a imagem
+// tirada em stripPhotos), com crédito e página da loja/base.
+const capaBarra = (f) => {
+  const url = imageUrl(f?.url);
+  const pagina = typeof f?.pagina === 'string' && /^https:\/\//.test(f.pagina) ? f.pagina.slice(0, 300) : '';
+  return url && typeof f?.credito === 'string' && f.credito.trim() ? { url, credito: f.credito.trim().slice(0, 80), ...(pagina ? { pagina } : {}) } : null;
+};
+
 // Barras: compara um número entre vários itens (ex.: demissões por publisher). Valores precisam estar na fonte.
 function barras(c, source, ev) {
   const raw = (Array.isArray(c.itens) ? c.itens : [])
-    .map((i) => ({ rotulo: str(i?.rotulo, 40), valor: typeof i?.valor === 'number' ? i.valor : Number(String(i?.valor ?? '').replace(',', '.')) }))
+    .map((i) => ({ rotulo: str(i?.rotulo, 40), valor: typeof i?.valor === 'number' ? i.valor : Number(String(i?.valor ?? '').replace(',', '.')), imagem: capaBarra(i?.imagem) }))
+    .map(({ imagem, ...i }, k) => ({ ...i, ...(imagem ? { imagem } : {}), ...(c.itens[k]?.estimado === true ? { estimado: true } : {}) }))
     .filter((i) => i.rotulo && Number.isFinite(i.valor) && i.valor >= 0 && numInSource(i.valor, source));
   // Cada valor tem que ser da entidade certa na fonte (não basta o número existir).
   const names = raw.map((i) => i.rotulo);
@@ -746,6 +758,20 @@ function naListaDoVencedor(src, v, cat) {
   }
   return null;
 }
+// Destaque (código): quem venceu 2+ categorias; o site marca o troféu dele e as que ele perdeu (UI First, 14/12).
+function destaqueDaPremiacao(categorias) {
+  const vitorias = new Map();
+  categorias.forEach((k) => k.vencedor && vitorias.set(norm(k.vencedor), (vitorias.get(norm(k.vencedor)) || 0) + 1));
+  const max = Math.max(0, ...vitorias.values());
+  const top = max >= 2 ? categorias.find((k) => k.vencedor && vitorias.get(norm(k.vencedor)) === max) : null;
+  return { top, ganhou: max };
+}
+// Total de vitórias do destaque ("oito estatuetas"): só se a fonte diz esse total, e maior que as listadas.
+function totalDaPremiacao(total, ganhou, source) {
+  if (!Number.isInteger(total) || total <= ganhou || total > 50) return 0;
+  return !source || totalDePremios(source) === total || frasesComTotal(source, total) ? total : 0;
+}
+const frasesComTotal = (source, n) => String(source).split(/(?<=[.!?])\s+/).some((f) => totalDePremios(f) === n);
 function premiacao(c, source, ev) {
   const raw = (Array.isArray(c.categorias) ? c.categorias : [])
     .map((k) => ({ categoria: str(k?.categoria, 60), indicados: list(k?.indicados, 8, 60), vencedor: str(k?.vencedor, 60) }))
@@ -772,11 +798,9 @@ function premiacao(c, source, ev) {
   if (!categorias.length) return null;
   const evento = str(c.evento, 80);
   const data = str(c.data, 30);
-  // Destaque (código): quem venceu 2+ categorias; o site marca o troféu dele e as que ele perdeu (UI First, 14/12).
-  const vitorias = new Map();
-  categorias.forEach((k) => k.vencedor && vitorias.set(norm(k.vencedor), (vitorias.get(norm(k.vencedor)) || 0) + 1));
-  const top = categorias.find((k) => k.vencedor && vitorias.get(norm(k.vencedor)) >= 2 && vitorias.get(norm(k.vencedor)) === Math.max(...vitorias.values()));
-  return { component: 'Premiacao', titulo: str(c.titulo, 80) || 'Indicados e vencedores', ...(top ? { destaque: top.vencedor } : {}), ...(evento && inSource(evento, source) ? { evento } : {}), ...(data && inSource(data, source) ? { data } : {}), categorias };
+  const { top, ganhou } = destaqueDaPremiacao(categorias);
+  const total = top ? totalDaPremiacao(c.total, ganhou, source) : 0;
+  return { component: 'Premiacao', titulo: str(c.titulo, 80) || 'Indicados e vencedores', ...(top ? { destaque: top.vencedor } : {}), ...(total ? { total } : {}), ...(evento && inSource(evento, source) ? { evento } : {}), ...(data && inSource(data, source) ? { data } : {}), categorias };
 }
 
 // HistoricoPrecos (#92, PriceHistory): preço de um produto em datas diferentes, como a fonte publicou.
@@ -2056,6 +2080,8 @@ function block(c, source, depth = 0) {
     return withPlacement(comEstado(out?.layout ? layoutValido(out, containerOf(out.component)) : out, c), c);
   }
   const validate = Object.hasOwn(VALIDATORS, c?.component) ? VALIDATORS[c.component] : null;
+  // Barras de tempo: "levou três dias" na fonte confere como 3 dias.
+  if (c?.component === 'Barras' && source) source = tempoPorExtenso(source);
   const ev = proofCtx(source);
   const out = validate ? validate(c, source, ev) : null;
   // Evidências: trechos da fonte que sustentam o bloco (gravados em @metadata; na leitura, mantidos como vieram).

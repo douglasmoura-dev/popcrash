@@ -15,6 +15,9 @@
 //   node scripts/posts-admin.mjs consistencia [dias] -> só leitura: validador de consistência (#267) nas publicadas
 //   node scripts/posts-admin.mjs unpublish <id> ... -> volta a rascunho (como o Despublicar do /admin; desfaz no /admin)
 //   node scripts/posts-admin.mjs gj-undo <id> ...  -> tira o documento (volta ao visual legado; o HTML nunca muda)
+//   node scripts/posts-admin.mjs find <texto>       -> só leitura: id/status/título de posts cujo título contém o texto
+//   node scripts/posts-admin.mjs uso-a2ui           -> só leitura: uso real de cada componente nas publicadas e as elegíveis
+//                                                  a simulador/comparação/anúncios que ainda não têm o bloco (#264/#272)
 //   node scripts/posts-admin.mjs fuse-check <id> [nome no TMDB] -> só leitura: simula o "Fundir em uma arte" (nada é gravado)
 //   node scripts/posts-admin.mjs cobertura [dias] [--posts] -> só leitura (#265): blocos A2UI gravados nas publicadas
 //                                                  (uso por componente, sem bloco, gráfico, abas, imagem no corpo)
@@ -28,6 +31,7 @@ import { nearDuplicates } from './same-story.mjs';
 import { fuseCheck } from './fuse-check.mjs';
 import { surfaceBlocks, readSurface, readBackup } from './a2ui.mjs';
 import { consistencyChecks, materiasRelacionadas } from './consistencia.mjs';
+import { usoA2ui } from './uso-a2ui.mjs';
 import { cobertura } from './cobertura.mjs';
 import { rollback } from './refazer.mjs';
 
@@ -156,6 +160,14 @@ try {
       ...(b.filhos ? { filhos: b.filhos.map(resumo) } : {}),
     });
     for (const r of rows) console.log(JSON.stringify({ id: r.id, title: r.title, blocos: surfaceBlocks(readSurface(r.content)).map(resumo) }, null, 1));
+  } else if (cmd === 'find') {
+    const q = args.join(' ').slice(0, 80);
+    if (q.length < 3) throw new Error('informe o texto (3+ letras)');
+    const rows = await db.unsafe("select id, status::text as status, title from posts where title ilike '%' || $1 || '%' order by id desc limit 20", [q]);
+    for (const r of rows) console.log(`${r.id} | ${r.status} | ${r.title}`);
+  } else if (cmd === 'uso-a2ui') {
+    const rows = await db.unsafe("select id, title, niche::text as niche, content from posts where status::text = 'published' order by id");
+    console.log(JSON.stringify(usoA2ui(rows), null, 1));
   } else if (cmd === 'dupes') {
     const days = Math.min(Math.max(Number(args[0]) || 7, 1), 90);
     const rows = await db.unsafe(

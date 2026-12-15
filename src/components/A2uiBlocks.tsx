@@ -10,6 +10,7 @@ import { CONTAINERS, isNav, slotsDe, normLayout } from '../../scripts/a2ui-catal
 import { estadoInicial, normEstado } from '../../scripts/a2ui-state.mjs';
 import { EstadoProvider } from './A2uiEstado';
 import { Codigo, Terminal, Formula, Telas, Gamut, Memoria, Tokens, Especificacoes } from './A2uiTecnico';
+import { menosTempo } from '@/lib/duelo';
 import { Avatar, Badge, Callout, EmptyState, Icon, ProgressBar, Rating, StatCard, type Tom } from './a2ui/ui';
 import { Linhas, Radar, RadarSvg, MapaCalor, Treemap, Dispersao, Cascata, Histograma, Fluxos } from './a2ui/Graficos';
 import { CustoDetalhado, Produto, Download } from './a2ui/Comercio';
@@ -51,6 +52,9 @@ const umTrailer = (v: Block) => (
   <>
     <PlayerVideo videoId={v.videoId} titulo={v.titulo} />
     <figcaption>{v.titulo} · <a href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noopener noreferrer">YouTube</a></figcaption>
+    {(v.quem || v.data) && (
+      <p className="a2ui-anuncio">{v.quem && <>Anúncio: <strong>{v.quem}</strong></>}{v.quem && v.data && ' · '}{v.data && <>Previsto para <strong>{v.data}</strong></>}</p>
+    )}
   </>
 );
 // Trailer: com "outros" (14/12, trailers oficiais dos outros títulos da matéria), um bloco só com uma aba por título.
@@ -59,7 +63,7 @@ function Trailer({ b, slug }: { b: Block; slug?: string }) {
   const todos: Block[] = [b, ...b.outros];
   const nome = `trailers-${hash(`${slug || ''}|${todos.map((v) => v.videoId).join('|')}`)}`;
   return (
-    <RadioTabs nome={nome} titulo="Trailers" padrao="Trailers" className="a2ui-trailers" paineis={todos.map((v, i) => ({
+    <RadioTabs nome={nome} titulo={b.outros.some((o: Block) => o.quem) ? 'Anúncios' : 'Trailers'} padrao="Trailers" className="a2ui-trailers" paineis={todos.map((v, i) => ({
       rotulo: v.rotulo || `Trailer ${i + 1}`,
       node: <figure className="a2ui-trailer">{umTrailer(v)}</figure>,
     }))} />
@@ -274,7 +278,11 @@ function Premiacao({ b }: { b: Block }) {
     <section className="a2ui-block a2ui-premiacao" aria-label={b.titulo}>
       <h2 className="a2ui-title">{b.titulo}</h2>
       {(b.evento || b.data) && <Callout>{[b.evento, b.data].filter(Boolean).join(' · ')}</Callout>}
-      {b.destaque && <p className="a2ui-premiacao-placar"><strong>{b.destaque}</strong>: {categorias.filter((k: Block) => k.vencedor === b.destaque).length} de {categorias.length} categorias citadas</p>}
+      {b.destaque && (() => {
+        const ganhou = categorias.filter((k: Block) => k.vencedor === b.destaque).length;
+        // Com o total da fonte ("oito estatuetas"), o placar deixa claro que a lista não tem todas.
+        return <p className="a2ui-premiacao-placar"><strong>{b.destaque}</strong>: {b.total > ganhou ? `${b.total} vitórias, ${ganhou} delas listadas aqui` : `${ganhou} de ${categorias.length} categorias citadas`}</p>;
+      })()}
       <div className="a2ui-premiacao-grid">
         {categorias.map((k: Block, i: number) => (
           <div key={i} className="a2ui-premiacao-cat">
@@ -424,8 +432,45 @@ function Citacao({ b }: { b: Block }) {
   );
 }
 
+// Comparação de tempo (Douglas, 15/12, referência do "fenômeno GTA"): capa de cada item, número grande, barra
+// proporcional e o destaque calculado ("97,6% menos tempo que GTA 5"). Conta só com os números do bloco.
+const TEMPO_UNID = new Set(['dias', 'semanas', 'meses', 'anos', 'horas']);
+const UNID_1: Record<string, string> = { dias: 'dia', semanas: 'semana', meses: 'mês', anos: 'ano', horas: 'hora' };
+function DueloTempo({ b }: { b: Block }) {
+  const max = Math.max(...b.itens.map((i: Block) => i.valor));
+  const min = Math.min(...b.itens.map((i: Block) => i.valor));
+  const unid = (v: number) => (v === 1 ? UNID_1[b.unidade] || b.unidade : b.unidade);
+  const d = menosTempo(b.itens);
+  return (
+    <figure className="a2ui-block a2ui-duelo">
+      {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
+      <ul>
+        {b.itens.map((i: Block, k: number) => (
+          <li key={k} className={i.valor === min ? 'a2ui-duelo-vence' : undefined}>
+            {i.imagem
+              ? <Avatar className="a2ui-duelo-capa" src={i.imagem.url} alt={i.rotulo} credito={i.imagem.credito} pagina={i.imagem.pagina} width={84} height={112} />
+              : <span className="a2ui-duelo-capa a2ui-elenco-iniciais" aria-hidden="true">{i.rotulo.length <= 6 ? i.rotulo : iniciais(i.rotulo)}</span>}
+            <div>
+              <span className="a2ui-duelo-nome">{i.rotulo}</span>
+              <strong>{i.valor.toLocaleString('pt-BR')} {unid(i.valor)}{i.estimado && <small className="a2ui-estimado"> estimativa</small>}</strong>
+              <ProgressBar pct={max ? (i.valor / max) * 100 : 0} minimo={2} secundaria={i.valor !== min} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      {d && (
+        <p className="a2ui-duelo-destaque">
+          <strong>{d.pct}% menos tempo</strong> <span>{d.mais} contra {d.que} ({d.a.toLocaleString('pt-BR')} contra {d.b.toLocaleString('pt-BR')} {b.unidade}). Conta feita com os números da matéria{b.itens.some((i: Block) => i.estimado) ? '; valores marcados são estimativas' : ''}.</span>
+        </p>
+      )}
+      <Fonte b={b} />
+    </figure>
+  );
+}
+
 // Barras horizontais: largura proporcional ao maior valor (só CSS, sem JS).
 function Barras({ b }: { b: Block }) {
+  if (TEMPO_UNID.has(b.unidade) && b.itens.length >= 2 && b.itens.length <= 4) return <DueloTempo b={b} />;
   const max = Math.max(...b.itens.map((i: Block) => i.valor));
   const fmt = (v: number) => `${v.toLocaleString('pt-BR')}${b.unidade ? ` ${b.unidade}` : ''}`;
   return (

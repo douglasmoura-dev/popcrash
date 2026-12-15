@@ -706,7 +706,13 @@ export function SimuladorInterativo({ titulo, constantes, entradas, formula, res
           <label key={e.id}>
             <span>{e.rotulo}{e.unidade ? ` (${e.unidade})` : ''}</span>
             {on && !(ligacoes[e.id] && globais)
-              ? <input type="number" inputMode="decimal" min={e.min} max={e.max} step={e.passo} value={vals[e.id]} onChange={(ev) => set(e, ev.target.value)} />
+              ? (
+                // #272: slider para o toque (setas do teclado mudam o valor) e campo numérico para o valor exato.
+                <span className="a2ui-sim-campos">
+                  <input type="range" aria-label={e.rotulo} min={e.min} max={e.max} step={e.passo} value={vals[e.id]} onChange={(ev) => set(e, ev.target.value)} />
+                  <input type="number" inputMode="decimal" aria-label={`${e.rotulo}, valor exato`} min={e.min} max={e.max} step={e.passo} value={vals[e.id]} onChange={(ev) => set(e, ev.target.value)} />
+                </span>
+              )
               : <strong>{fmtSim(on ? vals[e.id] : e.padrao)}</strong>}
           </label>
         ))}

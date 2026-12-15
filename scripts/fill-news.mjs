@@ -48,6 +48,7 @@ import { withImages, buildSurface, withSurface, surfaceText, youtubeIds, splitCo
 import { visualNiches } from './visual-plan.mjs';
 import { planSurface, planSurfaceComTexto } from './engine.mjs';
 import { withCastPhotos } from './cast-photos.mjs';
+import { withBarrasCapas } from './barras-capas.mjs';
 import { withGeo } from './geo.mjs';
 import { withGallery, comImagensDosTrailers, comIlustracoes } from './gallery.mjs';
 import { withWatchLinks, likePattern } from './watch-links.mjs';
@@ -62,6 +63,10 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { consistencyChecks, nichoSugerido, materiasRelacionadas } from './consistencia.mjs';
+import { limitaPorHost } from './rate-limit.mjs';
+
+// Toda chamada externa do worker (feeds, lojas, TMDB, YouTube, LLM) passa pelo limite por host.
+globalThis.fetch = limitaPorHost(globalThis.fetch.bind(globalThis));
 
 // Modelos saem de linha (HTTP 410). Escolhe no início um que esteja na lista da conta.
 const PREFERRED_MODELS = [
@@ -293,6 +298,7 @@ const enrichSurface = async (surface, ctx = {}) => {
   for (const f of [
     etapa('imagens', (x) => withImages(x, imagemDoBloco)),
     etapa('elenco', (x) => withCastPhotos(x)),
+    etapa('capas-comparacao', (x) => withBarrasCapas(x, ctx.niche || 'games')),
     etapa('geo', (x) => withGeo(x)),
     etapa('galeria', (x) => withGallery(x, undefined, ctx)),
     etapa('onde-assistir', (x) => withWatchLinks(x, findPublishedSlug)),

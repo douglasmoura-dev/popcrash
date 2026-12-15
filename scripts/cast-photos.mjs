@@ -34,9 +34,16 @@ export async function personPhoto(name, search = (q) => tmdbSearch('person', q),
 
 // IA não manda foto: tira qualquer "foto" que vier dela antes da validação.
 // Recursivo: foto mandada pela IA dentro de Secao ou Abas também sai.
-export const stripPhotos = (blocks) => mapLeaves(blocks, (b) => (b?.component === 'Elenco' && Array.isArray(b.pessoas)
-  ? { ...b, pessoas: b.pessoas.map((p) => (p && typeof p === 'object' ? { nome: p.nome, papel: p.papel } : p)) }
-  : b));
+// Também a capa dos itens das Barras (só o código põe, em barras-capas.mjs).
+export const stripPhotos = (blocks) => mapLeaves(blocks, (b) => {
+  if (b?.component === 'Elenco' && Array.isArray(b.pessoas)) {
+    return { ...b, pessoas: b.pessoas.map((p) => (p && typeof p === 'object' ? { nome: p.nome, papel: p.papel } : p)) };
+  }
+  if (b?.component === 'Barras' && Array.isArray(b.itens)) {
+    return { ...b, itens: b.itens.map((i) => (i && typeof i === 'object' ? (({ imagem, ...r }) => r)(i) : i)) };
+  }
+  return b;
+});
 
 // Põe as fotos no Elenco já validado. Sem TMDB ou sem foto certa, a pessoa fica só com nome (fallback seguro).
 export async function withCastPhotos(surface, search) {
