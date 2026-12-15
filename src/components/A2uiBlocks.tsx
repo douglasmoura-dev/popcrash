@@ -1233,6 +1233,32 @@ function Modelo3D({ b }: { b: Block }) {
     </section>
   );
 }
+// Instagram (Douglas, 15/12: "quero um embed mesmo"): o post oficial (iframe de embed do Instagram) aparece direto na
+// matéria, com loading="lazy" (só carrega perto da tela) e caixa de altura fixa (sem CLS). Sem iframe (leitor de feed,
+// bloqueio), fica o @autor, a legenda com crédito e o link oficial logo abaixo.
+function Instagram({ b }: { b: Block }) {
+  const link = `https://www.instagram.com/${b.tipo}/${b.midia}/`;
+  const titulo = `Post no Instagram${b.autor ? ` de @${b.autor}` : ''}`;
+  return (
+    <section className="a2ui-block a2ui-instagram" aria-label={titulo}>
+      <div className="a2ui-ig-card">
+        <div className="a2ui-ig-dentro">
+          <header className="a2ui-ig-topo">
+            <span className="a2ui-ig-icone" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>
+            </span>
+            <div className="a2ui-ig-quem">
+              <strong>{b.autor ? `@${b.autor}` : 'Instagram'}</strong>
+              <span>{b.tipo === 'reel' ? 'Reel no Instagram' : 'Post no Instagram'}</span>
+            </div>
+            <a className="a2ui-ig-btn" href={link} target="_blank" rel="noopener noreferrer">Ver no Instagram</a>
+          </header>
+          <iframe className="a2ui-ig-embed" src={`${link}embed/captioned/`} title={titulo} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; fullscreen" />
+        </div>
+      </div>
+    </section>
+  );
+}
 
 // Abas (#197, navegação): rádios + CSS, sem JS. O HTML traz todas as abas (SEO e leitor de tela leem tudo);
 // sem CSS, os painéis aparecem em sequência. Cada painel é um bloco ou uma Secao (composição completa).
@@ -1400,7 +1426,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Medidor, BarrasEmpilhadas, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Mapa, Checklist, Decisao, Chaveamento, Draft, ImagemAnotada, ComparacaoImagens, Camadas, Storyboard, Panorama, Quadrinhos, Audio, Modelo3D,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Medidor, BarrasEmpilhadas, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Mapa, Checklist, Decisao, Chaveamento, Draft, ImagemAnotada, ComparacaoImagens, Camadas, Storyboard, Panorama, Quadrinhos, Audio, Modelo3D, Instagram,
   Codigo, Terminal, Formula, Telas, Gamut, Memoria, Tokens, Especificacoes, AoVivo, Spoiler, Perspectivas, Glossario,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Ilustracao, Quiz, Enquete,
   Linhas, Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, CustoDetalhado, Fluxos, Produto, Download,

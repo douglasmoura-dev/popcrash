@@ -33,6 +33,7 @@ export const LIMITS = {
   maxItemsVisible: 60,
   maxImages: 2, // #148: imagens em slots (fora Galeria/Trailer/Elenco), por matéria
   maxIlustracoes: 4, // imagens no meio do texto (Ilustracao), uma por assunto
+  maxInstagram: 2, // posts do Instagram citados na fonte, fora da conta de blocos visíveis (Douglas, 15/12)
   maxFiguras: 8, // #199: figuras dos blocos de mídia (ImagemAnotada, ComparacaoImagens, Camadas, Storyboard), por matéria
 };
 
@@ -390,6 +391,10 @@ export const COMPONENTS = {
     props: { provedor: 'spotify', tipo: 'episode|track|show|album|playlist', midia: 'string (id no Spotify)', titulo: 'string', autor: 'string', capa: 'string (url i.scdn.co)' } },
   Modelo3D: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: true, value: 0.3,
     props: { provedor: 'sketchfab', midia: 'string (32 hex)', titulo: 'string', autor: 'string', capa: 'string (url media.sketchfab.com)' } },
+  // Douglas, 15/12: post público do Instagram citado/embutido na fonte é reproduzido na matéria. Só código (link no
+  // HTML da fonte); autor e legenda vêm da página de embed oficial; o post aparece pelo embed oficial (iframe lazy).
+  Instagram: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: true, value: 0.15,
+    props: { provedor: 'instagram', tipo: 'p|reel|tv', midia: 'string (shortcode)', autor: 'string (@ sem arroba)', legenda: 'string (legenda do post, com crédito)' } },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,
@@ -442,7 +447,7 @@ export const ABA_ROTULO = {
   Sinopse: 'Sinopse', Elenco: 'Elenco', OndeAssistir: 'Onde assistir', FichaTitulo: 'Ficha técnica', FichaJogo: 'Ficha técnica',
   Episodios: 'Episódios', Personagens: 'Personagens', Requisitos: 'Requisitos', Notas: 'Crítica', Precos: 'Preços',
   Cronologia: 'Cronologia', Calendario: 'Datas', Patches: 'Atualizações', Premiacao: 'Prêmios', Objetos: 'Universo',
-  ImagemAnotada: 'Detalhes', ComparacaoImagens: 'Antes e depois', Camadas: 'Versões', Storyboard: 'Quadro a quadro', Panorama: 'Panorama', Quadrinhos: 'Prévia', Audio: 'Ouça', Modelo3D: 'Em 3D',
+  ImagemAnotada: 'Detalhes', ComparacaoImagens: 'Antes e depois', Camadas: 'Versões', Storyboard: 'Quadro a quadro', Panorama: 'Panorama', Quadrinhos: 'Prévia', Audio: 'Ouça', Modelo3D: 'Em 3D', Instagram: 'Instagram',
   Numeros: 'Números', Destaques: 'Resumo', Recomendacoes: 'Parecidos', Maratona: 'Ordem', Citacao: 'Citação', Rumores: 'Rumores',
   Codigo: 'Código', Terminal: 'Terminal', Formula: 'Conta', Telas: 'Tela', Gamut: 'Cores', Memoria: 'Memória', Tokens: 'Tokens', Especificacoes: 'Especificações',
   // #197: todo bloco tem rótulo de painel (acordeão e passos podem receber qualquer bloco).
