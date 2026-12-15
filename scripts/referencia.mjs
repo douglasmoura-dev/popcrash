@@ -95,46 +95,66 @@ const comparados = (blocks, assunto) => [...new Set(folhas(blocks).filter((b) =>
   .flatMap((b) => (b.itens || []).map((i) => i.rotulo)).filter((r) => r && sem(r) !== sem(assunto)))].slice(0, 2);
 
 const MAX_GRAFICOS = 2;
+
+// Card de número com métrica conhecida e valor do mesmo tipo (moeda/cópias); null se não serve.
+function metricaDoCard(it) {
+  const m = METRICAS.find((x) => x.rotulo.test(it?.rotulo || ''));
+  const meu = m && valorDoCard(it.valor);
+  return meu && (m.tipo === 'moeda') === Boolean(meu.moeda) ? { m, meu } : null;
+}
+
+// Barras assunto x comparados para um card, ou null se nenhuma referência tem o número.
+async function graficoDoCard(it, assunto, outros, buscarRef, apos) {
+  const alvo = metricaDoCard(it);
+  if (!alvo) return null;
+  const refs = await Promise.all(outros.map((nome) => buscarRef(nomeOficial(nome), alvo.m).then((ref) => ref && { rotulo: nome, v: ref.v, referencia: { url: ref.url, fonte: ref.fonte } })));
+  const itens = refs.filter(Boolean);
+  if (!itens.length) return null;
+  const todos = [{ rotulo: assunto, v: alvo.meu.v }, ...itens];
+  const div = Math.max(...todos.map((x) => x.v)) >= 1e9 ? 1e9 : 1e6;
+  return {
+    component: 'Barras', titulo: `${alvo.m.titulo}: ${todos.map((x) => x.rotulo).join(' x ')}`, unidade: '',
+    itens: todos.map((x) => ({ rotulo: x.rotulo, valor: Math.round((x.v / div) * 1000) / 1000, texto: texto(x.v, alvo.meu.moeda), ...(x.referencia ? { referencia: x.referencia } : {}) })),
+    ...(apos !== undefined ? { apos } : {}),
+  };
+}
+
+// Numeros -> cards que ficaram (se algum) + gráficos dos que viraram barras.
+async function trocaNumeros(b, ctx) {
+  const resto = [];
+  const graficos = [];
+  for (const it of b.itens || []) {
+    const g = ctx.feitos < MAX_GRAFICOS ? await graficoDoCard(it, ctx.assunto, ctx.outros, ctx.buscarRef, b.apos) : null;
+    if (g) { graficos.push(g); ctx.feitos++; } else resto.push(it);
+  }
+  const cards = resto.length ? [{ ...b, itens: resto, ...(resto.length === 1 ? { porAssunto: true } : {}) }] : [];
+  return [...cards, ...graficos];
+}
+
+async function trocaLista(lista, ctx) {
+  const out = [];
+  for (const b of lista) {
+    if (Array.isArray(b?.filhos)) out.push({ ...b, filhos: await trocaLista(b.filhos, ctx) });
+    else if (b?.component === 'Numeros') out.push(...await trocaNumeros(b, ctx));
+    else out.push(b);
+  }
+  return out;
+}
+
 /** Troca cards de Numeros por Barras assunto x comparado quando a referência tem o mesmo número. */
 export async function withReferencias(surface, { content = '' } = {}, buscar = paginaWikipedia) {
   const blocks = surfaceBlocks(surface);
   const a = assuntoComValor(String(content).replace(/<[^>]+>/g, ' '));
-  if (!a || !blocks.length) return surface;
-  const outros = comparados(blocks, a.nome);
+  const outros = a && blocks.length ? comparados(blocks, a.nome) : [];
   if (!outros.length) return surface;
-  let feitos = 0;
-  const troca = async (lista) => {
-    const out = [];
-    for (const b of lista) {
-      if (Array.isArray(b?.filhos)) { out.push({ ...b, filhos: await troca(b.filhos) }); continue; }
-      if (b?.component !== 'Numeros' || feitos >= MAX_GRAFICOS) { out.push(b); continue; }
-      const resto = [];
-      const graficos = [];
-      for (const it of b.itens || []) {
-        const m = METRICAS.find((x) => x.rotulo.test(it.rotulo || ''));
-        const meu = m && valorDoCard(it.valor);
-        if (!m || !meu || (m.tipo === 'moeda') !== Boolean(meu.moeda) || feitos >= MAX_GRAFICOS) { resto.push(it); continue; }
-        const itens = [];
-        for (const nome of outros) {
-          const ref = await referenciaDe(nomeOficial(nome), m, buscar);
-          if (ref) itens.push({ rotulo: nome, v: ref.v, referencia: { url: ref.url, fonte: ref.fonte } });
-        }
-        if (!itens.length) { resto.push(it); continue; }
-        feitos++;
-        const todos = [{ rotulo: a.nome, v: meu.v }, ...itens];
-        const div = Math.max(...todos.map((x) => x.v)) >= 1e9 ? 1e9 : 1e6;
-        graficos.push({
-          component: 'Barras', titulo: `${m.titulo}: ${todos.map((x) => x.rotulo).join(' x ')}`, unidade: '',
-          itens: todos.map((x) => ({ rotulo: x.rotulo, valor: Math.round((x.v / div) * 1000) / 1000, texto: texto(x.v, meu.moeda), ...(x.referencia ? { referencia: x.referencia } : {}) })),
-          ...(b.apos !== undefined ? { apos: b.apos } : {}),
-        });
-      }
-      if (resto.length) out.push({ ...b, itens: resto, ...(resto.length === 1 ? { porAssunto: true } : {}) });
-      out.push(...graficos);
-    }
-    return out;
+  // Uma página por título na rodada (as duas métricas leem a mesma página).
+  const paginas = new Map();
+  const cache = (titulo, lang) => {
+    const k = `${lang}:${titulo}`;
+    if (!paginas.has(k)) paginas.set(k, buscar(titulo, lang));
+    return paginas.get(k);
   };
-  const novos = await troca(blocks);
-  if (!feitos) return surface;
-  return buildSurface(novos) ?? surface;
+  const ctx = { assunto: a.nome, outros, feitos: 0, buscarRef: (titulo, m) => referenciaDe(titulo, m, cache) };
+  const novos = await trocaLista(blocks, ctx);
+  return ctx.feitos ? buildSurface(novos) ?? surface : surface;
 }
