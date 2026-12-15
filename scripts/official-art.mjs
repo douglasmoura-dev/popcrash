@@ -379,8 +379,10 @@ async function stockCandidates(q) {
 
 // Primeiro foto do tema; senão uma foto genérica da categoria. Cada uma passa por accept(capa, genérica).
 // used: capas já usadas em outras matérias (a mesma foto de banco não se repete).
-export async function freeStock(query, niche, accept = async () => true, used = new Set()) {
-  const terms = [[query, false], [GENERIC[niche] || 'news', true]].filter(([q]) => q);
+// specific = true (capa múltipla e troca por foto real): só o próprio assunto; sem a foto genérica da categoria
+// (ex.: plateia de cinema em toda matéria de filmes), que entrava como "foto do meio" e não tinha nada com a matéria.
+export async function freeStock(query, niche, accept = async () => true, used = new Set(), { specific = false } = {}) {
+  const terms = [[query, false], ...(specific ? [] : [[GENERIC[niche] || 'news', true]])].filter(([q]) => q);
   for (const [q, generic] of terms) {
     for (const { onUse, ...cover } of (await stockCandidates(q)).filter((c) => !used.has(c.cover_url)).slice(0, 6)) {
       if (await accept(cover, generic)) {

@@ -409,6 +409,8 @@ async function findCover(query, niche, title = query, generic = true) {
   const used = new Set((await db.unsafe(
     "select cover_url from posts where created_at > now() - interval '30 days' and coalesce(cover_url, '') <> ''",
   )).map((r) => r.cover_url));
+  // Sem genérica (capa múltipla, troca por foto real): nada de foto da categoria nem ampliada (saía borrada na montagem).
+  if (!generic) return freeStock(query, niche, accept, used, { specific: true });
   return (await freeStock(query, niche, accept, used)) || upscaledCover();
 }
 
