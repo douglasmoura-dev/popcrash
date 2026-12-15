@@ -1507,9 +1507,11 @@ a.a2ui-cena-tempo { text-decoration: underline; text-underline-offset: 2px; }
 /* Comparação de tempo (Barras com unidade de tempo, 2 a 4 itens): capa, número grande, barra e destaque. */
 .a2ui-duelo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 .a2ui-duelo li { display: grid; grid-template-columns: 84px 1fr; gap: 16px; align-items: center; }
-.a2ui-duelo .a2ui-duelo-capa { width: 84px; height: 112px; margin: 0; font-size: 1.4rem; }
+.a2ui-duelo .a2ui-duelo-capa { width: 84px; min-height: 112px; margin: 0; font-size: 1.4rem; }
 .a2ui-duelo .a2ui-duelo-capa img { width: 84px; height: 112px; object-fit: cover; border-radius: var(--radius-sm); }
-.a2ui-duelo .a2ui-duelo-capa figcaption { font-size: 10px; color: var(--muted); }
+/* Crédito cabe na coluna da capa (Douglas, 15/12: vazava sobre a capa seguinte e o "66,7%" no celular). */
+.a2ui-duelo .a2ui-duelo-capa figcaption { font-size: 10px; line-height: 1.25; color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.a2ui-duelo li { align-items: start; }
 .a2ui-duelo-nome { display: block; color: var(--text); font-weight: 700; font-size: 16px; }
 .a2ui-duelo li strong { display: block; margin: 2px 0 8px; font-family: var(--display); font-style: italic; font-size: 32px; line-height: 1.1; color: var(--white); }
 .a2ui-duelo li.a2ui-duelo-vence strong { color: var(--orange); }

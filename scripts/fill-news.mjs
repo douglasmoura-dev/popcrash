@@ -287,6 +287,18 @@ async function imagemDoBloco(req) {
   if (req.count > 1) return findAssets(db, req, { limit: req.count });
   return (await findAssets(db, req, { limit: 1 }))[0] ?? null;
 }
+// Capa de jogo/filme da biblioteca visual para a comparação de tempo, quando nenhuma loja achou (barras-capas.mjs).
+async function capaDaBiblioteca(nome, rotulo) {
+  if (!db) return null;
+  const { findAssets } = await import('./visual/library.mjs');
+  const { visualRequest } = await import('./visual/contracts.mjs');
+  for (const kind of ['game', 'film', 'series']) {
+    const req = visualRequest({ entity: { name: nome, kind, aliases: rotulo !== nome ? [rotulo] : [] }, purpose: 'inline', framing: 'any' });
+    const [a] = await findAssets(db, req, { limit: 1 });
+    if (a?.url) return { url: a.url, credito: a.credit || '', pagina: a.sourcePage || '' };
+  }
+  return null;
+}
 // #206: carimbo de hora (captura) nas entradas do AoVivo, feito pelo código ao gravar.
 // ctx { content, niche }: a galeria de vários títulos lê os nomes em negrito do texto da matéria.
 // Cada etapa é independente: uma que falha (rede, 429) não derruba as outras (antes, um erro na galeria
@@ -301,7 +313,7 @@ const enrichSurface = async (surface, ctx = {}) => {
     etapa('elenco', (x) => withCastPhotos(x)),
     // Gráfico de valores com o número do título comparado, lido de referência citada (referencia.mjs).
     etapa('referencias', (x) => withReferencias(x, ctx)),
-    etapa('capas-comparacao', (x) => withBarrasCapas(x, ctx.niche || 'games')),
+    etapa('capas-comparacao', (x) => withBarrasCapas(x, ctx.niche || 'games', undefined, capaDaBiblioteca)),
     etapa('geo', (x) => withGeo(x)),
     etapa('galeria', (x) => withGallery(x, undefined, ctx)),
     etapa('onde-assistir', (x) => withWatchLinks(x, findPublishedSlug)),

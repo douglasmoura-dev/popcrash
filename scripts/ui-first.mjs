@@ -167,6 +167,21 @@ export function assuntoComValor(text) {
   }
   return null;
 }
+// Escala do valor ("60 milhões" -> "milhoes"); null sem palavra de escala.
+const escalaDe = (v = '') => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/\d\s*(milhoes|milhao|bilhoes|bilhao|mil)\b/)?.[1] || null;
+const RAIZ = { milhoes: 'milh', milhao: 'milh', bilhoes: 'bilh', bilhao: 'bilh', mil: 'mil' };
+// Valor do assunto na escala da lista. Lista sem palavra de escala ("520", "425") com a escala no título/unidade
+// ("em milhões de cópias"): o assunto entra só com o número ("60"). Sem como comparar: null (fica fora).
+function valorNaEscala(b, itens, valor) {
+  const s = escalaDe(valor);
+  if (!s || itens.some((i) => escalaDe(i.valor))) return { v: valorNum(valor), valor };
+  const rotulo = `${b.unidade || ''} ${b.titulo || ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (!rotulo.includes(RAIZ[s])) return null;
+  const num = String(valor).match(/\d+(?:,\d+)?/)[0];
+  return { v: Number(num.replace(',', '.')), valor: num };
+}
+// Posição real (Douglas, 15/12: "meteu o GTA como o primeiro"): "60 milhões" era comparado com "520" (milhões
+// implícitos no título) e passava na frente. O destaque nunca muda a ordem; abaixo do último, fica fora do top.
 export function rankingComAssunto(blocos, text = '') {
   const a = assuntoComValor(text);
   if (!a) return blocos;
@@ -176,11 +191,12 @@ export function rankingComAssunto(blocos, text = '') {
     if (itens.some((i) => i.nome.toLowerCase() === a.nome.toLowerCase())) return { ...b, destaque: itens.find((i) => i.nome.toLowerCase() === a.nome.toLowerCase()).nome };
     const nums = itens.map((i) => valorNum(i.valor));
     if (nums.some((n) => n === null)) return b;
-    const v = valorNum(a.valor);
-    const pos = nums.findIndex((n) => v > n);
+    const alvo = valorNaEscala(b, itens, a.valor);
+    if (!alvo || alvo.v === null) return b;
+    const pos = nums.findIndex((n) => alvo.v > n);
     const novo = [...itens];
-    novo.splice(pos < 0 ? novo.length : pos, 0, { nome: a.nome, valor: a.valor });
-    return { ...b, itens: novo, destaque: a.nome };
+    novo.splice(pos < 0 ? novo.length : pos, 0, { nome: a.nome, valor: alvo.valor });
+    return { ...b, itens: novo, destaque: a.nome, ...(pos < 0 ? { foraDoTop: true } : {}) };
   });
 }
 

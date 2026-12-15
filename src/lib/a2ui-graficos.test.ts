@@ -132,3 +132,15 @@ test('post 308: medidor da IA ganha a estreia do texto, fica no parágrafo da no
   const num = folhas.find((b) => b.component === 'Numeros');
   assert.deepEqual(num.itens.map((i: any) => i.valor), ['32,5 milhões', 'US$ 3,79 bilhões']);
 });
+
+test('post 308: Premiacao (troféus por categoria) vem antes da ficha quando o orçamento aperta', () => {
+  const paras = Array.from({ length: 4 }, (_, i) => `<p>Parágrafo ${i + 1} da matéria com algum texto.</p>`).join('');
+  const blocos = [
+    { component: 'FichaJogo', titulo: 'GTA 6', campos: [{ rotulo: 'Estúdio', valor: 'Rockstar' }] },
+    { component: 'Premiacao', titulo: 'The Game Awards 2026', categorias: [{ categoria: 'Jogo do Ano', indicados: ['GTA 6'], vencedor: 'GTA 6' }, { categoria: 'Melhor Narrativa', indicados: ['GTA 6'], vencedor: 'GTA 6' }] },
+    { component: 'Ranking', titulo: 'Top 3', itens: [{ nome: 'A', valor: '3' }, { nome: 'B', valor: '2' }, { nome: 'C', valor: '1' }] },
+    { component: 'Barras', titulo: 'Tempo', unidade: 'dias', itens: [{ rotulo: 'X', valor: 1 }, { rotulo: 'Y', valor: 3 }] },
+  ];
+  const nomes = planBlocks(blocos, { niche: 'games', content: paras }).flatMap((b: any) => (b.filhos ? b.filhos.map((f: any) => f.component) : [b.component]));
+  assert.ok(nomes.includes('Premiacao'), nomes.join(','));
+});
