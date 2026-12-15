@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSurface, surfaceBlocks, validBlocks } from '../../scripts/a2ui.mjs';
-import { withGallery } from '../../scripts/gallery.mjs';
+import { withGallery, titulosDoTexto, pareceTitulo } from '../../scripts/gallery.mjs';
 
 const shot = (i: number) => ({ url: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1/ss_${i}.1920x1080.jpg`, alt: `Cena (${i})`, credito: 'Hades II / Steam', licenca: 'Divulgação', pagina: 'https://store.steampowered.com/app/1/' });
 const ficha = { component: 'FichaJogo', nome: 'Hades II', plataformas: ['PC'] };
@@ -62,4 +62,11 @@ test('galeria de vários títulos: uma imagem por título, troca a galeria de um
   // Games não usa a galeria de títulos; com menos de 3 achados, fica a de antes.
   assert.equal(await withGallery(s, { titulo: busca }, { content: html, niche: 'games' }), s);
   assert.equal(await withGallery(s, { titulo: async () => null }, { content: html, niche: 'filmes' }), s);
+});
+
+test('negrito de data, plataforma ou valor não vira título (Maui de Moana com legenda "5 de janeiro")', () => {
+  const html = '<p>A temporada estreia em <strong>5 de janeiro</strong>. No Brasil, está no <strong>Disney+</strong> e na <strong>sexta-feira</strong> chega <strong>The Bear</strong>, com <strong>US$ 3 milhões</strong>.</p>';
+  assert.deepEqual(titulosDoTexto(html), ['The Bear']);
+  for (const t of ['5 de janeiro', '1º de março de 2026', 'Netflix', 'Prime Video', 'HBO Max', 'Apple TV+', 'dezembro', '40%']) assert.equal(pareceTitulo(t), false, t);
+  for (const t of ['Moana 2', 'Stranger Things 5', 'Star Wars: Andor', 'Percy Jackson e os Olimpianos']) assert.equal(pareceTitulo(t), true, t);
 });

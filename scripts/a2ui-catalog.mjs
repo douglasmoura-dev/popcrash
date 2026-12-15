@@ -140,7 +140,7 @@ export const COMPONENTS = {
   Maratona: { primitive: 'selector', intents: ['ordenar', 'cronologia'], niches: ['games', ...MIDIA], origem: 'ia', interactive: true, value: 5.7,
     props: { titulo: 'string', ordem: 'lancamento|cronologica', itens: 'object[]{nome,ano?,onde?,slug? (só código)}' } },
   Elenco: { primitive: 'grid', intents: ['pessoas'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 7,
-    props: { titulo: 'string', pessoas: 'object[]{nome,papel,foto?:{url,credito,pagina} (só código, TMDB)}' } },
+    props: { titulo: 'string', pessoas: 'object[]{nome,papel,foto?:{url,credito,pagina,licenca?} (só código: TMDB ou Commons livre)}' } },
   Personagens: { primitive: 'grid', intents: ['pessoas'], niches: ['games', ...MIDIA], origem: 'ia', interactive: false, value: 7.5,
     props: { titulo: 'string', itens: 'object[]{nome,descricao,relacao?:{com,tipo}}' } },
   Comparacao: { primitive: 'grid', intents: ['comparar'], niches: ['games', 'filmes', 'animes', 'tech_ai'], origem: 'ia', interactive: false, v1: true, value: 8,

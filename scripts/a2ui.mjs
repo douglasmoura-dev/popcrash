@@ -301,10 +301,16 @@ function fichaTitulo(c, source) {
 
 // Elenco: pessoas citadas na fonte (2 a 12), papel opcional.
 // Foto do elenco (#75): só TMDB, com crédito e página da pessoa (posta pelo código, ver cast-photos.mjs).
+// Sem perfil no TMDB, foto do Wikidata/Commons com licença livre, autor no crédito e página do arquivo (cast-photos.mjs).
+const LICENCA_LIVRE = /^(cc0|pdm?\b|public domain|dom[ií]nio p[uú]blico|(cc[- ]?)?by(-sa)?[- ]?\d)/i;
 const fotoOk = (f) => {
   const url = imageUrl(f?.url);
-  const pagina = typeof f?.pagina === 'string' && /^https:\/\/www\.themoviedb\.org\/person\/\d+$/.test(f.pagina) ? f.pagina : '';
-  return url.startsWith('https://image.tmdb.org/') && f?.credito === 'TMDB' && pagina ? { url, credito: 'TMDB', pagina } : null;
+  const pg = typeof f?.pagina === 'string' ? f.pagina : '';
+  if (url.startsWith('https://image.tmdb.org/') && f?.credito === 'TMDB' && /^https:\/\/www\.themoviedb\.org\/person\/\d+$/.test(pg)) return { url, credito: 'TMDB', pagina: pg };
+  const credito = str(f?.credito, 140);
+  const licenca = str(f?.licenca, 40);
+  return url.startsWith('https://upload.wikimedia.org/') && /^https:\/\/commons\.wikimedia\.org\/wiki\/File:[^\s?#]+$/.test(pg)
+    && /\/ Wikimedia Commons$/.test(credito) && LICENCA_LIVRE.test(licenca) ? { url, credito, licenca, pagina: pg } : null;
 };
 function elenco(c, source, ev) {
   const pessoas = (Array.isArray(c.pessoas) ? c.pessoas : [])

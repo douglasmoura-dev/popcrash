@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validBlocks, buildSurface, surfaceBlocks } from '../../scripts/a2ui.mjs';
-import { geocode, stripGeo, withGeo } from '../../scripts/geo.mjs';
+import { geocode, stripGeo, withGeo, buscaDoLugar } from '../../scripts/geo.mjs';
 import { vistaMapa, camadasDe } from '../../scripts/mapa-vista.mjs';
 import { ligaEstado } from '../../scripts/a2ui-state.mjs';
 import { planBlocks, CAMADA_VAR } from '../../scripts/visual-plan.mjs';
@@ -63,4 +63,26 @@ test('#208 camadas: Controle só liga com camada existente; plano cria o filtro 
   assert.ok(sec);
   assert.deepEqual(sec.filhos[0].opcoes, ['show', 'loja']);
   assert.equal(sec.filhos[1].ligacoes.camada, CAMADA_VAR);
+});
+
+test('região citada como grupo busca o continente ("Países europeus" ficava sem ponto)', () => {
+  assert.equal(buscaDoLugar('Países europeus'), 'Europa');
+  assert.equal(buscaDoLugar('demais países europeus'), 'Europa');
+  assert.equal(buscaDoLugar('União Europeia'), 'União Europeia');
+  assert.equal(buscaDoLugar('América Latina'), 'América Latina');
+  assert.equal(buscaDoLugar('Brasil'), 'Brasil');
+});
+
+test('withGeo usa a busca da região e mantém o nome da matéria', async () => {
+  const buscas: string[] = [];
+  const api = async (p: Record<string, string>) => {
+    if (p.action === 'wbsearchentities') { buscas.push(p.search); return { search: [{ id: 'Q' + buscas.length, label: p.search }] }; }
+    return { entities: { [p.ids]: { claims: { P625: [{ mainsnak: { datavalue: { value: { latitude: 10, longitude: 20 } } } }] } } } };
+  };
+  const s = buildSurface([{ component: 'Mapa', titulo: 'Onde vale', locais: [{ nome: 'Brasil' }, { nome: 'Países europeus' }] }], '');
+  const out = await withGeo(s, api);
+  const mapa = surfaceBlocks(out).find((b: any) => b.component === 'Mapa');
+  assert.deepEqual(buscas, ['Brasil', 'Europa']);
+  assert.equal(mapa.locais[1].nome, 'Países europeus');
+  assert.ok(mapa.locais[1].geo);
 });

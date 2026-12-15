@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSurface, surfaceBlocks, validBlocks } from '../../scripts/a2ui.mjs';
-import { personPhoto, stripPhotos, withCastPhotos } from '../../scripts/cast-photos.mjs';
+import { personPhoto, stripPhotos, withCastPhotos, commonsPhoto } from '../../scripts/cast-photos.mjs';
 
 const src = 'Duna: Parte Três traz Timothée Chalamet como Paul e Zendaya como Chani. Leto II é filho de Paul e Chani. Estreia na HBO Max e no Prime Video.';
 const elenco = { component: 'Elenco', pessoas: [{ nome: 'Timothée Chalamet', papel: 'Paul' }, { nome: 'Zendaya', papel: 'Chani' }] };
@@ -20,7 +20,8 @@ test('#75 IA não põe foto; código põe e a evidência continua', async () => 
   const [clean] = validBlocks(stripPhotos(ai), src);
   assert.ok(clean.pessoas.every((p: any) => !p.foto));
   const s = buildSurface([clean], src);
-  const out = await withCastPhotos(s, async (q: string) => ({ results: q === 'Zendaya' ? [{ id: 7, name: 'Zendaya', profile_path: '/z.jpg' }] : [] }));
+  const semWiki = { wd: async () => ({ search: [] }), cm: async () => ({}) };
+  const out = await withCastPhotos(s, async (q: string) => ({ results: q === 'Zendaya' ? [{ id: 7, name: 'Zendaya', profile_path: '/z.jpg' }] : [] }), semWiki);
   const [b] = surfaceBlocks(out);
   assert.equal(b.pessoas.find((p: any) => p.nome === 'Zendaya').foto.url, 'https://image.tmdb.org/t/p/w185/z.jpg');
   assert.ok(!b.pessoas.find((p: any) => p.nome === 'Timothée Chalamet').foto);
@@ -68,4 +69,44 @@ test('erro do TMDB (429): tenta de novo uma vez', async () => {
   let n = 0;
   const flaky = async () => { if (n++ === 0) throw new Error('429'); return { results: [{ id: 3, name: 'Carla Gugino', profile_path: '/c.jpg' }] }; };
   assert.equal((await personPhoto('Carla Gugino', flaky, 1))?.pagina, 'https://www.themoviedb.org/person/3');
+});
+
+// Wikidata/Commons falsos: busca devolve os itens dados; cada item tem P31/P106/P18.
+const wdFake = (itens: Record<string, any>) => async (p: Record<string, string>) => {
+  if (p.action === 'wbsearchentities') return { search: Object.entries(itens).map(([id, e]) => ({ id, label: e.label })) };
+  const claim = (v: string[]) => v.map((x) => ({ mainsnak: { datavalue: { value: { id: x } } } }));
+  return { entities: Object.fromEntries(p.ids.split('|').map((id) => [id, { claims: {
+    P31: claim(itens[id].p31 || ['Q5']), P106: claim(itens[id].p106 || []), ...(itens[id].p18 ? { P18: [{ mainsnak: { datavalue: { value: itens[id].p18 } } }] } : {}) } }])) };
+};
+const cmFake = (licenca: string, autor = 'Gage Skidmore') => async () => ({ query: { pages: { 1: { imageinfo: [{
+  thumburl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Joy.jpg/370px-Joy.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Joy.jpg',
+  extmetadata: { LicenseShortName: { value: licenca }, Artist: { value: `<a href="x">${autor}</a>` } } }] } } } });
+
+test('sem TMDB, foto livre do Wikidata/Commons com autor e licença; validador aceita', async () => {
+  const f = await commonsPhoto('Joy Woods', { wd: wdFake({ Q1: { label: 'Joy Woods', p106: ['Q33999'], p18: 'Joy.jpg' } }), cm: cmFake('CC BY-SA 4.0') });
+  assert.deepEqual(f, { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Joy.jpg/370px-Joy.jpg', credito: 'Gage Skidmore / Wikimedia Commons', licenca: 'CC BY-SA 4.0', pagina: 'https://commons.wikimedia.org/wiki/File:Joy.jpg' });
+  const [b] = validBlocks([{ ...elenco, pessoas: [{ nome: 'Zendaya', foto: f }, elenco.pessoas[0]] }]);
+  assert.deepEqual(b.pessoas[0].foto, f);
+});
+
+test('Commons: recusa licença não livre, homônimo, quem não é do entretenimento e sem imagem', async () => {
+  const um = wdFake({ Q1: { label: 'Joy Woods', p106: ['Q33999'], p18: 'Joy.jpg' } });
+  assert.equal(await commonsPhoto('Joy Woods', { wd: um, cm: cmFake('CC BY-NC 2.0') }), null);
+  assert.equal(await commonsPhoto('Joy Woods', { wd: um, cm: cmFake('CC BY-ND 4.0') }), null);
+  assert.equal(await commonsPhoto('Joy Woods', { wd: wdFake({ Q1: { label: 'Joy Woods', p106: ['Q33999'], p18: 'a.jpg' }, Q2: { label: 'Joy Woods', p106: ['Q10800557'], p18: 'b.jpg' } }), cm: cmFake('CC0') }), null);
+  assert.equal(await commonsPhoto('Joy Woods', { wd: wdFake({ Q1: { label: 'Joy Woods', p106: ['Q82955'], p18: 'a.jpg' } }), cm: cmFake('CC0') }), null);
+  assert.equal(await commonsPhoto('Joy Woods', { wd: wdFake({ Q1: { label: 'Joy Woods', p106: ['Q33999'] } }), cm: cmFake('CC0') }), null);
+  assert.equal(await commonsPhoto('Joy Woods', { wd: wdFake({ Q1: { label: 'Joy Woodson', p106: ['Q33999'], p18: 'a.jpg' } }), cm: cmFake('CC0') }), null);
+});
+
+test('foto do Commons sem licença livre ou sem página do arquivo é descartada no validador', () => {
+  const base = { url: 'https://upload.wikimedia.org/a.jpg', credito: 'X / Wikimedia Commons', licenca: 'CC BY 4.0', pagina: 'https://commons.wikimedia.org/wiki/File:A.jpg' };
+  const [b] = validBlocks([{ ...elenco, pessoas: [{ nome: 'Zendaya', foto: { ...base, licenca: 'All rights reserved' } }, { nome: 'Timothée Chalamet', foto: { ...base, pagina: 'https://evil.example' } }] }]);
+  assert.ok(b.pessoas.every((p: any) => !p.foto));
+});
+
+test('Commons: grafias de licença livre aceitas, NC/ND não', async () => {
+  const um = wdFake({ Q1: { label: 'Joy Woods', p106: ['Q33999'], p18: 'Joy.jpg' } });
+  for (const l of ['CC-BY-4.0', 'CC0-1.0', 'CC0', 'Public domain', 'CC BY-SA 3.0']) assert.ok(await commonsPhoto('Joy Woods', { wd: um, cm: cmFake(l) }), l);
+  for (const l of ['CC-BY-NC-4.0', 'CC BY-NC-SA 2.0', 'CC BY-ND 4.0', 'Copyrighted']) assert.equal(await commonsPhoto('Joy Woods', { wd: um, cm: cmFake(l) }), null, l);
 });
