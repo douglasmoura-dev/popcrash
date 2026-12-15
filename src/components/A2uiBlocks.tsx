@@ -1,6 +1,7 @@
 import { isValidElement, type JSX, type ReactNode } from 'react';
 import { splitContent, rotuloPainel, rotuloNoContainer, SPOILER_AVISO, ANGULOS } from '../../scripts/a2ui.mjs';
 import { valorRanking } from '../lib/ranking-valor';
+import { hrefSeguro } from '../lib/href-seguro';
 import { ControleInterativo, AbasLigadas, TabelaInterativa, CronologiaInterativa, CalendarioInterativo, AoVivoInterativo, GlossarioInterativo, QuizInterativo, EnqueteInterativa, ContagemInterativa, MaratonaInterativa, RecomendacoesInterativa, GuiaInterativo, TierListInterativa, SimuladorInterativo, MapaInterativo, ObjetosInterativo, ChecklistInterativo, DecisaoInterativa, HabilidadesInterativa, DraftInterativo, ZoomFigura, SliderComparacao, PlayerVideo, TempoLink, EmbedSobDemanda, ArrastePanorama } from './A2uiInteractive';
 import { GrafoSvg, rotuloRelacao } from './a2ui/grafo';
 import { arvore } from '../../scripts/grafos.mjs';
@@ -474,18 +475,26 @@ function Barras({ b }: { b: Block }) {
   const max = Math.max(...b.itens.map((i: Block) => i.valor));
   const fmt = (v: number) => `${v.toLocaleString('pt-BR')}${b.unidade ? ` ${b.unidade}` : ''}`;
   return (
-    <figure className="a2ui-block a2ui-barras">
+    <figure className={b.itens.some((i: Block) => i.texto) ? 'a2ui-block a2ui-barras a2ui-barras-texto' : 'a2ui-block a2ui-barras'}>
       {b.titulo && <figcaption className="a2ui-title">{b.titulo}</figcaption>}
       <ul>
         {b.itens.map((i: Block, k: number) => (
           <li key={k}>
             <span className="a2ui-bar-label">{i.rotulo}</span>
             <ProgressBar pct={max ? (i.valor / max) * 100 : 0} minimo={max ? 2 : 0} />
-            <strong>{fmt(i.valor)}</strong>
+            <strong>{i.texto || fmt(i.valor)}</strong>
           </li>
         ))}
       </ul>
       <Fonte b={b} />
+      {b.itens.some((i: Block) => i.referencia) && (
+        <Callout>
+          {b.itens.filter((i: Block) => i.referencia).map((i: Block, k: number) => (
+            <span key={k}>{k ? ' · ' : ''}{i.rotulo}: <a href={hrefSeguro(i.referencia.url)} rel="nofollow noopener" target="_blank">{i.referencia.fonte}</a></span>
+          ))}
+          {b.itens.some((i: Block) => !i.referencia) && <span>{' · '}{b.itens.filter((i: Block) => !i.referencia).map((i: Block) => i.rotulo).join(', ')}: números da matéria</span>}
+        </Callout>
+      )}
     </figure>
   );
 }

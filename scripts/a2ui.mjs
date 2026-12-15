@@ -233,10 +233,14 @@ const capaBarra = (f) => {
 };
 
 // Barras: compara um número entre vários itens (ex.: demissões por publisher). Valores precisam estar na fonte.
+// Referência externa de um item (scripts/referencia.mjs): só o código põe, depois da validação contra a fonte; na
+// geração (com fonte) a da IA cai. Página https e nome do veículo citado; o valor escrito (texto) vem junto.
+const referenciaBarra = (r) => (typeof r?.url === 'string' && /^https:\/\//.test(r.url) && typeof r?.fonte === 'string' && r.fonte.trim()
+  ? { url: r.url.slice(0, 300), fonte: r.fonte.trim().slice(0, 80) } : null);
 function barras(c, source, ev) {
   const raw = (Array.isArray(c.itens) ? c.itens : [])
-    .map((i) => ({ rotulo: str(i?.rotulo, 40), valor: typeof i?.valor === 'number' ? i.valor : Number(String(i?.valor ?? '').replace(',', '.')), imagem: capaBarra(i?.imagem) }))
-    .map(({ imagem, ...i }, k) => ({ ...i, ...(imagem ? { imagem } : {}), ...(c.itens[k]?.estimado === true ? { estimado: true } : {}) }))
+    .map((i) => ({ rotulo: str(i?.rotulo, 40), valor: typeof i?.valor === 'number' ? i.valor : Number(String(i?.valor ?? '').replace(',', '.')), imagem: capaBarra(i?.imagem), referencia: source ? null : referenciaBarra(i?.referencia), texto: source ? '' : str(i?.texto, 30) }))
+    .map(({ imagem, referencia, texto, ...i }, k) => ({ ...i, ...(imagem ? { imagem } : {}), ...(referencia ? { referencia } : {}), ...(texto ? { texto } : {}), ...(c.itens[k]?.estimado === true ? { estimado: true } : {}) }))
     .filter((i) => i.rotulo && Number.isFinite(i.valor) && i.valor >= 0 && numInSource(i.valor, source));
   // Cada valor tem que ser da entidade certa na fonte (não basta o número existir).
   const names = raw.map((i) => i.rotulo);
@@ -2071,6 +2075,8 @@ export const rotuloPainel = (b) => (b?.component === 'Secao' ? abaRotulo(leaves(
 // Rótulo do painel conforme o container: 'codigo' (Abas) só o do registro; 'titulo' (Acordeao, Carrossel, Passos) o
 // título do bloco quando houver (texto já validado), senão o do registro.
 export const rotuloNoContainer = (pai, b) => (containerOf(pai)?.rotulo === 'titulo' && typeof b?.titulo === 'string' && b.titulo ? b.titulo : rotuloPainel(b));
+// Um de cada componente; Barras com referência externa (só o código, referencia.mjs) conta como outro gráfico.
+const chaveUnica = (b) => (b.component === 'Barras' && b.itens?.some((i) => i.referencia) ? 'Barras:referencia' : b.component);
 function container(c, source, depth) {
   const regra = containerOf(c.component);
   if (depth >= LIMITS.maxDepth - 1) return null;
@@ -2080,7 +2086,7 @@ function container(c, source, depth) {
     .map((f) => block(f, source, depth + 1))
     .filter(Boolean)
     .filter((f) => !nav || rotuloNoContainer(c.component, f))
-    .filter((f, i, a) => a.findIndex((g) => g.component === f.component) === i || CONTAINERS.has(f.component))
+    .filter((f, i, a) => a.findIndex((g) => chaveUnica(g) === chaveUnica(f)) === i || CONTAINERS.has(f.component))
     .filter((f, i, a) => !nav || a.findIndex((g) => rotuloNoContainer(c.component, g) === rotuloNoContainer(c.component, f)) === i)
     .slice(0, regra.max ?? LIMITS.maxChildren);
   if (filhos.length < (regra.min ?? 2)) return filhos.length === 1 ? filhos[0] : null;
@@ -2233,9 +2239,11 @@ function withinBudget(valid) {
     if (b.component === 'Ilustracao') return vis && n.ilustracoes < LIMITS.maxIlustracoes && ++n.ilustracoes > 0;
     const k = itemCount(b);
     const figs = figurasOf(b).length;
-    if (seen.has(b.component) || n.leaves >= LIMITS.maxLeaves || n.items + k > LIMITS.maxItems || n.figuras + figs > LIMITS.maxFiguras) return false;
+    // Barras com referência externa (referencia.mjs, só o código) é outro gráfico: convive com as Barras da IA.
+    const chave = chaveUnica(b);
+    if (seen.has(chave) || n.leaves >= LIMITS.maxLeaves || n.items + k > LIMITS.maxItems || n.figuras + figs > LIMITS.maxFiguras) return false;
     if (vis && (n.visible >= MAX_BLOCKS || n.visibleItems + k > LIMITS.maxItemsVisible)) return false;
-    seen.add(b.component);
+    seen.add(chave);
     n.figuras += figs;
     n.leaves++;
     n.items += k;

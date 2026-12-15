@@ -360,6 +360,11 @@ h1, h2, h3 { margin: 0; }
 .a2ui-bar-label { color: var(--text); font-weight: 600; font-size: 15px; }
 .a2ui-bar-track { height: 14px; background: var(--line); }
 .a2ui-bar { display: block; height: 100%; background: linear-gradient(90deg, var(--orange), var(--amber)); }
+/* Valor escrito por extenso (US$ 3,79 bilhões): nome e valor na linha de cima, barra inteira embaixo. */
+.a2ui-barras-texto li { grid-template-columns: 1fr auto; grid-template-areas: 'nome valor' 'barra barra'; row-gap: 6px; }
+.a2ui-barras-texto li > .a2ui-bar-label { grid-area: nome; }
+.a2ui-barras-texto li > strong { grid-area: valor; }
+.a2ui-barras-texto li > :nth-child(2) { grid-area: barra; }
 .a2ui-barras strong { font-family: var(--display); font-style: italic; font-size: 20px; color: var(--white); }
 .a2ui-scroll { overflow-x: auto; }
 .a2ui-tabela table { width: 100%; border-collapse: collapse; font-size: 15px; }

@@ -1,0 +1,140 @@
+// Gráfico de valores com referência (Douglas, 15/12: "em números, vc poderia ter usado um gráfico de barras ...
+// coloca o GTA 5 e o GTA 6"; no card escolheu buscar o número do outro jogo em fonte de fora, citada). A matéria
+// dá o número do assunto ("US$ 3,79 bilhões de receita no primeiro dia"); o título com que ela compara (o outro item
+// da comparação de tempo, ex. GTA 5) ganha o número da mesma métrica lido da página dele na Wikipedia, com o veículo
+// da nota de rodapé daquela frase (ex. Take-Two, Rockstar). Sem frase com a métrica e o número, nada muda.
+// Só o código busca e lê; a IA não escolhe número nem fonte.
+import { surfaceBlocks, buildSurface } from './a2ui.mjs';
+import { nomeOficial } from './barras-capas.mjs';
+import { assuntoComValor } from './ui-first.mjs';
+
+// Métrica do card (rótulo em PT) -> como a referência escreve (EN/PT) e o que conta (moeda ou cópias).
+export const METRICAS = [
+  { rotulo: /primeiro dia|1º dia|dia de estreia|dia de lançamento/i, ref: /\b(first day|day one|first 24 hours|24 hours|primeiro dia)\b/i, tipo: 'moeda', titulo: 'Receita no primeiro dia' },
+  { rotulo: /pr[ée]-?venda|reserva/i, ref: /\b(pre-?orders?|pre-?sales?|pré-?vendas?)\b/i, tipo: 'copias', titulo: 'Cópias em pré-venda' },
+];
+const ESCALA = { thousand: 1e3, mil: 1e3, million: 1e6, milhao: 1e6, milhoes: 1e6, billion: 1e9, bilhao: 1e9, bilhoes: 1e9 };
+const sem = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const num = (s, en) => Number(en ? s.replace(/,/g, '') : s.replace(/\./g, '').replace(',', '.'));
+
+// "US$ 3,79 bilhões" / "32,5 milhões" -> { v (unidades), moeda }
+export function valorDoCard(valor) {
+  const t = sem(valor);
+  const m = t.match(/(us\$|\$|r\$)?\s*(\d+(?:[.,]\d+)?)\s*(mil|milhao|milhoes|bilhao|bilhoes)?/);
+  if (!m) return null;
+  return { v: num(m[2], false) * (ESCALA[m[3]] || 1), moeda: m[1] ? 'US$' : '' };
+}
+
+// Valor da métrica numa frase da referência (EN ou PT). Moeda: "$800 million", "US$ 1 bilhão". Cópias: "11 million copies".
+export function valorNaFrase(frase, tipo) {
+  const t = sem(frase);
+  const re = tipo === 'moeda'
+    ? /(?:us\$|\$)\s?(\d+(?:[.,]\d+)?)\s?(thousand|million|billion|mil|milhao|milhoes|bilhao|bilhoes)\b/g
+    : /(\d+(?:[.,]\d+)?)\s?(thousand|million|milhao|milhoes)\s+(?:de\s+)?(?:copies|units|copias|unidades)\b/g;
+  const achados = [...t.matchAll(re)].map((m) => num(m[1], /[a-z]/.test(m[2]) && /thousand|million|billion/.test(m[2])) * ESCALA[m[2]]);
+  return achados.length === 1 ? achados[0] : null; // duas quantias na frase: ambíguo, fica fora
+}
+
+// "Em US$" com a escala certa para mostrar: 800e6 -> "US$ 800 milhões"; 3,79e9 -> "US$ 3,79 bilhões".
+export function texto(v, moeda) {
+  const [div, nome] = v >= 1e9 ? [1e9, 'bilhões'] : v >= 1e6 ? [1e6, 'milhões'] : [1e3, 'mil'];
+  const n = Math.round((v / div) * 100) / 100;
+  const corpo = `${n.toLocaleString('pt-BR')} ${n === 1 && nome !== 'mil' ? nome.replace('ões', 'ão') : nome}`;
+  return moeda ? `${moeda} ${corpo}` : corpo;
+}
+
+// Frases do texto da página (HTML do parse da Wikipedia), cada uma com a 1ª nota de rodapé que vem depois dela.
+export function frasesComNota(html) {
+  const notas = new Map();
+  for (const m of String(html).matchAll(/<li id="(cite_note-[^"]+)"[\s\S]*?<\/li>/g)) {
+    const link = m[0].match(/class="external[^"]*"[^>]*href="(https:\/\/[^"]+)"|href="(https:\/\/[^"]+)"[^>]*class="external/);
+    const url = link?.[1] || link?.[2];
+    const veiculo = m[0].replace(/<[^>]+>/g, ' ').match(/(?:^|\s)([A-Z][\w&.\- ]{1,40}?)\.\s/)?.[1];
+    if (url) notas.set(m[1], { url: url.replace(/&amp;/g, '&'), veiculo: veiculo?.trim() });
+  }
+  const out = [];
+  for (const p of String(html).matchAll(/<p>([\s\S]*?)<\/p>/g)) {
+    const partes = p[1].split(/(<sup[^>]*class="reference"[\s\S]*?<\/sup>)/);
+    let frase = '';
+    for (const parte of partes) {
+      const ref = parte.match(/href="#(cite_note-[^"]+)"/);
+      if (ref && frase.trim()) { out.push({ frase: frase.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), nota: notas.get(ref[1]) }); frase = ''; }
+      else if (!ref) frase += parte;
+    }
+  }
+  return out;
+}
+
+const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+async function paginaWikipedia(titulo, lang = 'en') {
+  const url = `https://${lang}.wikipedia.org/w/api.php?action=parse&format=json&redirects=1&prop=text&page=${encodeURIComponent(titulo)}`;
+  const r = await fetch(url, { headers: { 'User-Agent': 'PopCrashBot/1.0 (+https://www.popcrash.com.br)' }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) return null;
+  const j = await r.json();
+  const html = j?.parse?.text?.['*'];
+  return html ? { html, pagina: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(j.parse.title.replace(/ /g, '_'))}` } : null;
+}
+
+// Número da métrica para o título: a frase tem a métrica, uma só quantia do tipo certo e uma nota com link.
+export async function referenciaDe(titulo, metrica, buscar = paginaWikipedia) {
+  for (const lang of ['en', 'pt']) {
+    const pag = await buscar(titulo, lang).catch(() => null);
+    if (!pag) continue;
+    for (const { frase, nota } of frasesComNota(pag.html)) {
+      if (!metrica.ref.test(frase) || !nota?.url) continue;
+      const v = valorNaFrase(frase, metrica.tipo);
+      if (v) return { v, url: nota.url, fonte: `${nota.veiculo || host(nota.url)}, via Wikipedia`, frase };
+    }
+  }
+  return null;
+}
+
+// Assunto (quem tem o número na matéria) e com quem a matéria compara (outros itens das Barras de tempo).
+const folhas = (bs) => bs.flatMap((b) => (Array.isArray(b?.filhos) ? folhas(b.filhos) : [b]));
+const comparados = (blocks, assunto) => [...new Set(folhas(blocks).filter((b) => b?.component === 'Barras')
+  .flatMap((b) => (b.itens || []).map((i) => i.rotulo)).filter((r) => r && sem(r) !== sem(assunto)))].slice(0, 2);
+
+const MAX_GRAFICOS = 2;
+/** Troca cards de Numeros por Barras assunto x comparado quando a referência tem o mesmo número. */
+export async function withReferencias(surface, { content = '' } = {}, buscar = paginaWikipedia) {
+  const blocks = surfaceBlocks(surface);
+  const a = assuntoComValor(String(content).replace(/<[^>]+>/g, ' '));
+  if (!a || !blocks.length) return surface;
+  const outros = comparados(blocks, a.nome);
+  if (!outros.length) return surface;
+  let feitos = 0;
+  const troca = async (lista) => {
+    const out = [];
+    for (const b of lista) {
+      if (Array.isArray(b?.filhos)) { out.push({ ...b, filhos: await troca(b.filhos) }); continue; }
+      if (b?.component !== 'Numeros' || feitos >= MAX_GRAFICOS) { out.push(b); continue; }
+      const resto = [];
+      const graficos = [];
+      for (const it of b.itens || []) {
+        const m = METRICAS.find((x) => x.rotulo.test(it.rotulo || ''));
+        const meu = m && valorDoCard(it.valor);
+        if (!m || !meu || (m.tipo === 'moeda') !== Boolean(meu.moeda) || feitos >= MAX_GRAFICOS) { resto.push(it); continue; }
+        const itens = [];
+        for (const nome of outros) {
+          const ref = await referenciaDe(nomeOficial(nome), m, buscar);
+          if (ref) itens.push({ rotulo: nome, v: ref.v, referencia: { url: ref.url, fonte: ref.fonte } });
+        }
+        if (!itens.length) { resto.push(it); continue; }
+        feitos++;
+        const todos = [{ rotulo: a.nome, v: meu.v }, ...itens];
+        const div = Math.max(...todos.map((x) => x.v)) >= 1e9 ? 1e9 : 1e6;
+        graficos.push({
+          component: 'Barras', titulo: `${m.titulo}: ${todos.map((x) => x.rotulo).join(' x ')}`, unidade: '',
+          itens: todos.map((x) => ({ rotulo: x.rotulo, valor: Math.round((x.v / div) * 1000) / 1000, texto: texto(x.v, meu.moeda), ...(x.referencia ? { referencia: x.referencia } : {}) })),
+          ...(b.apos !== undefined ? { apos: b.apos } : {}),
+        });
+      }
+      if (resto.length) out.push({ ...b, itens: resto, ...(resto.length === 1 ? { porAssunto: true } : {}) });
+      out.push(...graficos);
+    }
+    return out;
+  };
+  const novos = await troca(blocks);
+  if (!feitos) return surface;
+  return buildSurface(novos) ?? surface;
+}
