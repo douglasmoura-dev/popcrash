@@ -72,3 +72,11 @@ test('#267: matéria com inconsistência não é aprovada pelo agente (fica para
   assert.equal(decide(judge, { genericCover: false, inconsistente: true }), 'keep');
   assert.equal(decide(judge, { genericCover: false }), 'approve');
 });
+
+test('montagem com foto de banco de imagens é reconhecida pelo crédito', async () => {
+  const { stockMontage } = await import('./approve-agent.mjs');
+  const credit = (c) => `<p>texto</p><p><em>Imagem: ${c}</em></p>`;
+  assert.equal(stockMontage({ cover_url: 'https://img.popcrash.com.br/triplas/a.jpg', content: credit('Steam; Pexels (foto de X), Pexels License') }), true);
+  assert.equal(stockMontage({ cover_url: 'https://img.popcrash.com.br/duplas/a.jpg', content: credit('Wikimedia Commons, CC BY-SA 4.0') }), false);
+  assert.equal(stockMontage({ cover_url: 'https://img.popcrash.com.br/capas/a.jpg', content: credit('Unsplash, Unsplash License') }), false);
+});

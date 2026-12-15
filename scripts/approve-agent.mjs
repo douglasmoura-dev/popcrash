@@ -122,6 +122,13 @@ export function subjectFromTitle(title = '') {
   return out.join(' ');
 }
 
+// Capa montada (duplas/ ou triplas/) com foto de banco de imagens no crédito: a foto genérica que Douglas
+// reclamou em 15/12 ("toda hora tá pegando essa foto do meio... nada com nada").
+const STOCK = /pexels|unsplash|openverse/i;
+export function stockMontage(post) {
+  return /\/(duplas|triplas)\//.test(String(post?.cover_url || '')) && STOCK.test(creditFromText(post?.content || '').credit || '');
+}
+
 // Capa atual como candidata (o motor recompõe em 16:9). Matéria antiga não tem cover_source_url nem cover_credit:
 // a página vem do endereço (Commons, Flickr, Steam) e o crédito do "Imagem: ..." no fim do texto.
 export function currentCoverOf(post, fallbackPrefix) {
