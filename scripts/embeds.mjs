@@ -3,7 +3,7 @@
 // HTML da notícia original; título, autor e capa vêm do oEmbed oficial do provedor. A IA nunca escolhe mídia.
 // Instagram (Douglas, 15/12): post público citado ou embutido na fonte é reproduzido na matéria (autor e legenda da
 // página de embed oficial; o post em si só no clique).
-import { buildSurface, surfaceBlocks, stripSurface } from './a2ui.mjs';
+import { buildSurface, surfaceBlocks, stripSurface, IG_SHORTCODE } from './a2ui.mjs';
 import { paragraphs } from './visual-plan.mjs';
 
 export function embedIds(html = '') {
@@ -19,9 +19,9 @@ export function embedIds(html = '') {
 export function instagramIds(html = '') {
   const t = String(html).replace(/\\\//g, '/');
   const out = [];
-  for (const m of t.matchAll(/instagram\.com\/(?:[A-Za-z0-9_.]{1,30}\/)?(p|reels?|tv)\/([A-Za-z0-9_-]{5,40})/g)) {
+  for (const m of t.matchAll(/instagram\.com\/(?:[A-Za-z0-9_.]{1,30}\/)?(p|reels?|tv)\/([A-Za-z0-9_-]+)/g)) {
     const tipo = m[1].startsWith('reel') ? 'reel' : m[1];
-    if (!out.some((x) => x.id === m[2])) out.push({ tipo, id: m[2] });
+    if (IG_SHORTCODE.test(m[2]) && !out.some((x) => x.id === m[2])) out.push({ tipo, id: m[2] });
   }
   return out;
 }
@@ -51,19 +51,18 @@ export function instagramMeta(html = '') {
 }
 
 const UA = 'Mozilla/5.0 (compatible; PopCrashBot/1.0; +https://popcrash.com.br)';
-// Post removido/privado (404 ou embed quebrado) = null. Rede fora, 429 ou login = post entra sem autor/legenda.
+// Só entra post confirmado pela página de embed oficial (200 e não quebrado). Removido, privado, rede fora ou 429 =
+// não entra agora (posts-admin instagram tenta de novo depois).
 async function instagramBloco({ tipo, id }, fetchFn) {
-  let meta = {};
   try {
     const res = await fetchFn(`https://www.instagram.com/${tipo}/${id}/embed/captioned/`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(8000) });
-    if (res.status === 404 || res.status === 410) return null;
-    if (res.ok) {
-      const m = instagramMeta(await res.text());
-      if (!m) return null;
-      meta = m;
-    }
-  } catch { /* sem rede: entra só com o link */ }
-  return { component: 'Instagram', provedor: 'instagram', tipo, midia: id, ...meta };
+    const meta = res.ok ? instagramMeta(await res.text()) : null;
+    if (!meta) console.log(`[instagram] ${tipo}/${id} sem confirmação (HTTP ${res.status}): fica de fora`);
+    return meta && { component: 'Instagram', provedor: 'instagram', tipo, midia: id, ...meta };
+  } catch (e) {
+    console.log(`[instagram] ${tipo}/${id} sem confirmação (${e?.name || 'erro'}): fica de fora`);
+    return null;
+  }
 }
 
 // Parágrafo da matéria que fala do post (Instagram, rede social ou o @ do autor); sem isso, o bloco vai para o fim.
@@ -83,30 +82,41 @@ async function oembed(url, fetchFn) {
   }
 }
 
+async function audioBloco(spotify, blocks, fetchFn) {
+  if (!spotify[0] || blocks.some((b) => b.component === 'Audio')) return [];
+  const { tipo, id } = spotify[0];
+  const o = await oembed(`https://open.spotify.com/oembed?url=${encodeURIComponent(`https://open.spotify.com/${tipo}/${id}`)}`, fetchFn);
+  return o?.title ? [{ component: 'Audio', provedor: 'spotify', tipo, midia: id, titulo: o.title, ...(o.provider_name ? { autor: o.provider_name } : {}), ...(o.thumbnail_url ? { capa: o.thumbnail_url } : {}) }] : [];
+}
+async function modelo3DBloco(sketchfab, blocks, fetchFn) {
+  if (!sketchfab[0] || blocks.some((b) => b.component === 'Modelo3D')) return [];
+  const id = sketchfab[0];
+  const o = await oembed(`https://sketchfab.com/oembed?url=${encodeURIComponent(`https://sketchfab.com/models/${id}`)}`, fetchFn);
+  return o?.title ? [{ component: 'Modelo3D', provedor: 'sketchfab', midia: id, titulo: o.title, ...(o.author_name ? { autor: o.author_name } : {}), ...(o.thumbnail_url ? { capa: o.thumbnail_url } : {}) }] : [];
+}
+async function instagramBlocos(instagram, blocks, fetchFn, content) {
+  const jaTem = new Set(blocks.filter((b) => b.component === 'Instagram').map((b) => b.midia));
+  const out = [];
+  for (const ig of instagram.filter((x) => !jaTem.has(x.id)).slice(0, 2)) {
+    const b = await instagramBloco(ig, fetchFn);
+    if (b) out.push({ ...b, ...aposDoPost(content, b.autor) });
+  }
+  return out;
+}
+
 /**
- * Soma Audio e Modelo3D à superfície a partir dos links da fonte (o primeiro de cada provedor). Sem oEmbed (vídeo
- * removido, privado, rede fora), não entra. Superfície inalterada se nada muda.
+ * Soma Audio, Modelo3D e Instagram à superfície a partir dos links da fonte. Sem confirmação do provedor (removido,
+ * privado, rede fora), não entra. Superfície inalterada se nada muda.
  */
 export async function withEmbeds(surface, html, fetchFn = fetch, content = '') {
   const { spotify, sketchfab, instagram } = embedIds(html);
   if (!spotify.length && !sketchfab.length && !instagram.length) return surface;
   const blocks = surfaceBlocks(surface);
-  const novos = [];
-  if (spotify[0] && !blocks.some((b) => b.component === 'Audio')) {
-    const { tipo, id } = spotify[0];
-    const o = await oembed(`https://open.spotify.com/oembed?url=${encodeURIComponent(`https://open.spotify.com/${tipo}/${id}`)}`, fetchFn);
-    if (o?.title) novos.push({ component: 'Audio', provedor: 'spotify', tipo, midia: id, titulo: o.title, ...(o.provider_name ? { autor: o.provider_name } : {}), ...(o.thumbnail_url ? { capa: o.thumbnail_url } : {}) });
-  }
-  if (sketchfab[0] && !blocks.some((b) => b.component === 'Modelo3D')) {
-    const id = sketchfab[0];
-    const o = await oembed(`https://sketchfab.com/oembed?url=${encodeURIComponent(`https://sketchfab.com/models/${id}`)}`, fetchFn);
-    if (o?.title) novos.push({ component: 'Modelo3D', provedor: 'sketchfab', midia: id, titulo: o.title, ...(o.author_name ? { autor: o.author_name } : {}), ...(o.thumbnail_url ? { capa: o.thumbnail_url } : {}) });
-  }
-  const jaTem = new Set(blocks.filter((b) => b.component === 'Instagram').map((b) => b.midia));
-  for (const ig of instagram.filter((x) => !jaTem.has(x.id)).slice(0, 2)) {
-    const b = await instagramBloco(ig, fetchFn);
-    if (b) novos.push({ ...b, ...aposDoPost(content, b.autor) });
-  }
+  const novos = [
+    ...await audioBloco(spotify, blocks, fetchFn),
+    ...await modelo3DBloco(sketchfab, blocks, fetchFn),
+    ...await instagramBlocos(instagram, blocks, fetchFn, content),
+  ];
   if (!novos.length) return surface;
   return buildSurface([...blocks, ...novos]) ?? surface;
 }

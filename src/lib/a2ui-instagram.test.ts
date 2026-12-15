@@ -35,9 +35,9 @@ test('Instagram: bloco do código, fora da conta de blocos, depois do parágrafo
   assert.equal(ig[0].apos, 2);
   assert.ok(urls.every((u) => u.startsWith('https://www.instagram.com/')));
   assert.ok(!surfaceText(s).includes('amigos'), 'legenda do autor do post não entra no anti-cópia');
-  // Sem rede: entra só com o link.
-  const semRede = await withEmbeds(null, EMBED, (async () => { throw new Error('rede'); }) as unknown as typeof fetch);
-  assert.deepEqual(surfaceBlocks(semRede).map((b: any) => [b.component, b.midia, b.autor]), [['Instagram', 'DAbc123_xyZ', undefined], ['Instagram', 'C9zz-11AAbb', undefined]]);
+  // Sem rede ou sem confirmação (429, login): não entra.
+  assert.equal(await withEmbeds(null, EMBED, (async () => { throw new Error('rede'); }) as unknown as typeof fetch), null);
+  assert.equal(await withEmbeds(base, EMBED, (async () => ({ ok: false, status: 429, text: async () => '' })) as unknown as typeof fetch), base);
   // No máximo 2 posts por matéria.
   const tres = ['DAbc123_xyZ', 'DAbc123_xy2', 'DAbc123_xy3'].map((midia) => ({ component: 'Instagram', provedor: 'instagram', tipo: 'p', midia }));
   assert.equal(surfaceBlocks(buildSurface(tres)).length, 2);

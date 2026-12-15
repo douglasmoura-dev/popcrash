@@ -2030,9 +2030,10 @@ function modelo3D(c) {
 // embed oficial (texto do autor do post, mostrado com crédito; não entra no anti-cópia). Nada de imagem do CDN
 // (URL assinada que expira): o post aparece pelo embed oficial, no clique.
 const IG_TIPOS = new Set(['p', 'reel', 'tv']);
+export const IG_SHORTCODE = /^[A-Za-z0-9_-]{5,40}$/; // embeds.mjs usa o mesmo na detecção
 function instagram(c) {
   const id = String(c.midia ?? '');
-  if (c.provedor !== 'instagram' || !IG_TIPOS.has(c.tipo) || !/^[A-Za-z0-9_-]{5,40}$/.test(id)) return null;
+  if (c.provedor !== 'instagram' || !IG_TIPOS.has(c.tipo) || !IG_SHORTCODE.test(id)) return null;
   const autor = /^[A-Za-z0-9_.]{1,30}$/.test(String(c.autor ?? '')) ? c.autor : '';
   const legenda = str(c.legenda, 300);
   return { component: 'Instagram', provedor: 'instagram', tipo: c.tipo, midia: id, ...(autor ? { autor } : {}), ...(legenda ? { legenda } : {}) };
@@ -2244,14 +2245,17 @@ export const validBlocks = (blocks, source = '') => (Array.isArray(blocks) ? blo
 // Orçamento da superfície: um bloco de cada componente, até maxLeaves folhas e maxItems itens no total, e até
 // maxBlocks folhas e maxItemsVisible itens à vista (painel fechado de navegação não conta na vista).
 // Container que perde filhos e fica com 1 vira o próprio filho (na posição dele); sem filhos, some.
+// Blocos fora da conta de blocos visíveis, só no nível de cima: Ilustração (uma por assunto) e post do Instagram da
+// fonte (sempre entra, até maxInstagram, post diferente).
+const FORA_DA_CONTA = {
+  Ilustracao: (b, n) => n.ilustracoes < LIMITS.maxIlustracoes && ++n.ilustracoes > 0,
+  Instagram: (b, n, seen) => n.instagram < LIMITS.maxInstagram && !seen.has(`ig:${b.midia}`) && seen.add(`ig:${b.midia}`) && ++n.instagram > 0,
+};
 function withinBudget(valid) {
   const seen = new Set();
   const n = { leaves: 0, items: 0, visible: 0, visibleItems: 0, imagens: 0, figuras: 0, ilustracoes: 0, instagram: 0 };
   const fits = (b, vis) => {
-    // Ilustração: várias por matéria (uma por assunto), só no nível de cima e fora da conta de blocos.
-    if (b.component === 'Ilustracao') return vis && n.ilustracoes < LIMITS.maxIlustracoes && ++n.ilustracoes > 0;
-    // Post do Instagram da fonte: sempre entra (até maxInstagram, post diferente), fora da conta de blocos.
-    if (b.component === 'Instagram') return vis && n.instagram < LIMITS.maxInstagram && !seen.has(`ig:${b.midia}`) && seen.add(`ig:${b.midia}`) && ++n.instagram > 0;
+    if (FORA_DA_CONTA[b.component]) return vis && FORA_DA_CONTA[b.component](b, n, seen);
     const k = itemCount(b);
     const figs = figurasOf(b).length;
     // Barras com referência externa (referencia.mjs, só o código) é outro gráfico: convive com as Barras da IA.
