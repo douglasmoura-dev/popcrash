@@ -507,11 +507,13 @@ export async function editBlock(form: FormData) {
     if (post.v !== version) throw new Error('a matéria mudou desde que a página abriu; confira e tente de novo');
     const type = String(form.get('op') ?? '');
     // #199: "pontos" leva JSON com as coordenadas (validado em editBlocks); os outros, número.
-    const op = { type, index: Number(form.get('index')), value: type === 'pontos' ? String(form.get('value') ?? '').slice(0, 2000) : Number(form.get('value')) };
+    // "add" leva o JSON do bloco novo (validado em editContent) e o parágrafo depois do qual entra.
+    const texto = type === 'pontos' ? 2000 : type === 'add' ? 20000 : 0;
+    const op = { type, index: Number(form.get('index')), value: texto ? String(form.get('value') ?? '').slice(0, texto) : Number(form.get('value')), apos: Number(form.get('apos')) };
     const content = editContent(String(post.content ?? ''), op as Parameters<typeof editContent>[1]);
     const res = await db.unsafe('UPDATE posts SET content = $1 WHERE id = $2 AND md5(content) = $3', [content, id, version]);
     if (!res.count) throw new Error('a matéria mudou desde que a página abriu; confira e tente de novo');
-    console.info(`[admin] post ${id}: bloco ${op.index} ${op.type}`);
+    console.info(`[admin] post ${id}: bloco ${op.type === 'add' ? 'novo' : op.index} ${op.type}`);
   } catch (e) {
     erro = e instanceof Error ? e.message : 'não deu para editar o bloco';
   }

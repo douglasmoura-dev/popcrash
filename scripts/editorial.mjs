@@ -3,7 +3,7 @@
 // a superfície é remontada com buildSurface, que revalida catálogo e mantém as evidências gravadas.
 import { CODE_ONLY, buildSurface, withSurface, splitContent } from './a2ui.mjs';
 import { paragraphs } from './visual-plan.mjs';
-import { CONTAINERS, mapLeaves } from './a2ui-catalog.mjs';
+import { COMPONENTS, CONTAINERS, FIGURA_BLOCKS, abaRotulo, mapLeaves } from './a2ui-catalog.mjs';
 import { readDoc, fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 import { consistencyChecks } from './consistencia.mjs';
 
@@ -71,10 +71,80 @@ function comPontos(list, i, value) {
   return list;
 }
 
+// Catálogo para o "Adicionar bloco" do /admin: blocos que a redação pode preencher (os do código, como vídeo e
+// imagens com licença, ficam de fora). O exemplo vem do prompt do registro; sem prompt, um esqueleto pelos props.
+function primeiroJson(txt) {
+  const at = txt.indexOf('{');
+  if (at < 0) return null;
+  let depth = 0, str = false;
+  for (let i = at; i < txt.length; i++) {
+    const ch = txt[i];
+    if (str) { if (ch === '\\') i++; else if (ch === '"') str = false; continue; }
+    if (ch === '"') str = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}' && --depth === 0) { try { return JSON.parse(txt.slice(at, i + 1)); } catch { return null; } }
+  }
+  return null;
+}
+// Campos de "object[]{a,b:number,c?}" no nível de cima (ignora o que está dentro de chaves/parênteses internos).
+function camposDe(inner) {
+  const out = [];
+  let depth = 0, cur = '';
+  for (const ch of inner) {
+    if ('{([' .includes(ch)) depth++;
+    if ('})]'.includes(ch)) depth--;
+    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
+  }
+  out.push(cur);
+  return out.map((f) => f.trim()).filter(Boolean).map((f) => { const m = f.match(/^(\w+)\??\s*(?::\s*(.*))?$/); return m ? [m[1], m[2] ?? 'string'] : null; })
+    .filter((x) => x && !/só código/.test(x[1]));
+}
+function vazio(t) {
+  const obj = t.match(/^object(\[\])?\{(.*)\}/);
+  if (obj) {
+    const o = Object.fromEntries(camposDe(obj[2]).map(([k, tk]) => [k, vazio(tk)]));
+    return obj[1] ? [o] : o;
+  }
+  if (/^string\[\]\[\]/.test(t)) return [['']];
+  if (/^string\[\]/.test(t)) return [''];
+  if (/\[\]/.test(t)) return [];
+  return /^number/.test(t) ? 0 : /^boolean/.test(t) ? false : '';
+}
+export function exemploBloco(name) {
+  const def = Object.hasOwn(COMPONENTS, name) ? COMPONENTS[name] : null;
+  if (!def) return null;
+  const ex = typeof def.prompt === 'string' ? primeiroJson(def.prompt) : null;
+  if (ex?.component === name) return ex;
+  const props = Object.fromEntries(Object.entries(def.props ?? {}).filter(([, t]) => !/só código/.test(String(t).replace(/\{.*\}/, ''))).map(([k, t]) => [k, vazio(String(t))]));
+  return { component: name, ...props };
+}
+// Figuras pedem imagem resolvida pela biblioteca; Controle liga estado; AoVivo é do worker.
+const FORA_DO_ADMIN = new Set(['Controle', 'AoVivo', 'Camadas']);
+export const CATALOGO_ADMIN = Object.keys(COMPONENTS)
+  .filter((k) => COMPONENTS[k].origem === 'ia' && !CONTAINERS.has(k) && !CODE_ONLY.has(k) && !FORA_DO_ADMIN.has(k) && !FIGURA_BLOCKS.has(k))
+  .map((k) => ({ name: k, rotulo: abaRotulo(k) || k, exemplo: exemploBloco(k) }))
+  .sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
+const NO_CATALOGO = new Set(CATALOGO_ADMIN.map((c) => c.name));
+
+// Bloco novo escrito no /admin: JSON de um componente do catálogo da redação. A validação de campos é a do
+// buildSurface (editContent confere que ele não caiu); sem fonte, fica como ilustração editorial.
+function novoBloco(value) {
+  let b;
+  try { b = typeof value === 'string' ? JSON.parse(value) : value; } catch { throw new Error('JSON do bloco inválido'); }
+  if (!b || typeof b !== 'object' || Array.isArray(b)) throw new Error('JSON do bloco inválido');
+  if (!NO_CATALOGO.has(b.component)) throw new Error('componente fora do catálogo');
+  const { apos, evidencias, '@metadata': _m, ...props } = b;
+  return { ...props, licenca: 'Inserido pela redação no /admin' };
+}
+
 // Aplica uma operação do editor na lista de blocos. Devolve lista nova (não muda a original).
 // op: { type: 'up'|'down'|'remove', index } ou { type: 'apos', index, value } (parágrafo depois do qual entra).
 export function editBlocks(blocks, op, { total = MAX_APOS } = {}) {
   const list = blocks.map((b) => ({ ...b }));
+  if (op?.type === 'add') {
+    const v = Number(op.apos);
+    return [...list, { ...novoBloco(op.value), ...(Number.isInteger(v) ? { apos: clampApos(v, total) } : {}) }];
+  }
   const i = Number(op?.index);
   if (!Number.isInteger(i) || i < 0 || i >= list.length) throw new Error('bloco inválido');
   if (op.type === 'remove') return list.filter((_, j) => j !== i);
@@ -110,6 +180,9 @@ export function editContent(content, op) {
   const { html, blocks } = splitContent(stripDoc(content));
   const next = editBlocks(blocks, op, { total: paragraphs(html).length });
   const edited = contentWithBlocks(stripDoc(content), next);
+  if (op?.type === 'add' && splitContent(edited).blocks.length < next.length) {
+    throw new Error('o bloco não passou na validação: confira os campos do exemplo (ou a matéria já está no limite de blocos)');
+  }
   const atual = readDoc(content);
   if (atual.origem !== 'documento') return edited;
   return withDoc(edited, fromLegacy(edited, { intencao: atual.doc.intencao }));

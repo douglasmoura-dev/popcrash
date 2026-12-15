@@ -17,12 +17,13 @@ import { articleImages } from '../../../../../scripts/visual/article-images.mjs'
 import { CoverEditor } from './CoverEditor';
 import { cleanProject, projectUrlFor, type Project } from '@/lib/cover-editor';
 import { PontosEditor } from './PontosEditor';
+import { AddBlock } from './AddBlock';
 import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
 import { aiCoverReady } from '@/lib/ai-cover';
 import { r2Ready } from '@/lib/r2';
 import { approvePost, editBlock, editTextAction, rejectPost, setNiche, setStatus, unpublishPost } from '../../actions';
 import { relatedPosts } from '@/lib/consistencia';
-import { bodyForEdit, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
+import { CATALOGO_ADMIN, bodyForEdit, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
 import { paragraphs } from '../../../../../scripts/visual-plan.mjs';
 import { AdminShell } from '../../_ui/AdminShell';
 import '../../admin.css';
@@ -143,9 +144,10 @@ function TextEditor({ id, post, erro }: { id: number; post: Post; erro?: string 
 // Editor dos blocos A2UI: ordem, posição no texto (depois de qual parágrafo), remoção e proveniência de cada um.
 function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string }) {
   const { html, blocks } = splitContent(post.content);
-  if (!blocks.length) return <p className="adm-empty">Esta matéria não tem blocos interativos.</p>;
   const total = paragraphs(html).length;
   const version = String(post.content_version ?? '');
+  const add = <AddBlock id={id} version={version} total={total} catalogo={CATALOGO_ADMIN} action={editBlock} />;
+  if (!blocks.length) return <section className="adm-blocks" id="blocos"><p className="adm-empty">Esta matéria não tem blocos interativos.</p>{add}</section>;
   const Op = ({ i, op, label, disabled }: { i: number; op: string; label: string; disabled?: boolean }) => (
     <form action={editBlock}>
       <input type="hidden" name="id" value={id} />
@@ -159,6 +161,7 @@ function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string
     <section className="adm-blocks" id="blocos">
       <h2>Blocos da matéria</h2>
       {erro && <p className="adm-error" role="alert">Não editei o bloco: {erro}</p>}
+      {add}
       <ol>
         {blocks.map((b: Record<string, any>, i: number) => {
           const p = provenance(b);
