@@ -32,7 +32,7 @@ test('estreias: calendário só com datas das matérias do assunto e do ano', ()
   ];
   const r = responder(interpretar('Quais filmes da Marvel estreiam em 2027?'), posts);
   assert.equal(r?.block.component, 'Calendario');
-  assert.deepEqual(r?.block.itens.map((i: { nome: string }) => i.nome), ['Vingadores: Guerras Secretas']);
+  assert.deepEqual((r?.block.itens as { nome: string }[]).map((i) => i.nome), ['Vingadores: Guerras Secretas']);
   assert.deepEqual(r?.fontes, [{ slug: 'post-1', title: 'Marvel divulga calendário' }]);
 });
 
@@ -49,12 +49,12 @@ test('comparar: tabela com as fichas dos jogos, mais novo primeiro, sem inventar
 
 test('grátis: só posts que dizem grátis, mais recentes primeiro', () => {
   const posts = [
-    post(1, 'Epic libera jogo grátis', 'Control de graça.', [], '2026-12-01'),
-    post(2, 'GTA 6 adiado', 'Sem data.', [], '2026-12-10'),
-    post(3, 'Jogo gratuito na Steam', 'Gratuito.', [{ component: 'FichaJogo', nome: 'Hades', plataformas: ['PC'], lancamento: '2020', desenvolvedora: 'Supergiant' }], '2026-12-12'),
+    post(1, 'Epic libera jogo grátis', 'Control de graça.', [], '2026-12-01T12:00:00Z'),
+    post(2, 'GTA 6 adiado', 'Sem data.', [], '2026-12-10T12:00:00Z'),
+    post(3, 'Jogo gratuito na Steam', 'Gratuito.', [{ component: 'FichaJogo', nome: 'Hades', plataformas: ['PC'], lancamento: '2020', desenvolvedora: 'Supergiant' }], '2026-12-12T12:00:00Z'),
   ];
   const r = responder(interpretar('Quais jogos gratuitos estão disponíveis?'), posts);
-  assert.deepEqual(r?.block.linhas.map((l: string[]) => l[0]), ['Hades', 'Epic libera jogo grátis']);
+  assert.deepEqual(r?.block.linhas, [['Hades', 'PC', '12/12/2026'], ['Epic libera jogo grátis', '—', '01/12/2026']]);
 });
 
 test('maratona: reaproveita a ordem publicada na matéria do assunto; sem dado, sem resposta', () => {
@@ -62,7 +62,17 @@ test('maratona: reaproveita a ordem publicada na matéria do assunto; sem dado, 
   const posts = [post(1, 'O que ver antes de Vingadores: Doomsday', 'Vingadores: Doomsday estreia em 2026.', [m])];
   const r = responder(interpretar('O que preciso assistir antes de Vingadores: Doomsday?'), posts);
   assert.equal(r?.block.component, 'Maratona');
-  assert.equal(r?.block.itens.length, 3);
+  assert.equal((r?.block.itens as unknown[]).length, 3);
   assert.equal(responder(interpretar('O que preciso assistir antes de Duna 3?'), posts), null);
   assert.equal(responder(interpretar('gta 6'), posts), null);
+});
+
+test('cronologia: reaproveita a linha do tempo publicada; sem bloco, sem resposta', () => {
+  const c = { component: 'Cronologia', titulo: 'Resident Evil em datas', eventos: [{ data: '22 de março de 1996', texto: 'Resident Evil chega ao PlayStation' }, { data: '27 de fevereiro de 2026', texto: 'Resident Evil Requiem é lançado' }] };
+  const posts = [post(1, 'Resident Evil faz 30 anos', 'Resident Evil completa 30 anos em 2026.', [c]), post(2, 'Resident Evil Requiem vende bem', 'Resident Evil Requiem.')];
+  assert.equal(interpretar('História de Resident Evil').intencao, 'cronologia');
+  const r = responder(interpretar('História de Resident Evil'), posts);
+  assert.equal(r?.block.component, 'Cronologia');
+  assert.deepEqual(r?.fontes, [{ slug: 'post-1', title: 'Resident Evil faz 30 anos' }]);
+  assert.equal(responder(interpretar('História de Resident Evil'), posts.slice(1)), null);
 });

@@ -6,8 +6,17 @@ import { splitContent, leaves } from './a2ui.mjs';
 import { analiseTabela } from './quant.mjs';
 
 // Mesmo escape do ILIKE da busca convencional (src/lib/search.ts).
-const likePattern = (q) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+export const likePattern = (q) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
+
+// Limites da resposta (cabem no bloco sem rolagem longa) e da consulta.
+const MAX_TERMOS = 8;
+const MAX_DATAS = 10;
+const MAX_COMPARADOS = 5;
+const MAX_GRATIS = 8;
+const MAX_FONTES = 8;
+const MAX_LINHAS_SQL = 30;
+const FUSO = 'America/Sao_Paulo'; // datas no horário de Brasília, como o resto do site
 
 export const norm = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -30,7 +39,7 @@ export function interpretar(q) {
             : 'lista';
   const ano = n.match(/\b(20\d\d)\b/)?.[1];
   const palavras = [...new Set((n.match(/[\p{L}\p{N}]+/gu) || []).filter((w) => w.length >= 2 && !STOP.has(w) && w !== ano))];
-  const termos = [...new Set(palavras.flatMap((w) => SINONIMOS[w] ?? [w]))].slice(0, 8);
+  const termos = [...new Set(palavras.flatMap((w) => SINONIMOS[w] ?? [w]))].slice(0, MAX_TERMOS);
   const entidades = termos.filter((w) => !GENERICO.test(w));
   return { intencao, termos, entidades, ...(ano ? { ano } : {}) };
 }
@@ -52,7 +61,7 @@ const falaDe = (p, post) => {
 const blocosDe = (post) => leaves(splitContent(post.content || '').blocks);
 const anoDe = (t) => Number(String(t ?? '').match(/\b(19|20)\d\d\b/)?.[0] || 0);
 const fonte = (post) => ({ slug: post.slug, title: post.title });
-const unicas = (fs) => fs.filter((f, i, a) => a.findIndex((x) => x.slug === f.slug) === i).slice(0, 8);
+const unicas = (fs) => fs.filter((f, i, a) => a.findIndex((x) => x.slug === f.slug) === i).slice(0, MAX_FONTES);
 
 function estreias(p, posts) {
   const itens = [];
@@ -71,7 +80,7 @@ function estreias(p, posts) {
     .filter((i) => !p.ano || String(i.iso || i.data).includes(p.ano))
     .filter((i, k, a) => a.findIndex((x) => norm(x.nome) === norm(i.nome)) === k)
     .sort((a, b) => String(a.iso || '9999').localeCompare(String(b.iso || '9999')))
-    .slice(0, 10);
+    .slice(0, MAX_DATAS);
   if (!ok.length) return null;
   const titulo = p.ano ? `Datas em ${p.ano} citadas nas matérias` : 'Datas citadas nas matérias';
   return { titulo, block: { component: 'Calendario', titulo, itens: ok.map(({ _f, ...i }) => i) }, fontes: unicas(ok.map((i) => i._f)) };
@@ -85,7 +94,7 @@ function comparar(p, posts) {
   const unicos = fichas.filter((x, i, a) => a.findIndex((y) => norm(y.b.nome) === norm(x.b.nome)) === i);
   const jogos = unicos.filter((x) => x.b.component === 'FichaJogo');
   const escolhidos = (jogos.length >= 2 ? jogos : unicos.filter((x) => x.b.component === 'FichaTitulo'))
-    .sort((a, b) => anoDe(b.b.lancamento || b.b.estreia) - anoDe(a.b.lancamento || a.b.estreia)).slice(0, 5);
+    .sort((a, b) => anoDe(b.b.lancamento || b.b.estreia) - anoDe(a.b.lancamento || a.b.estreia)).slice(0, MAX_COMPARADOS);
   if (escolhidos.length >= 2) {
     const jogo = escolhidos[0].b.component === 'FichaJogo';
     const cols = jogo
@@ -108,9 +117,9 @@ function gratis(p, posts) {
   const achados = posts.filter((post) => GRATIS.test(norm(`${post.title} ${post.excerpt || ''}`)) && (!p.entidades.length || falaDe(p, post)))
     .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
   if (!achados.length) return null;
-  const linhas = achados.slice(0, 8).map((post) => {
+  const linhas = achados.slice(0, MAX_GRATIS).map((post) => {
     const ficha = blocosDe(post).find((b) => b.component === 'FichaJogo');
-    return [String(ficha?.nome || post.title), ficha?.plataformas?.length ? ficha.plataformas.join(', ') : '—', post.created_at ? new Date(post.created_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—'];
+    return [String(ficha?.nome || post.title), ficha?.plataformas?.length ? ficha.plataformas.join(', ') : '—', post.created_at ? new Date(post.created_at).toLocaleDateString('pt-BR', { timeZone: FUSO }) : '—'];
   });
   const titulo = 'Jogos grátis citados nas matérias';
   return { titulo, block: { component: 'Tabela', titulo, colunas: ['Jogo', 'Plataformas', 'Notícia de'], linhas, analise: analiseTabela(linhas, -1) }, fontes: unicas(achados.map(fonte)) };
@@ -149,8 +158,18 @@ export function responder(p, posts) {
 export async function buscar(sql, q, p = interpretar(q)) {
   const tsq = tsQueries(p);
   const pattern = likePattern(q);
+  // Pergunta só com palavras vazias: sem full-text, só a busca convencional.
+  if (!tsq) {
+    return sql`
+      SELECT id, title, slug, excerpt, cover_url, niche, created_at, content
+      FROM posts
+      WHERE status = 'published' AND (title ILIKE ${pattern} ESCAPE '\\' OR excerpt ILIKE ${pattern} ESCAPE '\\')
+      ORDER BY (title ILIKE ${pattern} ESCAPE '\\') DESC, created_at DESC
+      LIMIT ${MAX_LINHAS_SQL}
+    `;
+  }
   return sql`
-    WITH q AS (SELECT to_tsquery('portuguese', ${tsq?.e ?? ''}) AS e, to_tsquery('portuguese', ${tsq?.ou ?? ''}) AS ou),
+    WITH q AS (SELECT to_tsquery('portuguese', ${tsq.e}) AS e, to_tsquery('portuguese', ${tsq.ou}) AS ou),
     d AS (
       SELECT p.id, p.title, p.slug, p.excerpt, p.cover_url, p.niche, p.created_at, p.content,
         setweight(to_tsvector('portuguese', p.title), 'A')
@@ -163,6 +182,6 @@ export async function buscar(sql, q, p = interpretar(q)) {
     FROM d, q
     WHERE d.doc @@ q.ou OR d.title ILIKE ${pattern} ESCAPE '\\' OR d.excerpt ILIKE ${pattern} ESCAPE '\\'
     ORDER BY (d.doc @@ q.e) DESC, (d.title ILIKE ${pattern} ESCAPE '\\') DESC, ts_rank(d.doc, q.ou) DESC, d.created_at DESC
-    LIMIT 30
+    LIMIT ${MAX_LINHAS_SQL}
   `;
 }
