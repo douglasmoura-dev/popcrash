@@ -31,3 +31,15 @@ test('capa oficial entra só pelo código; a da IA sai', async () => {
   assert.equal(c.itens[1].imagem.pagina, 'https://store.steampowered.com/app/271590/');
   assert.equal(c.itens[0].imagem, undefined);
 });
+
+test('percentual sobre um valor com unidade vira Simulador (perda de autonomia)', async () => {
+  const { simuladorCandidates } = await import('../../scripts/quant-extract.mjs');
+  const t = 'Testes mostram que o carro elétrico perde até 18% da autonomia a 38 °C. Em dias de 32 °C, a perda de 12% da autonomia já aparece. O modelo anuncia 700 km de autonomia.';
+  const [s] = validBlocks(simuladorCandidates(t), t) as any[];
+  assert.equal(s.component, 'Simulador');
+  assert.equal(s.constantes[0].valor, 18);
+  assert.deepEqual([s.entradas[0].padrao, s.entradas[0].unidade], [700, 'km']);
+  assert.equal(s.titulo, 'Simule a perda de autonomia');
+  // Sem valor de partida com unidade, não inventa simulador.
+  assert.deepEqual(simuladorCandidates('As ações caem 5% na bolsa hoje.'), []);
+});

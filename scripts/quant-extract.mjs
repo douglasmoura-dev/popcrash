@@ -84,9 +84,44 @@ export function serieCandidates(source = '') {
 
 // #141: "US$ 3 por milhão de tokens" vira Simulador de custo (preço citado x quantidade que o leitor escolhe).
 const POR = /(R\$|US\$|€|£)\s?(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)\s+(?:por|a cada|\/)\s+(milhão de tokens|mil tokens|milhão de tokens de entrada|milhão de tokens de saída|mês|hora|GB|TB|ano|usuário|kWh)(?![\p{L}])/giu;
+// UI First (Douglas, 15/12, referência "simulador de autonomia"): "perde até 18% da autonomia a 38 °C" + "700 km de
+// autonomia" vira Simulador: o leitor ajusta o valor de partida e vê o resultado com o percentual citado. Só com o
+// percentual e um valor de partida com unidade na mesma frase do assunto; o padrão é esse valor (premissa ajustável).
+const PCT = /\b(perde|perdem|perder|perda de|reduz|reduzem|redução de|queda de|cai|caem|corte de|desconto de|economia de|aumento de|alta de|sobe|sobem|reajuste de)\s+(?:de\s+)?(?:até\s+|cerca de\s+|em\s+|quase\s+)?(\d+(?:,\d+)?)\s?%\s+(?:d[aoe]s?|n[ao]s?|em)\s+([\p{L}-]{4,})/giu;
+const GANHO = /^(aumento|alta|sobe|sobem|reajuste)/i;
+const BASE = /(R\$|US\$)\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?|(\d{1,3}(?:\.\d{3})+|\d+)\s?(km|kWh|mAh|GB|TB|horas|fps|W)\b/u;
+const frasesDe = (t) => String(t).replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/);
+export function percentualCandidates(source = '') {
+  const frases = frasesDe(source);
+  const achados = frases.flatMap((f) => [...f.matchAll(PCT)].map((m) => ({ f, verbo: m[1], pct: toNum(m[2]), assunto: m[3].toLowerCase() })))
+    .filter((a) => a.pct > 0 && a.pct < 100);
+  for (const a of achados.sort((x, y) => y.pct - x.pct)) {
+    const base = frases.filter((f) => f.toLowerCase().includes(a.assunto)).map((f) => f.match(BASE)).find(Boolean);
+    if (!base) continue;
+    const unidade = base[1] || base[4];
+    const valor = toNum((base[2] || base[3]).replace(/\./g, ''));
+    if (!(valor > 0)) continue;
+    const ganho = GANHO.test(a.verbo);
+    const nome = a.assunto[0].toUpperCase() + a.assunto.slice(1);
+    const condicao = a.f.match(/\b(?:a|em|com)\s+(\d+(?:,\d+)?\s?°C)/u)?.[1];
+    const passo = valor >= 1000 ? 10 : 1;
+    return [{
+      component: 'Simulador',
+      titulo: `Simule ${ganho ? 'o aumento' : 'a perda'} de ${a.assunto}`,
+      constantes: [{ id: 'pct', rotulo: `${ganho ? 'aumento' : 'perda'} de ${a.assunto}`, valor: a.pct, unidade: '%' }],
+      entradas: [{ id: 'base', rotulo: `${nome} de partida`, unidade, padrao: valor, min: 0, max: Math.ceil((valor * 3) / passo) * passo, passo }],
+      formula: ganho ? 'base + base * pct / 100' : 'base - base * pct / 100',
+      resultado: { rotulo: `${nome} ${ganho ? 'com o aumento' : 'com a perda'}`, unidade },
+      premissas: [`Simulação ilustrativa com ${ganho ? 'o aumento' : 'a perda'} de ${String(a.pct).replace('.', ',')}% ${ganho ? 'citado' : 'citada'} na matéria${condicao ? ` (${condicao})` : ''}.`],
+      grafico: 'base',
+    }];
+  }
+  return [];
+}
+
 export function simuladorCandidates(source = '') {
   const m = [...String(source).replace(/\s+/g, ' ').matchAll(POR)][0];
-  if (!m) return [];
+  if (!m) return percentualCandidates(source);
   const [, cur, num, por] = m;
   const unidade = por.toLowerCase();
   const plural = { 'mês': 'meses', 'hora': 'horas', 'ano': 'anos', 'usuário': 'usuários', 'milhão de tokens': 'milhões de tokens', 'mil tokens': 'milhares de tokens' };
