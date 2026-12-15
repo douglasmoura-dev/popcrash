@@ -59,6 +59,10 @@ import sanitizeHtml from 'sanitize-html';
 import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { limitaPorHost } from './rate-limit.mjs';
+
+// Toda chamada externa do worker (feeds, lojas, TMDB, YouTube, LLM) passa pelo limite por host.
+globalThis.fetch = limitaPorHost(globalThis.fetch.bind(globalThis));
 
 // Modelos saem de linha (HTTP 410). Escolhe no início um que esteja na lista da conta.
 const PREFERRED_MODELS = [

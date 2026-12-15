@@ -1,18 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createLimiter } from './rate-limit.ts';
+import { limitaPorHost } from '../../scripts/rate-limit.mjs';
 
-test('limita por chave dentro da janela e libera depois', () => {
-  const l = createLimiter(2, 1000);
-  assert.equal(l.hit('a', 0), true);
-  assert.equal(l.hit('a', 10), true);
-  assert.equal(l.hit('a', 20), false);
-  assert.equal(l.hit('b', 20), true);
-  assert.equal(l.hit('a', 1000), true);
-});
-
-test('não cresce além de maxKeys', () => {
-  const l = createLimiter(1, 1000, 2);
-  l.hit('a', 0); l.hit('b', 0); l.hit('c', 0);
-  assert.equal(l.hit('c', 1), false);
+test('limite por host: 2ª chamada ao mesmo host espera; outro host não', async () => {
+  let t = 0;
+  const esperas: number[] = [];
+  const f = limitaPorHost(async () => 'ok', 250, () => t, async (ms: number) => { esperas.push(ms); });
+  await f('https://api.themoviedb.org/3/a');
+  await f('https://api.themoviedb.org/3/b');
+  await f('https://store.steampowered.com/x');
+  t = 1000;
+  await f('https://api.themoviedb.org/3/c');
+  assert.deepEqual(esperas, [250]);
 });
