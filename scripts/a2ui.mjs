@@ -73,9 +73,11 @@ function trailer(c) {
   if (!YT_ID.test(videoId)) return null;
   const rotulo = str(c.rotulo, 40);
   const outros = (Array.isArray(c.outros) ? c.outros : [])
-    .map((o) => ({ videoId: str(o?.videoId, 11), titulo: str(o?.titulo, 100) || 'Trailer', rotulo: str(o?.rotulo, 40), ...(str(o?.canal, 60) ? { canal: str(o?.canal, 60) } : {}) }))
+    // quem/data (#266): anúncio de evento lido do texto da matéria pelo código ("a Capcom ... previsto para 2027").
+    .map((o) => ({ videoId: str(o?.videoId, 11), titulo: str(o?.titulo, 100) || 'Trailer', rotulo: str(o?.rotulo, 40), ...(str(o?.canal, 60) ? { canal: str(o?.canal, 60) } : {}),
+      ...(str(o?.quem, 40) ? { quem: str(o?.quem, 40) } : {}), ...(str(o?.data, 40) ? { data: str(o?.data, 40) } : {}) }))
     .filter((o, i, a) => YT_ID.test(o.videoId) && o.rotulo && o.videoId !== videoId && a.findIndex((x) => x.videoId === o.videoId) === i)
-    .slice(0, 3);
+    .slice(0, 5);
   const canal = str(c.canal, 60);
   return { component: 'Trailer', videoId, titulo: str(c.titulo, 100) || 'Trailer', ...(rotulo ? { rotulo } : {}), ...(canal ? { canal } : {}), ...(outros.length ? { outros } : {}) };
 }
@@ -234,7 +236,7 @@ const capaBarra = (f) => {
 function barras(c, source, ev) {
   const raw = (Array.isArray(c.itens) ? c.itens : [])
     .map((i) => ({ rotulo: str(i?.rotulo, 40), valor: typeof i?.valor === 'number' ? i.valor : Number(String(i?.valor ?? '').replace(',', '.')), imagem: capaBarra(i?.imagem) }))
-    .map(({ imagem, ...i }) => (imagem ? { ...i, imagem } : i))
+    .map(({ imagem, ...i }, k) => ({ ...i, ...(imagem ? { imagem } : {}), ...(c.itens[k]?.estimado === true ? { estimado: true } : {}) }))
     .filter((i) => i.rotulo && Number.isFinite(i.valor) && i.valor >= 0 && numInSource(i.valor, source));
   // Cada valor tem que ser da entidade certa na fonte (não basta o número existir).
   const names = raw.map((i) => i.rotulo);

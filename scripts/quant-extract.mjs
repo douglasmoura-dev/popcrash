@@ -109,7 +109,7 @@ export function percentualCandidates(source = '') {
       component: 'Simulador',
       titulo: `Simule ${ganho ? 'o aumento' : 'a perda'} de ${a.assunto}`,
       constantes: [{ id: 'pct', rotulo: `${ganho ? 'aumento' : 'perda'} de ${a.assunto}`, valor: a.pct, unidade: '%' }],
-      entradas: [{ id: 'base', rotulo: `${nome} de partida`, unidade, padrao: valor, min: 0, max: Math.ceil((valor * 3) / passo) * passo, passo }],
+      entradas: [{ id: 'base', rotulo: `${nome} de partida`, unidade, padrao: valor, min: 0, max: Math.ceil((valor * 2) / passo) * passo, passo }],
       formula: ganho ? 'base + base * pct / 100' : 'base - base * pct / 100',
       resultado: { rotulo: `${nome} ${ganho ? 'com o aumento' : 'com a perda'}`, unidade },
       premissas: [`Simulação ilustrativa com ${ganho ? 'o aumento' : 'a perda'} de ${String(a.pct).replace('.', ',')}% ${ganho ? 'citado' : 'citada'} na matéria${condicao ? ` (${condicao})` : ''}.`],

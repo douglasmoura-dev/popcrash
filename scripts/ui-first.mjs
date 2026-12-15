@@ -65,6 +65,7 @@ const TEMPO = /(\d{1,3}(?:\.\d{3})*|\d+)\s+(dias?|semanas?|meses|m[eê]s|anos?)\
 const UNID = { dia: 'dias', dias: 'dias', semana: 'semanas', semanas: 'semanas', mes: 'meses', 'mês': 'meses', meses: 'meses', ano: 'anos', anos: 'anos' };
 const VERBO_TEMPO = /\b(atinge|atingiu|alcança|alcançou|chega|chegou|bateu|vendeu|precisou de|levou|demorou|ultrapassa|ultrapassou|supera|superou|passou|somou|cruzou|registrou)\b/i;
 const MARCA = /((?:US\$|R\$)\s?\d+(?:,\d+)?\s+(?:milhões|milhão|bilhões|bilhão)|\d+(?:,\d+)?\s+(?:milhões|milhão|mil|bilhões|bilhão)(?:\s+de\s+[\p{L}]+)?)/u;
+const ESTIMA = /\b(estimativa|estima|estimad[oa]s?|segundo (?:a|o) (?:agência|consultoria|empresa de pesquisa)|de acordo com (?:a|o) (?:agência|consultoria))\b/i;
 const oracoes = (f) => f.split(/,\s*(?:enquanto|ao passo que|mas|já)\s+|;\s+/i);
 export function tempoCandidates(text = '') {
   text = tempoPorExtenso(text);
@@ -86,7 +87,9 @@ export function tempoCandidates(text = '') {
       const chave = `${/\$/.test(marca) ? '$' : ''}${marca ? valorNum(marca) : ''}|${unidade}`;
       const g = grupos.get(chave) || { marca, unidade, itens: [] };
       if (marca.length > g.marca.length) g.marca = marca;
-      if (!g.itens.some((i) => i.rotulo === rotulo)) g.itens.push({ rotulo, valor: Number(t[1].replace(/\./g, '')) });
+      // Número de estimativa (agência, consultoria) fica marcado: o leitor vê que não é dado oficial (#266).
+      const estimado = ESTIMA.test(frase);
+      if (!g.itens.some((i) => i.rotulo === rotulo)) g.itens.push({ rotulo, valor: Number(t[1].replace(/\./g, '')), ...(estimado ? { estimado } : {}) });
       grupos.set(chave, g);
     }
   }

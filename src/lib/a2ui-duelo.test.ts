@@ -6,7 +6,7 @@ import { stripPhotos } from '../../scripts/cast-photos.mjs';
 import { menosTempo } from './duelo.ts';
 
 test('destaque calculado: 21 contra 869 dias = 97,6% menos tempo', () => {
-  assert.deepEqual(menosTempo([{ rotulo: 'GTA 6', valor: 21 }, { rotulo: 'GTA 5', valor: 869 }]), { mais: 'GTA 6', que: 'GTA 5', pct: '97,6' });
+  assert.deepEqual(menosTempo([{ rotulo: 'GTA 6', valor: 21 }, { rotulo: 'GTA 5', valor: 869 }]), { mais: 'GTA 6', que: 'GTA 5', a: 21, b: 869, pct: '97,6' });
   assert.equal(menosTempo([{ rotulo: 'A', valor: 3 }, { rotulo: 'B', valor: 3 }]), null);
 });
 
@@ -42,4 +42,28 @@ test('percentual sobre um valor com unidade vira Simulador (perda de autonomia)'
   assert.equal(s.titulo, 'Simule a perda de autonomia');
   // Sem valor de partida com unidade, não inventa simulador.
   assert.deepEqual(simuladorCandidates('As ações caem 5% na bolsa hoje.'), []);
+});
+
+test('anúncios de evento: título, quem anunciou e data do texto', async () => {
+  const { anunciosDoTexto } = await import('../../scripts/trailer.mjs');
+  const t = 'Às 22h18, a Capcom mostrou o primeiro trailer de Resident Evil 10, previsto para 2027. Às 22h30, a Sony anunciou God of War 2 para PS6 com estreia em março.';
+  assert.deepEqual(anunciosDoTexto(t), [
+    { titulo: 'Resident Evil 10', quem: 'Capcom', data: '2027' },
+    { titulo: 'God of War 2', quem: 'Sony', data: 'março' },
+  ]);
+});
+
+test('estimativa marcada no item da comparação de tempo', async () => {
+  const { tempoCandidates } = await import('../../scripts/ui-first.mjs');
+  const t = 'Segundo a agência Alinea, GTA 6 atingiu 60 milhões de cópias em 21 dias. GTA 5 precisou de 869 dias para chegar à mesma marca de 60 milhões.';
+  const [b] = validBlocks(tempoCandidates(t), t) as any[];
+  assert.deepEqual(b.itens.map((i: any) => [i.rotulo, !!i.estimado]), [['GTA 6', true], ['GTA 5', false]]);
+});
+
+test('uso-a2ui conta o que está gravado e acha elegíveis sem o bloco', async () => {
+  const { usoA2ui } = await import('../../scripts/uso-a2ui.mjs');
+  const r = usoA2ui([{ id: 7, content: '<p>O carro perde até 18% da autonomia a 38 °C. O modelo anuncia 700 km de autonomia.</p>' }]);
+  assert.equal(r.publicadas, 1);
+  assert.deepEqual(r.elegiveis.Simulador, [7]);
+  assert.ok(r.nuncaUsados.includes('Simulador'));
 });

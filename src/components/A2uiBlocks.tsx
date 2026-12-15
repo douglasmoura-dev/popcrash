@@ -52,6 +52,9 @@ const umTrailer = (v: Block) => (
   <>
     <PlayerVideo videoId={v.videoId} titulo={v.titulo} />
     <figcaption>{v.titulo} · <a href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noopener noreferrer">YouTube</a></figcaption>
+    {(v.quem || v.data) && (
+      <p className="a2ui-anuncio">{v.quem && <>Anúncio: <strong>{v.quem}</strong></>}{v.quem && v.data && ' · '}{v.data && <>Previsto para <strong>{v.data}</strong></>}</p>
+    )}
   </>
 );
 // Trailer: com "outros" (14/12, trailers oficiais dos outros títulos da matéria), um bloco só com uma aba por título.
@@ -60,7 +63,7 @@ function Trailer({ b, slug }: { b: Block; slug?: string }) {
   const todos: Block[] = [b, ...b.outros];
   const nome = `trailers-${hash(`${slug || ''}|${todos.map((v) => v.videoId).join('|')}`)}`;
   return (
-    <RadioTabs nome={nome} titulo="Trailers" padrao="Trailers" className="a2ui-trailers" paineis={todos.map((v, i) => ({
+    <RadioTabs nome={nome} titulo={b.outros.some((o: Block) => o.quem) ? 'Anúncios' : 'Trailers'} padrao="Trailers" className="a2ui-trailers" paineis={todos.map((v, i) => ({
       rotulo: v.rotulo || `Trailer ${i + 1}`,
       node: <figure className="a2ui-trailer">{umTrailer(v)}</figure>,
     }))} />
@@ -449,7 +452,7 @@ function DueloTempo({ b }: { b: Block }) {
               : <span className="a2ui-duelo-capa a2ui-elenco-iniciais" aria-hidden="true">{i.rotulo.length <= 6 ? i.rotulo : iniciais(i.rotulo)}</span>}
             <div>
               <span className="a2ui-duelo-nome">{i.rotulo}</span>
-              <strong>{i.valor.toLocaleString('pt-BR')} {unid(i.valor)}</strong>
+              <strong>{i.valor.toLocaleString('pt-BR')} {unid(i.valor)}{i.estimado && <small className="a2ui-estimado"> estimativa</small>}</strong>
               <ProgressBar pct={max ? (i.valor / max) * 100 : 0} minimo={2} secundaria={i.valor !== min} />
             </div>
           </li>
@@ -457,7 +460,7 @@ function DueloTempo({ b }: { b: Block }) {
       </ul>
       {d && (
         <p className="a2ui-duelo-destaque">
-          <strong>{d.pct}% menos tempo</strong> <span>{d.mais} contra {d.que}. Conta feita com os números da matéria.</span>
+          <strong>{d.pct}% menos tempo</strong> <span>{d.mais} contra {d.que} ({d.a.toLocaleString('pt-BR')} contra {d.b.toLocaleString('pt-BR')} {b.unidade}). Conta feita com os números da matéria{b.itens.some((i: Block) => i.estimado) ? '; valores marcados são estimativas' : ''}.</span>
         </p>
       )}
       <Fonte b={b} />

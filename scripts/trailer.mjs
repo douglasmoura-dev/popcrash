@@ -155,10 +155,32 @@ export function assuntosDoTitulo(titulo = '', content = '') {
     .filter((t) => !LUGARES.has(semAcento(t)) && texto.includes(semAcento(t)));
 }
 
+// Anúncios de evento (#266, The Game Awards): "a Capcom mostrou o primeiro trailer de Resident Evil 10, previsto para
+// 2027" vira { titulo, quem, data }. Só o que o texto diz; data só quando a frase dá ("previsto para", "chega em").
+const ANUNCIO = /\b(?:a|o)\s+([A-ZÀ-Ú][\p{L}\p{N}&.-]*(?:\s+[A-ZÀ-Ú][\p{L}\p{N}&.-]*){0,2})\s+(?:anunciou|revelou|mostrou|apresentou|exibiu|estreou)\s+(?:o\s+|a\s+|um\s+|uma\s+)?(?:(?:primeiro|novo|nova|último)\s+)?(?:(?:trailer|teaser|gameplay|vídeo)\s+(?:de|do|da)\s+)?([A-ZÀ-Ú0-9][\p{L}\p{N}'’:-]*(?:(?:\s+(?:of|the|and|d[aeo]s?))?\s+[A-ZÀ-Ú0-9][\p{L}\p{N}'’:-]*){0,5})/u;
+const DATA_ANUNCIO = /\b(?:previst[oa]s?\s+para|chega(?:rá)?\s+(?:em|a)|lançamento\s+(?:em|para)|estreia\s+(?:em|para)|com estreia em|sai\s+em)\s+((?:\d{1,2}\s+de\s+)?(?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)?(?:\s+de\s+)?\d{4}|(?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro))/iu;
+export function anunciosDoTexto(content = '') {
+  const texto = String(content).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const out = [];
+  for (const f of texto.split(/(?<=[.!?])\s+/)) {
+    const m = f.match(ANUNCIO);
+    if (!m) continue;
+    const titulo = m[2].replace(/\s+(?:para|no|na|em|durante)$/i, '').trim();
+    if (titulo.length < 3 || out.some((a) => semAcento(a.titulo) === semAcento(titulo))) continue;
+    const data = f.match(DATA_ANUNCIO)?.[1]?.trim() || '';
+    out.push({ titulo: titulo.slice(0, 40), quem: m[1].trim().slice(0, 40), ...(data ? { data: data.slice(0, 40) } : {}) });
+  }
+  return out.slice(0, 5);
+}
+
 export async function outrosTrailers(content, principal, ids = [], fetchFn = fetch, { max = 3, tentativas = 6, titulo = '' } = {}) {
   if (!principal?.videoId) return [];
   const doPrincipal = (t) => matchesSubject(principal.titulo, [t]) || (principal.rotulo && matchesSubject(principal.rotulo, [t]));
-  const candidatos = [...titulosDoTexto(content), ...assuntosDoTitulo(titulo, content)]
+  const anuncios = anunciosDoTexto(content);
+  const doAnuncio = (t) => anuncios.find((a) => semAcento(a.titulo) === semAcento(t));
+  // Matéria de evento com 2+ anúncios: cada anúncio vira uma aba (até 5), antes dos outros títulos.
+  if (anuncios.length >= 2) max = Math.max(max, Math.min(5, anuncios.length));
+  const candidatos = [...anuncios.map((a) => a.titulo), ...titulosDoTexto(content), ...assuntosDoTitulo(titulo, content)]
     .filter((t, i, a) => a.findIndex((x) => semAcento(x) === semAcento(t)) === i);
   const titulos = candidatos.filter((t) => !doPrincipal(t)).slice(0, tentativas);
   const contexto = principal.rotulo || '';
@@ -169,7 +191,8 @@ export async function outrosTrailers(content, principal, ids = [], fetchFn = fet
     const v = (await pickTrailer(ids, [t], fetchFn))
       ?? (contexto ? await searchTrailer(t, fetchFn, `${t} ${contexto}`) : null)
       ?? (await searchTrailer(t, fetchFn));
-    if (v && v.videoId !== principal.videoId && !out.some((o) => o.videoId === v.videoId)) out.push({ ...v, rotulo: t });
+    const a = doAnuncio(t);
+    if (v && v.videoId !== principal.videoId && !out.some((o) => o.videoId === v.videoId)) out.push({ ...v, rotulo: t, ...(a ? { quem: a.quem, ...(a.data ? { data: a.data } : {}) } : {}) });
   }
   return out;
 }
