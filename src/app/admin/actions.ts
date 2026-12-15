@@ -496,6 +496,16 @@ export async function setCover(form: FormData) {
 
 // Edição dos blocos A2UI (issue #95): subir, descer, remover e mudar a posição no texto.
 // A versão vem do formulário (md5 do content lido): se o fill-news mexeu na matéria no meio, não sobrescreve.
+// #199: "pontos" leva JSON com as coordenadas; "add" leva o JSON do bloco novo e o parágrafo depois do qual entra
+// (os dois validados em editContent). Os outros, número.
+const TEXTO_MAX: Record<string, number> = { pontos: 2000, add: 20000 };
+function blockOp(form: FormData) {
+  const type = String(form.get('op') ?? '');
+  const max = TEXTO_MAX[type] ?? 0;
+  const raw = form.get('value') ?? '';
+  return { type, index: Number(form.get('index')), value: max ? String(raw).slice(0, max) : Number(raw), apos: Number(form.get('apos')) };
+}
+
 export async function editBlock(form: FormData) {
   await requireAdmin();
   const id = postId(form);
@@ -505,11 +515,7 @@ export async function editBlock(form: FormData) {
     const [post] = await db.unsafe('SELECT content, md5(content) AS v FROM posts WHERE id = $1', [id]);
     if (!post) throw new Error('matéria não encontrada');
     if (post.v !== version) throw new Error('a matéria mudou desde que a página abriu; confira e tente de novo');
-    const type = String(form.get('op') ?? '');
-    // #199: "pontos" leva JSON com as coordenadas (validado em editBlocks); os outros, número.
-    // "add" leva o JSON do bloco novo (validado em editContent) e o parágrafo depois do qual entra.
-    const texto = type === 'pontos' ? 2000 : type === 'add' ? 20000 : 0;
-    const op = { type, index: Number(form.get('index')), value: texto ? String(form.get('value') ?? '').slice(0, texto) : Number(form.get('value')), apos: Number(form.get('apos')) };
+    const op = blockOp(form);
     const content = editContent(String(post.content ?? ''), op as Parameters<typeof editContent>[1]);
     const res = await db.unsafe('UPDATE posts SET content = $1 WHERE id = $2 AND md5(content) = $3', [content, id, version]);
     if (!res.count) throw new Error('a matéria mudou desde que a página abriu; confira e tente de novo');

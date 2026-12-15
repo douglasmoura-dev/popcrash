@@ -183,32 +183,44 @@ function trocaFoto(list, value) {
 
 // Aplica uma operação do editor na lista de blocos. Devolve lista nova (não muda a original).
 // op: { type: 'up'|'down'|'remove', index } ou { type: 'apos', index, value } (parágrafo depois do qual entra).
+function troca(list, i, type) {
+  const j = type === 'up' ? i - 1 : i + 1;
+  if (j < 0 || j >= list.length) return list;
+  [list[i], list[j]] = [list[j], list[i]];
+  // Com posição fixa no texto, trocar a ordem também troca a posição (senão a troca não aparece na matéria).
+  if (Number.isInteger(list[i].apos) && Number.isInteger(list[j].apos)) [list[i].apos, list[j].apos] = [list[j].apos, list[i].apos];
+  return list;
+}
+function posicao(list, i, value, total) {
+  const v = Number(value);
+  if (!Number.isInteger(v)) throw new Error('posição inválida');
+  list[i].apos = clampApos(v, total);
+  return list;
+}
+function adiciona(list, op, total) {
+  const v = Number(op.apos);
+  return [...list, { ...novoBloco(op.value), ...(Number.isInteger(v) ? { apos: clampApos(v, total) } : {}) }];
+}
+// Operações sobre um bloco existente (index) e as que não apontam para um (add, foto).
+const POR_INDICE = {
+  remove: (list, i) => list.filter((_, j) => j !== i),
+  up: (list, i) => troca(list, i, 'up'),
+  down: (list, i) => troca(list, i, 'down'),
+  apos: (list, i, op, total) => posicao(list, i, op.value, total),
+  pontos: (list, i, op) => comPontos(list, i, op.value),
+};
+const SEM_INDICE = {
+  add: (list, op, total) => adiciona(list, op, total),
+  foto: (list, op) => trocaFoto(list, op.value),
+};
 export function editBlocks(blocks, op, { total = MAX_APOS } = {}) {
   const list = blocks.map((b) => ({ ...b }));
-  if (op?.type === 'foto') return trocaFoto(list, op.value);
-  if (op?.type === 'add') {
-    const v = Number(op.apos);
-    return [...list, { ...novoBloco(op.value), ...(Number.isInteger(v) ? { apos: clampApos(v, total) } : {}) }];
-  }
+  const type = String(op?.type ?? '');
+  if (Object.hasOwn(SEM_INDICE, type)) return SEM_INDICE[type](list, op, total);
   const i = Number(op?.index);
   if (!Number.isInteger(i) || i < 0 || i >= list.length) throw new Error('bloco inválido');
-  if (op.type === 'remove') return list.filter((_, j) => j !== i);
-  if (op.type === 'up' || op.type === 'down') {
-    const j = op.type === 'up' ? i - 1 : i + 1;
-    if (j < 0 || j >= list.length) return list;
-    [list[i], list[j]] = [list[j], list[i]];
-    // Com posição fixa no texto, trocar a ordem também troca a posição (senão a troca não aparece na matéria).
-    if (Number.isInteger(list[i].apos) && Number.isInteger(list[j].apos)) [list[i].apos, list[j].apos] = [list[j].apos, list[i].apos];
-    return list;
-  }
-  if (op.type === 'apos') {
-    const v = Number(op.value);
-    if (!Number.isInteger(v)) throw new Error('posição inválida');
-    list[i].apos = clampApos(v, total);
-    return list;
-  }
-  if (op.type === 'pontos') return comPontos(list, i, op.value);
-  throw new Error('operação inválida');
+  if (!Object.hasOwn(POR_INDICE, type)) throw new Error('operação inválida');
+  return POR_INDICE[type](list, i, op, total);
 }
 
 // Content novo com os blocos editados. Sem bloco válido, a superfície sai e fica só o texto.
