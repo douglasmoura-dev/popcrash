@@ -27,7 +27,7 @@ import postgres from 'postgres';
 import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX, uploadPublic } from './fallback-covers.mjs';
 import { composeMulti, multiCredit } from './multi-cover.mjs';
 import { storyPhotos } from './visual/article-images.mjs';
-import { runApprovalAgent, fixGenericCover } from './approve-agent.mjs';
+import { runApprovalAgent, fixGenericCover, stockMontage } from './approve-agent.mjs';
 import { isPublicHttps } from './safe-url.mjs';
 import { fetchPublic, pageText } from './fonte.mjs';
 import { semInvisiveis } from './texto.mjs';
@@ -509,7 +509,7 @@ async function currentCoverFor(out, niche, generic = true) {
       }
       // Douglas 15/12: "se já existir foto na matéria pode usar". Completa a montagem com fotos do corpo (galeria,
       // elenco, ficha), que já vieram de fonte com crédito; banco de imagens fica de fora (foto genérica).
-      for (const c of storyPhotos(out.surface && withSurface('', out.surface), found)) if (found.length < 3) found.push(c);
+      for (const c of storyPhotos(out.surface ? withSurface('', out.surface) : out.content, found)) if (found.length < 3) found.push(c);
       if (found.length > 1) {
         const { key, ...file } = await composeMulti(found.map((c) => c.cover_url));
         const url = await uploadPublic(key, file);
@@ -843,6 +843,14 @@ const agentOnlyCover = async (post, niche) => {
   if (agent.cover?.juiz?.ok === false && deps.judge && post.cover_url && !String(post.cover_url).startsWith(FALLBACK_PREFIX)) {
     const atual = await deps.judge(out, post);
     if (atual.ok) { console.log(`[visual] troca: capa nova reprovada e a atual passa no juiz; mantida (post ${post.id})`); return null; }
+  }
+  // Sem imagem validada e a capa atual é montagem com foto de banco de imagens: refaz pelo caminho das matérias
+  // novas, que já não usa banco de imagens (PR 287) e completa com as fotos da matéria (PR 289). Uma foto boa
+  // vale mais que a montagem com foto genérica.
+  if (!agent.cover?.cover_url && stockMontage({ cover_url: post.cover_url || post.currentCover?.url, content: post.content })) {
+    const cover = await currentCoverFor(out, niche, false).catch(() => null);
+    if (cover?.cover_url) console.log(`[visual] troca: montagem com banco de imagens refeita sem ele (post ${post.id})`);
+    return cover;
   }
   return agent.cover;
 };
