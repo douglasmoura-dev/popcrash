@@ -7,12 +7,28 @@ import { mapLeaves } from './a2ui-catalog.mjs';
 const norm = (s = '') => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const MAX_FOTOS = 8;
 
-// Foto de uma pessoa: primeiro resultado com o mesmo nome e foto de perfil; ambíguo (2+ com o nome) não vale.
-export async function personPhoto(name, search = (q) => tmdbSearch('person', q)) {
-  const data = await search(name);
-  const same = (data?.results || []).filter((r) => norm(r.name) === norm(name) && r.profile_path);
-  if (same.length !== 1 || !/^\/[\w-]+\.(jpg|png)$/.test(same[0].profile_path)) return null;
-  const p = same[0];
+// Foto de uma pessoa: resultado com o mesmo nome e foto de perfil. Com 2+ homônimos, vale só quem domina
+// (popularidade 3x a do 2º, ex. Brad Pitt ator x homônimos desconhecidos); empate continua ambíguo (null).
+const DOMINA = 3;
+export function escolhePessoa(name, results = []) {
+  const same = results.filter((r) => norm(r.name) === norm(name) && r.profile_path && /^\/[\w-]+\.(jpg|png)$/.test(r.profile_path));
+  if (same.length === 1) return same[0];
+  const [a, b] = [...same].sort((x, y) => (y.popularity || 0) - (x.popularity || 0));
+  return a && b && (a.popularity || 0) > 0 && (a.popularity || 0) >= DOMINA * (b.popularity || 0) ? a : null;
+}
+
+// Erro de rede ou 429 do TMDB: tenta de novo uma vez, depois de uma pausa.
+async function buscaComRetry(search, name, pausa = 2000) {
+  try { return await search(name); } catch {
+    await new Promise((r) => setTimeout(r, pausa));
+    return search(name);
+  }
+}
+
+export async function personPhoto(name, search = (q) => tmdbSearch('person', q), pausa) {
+  const data = await buscaComRetry(search, name, pausa);
+  const p = escolhePessoa(name, data?.results || []);
+  if (!p) return null;
   return { url: `https://image.tmdb.org/t/p/w185${p.profile_path}`, credito: 'TMDB', pagina: `https://www.themoviedb.org/person/${p.id}` };
 }
 
@@ -29,8 +45,12 @@ export async function withCastPhotos(surface, search) {
   if (!elenco) return surface;
   for (const p of elenco.pessoas.slice(0, MAX_FOTOS)) {
     if (p.foto) continue;
-    const foto = await personPhoto(p.nome, search).catch(() => null);
+    const foto = await personPhoto(p.nome, search).catch((e) => {
+      if (process.env.A2UI_DEBUG) console.log(`[a2ui] elenco: sem foto de ${p.nome} (${e?.message || e})`);
+      return null;
+    });
     if (foto) p.foto = foto;
+    else if (process.env.A2UI_DEBUG) console.log(`[a2ui] elenco: ${p.nome} sem perfil único no TMDB`);
   }
   return buildSurface(blocks) ?? surface;
 }
