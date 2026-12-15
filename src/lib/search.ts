@@ -8,7 +8,5 @@ export function normalizeQuery(raw: unknown): string {
   return s.replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SEARCH_MAX);
 }
 
-// Escapa \ % _ para o termo valer literalmente no ILIKE (ESCAPE '\').
-export function likePattern(q: string): string {
-  return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-}
+// Escapa \ % _ para o termo valer literalmente no ILIKE (ESCAPE '\'). Fica em scripts/busca.mjs porque o worker só tem scripts/.
+export { likePattern } from '../../scripts/busca.mjs';

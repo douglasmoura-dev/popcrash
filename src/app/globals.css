@@ -1416,3 +1416,7 @@ a.a2ui-cena-tempo { text-decoration: underline; text-underline-offset: 2px; }
 .a2ui-estimado { font-family: inherit; font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .a2ui-sim-campos { display: grid; grid-template-columns: 1fr 96px; gap: 12px; align-items: center; }
 .a2ui-sim-campos input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--orange); }
+/* Busca inteligente: resposta A2UI montada com dados das matérias, acima da lista. */
+.search-answer { margin-bottom: 32px; max-width: 780px; }
+.search-sources { margin-top: 8px; font-size: .9rem; opacity: .8; }
+.search-sources a { text-decoration: underline; }

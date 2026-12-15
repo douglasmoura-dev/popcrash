@@ -2,6 +2,7 @@
 // frases do tipo "X passou de A para B" e monta um bloco Variacao. Nada é inventado: a candidata passa pelo
 // mesmo validador dos blocos da IA (valores na fonte e no texto da matéria, mesma unidade), e o cálculo é do código.
 import { tecnicoCandidates } from './a2ui-tecnico.mjs';
+import { semInvisiveis } from './texto.mjs';
 
 import { chaveamentoCandidates } from './grafos.mjs';
 import { promocoes } from './chart-plan.mjs';
@@ -17,7 +18,8 @@ const SUBJ = /([\p{L}\p{N}][\p{L}\p{N} ]{2,60}?)/u.source;
 const WHEN1 = /(?:\s+(?:em|no|na)\s+(\d{4}|[\p{L}\p{N} ]{2,20}?))?/u.source;
 const WHEN2 = /(?:\s+(?:em|no|na)\s+(\d{4}))?/.source;
 // "<assunto> <verbo> de <valor> (em 2024) para <valor> (em 2025)"
-const RE = new RegExp(`${SUBJ}\\s+${VERB}\\s+(?:de\\s+)?${VAL}${WHEN1}\\s+(?:para|a)\\s+${VAL}${WHEN2}`, 'giu');
+// O assunto começa no início de uma palavra (nunca no meio de "título").
+const RE = new RegExp(`(?<![\\p{L}\\p{N}])${SUBJ}\\s+${VERB}\\s+(?:de\\s+)?${VAL}${WHEN1}\\s+(?:para|a)\\s+${VAL}${WHEN2}`, 'giu');
 
 const toNum = (s) => Number(String(s).replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
 const STOP = new Set(['a', 'o', 'as', 'os', 'de', 'do', 'da', 'dos', 'das', 'que', 'e', 'em', 'no', 'na', 'com', 'por', 'um', 'uma', 'seu', 'sua']);
@@ -52,7 +54,7 @@ function candidata(m) {
 
 /** Candidatas a Variacao tiradas da fonte (sem validação; quem chama passa por validBlocks). */
 export function variacaoCandidates(source = '') {
-  const text = String(source).replace(/\s+/g, ' ');
+  const text = semInvisiveis(source).replace(/\s+/g, ' ');
   return [...text.matchAll(RE)].map(candidata).filter(Boolean).slice(0, 3);
 }
 
@@ -62,17 +64,29 @@ const PONTO = new RegExp(`${VAL}\\s+(?:no|na|nos|nas|em)\\s+([\\p{L}\\p{N}º ]{2
 // Rótulo de período (tempo): sem isso a "série" seria de regiões ou critérios ("na China", "em arte"), que não é tempo.
 const PERIODO_ROT = /^((\d{1,2}º|primeir|segund|terceir|quart|quint|ultim)\w* )?(fim de semana|semana|mes|ano|dia|trimestre|semestre|temporada|episodio|ep\.?|rodada|mes \d+|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|segunda|terca|quarta|quinta|sexta|sabado|domingo)\b|^(19|20)\d{2}$|^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b/;
 const ehPeriodo = (r) => PERIODO_ROT.test(r.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim());
+// #265: o título da série sai do último trecho antes do 1º ponto (depois de vírgula/dois-pontos). Se esse trecho já tem
+// um valor com o nome da coisa contada ("foram 300 mil assinaturas no ano de estreia, 17 milhões em 2022..."),
+// o nome ("assinaturas") é a métrica; antes saía "Mil assinaturas no ano de estreia,".
+const CONTADO = new RegExp(`${VAL}\\s+(\\p{L}{4,})`, 'u');
+function metricaDaSerie(antes) {
+  const trecho = antes.split(/[,:;]/).map((t) => t.trim()).filter((t) => /\p{L}/u.test(t)).at(-1) || '';
+  const contado = trecho.match(CONTADO);
+  if (contado && !STOP.has(contado[4].toLowerCase())) return contado[4].toLowerCase();
+  let t = trecho;
+  for (let k = 0; k < 3; k++) t = t.replace(/\s+(foi|foram|fez|teve|somou|registrou|de|da|do)\s*$/i, '').replace(/^(foi|foram)\s+/i, '');
+  return metricaOf(t, 6);
+}
 function serieDaFrase(frase) {
   const pts = [...frase.matchAll(PONTO)];
   if (pts.length < 3 || !pts.every((m) => ehPeriodo(m[4]))) return null;
   const unidade = unidadeOf(pts[0][1], pts[0][3]);
   if (!pts.every((m) => unidadeOf(m[1], m[3]) === unidade)) return null;
-  let antes = frase.slice(0, pts[0].index);
-  for (let k = 0; k < 3; k++) antes = antes.replace(/\s+(foi|foram|fez|teve|somou|registrou|de|da|do)\s*$/i, '');
-  const metrica = metricaOf(antes, 6);
+  const metrica = metricaDaSerie(frase.slice(0, pts[0].index));
+  const anual = pts.every((m) => /^(19|20)\d{2}$/.test(m[4].trim()));
+  const titulo = metrica ? `${metrica.charAt(0).toUpperCase()}${metrica.slice(1)}${anual && !/\bano\b/i.test(metrica) ? ' por ano' : ''}` : '';
   return {
     component: 'Serie',
-    titulo: metrica ? metrica.charAt(0).toUpperCase() + metrica.slice(1) : '',
+    titulo,
     unidade,
     pontos: pts.map((m) => ({ rotulo: m[4].trim(), valor: toNum(m[2]) })),
   };

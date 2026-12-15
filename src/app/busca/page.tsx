@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import { db } from '@/lib/db';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 import { PostCard, toCard } from '@/components/PostCard';
-import { likePattern, normalizeQuery, SEARCH_MIN } from '@/lib/search';
+import { normalizeQuery, SEARCH_MAX, SEARCH_MIN } from '@/lib/search';
+import { buscar, interpretar, responder } from '@/lib/busca-inteligente';
+import { renderBlock } from '@/components/A2uiBlocks';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,17 +19,10 @@ export default async function SearchPage(props: { searchParams: Promise<{ q?: st
   const searchParams = await props.searchParams;
   const q = normalizeQuery(searchParams.q);
   const ok = q.length >= SEARCH_MIN;
-  const pattern = likePattern(q);
-  const rows = ok
-    ? await db`
-        SELECT id, title, slug, excerpt, cover_url, niche, created_at
-        FROM posts
-        WHERE status = 'published'
-          AND (title ILIKE ${pattern} ESCAPE '\\' OR excerpt ILIKE ${pattern} ESCAPE '\\')
-        ORDER BY (title ILIKE ${pattern} ESCAPE '\\') DESC, created_at DESC
-        LIMIT 30
-      `
-    : [];
+  const pergunta = interpretar(q);
+  const rows = ok ? await buscar(db, q, pergunta) : [];
+  const resposta = ok ? responder(pergunta, rows) : null;
+  const usados = new Set(resposta?.fontes.map((f) => f.slug) ?? []);
 
   return (
     <>
@@ -38,7 +33,7 @@ export default async function SearchPage(props: { searchParams: Promise<{ q?: st
         </div>
         <form action="/busca" method="get" role="search" className="search-form">
           <label htmlFor="busca-q" className="sr-only">Buscar matérias</label>
-          <input id="busca-q" type="search" name="q" defaultValue={q} placeholder="Ex.: GTA 6, Marvel, iPhone" minLength={SEARCH_MIN} maxLength={80} />
+          <input id="busca-q" type="search" name="q" defaultValue={q} placeholder="Ex.: Quais filmes da Marvel estreiam em 2027?" minLength={SEARCH_MIN} maxLength={SEARCH_MAX} />
           <button type="submit">Buscar</button>
         </form>
         {!ok ? (
@@ -47,11 +42,24 @@ export default async function SearchPage(props: { searchParams: Promise<{ q?: st
           <p className="empty">Nada encontrado para “{q}”.</p>
         ) : (
           <>
+            {resposta && (
+              <section className="search-answer" aria-label="Resposta">
+                {renderBlock(resposta.block, 'resposta', false)}
+                <p className="search-sources">
+                  Com dados de: {resposta.fontes.map((f, i) => (
+                    <span key={f.slug}>{i ? ' · ' : ''}<a href={`/posts/${f.slug}`}>{f.title}</a></span>
+                  ))}
+                </p>
+              </section>
+            )}
+            {!resposta && pergunta.intencao !== 'lista' && (
+              <p className="search-sources">As matérias publicadas ainda não trazem dados suficientes para montar uma resposta a essa pergunta. Veja as matérias relacionadas.</p>
+            )}
             <p className="search-count">
               {rows.length === 30 ? '30+' : rows.length} resultado{rows.length === 1 ? '' : 's'} para “{q}”
             </p>
             <div className="grid">
-              {rows.map((r) => {
+              {[...rows].sort((a, b) => Number(usados.has(String(b.slug))) - Number(usados.has(String(a.slug)))).map((r) => {
                 const p = toCard(r);
                 return <PostCard key={p.id} post={p} />;
               })}
