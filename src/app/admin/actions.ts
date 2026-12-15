@@ -23,7 +23,7 @@ import { searchCovers, type PagedResult } from '@/lib/cover-search';
 import { coverKeywords } from '@/lib/cover-keywords';
 import { editContent, editText, editorialChecks } from '../../../scripts/editorial.mjs';
 import { cleanHtml } from '@/lib/html';
-import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage, startImage, aiImageProblem } from '@/lib/ai-cover';
+import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage, startImage, aiImageProblem, HINT_MAX } from '@/lib/ai-cover';
 import { composeCover, previewAll, seedFor, COVER_DIRECTIONS } from '../../../scripts/visual/cover-engine.mjs';
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
@@ -358,7 +358,7 @@ export async function startAi(postIdRaw: number, hint: string): Promise<AiResult
     const step = await db.begin(async (tx) => {
       const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS got', [LOCK_NS, 'admin-ai-cover']);
       if (!got) throw new Error('já tem uma capa por IA sendo disparada; espere alguns segundos');
-      return startImage(await promptFor(post as Record<string, unknown>, String(hint ?? '').slice(0, 300)));
+      return startImage(await promptFor(post as Record<string, unknown>, String(hint ?? '').slice(0, HINT_MAX)));
     });
     return await finishAi(id, step as Awaited<ReturnType<typeof startImage>>);
   } catch (e) {

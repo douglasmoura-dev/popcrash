@@ -237,7 +237,8 @@ function AiTab({ id, onLayer, onSearch }: { id: number; onLayer: (src: string, m
   }
   return (
     <div className="ce-form">
-      <textarea rows={3} maxLength={300} value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Direção para a IA (ex.: praia ao pôr do sol, clima de anos 90, torre de salva-vidas)" />
+      <textarea className="ce-prompt" rows={10} maxLength={4000} value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Direção para a IA (pode ser longa e estruturada: cena, elementos, clima, cores, composição...)" />
+      <small className="adm-hint">{hint.length} / 4000 caracteres. O texto vai inteiro para a IA, sem resumo.</small>
       {logos && <p className="adm-hint">A IA não desenha logos de marca. Vou buscar os logos oficiais (com crédito) para você pôr como camadas.</p>}
       <button type="button" className="adm-btn adm-approve" disabled={busy} onClick={run}>{busy ? 'Gerando…' : logos ? 'Buscar logos' : 'Gerar ilustração'}</button>
       <small className="adm-hint">Sem pessoas reais, rostos, texto ou logos. Não troca a capa: entra no editor para você ver antes.</small>
