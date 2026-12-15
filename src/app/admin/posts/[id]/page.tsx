@@ -15,6 +15,7 @@ import { coverKeywords } from '@/lib/cover-keywords';
 import { creditFromContent } from '@/lib/cover-credit';
 import { articleImages } from '../../../../../scripts/visual/article-images.mjs';
 import { CoverEditor } from './CoverEditor';
+import { cleanProject, projectUrlFor, type Project } from '@/lib/cover-editor';
 import { PontosEditor } from './PontosEditor';
 import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
 import { aiCoverReady } from '@/lib/ai-cover';
@@ -199,6 +200,19 @@ function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string
   );
 }
 
+// Capa feita no editor guarda o projeto ao lado (R2, .json): a aba Capa reabre a arte com as fotos e posições.
+async function savedProject(coverUrl: string | null): Promise<Project | null> {
+  const at = coverUrl && projectUrlFor(coverUrl, process.env.IMG_PUBLIC_URL || 'https://img.popcrash.com.br');
+  if (!at) return null;
+  try {
+    const res = await fetch(at, { signal: AbortSignal.timeout(5000), cache: 'no-store' });
+    if (!res.ok || Number(res.headers.get('content-length') ?? 0) > 200_000) return null;
+    return cleanProject(await res.json());
+  } catch {
+    return null;
+  }
+}
+
 async function CoverPicker({ id, post, q: typed, erro }: { id: number; post: Post; q?: string; erro?: string }) {
   // Sem busca digitada: já busca sozinho pelas palavras-chave do assunto (tags/nomes próprios), não pelo título inteiro.
   const q = typed?.trim() || coverKeywords(post);
@@ -217,7 +231,7 @@ async function CoverPicker({ id, post, q: typed, erro }: { id: number; post: Pos
   return (
     <>
       {erro && <p className="adm-error" role="alert">{erro}</p>}
-      <CoverEditor id={id} q={q} own={own} groups={groups}
+      <CoverEditor id={id} q={q} own={own} groups={groups} project={await savedProject(url)}
         current={url ? { url, credit } : null} aiReady={aiCoverReady()} r2={r2Ready()} />
     </>
   );

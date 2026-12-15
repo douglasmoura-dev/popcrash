@@ -70,3 +70,21 @@ test('brandsIn/withoutBrands: acha marcas em minúscula sem pegar palavra comum'
   assert.deepEqual(brandsIn('Uber Eats e Netflix'), ['Uber Eats', 'Netflix']);
   assert.equal(withoutBrands('apps ifood e uber'), 'apps generic app e generic app');
 });
+
+test('projeto: ida e volta guarda posição e fotos por URL, recusa lixo', async () => {
+  const { toProject, cleanProject, projectUrlFor } = await import('./cover-editor.ts');
+  const look = { bg: 'blur' as const, shade: true, tone: 'frio' as const };
+  const a = mk('a', 1600, 900, { url: 'https://img.popcrash.com.br/x.jpg', x: 300, scale: 1.4, fade: 'both' });
+  const b = mk('b'); // sem URL (arquivo ainda não subido): fica de fora
+  const p = toProject([a, b], look);
+  assert.equal(p.layers.length, 1);
+  assert.equal(p.layers[0].x, 300);
+  assert.equal(p.layers[0].fade, 'both');
+  assert.deepEqual(cleanProject(JSON.parse(JSON.stringify(p))), p);
+  assert.equal(cleanProject({ v: 1, layers: [{ url: 'javascript:alert(1)' }] }), null);
+  assert.equal(cleanProject({ v: 2, layers: [] }), null);
+  const base = 'https://img.popcrash.com.br';
+  assert.equal(projectUrlFor(`${base}/admin/285-1797369468528-ab12cd34.jpg`, base), `${base}/admin/285-1797369468528-ab12cd34.json`);
+  assert.equal(projectUrlFor(`${base}/capas/x.jpg`, base), null);
+  assert.equal(projectUrlFor('https://evil.com/admin/1-2-ab12cd34.jpg', base), null);
+});

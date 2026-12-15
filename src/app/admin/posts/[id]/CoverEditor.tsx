@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { findCovers, loadImage, pollAi, saveEditorCover, startAi } from '../../actions';
+import { findCovers, loadImage, pollAi, saveEditorCover, startAi, stashImage } from '../../actions';
 import { composeScreens, detectScreens } from './screens';
-import { H, W, TONE_FILTER, applyPreset, logoQuery, brandsIn, box, hit, visibleCredits, type Fade, type Fill, type Layer, type Look, type Preset, type Screen } from '@/lib/cover-editor';
+import { H, W, TONE_FILTER, applyPreset, logoQuery, brandsIn, box, hit, visibleCredits, type Fade, type Fill, type Layer, type Look, type Preset, type Project, type Screen, toProject } from '@/lib/cover-editor';
 
 type Item = { cover_url: string; cover_credit: string; cover_license: string; cover_source_url?: string | null; label?: string };
 type Group = { source: string; error?: string; items: Item[] };
@@ -121,6 +121,7 @@ function drawSlots(ctx: CanvasRenderingContext2D, l: Layer, armed: number | null
 }
 
 // ---------- utilidades ----------
+type Meta = { c: string; l: string; s: string; label: string; url?: string };
 async function shrinkFile(file: File): Promise<string> {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
@@ -135,7 +136,7 @@ function sizeOf(src: string): Promise<{ iw: number; ih: number }> {
 }
 
 let seq = 0;
-async function newLayer(src: string, meta: { c: string; l: string; s: string; label: string }): Promise<Layer> {
+async function newLayer(src: string, meta: Meta): Promise<Layer> {
   const { iw, ih } = await sizeOf(src);
   return { id: `l${Date.now()}-${seq++}`, src, iw, ih, x: W / 2, y: H / 2, scale: 1, fade: 'none', opacity: 1, ...meta };
 }
@@ -183,7 +184,7 @@ function SearchTab({ q0, groups0, auto, onAdd, busy }: { q0: string; groups0: Gr
   );
 }
 
-function FileTab({ onLayer }: { onLayer: (src: string, meta: { c: string; l: string; s: string; label: string }) => void }) {
+function FileTab({ onLayer }: { onLayer: (src: string, meta: Meta) => void }) {
   const [link, setLink] = useState('');
   const [credit, setCredit] = useState('');
   const [msg, setMsg] = useState('');
@@ -192,7 +193,7 @@ function FileTab({ onLayer }: { onLayer: (src: string, meta: { c: string; l: str
     setMsg('Abrindo…');
     const r = await loadImage(link);
     if ('error' in r) return setMsg(r.error);
-    onLayer(r.data, { c: credit, l: '', s: link, label: 'Link' });
+    onLayer(r.data, { c: credit, l: '', s: link, label: 'Link', url: link });
     setMsg('');
   }
   async function fromFile(f?: File) {
@@ -212,7 +213,7 @@ function FileTab({ onLayer }: { onLayer: (src: string, meta: { c: string; l: str
   );
 }
 
-function AiTab({ id, onLayer, onSearch }: { id: number; onLayer: (src: string, meta: { c: string; l: string; s: string; label: string }) => void; onSearch: (q: string) => void }) {
+function AiTab({ id, onLayer, onSearch }: { id: number; onLayer: (src: string, meta: Meta) => void; onSearch: (q: string) => void }) {
   const [hint, setHint] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -232,7 +233,7 @@ function AiTab({ id, onLayer, onSearch }: { id: number; onLayer: (src: string, m
     }
     if ('url' in r) {
       const got = await loadImage(r.url);
-      if ('data' in got) { onLayer(got.data, { c: AI_CREDIT, l: 'ilustração, não é foto real', s: '', label: 'Ilustração IA' }); setMsg('Pronto: entrou como camada. Ajuste e aplique.'); }
+      if ('data' in got) { onLayer(got.data, { c: AI_CREDIT, l: 'ilustração, não é foto real', s: '', label: 'Ilustração IA', url: r.url }); setMsg('Pronto: entrou como camada. Ajuste e aplique.'); }
       else setMsg(got.error);
     } else setMsg('error' in r ? r.error : 'a IA não respondeu em 3 minutos');
     setBusy(false);
@@ -323,7 +324,6 @@ function ApplyBar({ ready, saving, r2, msg, onApply }: { ready: boolean; saving:
   );
 }
 
-type Meta = { c: string; l: string; s: string; label: string };
 function Library({ id, own, groups, q, aiReady, busy, onAdd, onLayer }: {
   id: number; own: Item[]; groups: Group[]; q: string; aiReady: boolean; busy: boolean; onAdd: (it: Item) => void; onLayer: (src: string, meta: Meta) => void;
 }) {
@@ -351,9 +351,24 @@ function Library({ id, own, groups, q, aiReady, busy, onAdd, onLayer }: {
   );
 }
 
+async function reopen(p: Project): Promise<Layer[]> {
+  const data = async (url: string) => { const r = await loadImage(url); if ('error' in r) throw new Error(r.error); return r.data; };
+  return Promise.all(p.layers.map(async (pl, i) => {
+    const src = await data(pl.url);
+    const screens: Screen[] | undefined = pl.screens && await Promise.all(pl.screens.map(async (sc) => ({
+      q: sc.q, rot: sc.rot, fill: sc.fill && { ...sc.fill, src: await data(sc.fill.url) },
+    })));
+    const filled = screens?.some((sc) => sc.fill);
+    return {
+      ...pl, id: `r${i}-${Date.now()}`, src: filled ? await composeScreens(src, screens!) : src,
+      base: screens?.length ? src : undefined, screens,
+    };
+  }));
+}
+
 // ---------- editor ----------
-export function CoverEditor({ id, current, own, groups, q, aiReady, r2 }: {
-  id: number; current: { url: string; credit: string } | null; own: Item[]; groups: Group[]; q: string; aiReady: boolean; r2: boolean;
+export function CoverEditor({ id, current, own, groups, q, aiReady, r2, project }: {
+  id: number; current: { url: string; credit: string } | null; own: Item[]; groups: Group[]; q: string; aiReady: boolean; r2: boolean; project: Project | null;
 }) {
   const router = useRouter();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -390,7 +405,7 @@ export function CoverEditor({ id, current, own, groups, q, aiReady, r2 }: {
     setArmed(next >= 0 ? next : null);
     await updateScreens(l.id, screens);
   }
-  async function addLayer(src: string, meta: { c: string; l: string; s: string; label: string }) {
+  async function addLayer(src: string, meta: Meta) {
     if (selected?.screens && armed !== null) return fillSlot({ src, ...meta });
     const l = await newLayer(src, meta);
     setLayers((ls) => [...ls, l]);
@@ -407,7 +422,7 @@ export function CoverEditor({ id, current, own, groups, q, aiReady, r2 }: {
     const r = await loadImage(it.cover_url);
     setBusy('');
     if ('error' in r) return setMsg({ error: `Não abriu essa imagem: ${r.error}` });
-    await addLayer(r.data, { c: it.cover_credit, l: it.cover_license, s: it.cover_source_url ?? it.cover_url, label: it.label || it.cover_credit });
+    await addLayer(r.data, { c: it.cover_credit, l: it.cover_license, s: it.cover_source_url ?? it.cover_url, label: it.label || it.cover_credit, url: it.cover_url });
   }
 
   function point(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -445,6 +460,28 @@ export function CoverEditor({ id, current, own, groups, q, aiReady, r2 }: {
     if (p === 'poster') setLook((k) => ({ ...k, bg: 'blur' }));
   }
 
+  // Reabre a capa atual (feita no editor) com as mesmas fotos, posições e telas, para mexer sem começar do zero.
+  useEffect(() => {
+    if (!project) return;
+    let alive = true;
+    reopen(project).then((ls) => {
+      if (!alive || !ls.length) return;
+      setLayers(ls); setLook(project.look);
+      setMsg({ ok: 'Capa atual reaberta: mexa à vontade e aplique de novo.' });
+    }).catch(() => setMsg({ error: 'Não consegui reabrir a capa atual; monte de novo pela biblioteca.' }));
+    return () => { alive = false; };
+  }, [project]);
+
+  // Antes de salvar: foto que veio do computador (sem URL) sobe para o R2, para o projeto guardar só endereços.
+  async function withUrls(ls: Layer[]): Promise<Layer[]> {
+    const up = async (src: string) => { const r = await stashImage(src); if ('error' in r) throw new Error(r.error); return r.url; };
+    return Promise.all(ls.map(async (l) => ({
+      ...l,
+      url: l.url ?? await up(l.base ?? l.src),
+      screens: l.screens && await Promise.all(l.screens.map(async (sc) => (sc.fill && !sc.fill.url ? { ...sc, fill: { ...sc.fill, url: await up(sc.fill.src) } } : sc))),
+    })));
+  }
+
   async function apply() {
     const credits = visibleCredits(layers);
     if (!credits.length) return setMsg({ error: 'Adicione pelo menos uma imagem.' });
@@ -453,7 +490,13 @@ export function CoverEditor({ id, current, own, groups, q, aiReady, r2 }: {
     const out = document.createElement('canvas');
     out.width = W; out.height = H;
     await new Promise<void>((ok) => { render(out, layers, look, null, false, () => {}); ok(); });
-    const r = await saveEditorCover(id, out.toDataURL('image/jpeg', 0.9), credits);
+    let project: Project | undefined;
+    try {
+      const ls = await withUrls(layers);
+      setLayers(ls);
+      project = toProject(ls, look);
+    } catch { /* sem projeto: a capa salva igual, só não dá para reabrir */ }
+    const r = await saveEditorCover(id, out.toDataURL('image/jpeg', 0.9), credits, project);
     setBusy('');
     if ('error' in r) return setMsg({ error: r.error });
     setMsg({ ok: 'Capa aplicada na matéria.' });
