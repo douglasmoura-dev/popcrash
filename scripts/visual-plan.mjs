@@ -82,8 +82,11 @@ export function paragraphs(html = '') {
 // do bloco (mínimo 2 distintos); "três dias" conta como 3. Sem isso, a posição segue pelo nome.
 const MIN_NUMEROS_PARAGRAFO = 2;
 const numsDoParagrafo = (p) => new Set(nums(tempoPorExtenso(p)));
+// Medidor: o parágrafo que cita o agregador e a nota (uma nota só já basta, com o nome junto).
+const paragrafoDoMedidor = (b, paras) => paras.findIndex((p) => (b.itens || []).some((i) => i.fonte && p.includes(norm(i.fonte)) && numsDoParagrafo(p).has(nums(i.nota ?? '')[0])));
 export function paragrafoDosNumeros(b, paras) {
-  if (!DADOS.has(b.component) && b.component !== 'Medidor') return -1;
+  if (b.component === 'Medidor') return paragrafoDoMedidor(b, paras);
+  if (!DADOS.has(b.component)) return -1;
   const alvo = blockNumbers(b);
   if (alvo.size < MIN_NUMEROS_PARAGRAFO) return -1;
   let melhor = -1;
@@ -345,7 +348,16 @@ function medidorNoLugar(blocks) {
   if (!m) return blocks;
   const nm = blockNumbers(m);
   if (blocks.some((b) => b.component === 'Notas' && contem(blockNumbers(b), nm))) return blocks.filter((b) => b !== m);
-  return blocks.filter((b) => !(b.component === 'Variacao' && (b.itens || []).length === 1 && contem(nm, blockNumbers(b))));
+  return blocks.filter((b) => !(b.component === 'Variacao' && (b.itens || []).length === 1 && contem(nm, blockNumbers(b))))
+    .map((b) => (b.component === 'Numeros' ? semNotaDoMedidor(b, m, nm) : b)).filter(Boolean);
+}
+// Cartão que só repete a nota do Medidor (post 308: "98 nota atual no Metacritic" ao lado do arco) sai do Numeros;
+// sobrando 1 cartão, vira número de um assunto só; sem cartão, o bloco sai.
+const citaAgregador = (i, m) => (m.itens || []).some((x) => x.fonte && norm(i.rotulo || '').includes(norm(x.fonte)));
+function semNotaDoMedidor(b, m, nm) {
+  const itens = (b.itens || []).filter((i) => !(citaAgregador(i, m) && contem(nm, new Set(nums(i.valor)))));
+  if (itens.length === (b.itens || []).length) return b;
+  return itens.length ? { ...b, itens, ...(itens.length < 2 ? { porAssunto: true } : {}) } : null;
 }
 const MIN_PAINEL = 3;
 function emPainelDados(blocks) {

@@ -117,3 +117,18 @@ test('medidor só tira a Variacao de 1 métrica (a nota); Variacao com mais mét
   assert.ok(!tem([med, so]).includes('Variacao'));
   assert.ok(tem([med, duas]).includes('Variacao'));
 });
+
+test('post 308: medidor da IA ganha a estreia do texto, fica no parágrafo da nota e o 98 sai dos cartões', () => {
+  const ia = [
+    { component: 'Medidor', titulo: 'Nota no Metacritic', itens: [{ fonte: 'Metacritic', nota: 98 }] },
+    { component: 'Numeros', itens: [{ valor: '32,5 milhões', rotulo: 'cópias em pré-venda' }, { valor: 'US$ 3,79 bilhões', rotulo: 'receita no 1º dia' }, { valor: '98', rotulo: 'nota atual no Metacritic' }] },
+  ];
+  const blocos = validBlocks(comFallback(ia, { html, source: texto }), texto) as any[];
+  const plano = planBlocks(blocos, { niche: 'games', content: html }) as any[];
+  const folhas = plano.flatMap((b) => (b.filhos ? b.filhos.map((f: any) => ({ ...f, apos: b.apos })) : [b]));
+  const med = folhas.find((b) => b.component === 'Medidor');
+  assert.equal(med.itens[0].estreia, 99);
+  assert.equal(med.apos, 3);
+  const num = folhas.find((b) => b.component === 'Numeros');
+  assert.deepEqual(num.itens.map((i: any) => i.valor), ['32,5 milhões', 'US$ 3,79 bilhões']);
+});
