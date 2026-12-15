@@ -725,9 +725,10 @@ function episodios(c, source, ev) {
 // Premiacao (#91, AwardsTracker): categorias com indicados e vencedor. Indicados no trecho da categoria na fonte
 // (do nome dela até a próxima); vencedor só se a fonte diz que ganhou, na mesma frase. Sem palpite de vencedor.
 const VENCEU = /\b(venc\w*|ganh(ou|aram|ador\w*)|levou|levaram|eleit\w*|premiad\w*|conquist\w*|ficou com|ficaram com)/;
-// Lista de prêmios (Douglas, 14/12: o bloco só mostrava 1 de 8): "X levou oito prêmios. Entre eles: A, B e C." A
-// categoria vale para X se aparece até a frase seguinte à que diz que X venceu, como termo inteiro ("Melhor Direção"
-// não casa com "Melhor Direção de Arte"), e a frase dela não a dá a outro ("ficou com", "perdeu", "não venceu").
+// Lista de prêmios (Douglas, 14/12: o bloco só mostrava 1 de 8): "X levou o GOTY. Além dele, a produção venceu em
+// categorias como A, B e C." A categoria vale para X se aparece na frase que diz que X venceu ou numa das 3 seguintes
+// que também diz que venceu, como termo inteiro ("Melhor Direção" não casa com "Melhor Direção de Arte"), e a frase
+// dela não a dá a outro ("ficou com", "perdeu", "não venceu").
 const DE_OUTRO = /\b(ficou com|ficaram com|perdeu|perderam|nao (venceu|levou|ganhou)|vencid[ao] por|derrot)/;
 function naListaDoVencedor(src, v, cat) {
   const termo = new RegExp(`(?<![\\p{L}])${cat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}]|\\s+d[aeo]s?\\s)`, 'u');
@@ -735,9 +736,11 @@ function naListaDoVencedor(src, v, cat) {
   for (let i = 0; i < frases.length; i++) {
     const t = src.text.slice(frases[i].start, frases[i].end);
     if (!t.includes(v) || !VENCEU.test(t)) continue;
-    const alvo = [frases[i], frases[i + 1]].filter(Boolean).find((f) => {
+    // A lista pode vir até 3 frases depois, com o vencedor citado de outro jeito ("a produção da Rockstar venceu em
+    // categorias como A, B e C"): a partir da 2ª frase depois, a da lista também precisa dizer que venceu.
+    const alvo = frases.slice(i, i + 4).find((f, k) => {
       const u = src.text.slice(f.start, f.end);
-      return termo.test(u) && !DE_OUTRO.test(u);
+      return termo.test(u) && !DE_OUTRO.test(u) && (k <= 1 || VENCEU.test(u));
     });
     if (alvo) return alvo;
   }

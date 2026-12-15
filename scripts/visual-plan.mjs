@@ -110,13 +110,17 @@ export function planBlocks(blocks, { niche = '', content = '' } = {}) {
   const candidates = ligaEstado(Array.isArray(blocks) ? blocks : [], rotuloPainel)
     .map((b) => (CONTAINERS.has(b?.component) ? containerFor(b, allowed) : b))
     .filter((b) => b && (allowed.has(b.component) || CONTAINERS.has(b.component)))
-    .filter((b) => !repeteTexto(b, paras))
+    .filter((b) => !repeteTexto(b, paras) || (process.env.A2UI_DEBUG === '1' && console.log(`[a2ui-debug] plano: ${b.component} fora (repete o texto)`), false))
     .map((b) => porAssunto(b, paras))
     .filter(Boolean);
   const ordered = comMidia(emAbasCompeticao(emPainelDados(emAbas(semSubconjunto(candidates))))).sort((a, b) => rank(a) - rank(b));
   const max = orcamento(paras);
   const kept = [];
-  for (const b of ordered) if (fitsPlan(b, kept, max)) kept.push(b);
+  for (const b of ordered) {
+    const motivo = foraDoPlano(b, kept, max);
+    if (!motivo) kept.push(b);
+    else if (process.env.A2UI_DEBUG === '1') console.log(`[a2ui-debug] plano: ${leavesOf([b]).map((f) => f.component).join('+')} fora (${motivo})`);
+  }
   // Destaques com impacto por público (#138) já é informação própria, não só complemento.
   if (leavesOf(kept).every((b) => EXTRA.has(b.component) && !b.impactos?.length)) return [];
   // #197: o que não coube no orçamento (e só por isso) vai fechado num Acordeao "Mais detalhes", em vez de sumir.
@@ -362,16 +366,17 @@ function containerFor(b, allowed) {
 // Cabe no plano: limite de blocos, um de cada componente, até 2 por intenção e sem redundância.
 // Navegação (Abas) ocupa um lugar só no orçamento visual (um painel aparece por vez); as folhas contam no resto.
 const slots = (list) => list.reduce((n, x) => n + (isNav(x.component) ? 1 : leavesOf([x]).length), 0);
-function fitsPlan(b, kept, max = MAX_PLANNED) {
+function foraDoPlano(b, kept, max = MAX_PLANNED) {
   const mine = leavesOf([b]);
   const have = leavesOf(kept);
-  if (slots(kept) + slots([b]) > max) return false;
-  if (mine.some((m) => have.some((k) => k.component === m.component))) return false;
+  if (slots(kept) + slots([b]) > max) return 'orçamento';
+  if (mine.some((m) => have.some((k) => k.component === m.component))) return 'componente repetido';
   const intents = (list) => list.flatMap((x) => intentsOf(x.component));
   const used = intents(have);
-  if (intents(mine).some((i) => used.filter((u) => u === i).length >= MAX_PER_INTENT)) return false;
-  return !redundant(b, kept);
+  if (intents(mine).some((i) => used.filter((u) => u === i).length >= MAX_PER_INTENT)) return 'intenção repetida';
+  return redundant(b, kept) ? 'números repetidos' : '';
 }
+const fitsPlan = (b, kept, max = MAX_PLANNED) => !foraDoPlano(b, kept, max);
 
 // Nichos com blocos (feature flag). Padrão: todos; A2UI_NICHES restringe.
 export const visualNiches = (env = process.env.A2UI_NICHES) =>

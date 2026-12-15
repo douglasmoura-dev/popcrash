@@ -86,3 +86,14 @@ test('o sujeito depois de "estima que" e de "já" entra no ranking', () => {
   const [r] = rankingComAssunto([ranking], t) as any[];
   assert.deepEqual(r.itens.map((i: any) => i.nome), ['Tetris', 'Skyrim', 'GTA 6', 'Mario']);
 });
+
+test('lista de prêmios com o vencedor citado de outro jeito, até 3 frases depois', () => {
+  const fonte = 'GTA 6 venceu o prêmio de Jogo do Ano no The Game Awards 2026. A cerimônia aconteceu em Los Angeles. '
+    + 'Além do GOTY, a produção da Rockstar venceu em categorias como Melhor Direção, Melhor Narrativa, Melhor Trilha Sonora e Melhor Jogo de Ação e Aventura. '
+    + 'A única categoria em que não levou o troféu foi Melhor Direção de Arte, vencida por The Legend of Zelda: Ocarina of Time Remake.';
+  const [p] = validBlocks(premiacaoCandidates(texto), fonte) as any[];
+  const de = (c: string) => p.categorias.find((k: any) => k.categoria === c)?.vencedor;
+  assert.equal(de('Melhor Narrativa'), 'GTA 6');
+  assert.equal(de('Melhor Jogo de Ação e Aventura'), 'GTA 6');
+  assert.equal(de('Melhor Direção de Arte'), 'The Legend of Zelda: Ocarina of Time Remake');
+});
