@@ -7,8 +7,8 @@ const surface = (components: Record<string, unknown>[]) => ({
   version: '1.0',
   createSurface: { surfaceId: 'materia', catalogId: CATALOG_ID, components: [{ id: 'root', component: 'Column', children: components.map((_, i) => `b${i}`) }, ...components.map((c, i) => ({ id: `b${i}`, ...c }))] },
 });
-const post = (id: number, title: string, texto: string, blocks: Record<string, unknown>[] = [], created_at = '2026-12-01') =>
-  ({ id, title, slug: `post-${id}`, excerpt: '', created_at, content: withSurface(`<p>${texto}</p>`, blocks.length ? surface(blocks) : null) });
+const post = (id: number, title: string, texto: string, blocks: Record<string, unknown>[] = [], created_at = '2026-12-01', niche = 'games') =>
+  ({ id, title, slug: `post-${id}`, excerpt: '', created_at, niche, content: withSurface(`<p>${texto}</p>`, blocks.length ? surface(blocks) : null) });
 
 test('interpretar: intenção, ano e entidades', () => {
   assert.deepEqual(interpretar('Quais filmes da Marvel estreiam em 2027?'), { intencao: 'estreias', termos: ['filmes', 'marvel', 'estreiam'], entidades: ['marvel'], ano: '2027' });
@@ -75,4 +75,17 @@ test('cronologia: reaproveita a linha do tempo publicada; sem bloco, sem respost
   assert.equal(r?.block.component, 'Cronologia');
   assert.deepEqual(r?.fontes, [{ slug: 'post-1', title: 'Resident Evil faz 30 anos' }]);
   assert.equal(responder(interpretar('História de Resident Evil'), posts.slice(1)), null);
+});
+
+test('jogos na pergunta: só matérias de games; Doomsday casa com Doutor Destino', () => {
+  const posts = [
+    post(1, 'App de IA ganha versão gratuita', 'Gratuito no WhatsApp.', [], '2026-12-12T12:00:00Z', 'tech_ai'),
+    post(2, 'Epic libera Horn de graça', 'Horn grátis.', [], '2026-12-10T12:00:00Z'),
+  ];
+  assert.equal(interpretar('Quais jogos gratuitos estão disponíveis?').nicho, 'games');
+  assert.deepEqual(responder(interpretar('Quais jogos gratuitos estão disponíveis?'), posts)?.fontes.map((f) => f.slug), ['post-2']);
+  const m = { component: 'Maratona', titulo: 'Antes do filme', ordem: 'lancamento', itens: [{ nome: 'Homem de Ferro', ano: '2008' }, { nome: 'Vingadores', ano: '2012' }, { nome: 'Ultimato', ano: '2019' }] };
+  const br = [post(3, 'Vingadores: Doutor Destino estreia em dezembro', 'Vingadores: Doutor Destino.', [m], '2026-12-01', 'filmes')];
+  assert.equal(responder(interpretar('O que preciso assistir antes de Vingadores: Doomsday?'), br)?.block.component, 'Maratona');
+  assert.match(tsQueries(interpretar('Vingadores: Doomsday'))!.e, /\(doomsday:\* \| doutor:\* & destino:\*\)/);
 });
