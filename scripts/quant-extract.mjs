@@ -176,6 +176,22 @@ export function medidorCandidates(text = '') {
   return [{ component: 'Medidor', titulo: itens.length === 1 ? `Nota no ${itens[0].fonte}` : 'Notas da crítica', itens: itens.slice(0, 3) }];
 }
 
+// Medidor da IA e do texto viram um só (15/12, post 308: a IA mandou "Metacritic 98" e o texto tinha "estreou com 99";
+// o da IA ficava e a estreia se perdia). Mesmo agregador e mesma nota: completa a estreia; agregador novo entra junto.
+const mesmaFonte = (a, b) => String(a?.fonte || '').toLowerCase() === String(b?.fonte || '').toLowerCase();
+export function mesclaMedidor(blocos = []) {
+  const meds = blocos.filter((b) => b?.component === 'Medidor');
+  if (meds.length < 2) return blocos;
+  const itens = [];
+  for (const it of meds.flatMap((m) => (Array.isArray(m.itens) ? m.itens : []))) {
+    const igual = itens.find((x) => mesmaFonte(x, it) && toNum(x.nota) === toNum(it.nota));
+    if (igual) { if (igual.estreia === undefined && it.estreia !== undefined) igual.estreia = it.estreia; continue; }
+    if (!itens.some((x) => mesmaFonte(x, it))) itens.push({ ...it });
+  }
+  const junto = { ...meds[0], itens: itens.slice(0, 3) };
+  return blocos.flatMap((b) => (b === meds[0] ? [junto] : meds.includes(b) ? [] : [b]));
+}
+
 /**
  * Fallbacks determinísticos do motor (assinatura comum): blocos candidatos a partir do texto, sem IA.
  * Quem chama valida (validBlocks com a fonte) e planeja (planBlocks); aqui só se propõe.
@@ -200,5 +216,5 @@ export function comFallback(blocos, ctx = {}) {
   const doTexto = fromText(ctx);
   // Sparkline (15/12): cartão de número da IA ganha a série do mesmo número (Serie da IA ou do texto).
   const ia = cartoesComSerie(blocos, doTexto);
-  return rankingComAssunto(mesclaPremiacao([...ia, ...promocoes(ia, ctx.source || ''), ...doTexto]), materia);
+  return rankingComAssunto(mesclaMedidor(mesclaPremiacao([...ia, ...promocoes(ia, ctx.source || ''), ...doTexto])), materia);
 }
