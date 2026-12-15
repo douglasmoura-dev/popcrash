@@ -26,7 +26,10 @@ const capa = (art) => {
   return url ? { url, credito: String(art.cover_credit || '').slice(0, 80), ...(pagina ? { pagina } : {}) } : null;
 };
 
-export async function withBarrasCapas(surface, niche = 'games', buscar = officialArt) {
+/** @param {any} surface @param {string} [niche] @param {(q: string, n: string) => Promise<any>} [buscar] @param {(nome: string, rotulo: string) => Promise<{url: string, credito?: string, pagina?: string}|null>} [reserva] */
+// reserva(nome, rotulo): capa da biblioteca visual (#147) quando nenhuma loja achou (Douglas, 15/12: GTA 6 ficou só
+// com o nome). Mesmo formato { url, credito, pagina? }.
+export async function withBarrasCapas(surface, niche = 'games', buscar = officialArt, reserva = async () => null) {
   const blocks = surfaceBlocks(surface);
   const alvos = leaves(blocks).filter((b) => b.component === 'Barras' && TEMPO.has(b.unidade) && b.itens?.length >= 2 && b.itens.length <= MAX_ITENS);
   if (!alvos.length) return surface;
@@ -37,8 +40,9 @@ export async function withBarrasCapas(surface, niche = 'games', buscar = officia
       if (i.imagem || !NOME_SEGURO.test(i.rotulo || '')) continue;
       const nome = nomeOficial(i.rotulo);
       const art = await buscar(nome, niche).catch(() => null) || (nome !== i.rotulo ? await buscar(i.rotulo, niche).catch(() => null) : null);
-      const img = capa(art);
-      if (img) i.imagem = img;
+      const img = capa(art) || await reserva(nome, i.rotulo).catch(() => null);
+      if (img?.url && https(img.url)) i.imagem = { url: img.url, credito: String(img.credito || '').slice(0, 80), ...(https(img.pagina) ? { pagina: img.pagina } : {}) };
+      else console.log(`[a2ui] comparação sem capa: "${i.rotulo}"`);
     }
   }
   return buildSurface(blocks) ?? surface;

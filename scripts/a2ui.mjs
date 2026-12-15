@@ -553,11 +553,13 @@ function ranking(c, source, ev) {
     .slice(0, 12);
   if (itens.length < 3) return null;
   // Unidade (o que o número conta: cópias, US$...): pedida à IA; sem ela, "mais vendidos" no título = cópias.
-  const titulo = tituloDoRanking(str(c.titulo, 80), itens.length);
+  // Assunto abaixo do último (rankingComAssunto): aparece no fim, sem posição, e não conta no "top N".
+  const fora = Boolean(c.foraDoTop) && itens.length > 3 && itens[itens.length - 1].nome === str(c.destaque, 60);
+  const titulo = tituloDoRanking(str(c.titulo, 80), itens.length - (fora ? 1 : 0));
   const unidade = str(c.unidade, 40) || (itens.some((i) => i.valor) && /vendid/i.test(titulo) && !itens.some((i) => MOEDA.test(i.valor)) ? 'cópias vendidas' : '');
   // Destaque (código, rankingComAssunto): o assunto da matéria, só se ficou na lista.
   const destaque = itens.find((i) => i.nome === str(c.destaque, 60))?.nome;
-  return { component: 'Ranking', titulo, itens, ...(unidade ? { unidade } : {}), ...(destaque ? { destaque } : {}) };
+  return { component: 'Ranking', titulo, itens, ...(unidade ? { unidade } : {}), ...(destaque ? { destaque } : {}), ...(fora ? { foraDoTop: true } : {}) };
 }
 // O título nunca promete mais do que o bloco mostra (Douglas, 14/12: "Top 12" com 8 itens): "top N" vira o total.
 export const tituloDoRanking = (t, n) => t.replace(/\b(top)\s*\d+/gi, (_, top) => `${top} ${n}`);
