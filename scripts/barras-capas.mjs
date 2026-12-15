@@ -6,6 +6,7 @@ import { buildSurface, surfaceBlocks, leaves } from './a2ui.mjs';
 
 export const TEMPO = new Set(['dias', 'semanas', 'meses', 'anos', 'horas']);
 const MAX_ITENS = 4;
+const NOME_SEGURO = /^[\p{L}\p{N}][\p{L}\p{N} :'’&.-]{1,39}$/u;
 
 // Sigla comum -> nome oficial da loja ("GTA 5" -> "Grand Theft Auto V").
 const ROMANO = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
@@ -25,7 +26,9 @@ export async function withBarrasCapas(surface, niche = 'games', buscar = officia
   if (!alvos.length) return surface;
   for (const b of alvos) {
     for (const i of b.itens) {
-      if (i.imagem) continue;
+      // Só nome de título (letras, números, espaço e pontuação comum) vira busca; a busca vai sempre para APIs fixas
+      // (Steam, TMDB...) com o nome como parâmetro codificado, nunca como URL.
+      if (i.imagem || !NOME_SEGURO.test(i.rotulo || '')) continue;
       const nome = nomeOficial(i.rotulo);
       const art = await buscar(nome, niche).catch(() => null) || (nome !== i.rotulo ? await buscar(i.rotulo, niche).catch(() => null) : null);
       const img = capa(art);

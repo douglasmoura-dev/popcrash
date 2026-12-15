@@ -67,3 +67,11 @@ test('uso-a2ui conta o que está gravado e acha elegíveis sem o bloco', async (
   assert.deepEqual(r.elegiveis.Simulador, [7]);
   assert.ok(r.nuncaUsados.includes('Simulador'));
 });
+
+test('rótulo que não é nome de título não vira busca de capa', async () => {
+  let chamadas = 0;
+  const busca: any = async () => { chamadas++; return null; };
+  const s = buildSurface([{ component: 'Barras', titulo: 'T', unidade: 'dias', itens: [{ rotulo: 'http://10.0.0.1/x', valor: 1 }, { rotulo: 'GTA 5', valor: 3 }] }]);
+  await withBarrasCapas(s, 'games', busca);
+  assert.equal(chamadas, 2); // só o GTA 5 (nome oficial e sigla)
+});
