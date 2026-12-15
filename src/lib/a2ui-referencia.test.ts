@@ -54,3 +54,10 @@ test('resposta acima do teto de bytes não é lida', async () => {
   assert.equal(await jsonLimitado(new Response(JSON.stringify({ x: 'y'.repeat(200) })), 100), null);
   assert.equal(await jsonLimitado(new Response('{}', { headers: { 'content-length': '999999999' } })), null);
 });
+
+test('frase da Wikipedia escrita por extenso ("Within twenty-four hours") conta como primeiro dia', async () => {
+  const html = WIKI.replace('Within 24 hours', 'Within twenty-four hours');
+  const out = await withReferencias(surface(), { content }, async (t: string, l?: string) => (t === 'Grand Theft Auto V' && l === 'en' ? { html, pagina: 'x' } : null));
+  const g = (leaves(surfaceBlocks(out)) as any[]).find((b) => b.component === 'Barras' && /Receita/.test(b.titulo));
+  assert.equal(g?.itens[1].texto, 'US$ 800 milhões');
+});

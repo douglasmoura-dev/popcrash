@@ -10,7 +10,7 @@ import { assuntoComValor } from './ui-first.mjs';
 
 // Métrica do card (rótulo em PT) -> como a referência escreve (EN/PT) e o que conta (moeda ou cópias).
 export const METRICAS = [
-  { rotulo: /primeiro dia|1º dia|dia de estreia|dia de lançamento/i, ref: /\b(first day|day one|first 24 hours|24 hours|primeiro dia)\b/i, tipo: 'moeda', titulo: 'Receita no primeiro dia' },
+  { rotulo: /primeiro dia|1º dia|dia de estreia|dia de lançamento/i, ref: /\b(first day|day one|launch day|opening day|first 24 hours|24 hours|twenty-four hours|primeiro dia|24 horas)\b/i, tipo: 'moeda', titulo: 'Receita no primeiro dia' },
   { rotulo: /pr[ée]-?venda|reserva/i, ref: /\b(pre-?orders?|pre-?sales?|pré-?vendas?)\b/i, tipo: 'copias', titulo: 'Cópias em pré-venda' },
 ];
 const ESCALA = { thousand: 1e3, mil: 1e3, million: 1e6, milhao: 1e6, milhoes: 1e6, billion: 1e9, bilhao: 1e9, bilhoes: 1e9 };
@@ -94,10 +94,12 @@ async function paginaWikipedia(titulo, lang = 'en') {
 }
 
 // Número da métrica para o título: a frase tem a métrica, uma só quantia do tipo certo e uma nota com link.
+const debug = (msg) => process.env.A2UI_DEBUG === '1' && console.log(`[a2ui-debug] referência ${msg}`);
 export async function referenciaDe(titulo, metrica, buscar = paginaWikipedia) {
   for (const lang of ['en', 'pt']) {
     const pag = await buscar(titulo, lang).catch(() => null);
-    if (!pag) continue;
+    if (!pag) { debug(`"${titulo}" (${lang}): página não encontrada`); continue; }
+    debug(`"${titulo}" (${lang}): ${frasesComNota(pag.html).filter((f) => metrica.ref.test(f.frase)).length} frase(s) com "${metrica.titulo}"`);
     for (const { frase, nota } of frasesComNota(pag.html)) {
       if (!metrica.ref.test(frase) || !nota?.url) continue;
       const v = valorNaFrase(frase, metrica.tipo);
