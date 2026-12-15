@@ -47,7 +47,9 @@ test('o assunto da matéria entra no ranking na posição do valor, marcado como
   const fonte = 'Tetris vendeu 520 milhões. GTA 5 tem 235 milhões. Skyrim tem 65 milhões. GTA 6 atinge 60 milhões de cópias.';
   const [v] = validBlocks([r], fonte) as any[];
   assert.equal(v.destaque, 'GTA 6');
-  assert.equal(v.titulo, 'Mais vendidos (top 4)');
+  // Abaixo do último: fica no fim, fora do top (o título não conta ele).
+  assert.equal(v.foraDoTop, true);
+  assert.equal(v.titulo, 'Mais vendidos (top 3)');
   // Sem valor comparável, o ranking fica como veio.
   const sem = { ...ranking, itens: ranking.itens.map((i) => ({ nome: i.nome })) };
   assert.equal(rankingComAssunto([sem], texto)[0], sem);
@@ -117,4 +119,19 @@ test('premiação: total da fonte ("oito estatuetas") fica no bloco para o placa
   assert.equal(p.total, 8);
   const [semTotal] = validBlocks([{ ...p, total: 12 }], texto) as any[];
   assert.equal(semTotal.total, undefined);
+});
+
+test('post 308: ranking em milhões implícitos não põe o assunto em 1º (60 milhões vs 520)', () => {
+  const ranking = { component: 'Ranking', titulo: 'Jogos mais vendidos da história (top 3)', unidade: 'milhões de cópias', itens: [{ nome: 'Tetris', valor: '520' }, { nome: 'Minecraft', valor: '425' }, { nome: 'Skyrim', valor: '65' }] };
+  const [r] = rankingComAssunto([ranking], texto) as any[];
+  assert.deepEqual(r.itens.map((i: any) => i.nome), ['Tetris', 'Minecraft', 'Skyrim', 'GTA 6']);
+  assert.equal(r.itens[3].valor, '60');
+  assert.equal(r.foraDoTop, true);
+  const meio = { ...ranking, itens: [{ nome: 'Tetris', valor: '520' }, { nome: 'Skyrim', valor: '65' }, { nome: 'Mario', valor: '58' }] };
+  const [m] = rankingComAssunto([meio], texto) as any[];
+  assert.deepEqual(m.itens.map((i: any) => i.nome), ['Tetris', 'Skyrim', 'GTA 6', 'Mario']);
+  assert.equal(m.foraDoTop, undefined);
+  // Escala que não dá para conferir (título sem "milhões"): o assunto não entra.
+  const semEscala = { ...ranking, titulo: 'Mais vendidos', unidade: 'cópias' };
+  assert.equal(rankingComAssunto([semEscala], texto)[0], semEscala);
 });

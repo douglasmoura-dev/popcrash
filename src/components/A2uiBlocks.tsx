@@ -142,7 +142,7 @@ function Ranking({ b }: { b: Block }) {
       <ol className={max > 0 ? 'a2ui-ranking-barras' : undefined}>
         {b.itens.map((r: Block, i: number) => (
           <li key={i} className={b.destaque && r.nome === b.destaque ? 'a2ui-ranking-destaque' : undefined}>
-            <span className="a2ui-ranking-pos">{i + 1}</span><span>{r.nome}</span>{r.valor && <strong>{r.valor}</strong>}
+            <span className="a2ui-ranking-pos" {...(b.foraDoTop && i === b.itens.length - 1 ? { 'aria-label': 'fora do top' } : {})}>{b.foraDoTop && i === b.itens.length - 1 ? '–' : i + 1}</span><span>{r.nome}</span>{r.valor && <strong>{r.valor}</strong>}
             {max > 0 && <span className="a2ui-ranking-barra" aria-hidden="true"><span style={{ width: `${Math.max(2, Math.round(((nums[i] as number) / max) * 100))}%` }} /></span>}
           </li>
         ))}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSurface, surfaceBlocks, validBlocks } from '../../scripts/a2ui.mjs';
+import { buildSurface, surfaceBlocks, validBlocks, leaves } from '../../scripts/a2ui.mjs';
 import { nomeOficial, withBarrasCapas } from '../../scripts/barras-capas.mjs';
 import { stripPhotos } from '../../scripts/cast-photos.mjs';
 import { menosTempo } from './duelo.ts';
@@ -81,4 +81,13 @@ test('capa com URL que não é https (javascript:, http:) não entra', async () 
   const s = buildSurface([{ component: 'Barras', titulo: 'T', unidade: 'dias', itens: [{ rotulo: 'Jogo A', valor: 1 }, { rotulo: 'Jogo B', valor: 3 }] }]);
   const [b] = surfaceBlocks(await withBarrasCapas(s, 'games', busca)) as any[];
   assert.ok(b.itens.every((i: any) => !i.imagem));
+});
+
+test('comparação sem capa nas lojas usa a reserva (biblioteca visual)', async () => {
+  const b = { component: 'Barras', titulo: 'Tempo', unidade: 'dias', itens: [{ rotulo: 'GTA 6', valor: 1 }, { rotulo: 'GTA 5', valor: 3 }] };
+  const reserva = async (nome: string) => (nome === 'Grand Theft Auto VI' ? { url: 'https://img.popcrash.com.br/v/gta6.jpg', credito: 'Rockstar Games (divulgação)' } : null);
+  const out = await withBarrasCapas(buildSurface([b]), 'games', async () => null, reserva);
+  const [bar] = leaves(surfaceBlocks(out)).filter((x: any) => x.component === 'Barras') as any[];
+  assert.equal(bar.itens[0].imagem.url, 'https://img.popcrash.com.br/v/gta6.jpg');
+  assert.equal(bar.itens[1].imagem, undefined);
 });
