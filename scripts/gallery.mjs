@@ -95,6 +95,27 @@ async function galeriaDaFicha(blocks, all, fetchers) {
 // Imagens dos trailers oficiais (Douglas, 14/12): a capa de cada trailer entra na galeria, na frente das cenas de
 // um título só (galeria de vários títulos do TMDB fica como está). Vira também opção de capa no /admin, que já
 // oferece as imagens da matéria. imagens = saída de imagensDosTrailers (trailer.mjs).
+// REFAZER: Trailer, Galeria e Ilustracao já gravados voltam como estão (só código). Os que vieram de um negrito que
+// não é título (data, plataforma, valor; ex. "5 de janeiro" trouxe o Maui de Moana) saem antes de replanejar.
+const imagemDeTitulo = (im) => !im?.legenda || !/(^|\.)ytimg\.com\//.test(im.url || '') || pareceTitulo(im.legenda);
+export function semTitulosRuins(blocks = []) {
+  return blocks.flatMap((b) => {
+    if (b?.component === 'Ilustracao') return b.legenda && !pareceTitulo(b.legenda) ? [] : [b];
+    if (b?.component === 'Trailer' && Array.isArray(b.outros)) {
+      const outros = b.outros.filter((o) => !o?.rotulo || pareceTitulo(o.rotulo));
+      if (outros.length === b.outros.length) return [b];
+      const { outros: _, ...resto } = b;
+      return [outros.length ? { ...resto, outros } : resto];
+    }
+    if (b?.component === 'Galeria' && Array.isArray(b.imagens)) {
+      const imagens = b.imagens.filter(imagemDeTitulo);
+      if (imagens.length === b.imagens.length) return [b];
+      return imagens.length >= 2 ? [{ ...b, imagens }] : [];
+    }
+    return [b];
+  });
+}
+
 export function comImagensDosTrailers(surface, imagens = []) {
   const blocks = surfaceBlocks(surface);
   if (!blocks.length || !imagens.length) return surface;
