@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect } from 'react';
+import { VERSAO_VELHA } from '@/lib/admin-call';
 
 // Backoffice aberto antes de um deploy: o botão chama uma Server Action/chunk que a versão nova não tem mais
 // ("Failed to find Server Action", ChunkLoadError) e a tela virava "Application error" (Douglas, 16/12).
 // Aqui a página recarrega sozinha uma vez (pega a versão nova); outros erros mostram a mensagem e um botão.
-const VERSAO_VELHA = /Server Action|ChunkLoadError|Loading chunk|failed to fetch dynamically imported module|older or newer deployment/i;
 const MARCA = 'adm-recarregou';
 
 export default function AdminError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {

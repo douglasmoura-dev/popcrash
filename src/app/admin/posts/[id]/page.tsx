@@ -260,7 +260,8 @@ function BlockEditor({ id, post, erro, sugerir }: { id: number; post: Post; erro
 // Estúdio de blocos: dados para o componente de arrastar (parágrafos, blocos atuais com prévia e posição, catálogo
 // com desenho e o que combina com o texto). Posição igual à do MateriaBody: Resumo no topo, "apos", ou espalhado.
 function Studio({ id, post, html, blocks, version }: { id: number; post: Post; html: string; blocks: Record<string, any>[]; version: string }) {
-  const paragrafos = [...html.matchAll(/<(p|ul|ol|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi)]
+  // O crédito da capa ("Imagem: …" no fim do texto) não é parágrafo da matéria: não vira lugar de bloco.
+  const paragrafos = [...html.replace(CREDITO_CAPA, '').matchAll(/<(p|ul|ol|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi)]
     .map((m) => m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).map((t) => (t.length > 160 ? `${t.slice(0, 160)}…` : t));
   const total = paragrafos.length;
   const lugaresFoto = fotosDosBlocos(blocks, { vazios: true }) as Foto[];
@@ -276,6 +277,7 @@ function Studio({ id, post, html, blocks, version }: { id: number; post: Post; h
   return <BlockStudio id={id} version={version} paragrafos={paragrafos} atuais={atuais} tipos={tipos} />;
 }
 const rotuloDe = (name: string) => abaRotulo(name) || name;
+const CREDITO_CAPA = /<p>\s*<em>\s*Imagem: [^<]*<\/em>\s*<\/p>\s*$/i;
 // Elenco: nome e foto de cada pessoa para o painel de fotos da aba Blocos.
 const pessoasDe = (b: Record<string, any>) => (b.component === 'Elenco' && Array.isArray(b.pessoas)
   ? b.pessoas.map((p: Record<string, any>) => ({ nome: String(p?.nome ?? ''), ...(typeof p?.foto?.url === 'string' ? { foto: safeUrl(p.foto.url) ?? undefined } : {}) }))
