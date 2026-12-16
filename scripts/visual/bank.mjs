@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { fetchImage } from './fetch-image.mjs';
+import { isPublicHttps } from '../safe-url.mjs';
 import { phash } from './validate.mjs';
 import { candidate, canPublish } from './contracts.mjs';
 import { upsertAsset, findDuplicate, coverUsedBy, nameKey } from './library.mjs';
@@ -112,6 +113,9 @@ export async function coverTaken(db, cover, { postId = null, fetch = fetchImage 
   if (!url || own(url)) return null;
   const [byUrl] = await db.unsafe('select id from posts where cover_url = $1 and id is distinct from $2 limit 1', [url, postId]);
   if (byUrl) return byUrl.id;
+  // SSRF: só baixa https público. fetchImage (padrão) confere de novo o host resolvido (sem IP privado/localhost)
+  // em cada redirecionamento, com limite de tamanho e de pixels.
+  if (!isPublicHttps(url)) return null;
   try {
     const bytes = await fetch(url);
     const dup = await findDuplicate(db, { sha256: sha(bytes), phash: await phash(bytes) });

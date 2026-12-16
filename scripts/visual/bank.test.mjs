@@ -23,6 +23,19 @@ test('postImages: capa como cover, com o nome do assunto como entidade', () => {
   assert.deepEqual(c.entities, [{ kind: 'game', name: 'Hollow Knight: Silksong' }]);
 });
 
+test('coverTaken não baixa endereço interno (SSRF)', async () => {
+  let fetched = 0;
+  const db = { unsafe: async () => [] };
+  const fetch = async () => { fetched++; return Buffer.alloc(0); };
+  for (const u of ['http://169.254.169.254/latest/meta-data', 'https://127.0.0.1/x.jpg', 'https://localhost/x.jpg', 'file:///etc/passwd']) {
+    assert.equal(await coverTaken(db, { cover_url: u }, { fetch }), null);
+  }
+  assert.equal(fetched, 0);
+  // Com o download padrão, host que resolve para rede interna é recusado pelo fetchImage.
+  const { fetchImage } = await import('./fetch-image.mjs');
+  await assert.rejects(fetchImage('http://10.0.0.1/x.jpg'), /não permitida/);
+});
+
 const DB = process.env.VISUAL_TEST_DB;
 test('banco: guarda sem duplicata e capa não se repete', { skip: !DB && 'sem VISUAL_TEST_DB' }, async () => {
   const postgres = (await import('postgres')).default;
