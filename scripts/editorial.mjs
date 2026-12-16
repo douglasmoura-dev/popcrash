@@ -3,7 +3,7 @@
 // a superfície é remontada com buildSurface, que revalida catálogo e mantém as evidências gravadas.
 import { CODE_ONLY, buildSurface, withSurface, splitContent } from './a2ui.mjs';
 import { paragraphs } from './visual-plan.mjs';
-import { COMPONENTS, CONTAINERS, FIGURA_BLOCKS, abaRotulo, mapLeaves } from './a2ui-catalog.mjs';
+import { COMPONENTS, CONTAINERS, FIGURA_BLOCKS, MEDIA_SLOT, abaRotulo, mapLeaves } from './a2ui-catalog.mjs';
 import { readDoc, fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 import { consistencyChecks } from './consistencia.mjs';
 
@@ -139,23 +139,40 @@ function novoBloco(value) {
 
 // Fotos do meio da matéria (Ilustração, Galeria, imagem de Secao/fichas, figuras): cada uma com um endereço
 // "bloco:nó:campo:posição" (nó = ordem do bloco e dos filhos dele, em profundidade) para o /admin trocar.
-const CAMPOS_FOTO = ['imagem', 'figura', 'imagens', 'paginas', 'quadros'];
+// Douglas (16/12, "queria colocar a imagem em um"): também lista os lugares vazios onde cabe imagem (vazio: true):
+// "imagem" dos blocos com slot (MEDIA_SLOT) e a figura de cada camada (Comparação/Camadas) e quadro (Storyboard).
+const CAMPOS_FOTO = ['imagem', 'figura', 'imagens', 'paginas', 'camadas', 'quadros'];
+const DENTRO = new Set(['camadas', 'quadros']); // a imagem fica em item.figura
 function nos(b, out = []) {
   out.push(b);
   if (Array.isArray(b?.filhos)) for (const f of b.filhos) nos(f, out);
   return out;
 }
-export function fotosDosBlocos(blocks) {
+const temUrl = (img) => typeof img?.url === 'string' && img.url !== '';
+// Lugares de imagem de um nó: [{ campo, k, img }] (img null = vazio, cabe uma).
+function lugares(no) {
+  const out = [];
+  for (const campo of CAMPOS_FOTO) {
+    const v = no?.[campo];
+    if (DENTRO.has(campo)) {
+      (Array.isArray(v) ? v : []).forEach((item, k) => out.push({ campo, k, img: temUrl(item?.figura) ? item.figura : null }));
+      continue;
+    }
+    const lista = Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : [];
+    lista.forEach((img, k) => { if (temUrl(img)) out.push({ campo, k, img }); });
+    if (campo === 'imagem' && !lista.some(temUrl) && (MEDIA_SLOT.has(no?.component) || no?.component === 'Ilustracao')) out.push({ campo, k: 0, img: null });
+  }
+  return out;
+}
+export function fotosDosBlocos(blocks, { vazios = false } = {}) {
   const out = [];
   (Array.isArray(blocks) ? blocks : []).forEach((b, i) => nos(b).forEach((no, n) => {
-    for (const campo of CAMPOS_FOTO) {
-      const v = no?.[campo];
-      const lista = Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : [];
-      lista.forEach((img, k) => {
-        if (typeof img?.url === 'string' && img.url) {
-          out.push({ ref: `${i}:${n}:${campo}:${k}`, bloco: no.component, url: img.url, alt: String(img.alt ?? ''), credito: String(img.credito ?? ''), licenca: String(img.licenca ?? ''), pagina: String(img.pagina ?? '') });
-        }
-      });
+    for (const { campo, k, img } of lugares(no)) {
+      if (!img && !vazios) continue;
+      const base = { ref: `${i}:${n}:${campo}:${k}`, bloco: no.component, indice: i, dica: String(no.titulo ?? no.obra ?? '').slice(0, 80) };
+      out.push(img
+        ? { ...base, url: img.url, alt: String(img.alt ?? ''), credito: String(img.credito ?? ''), licenca: String(img.licenca ?? ''), pagina: String(img.pagina ?? '') }
+        : { ...base, vazio: true, url: '', alt: '', credito: '', licenca: '', pagina: '' });
     }
   }));
   return out;
@@ -170,16 +187,21 @@ function lerFoto(value) {
   if (!credito) throw new Error('falta o crédito da foto');
   return { v, pos, credito };
 }
+// Objeto da foto no lugar pedido; lugar vazio (que aceita imagem) ganha um objeto novo.
 function fotoNo(no, campo, ki) {
-  const val = no?.[campo];
-  const alvo = Array.isArray(val) ? val[ki] : ki === 0 ? val : null;
-  if (!alvo || typeof alvo.url !== 'string') throw new Error('foto não encontrada');
-  return alvo;
+  const lugar = lugares(no).find((l) => l.campo === campo && l.k === ki);
+  if (!lugar) throw new Error('foto não encontrada');
+  if (lugar.img) return lugar.img;
+  const novo = {};
+  if (DENTRO.has(campo)) no[campo][ki].figura = novo;
+  else no.imagem = novo;
+  return novo;
 }
 const dimOk = (d) => Number.isInteger(d) && d > 0;
-function aplicaFoto(alvo, v, credito) {
+function aplicaFoto(alvo, v, credito, dica) {
   Object.assign(alvo, { url: String(v.url ?? ''), credito, licenca: String(v.licenca ?? '').trim() || alvo.licenca || 'Uso editorial' });
   if (typeof v.alt === 'string' && v.alt.trim()) alvo.alt = v.alt.trim();
+  if (!alvo.alt) alvo.alt = dica || 'Imagem da matéria'; // imagem resolvida precisa de texto alternativo
   delete alvo.pagina;
   if (typeof v.pagina === 'string' && v.pagina) alvo.pagina = v.pagina;
   for (const d of ['width', 'height']) { if (dimOk(v[d])) alvo[d] = v[d]; else delete alvo[d]; }
@@ -188,7 +210,10 @@ function trocaFoto(list, value) {
   const { v, pos, credito } = lerFoto(value);
   if (!list[pos.bi]) throw new Error('foto não encontrada');
   const clone = structuredClone(list[pos.bi]);
-  aplicaFoto(fotoNo(nos(clone)[pos.ni], pos.campo, pos.ki), v, credito);
+  const no = nos(clone)[pos.ni];
+  const item = DENTRO.has(pos.campo) ? no?.[pos.campo]?.[pos.ki] : null;
+  const dica = String(item?.rotulo ?? item?.legenda ?? no?.titulo ?? no?.obra ?? '').trim().slice(0, 200);
+  aplicaFoto(fotoNo(no, pos.campo, pos.ki), v, credito, dica);
   list[pos.bi] = clone;
   return list;
 }

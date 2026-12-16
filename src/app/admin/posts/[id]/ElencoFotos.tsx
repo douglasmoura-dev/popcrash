@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { buscarFotosElenco, opcoesFotoPessoa, salvarFotoPessoa } from '../../actions';
 
@@ -19,6 +19,7 @@ export function ElencoFotos({ id, version, index, pessoas, onClose }: {
   const [aviso, setAviso] = useState('');
   const [aberto, setAberto] = useState<number | null>(null);
   const [opcoes, setOpcoes] = useState<Foto[] | null>(null);
+  const pedido = useRef<number | null>(null);
 
   async function rodar(fn: () => Promise<{ error: string } | object>, ok: (r: never) => string) {
     setBusy(true);
@@ -38,7 +39,9 @@ export function ElencoFotos({ id, version, index, pessoas, onClose }: {
     setAberto(k);
     setOpcoes(null);
     setAviso('');
+    pedido.current = k;
     const r = await opcoesFotoPessoa(pessoas[k].nome);
+    if (pedido.current !== k) return; // já pediu outra pessoa: resposta velha não aparece
     if ('error' in r) return setAviso(r.error);
     setOpcoes(r.opcoes);
   }
