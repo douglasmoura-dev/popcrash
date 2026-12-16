@@ -268,7 +268,11 @@ function Studio({ id, post, html, blocks, version }: { id: number; post: Post; h
     const fixo = b.component === 'Destaques';
     const at = fixo ? Math.min(1, total) : Number.isInteger(b.apos) ? Math.min(b.apos, total) : Math.round(((i + 1) * total) / (blocks.length + 1));
     const info = infoDe(String(b.component));
+<<<<<<< HEAD
     return { index: i, component: String(b.component), rotulo: rotuloDe(String(b.component)), titulo: String(b.titulo || b.nome || b.pergunta || '').slice(0, 80), at, icone: info.icone, fixo, preview: renderBlock(b as never, `p${i}`, false), pessoas: pessoasDe(b), imagens: lugaresFoto.filter((f) => f.indice === i).length };
+=======
+    return { index: i, component: String(b.component), rotulo: rotuloDe(String(b.component)), titulo: String(b.titulo || b.nome || b.pergunta || '').slice(0, 80), at, icone: info.icone, fixo, preview: renderBlock(b as never, `p${i}`, false), pessoas: pessoasDe(b) };
+>>>>>>> origin/master
   });
   const texto = `${post.title ?? ''} ${html.replace(/<[^>]+>/g, ' ')}`;
   const combina = new Set(selectComponents({ niche: String(post.niche ?? ''), text: texto, mode: 'dinamico' }));
