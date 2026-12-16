@@ -10,6 +10,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { db } from '@/lib/db';
 import { uploadR2 } from '@/lib/r2';
 import { downloadImage } from '@/lib/cover-montage';
+import { isPublicHttps } from '@/lib/safe-url';
 import { signingKey } from '@/lib/admin-auth';
 import { creditFromContent } from '@/lib/cover-credit';
 import { IG_H, IG_W, legendaPadrao, lerSelecao, precisaRenovar, problemaDaSelecao, type Enquadrar, type Selecao } from './instagram-core.ts';
@@ -323,9 +324,11 @@ async function completar(postId: number, sel: Registro): Promise<Registro> {
   return { ...sel, fotos, legenda };
 }
 
-// Baixa (safeFetch, só host público), põe em 4:5 e sobe no R2; devolve os endereços públicos.
+// Baixa, põe em 4:5 e sobe no R2; devolve os endereços públicos. Contra SSRF: só https de host público aqui, e
+// downloadImage usa safeFetch (DNS conferido contra IP privado a cada redirecionamento, 8 s, tamanho máximo).
 async function subirFotos(postId: number, sel: Registro): Promise<string[]> {
   return Promise.all(sel.fotos.map(async (f, i) => {
+    if (!isPublicHttps(f.url)) throw new Error('foto com endereço não permitido');
     const jpg = await prepararFoto(await downloadImage(f.url), sel.enquadrar);
     return uploadR2(`instagram/${postId}-${Date.now()}-${i}-${randomBytes(3).toString('hex')}.jpg`, jpg, 'image/jpeg');
   }));

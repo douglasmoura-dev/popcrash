@@ -91,6 +91,7 @@ async function createHomePins(tx) {
 }
 
 // DDL do Instagram no /admin (16/12): conta conectada (token cifrado pelo app) e o que vai por matéria.
+// Policy do popcrash_web é ampla (como as outras 'rw') porque só o backoffice, logado, lê e grava essas tabelas.
 async function createInstagram(tx) {
   await tx.unsafe(`create table if not exists instagram_conta (
     id             smallint primary key default 1 check (id = 1),
