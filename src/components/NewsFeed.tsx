@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 import { FeaturedCard, PostCard, type CardPost } from '@/components/PostCard';
 import { nicheByKey, nichePath } from '@/components/niches';
@@ -13,6 +13,7 @@ export type HomeSections = {
   sections: { niche: string; posts: CardPost[] }[];
   // Módulos generativos da home (#268): resumo, agenda, radar e enquete (HomeModulos).
   modulos?: ReactNode;
+  radar?: ReactNode;
 };
 
 // Lista de matérias usada na home e nas páginas de categoria.
@@ -24,6 +25,18 @@ export function NewsFeed({ posts, niche, home, hub }: { posts: CardPost[]; niche
   const secondary = home ? [] : rest.slice(0, 2);
   const grid = home ? [lead, ...rest].filter(Boolean).slice(0, 9) : rest.slice(2);
   const ticker = posts.slice(0, 6);
+  const latestGrid = grid.length > 0 && (
+    <section>
+      <div className="section-head">
+        <h2>{home ? 'Últimas notícias' : 'Mais notícias'}</h2>
+      </div>
+      <div className="grid">
+        {grid.map((p) => (
+          <PostCard key={p.id} post={p} />
+        ))}
+      </div>
+    </section>
+  );
 
   return (
     <>
@@ -62,47 +75,7 @@ export function NewsFeed({ posts, niche, home, hub }: { posts: CardPost[]; niche
         ) : (
           <>
             {home ? (
-              <>
-                {home.featured.length > 0 && (
-                  <section className="home-featured">
-                    <h2 className="sr-only">Destaques</h2>
-                    <Carousel label="Destaques" variant="hero" autoplay={7000}>
-                      {home.featured.map((p, i) => (
-                        <FeaturedCard key={p.id} post={p} priority={i === 0} />
-                      ))}
-                    </Carousel>
-                  </section>
-                )}
-
-                {home.topics.length > 0 && (
-                  <nav className="topics" aria-label="Assuntos do momento">
-                    <span className="topics-label">Assuntos do momento</span>
-                    {home.topics.map((t) => (
-                      <Link key={t.slug} href={tagPath(t.name)} className="topic-chip">
-                        {t.name}
-                      </Link>
-                    ))}
-                  </nav>
-                )}
-
-                {home.modulos}
-
-                {home.sections.map((sec) => (
-                  <section key={sec.niche} className="home-section">
-                    <div className="section-head">
-                      <h2>{nicheByKey(sec.niche)?.label}</h2>
-                      <Link href={nichePath(sec.niche)} className="section-more">
-                        Ver tudo
-                      </Link>
-                    </div>
-                    <Carousel label={`Notícias de ${nicheByKey(sec.niche)?.label}`}>
-                      {sec.posts.map((p) => (
-                        <PostCard key={p.id} post={p} />
-                      ))}
-                    </Carousel>
-                  </section>
-                ))}
-              </>
+              <HomeBody home={home} latestGrid={latestGrid} />
             ) : (
               <section className={secondary.length ? 'hero' : 'hero hero-single'}>
                 <FeaturedCard post={lead} priority />
@@ -114,22 +87,66 @@ export function NewsFeed({ posts, niche, home, hub }: { posts: CardPost[]; niche
 
             {!home && hub}
 
-            {grid.length > 0 && (
-              <section>
-                <div className="section-head">
-                  <h2>{home ? 'Últimas notícias' : 'Mais notícias'}</h2>
-                </div>
-                <div className="grid">
-                  {grid.map((p) => (
-                    <PostCard key={p.id} post={p} />
-                  ))}
-                </div>
-              </section>
-            )}
+            {!home && latestGrid}
+
           </>
         )}
       </main>
       <SiteFooter />
+    </>
+  );
+}
+
+// Ramo da home: carrossel, últimas notícias logo abaixo, módulos entre as editorias e radar no fim.
+function HomeBody({ home, latestGrid }: { home: HomeSections; latestGrid: ReactNode }) {
+  return (
+    <>
+      {home.featured.length > 0 && (
+        <section className="home-featured">
+          <h2 className="sr-only">Destaques</h2>
+          <Carousel label="Destaques" variant="hero" autoplay={7000}>
+            {home.featured.map((p, i) => (
+              <FeaturedCard key={p.id} post={p} priority={i === 0} />
+            ))}
+          </Carousel>
+        </section>
+      )}
+
+      {home.topics.length > 0 && (
+        <nav className="topics" aria-label="Assuntos do momento">
+          <span className="topics-label">Assuntos do momento</span>
+          {home.topics.map((t) => (
+            <Link key={t.slug} href={tagPath(t.name)} className="topic-chip">
+              {t.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      {/* Matérias logo abaixo do carrossel; módulos entram entre as editorias e o radar fica no fim. */}
+      {latestGrid}
+
+      {home.sections.map((sec, i) => (
+        <Fragment key={sec.niche}>
+          {i === 1 && home.modulos}
+          <section className="home-section">
+            <div className="section-head">
+              <h2>{nicheByKey(sec.niche)?.label}</h2>
+              <Link href={nichePath(sec.niche)} className="section-more">
+                Ver tudo
+              </Link>
+            </div>
+            <Carousel label={`Notícias de ${nicheByKey(sec.niche)?.label}`}>
+              {sec.posts.map((p) => (
+                <PostCard key={p.id} post={p} />
+              ))}
+            </Carousel>
+          </section>
+        </Fragment>
+      ))}
+      {home.sections.length < 2 && home.modulos}
+
+      {home.radar}
     </>
   );
 }
