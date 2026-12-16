@@ -64,7 +64,9 @@ function Radar({ paineis, metodologia, largo }: { paineis: PainelRadar[]; metodo
   );
 }
 
-export function HomeModulos({ m }: { m: ModulosHome }) {
+// `parte`: 'radar' rende só o radar (vai no fim da home); 'principal' rende o resto.
+export function HomeModulos({ m: todos, parte = 'principal' }: { m: ModulosHome; parte?: 'principal' | 'radar' }) {
+  const m = parte === 'radar' ? { ...todos, resumo: [], agenda: [], enquete: null } : { ...todos, radar: [] };
   const temAgenda = m.agenda.length >= 2;
   if (!m.resumo.length && !m.radar.length && !temAgenda && !m.enquete) return null;
   return (

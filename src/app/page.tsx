@@ -87,7 +87,7 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
   return (
     <>
       <JsonLd data={site} />
-      <NewsFeed posts={cards} niche={null} home={{ featured, topics, sections, modulos: <HomeModulos m={modulos} /> }} />
+      <NewsFeed posts={cards} niche={null} home={{ featured, topics, sections, modulos: <HomeModulos m={modulos} />, radar: <HomeModulos m={modulos} parte="radar" /> }} />
     </>
   );
 }
