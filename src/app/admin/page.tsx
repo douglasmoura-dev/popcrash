@@ -6,9 +6,12 @@ import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/pos
 import { approvePost, pinPost, rejectPost, setStatus, unpinPost } from './actions';
 import { pinnedIds } from '@/lib/home-pins';
 import { AdminShell } from './_ui/AdminShell';
+import { registros as registrosInstagram } from '@/lib/instagram';
+import { marcarAction } from './instagram/actions';
 import './admin.css';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60; // aprovar publica no Instagram depois da resposta (after)
 export const metadata = { title: 'Backoffice', robots: { index: false, follow: false } };
 
 const TABS = [
@@ -34,6 +37,7 @@ export default async function AdminPage(props: { searchParams: Promise<{ s?: str
       )
     : [];
   const back = `/admin?s=${tab}`;
+  const ig = await registrosInstagram(rows.map((r) => Number(r.id))).catch(() => new Map());
   const pins = tab === 'publicadas' ? new Set(await pinnedIds()) : new Set<number>();
 
   const current = TABS.find((t) => t.key === tab)!;
@@ -70,6 +74,7 @@ export default async function AdminPage(props: { searchParams: Promise<{ s?: str
                 <Link href={`/admin/posts/${p.id}`} className="adm-title">{p.title}</Link>
                 <p className="adm-meta">{pins.has(Number(p.id)) && <strong>📌 Fixada na home · </strong>}{p.niche ? nicheLabel(p.niche) : 'sem categoria'} · {formatDate(p.created_at, true)}</p>
                 {p.excerpt && <p className="adm-excerpt">{p.excerpt}</p>}
+                <IgChip id={Number(p.id)} r={ig.get(Number(p.id))} back={back} />
               </div>
               <form action={setStatus} className="adm-actions">
                 <input type="hidden" name="id" value={p.id} />
@@ -88,5 +93,22 @@ export default async function AdminPage(props: { searchParams: Promise<{ s?: str
         })}
       </ul>
     </AdminShell>
+  );
+}
+
+// Chip do Instagram na lista: mostra se vai/foi e liga ou desliga com um clique.
+function IgChip({ id, r, back }: { id: number; r?: { ativo: boolean; estado: string; fotos: unknown[] }; back: string }) {
+  if (r?.estado === 'publicado') return <Link href={`/admin/posts/${id}?aba=instagram`} className="adm-ig-chip is-publicado">Instagram ✓</Link>;
+  const on = !!r?.ativo;
+  return (
+    <form action={marcarAction} className="adm-ig-chip-form">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="ativo" value={on ? '0' : '1'} />
+      <input type="hidden" name="back" value={back} />
+      <button className={`adm-ig-chip${on ? ' is-on' : ''}${r?.estado === 'erro' ? ' is-erro' : ''}`} title={on ? 'Vai para o Instagram ao aprovar. Clique para tirar.' : 'Clique para mandar ao Instagram ao aprovar.'}>
+        {r?.estado === 'erro' ? 'Instagram falhou' : on ? `Instagram ✔ ${r?.fotos.length ? `(${r.fotos.length} foto${r.fotos.length > 1 ? 's' : ''})` : ''}` : '+ Instagram'}
+      </button>
+      {on && <Link href={`/admin/posts/${id}?aba=instagram`} className="adm-link">fotos e legenda</Link>}
+    </form>
   );
 }

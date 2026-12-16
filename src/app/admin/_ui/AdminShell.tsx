@@ -6,7 +6,7 @@ import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/pos
 import { logout } from '../actions';
 import { PasskeyButton } from '../login/confirmar/PasskeyClient';
 
-export type AdminSection = 'pendentes' | 'publicadas' | 'reprovadas' | 'ia';
+export type AdminSection = 'pendentes' | 'publicadas' | 'reprovadas' | 'ia' | 'instagram';
 
 // Contagem por status para o menu (uma consulta só).
 async function counts() {
@@ -22,7 +22,7 @@ async function counts() {
 export async function AdminShell({ active, children }: { active?: AdminSection; children: ReactNode }) {
   const c = await counts();
   const item = (key: AdminSection, label: string, n?: number | null) => (
-    <Link href={key === 'ia' ? '/admin/ia' : `/admin?s=${key}`} className={`adm-nav-item${active === key ? ' is-active' : ''}`}>
+    <Link href={key === 'ia' || key === 'instagram' ? `/admin/${key}` : `/admin?s=${key}`} className={`adm-nav-item${active === key ? ' is-active' : ''}`}>
       <span>{label}</span>
       {n != null && <b className={key === 'pendentes' && n > 0 ? 'is-hot' : ''}>{n}</b>}
     </Link>
@@ -37,6 +37,8 @@ export async function AdminShell({ active, children }: { active?: AdminSection; 
         {item('reprovadas', 'Reprovadas', c.reprovadas)}
         <p className="adm-nav-label">Painéis</p>
         {item('ia', 'IA: custo e qualidade')}
+        <p className="adm-nav-label">Redes</p>
+        {item('instagram', 'Instagram')}
         <div className="adm-nav-foot">
           <a href={SITE_URL} target="_blank" rel="noopener noreferrer" className="adm-link">Abrir o site ↗</a>
           <PasskeyButton mode="register" label="Adicionar aparelho" next="/admin" />
