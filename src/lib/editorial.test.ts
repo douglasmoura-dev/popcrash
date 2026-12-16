@@ -178,7 +178,6 @@ test('op pessoas põe e tira a foto de uma pessoa do Elenco (só TMDB/Commons pa
   assert.throws(() => editContent(content, { type: 'pessoas', index: 0, value: fora }), /não passou na validação/);
   assert.throws(() => editContent(content, { type: 'pessoas', index: 0, value: JSON.stringify([{ k: 9, foto }]) }), /pessoa não encontrada/);
 });
-<<<<<<< HEAD
 
 test('lugar vazio de imagem: lista e põe foto (slot do bloco e camada da comparação)', () => {
   const fig = (n: string) => ({ url: `https://img.popcrash.com.br/x/${n}.jpg`, alt: n, credito: n, licenca: 'CC BY 4.0', width: 1200, height: 630 });
@@ -198,5 +197,3 @@ test('lugar vazio de imagem: lista e põe foto (slot do bloco e camada da compar
   assert.equal(posta.url, 'https://img.popcrash.com.br/admin/1-foto.jpg');
   assert.ok(posta.alt);
 });
-=======
->>>>>>> origin/master

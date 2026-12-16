@@ -279,11 +279,7 @@
 .bs-zona.is-pegando { border-color: var(--orange, #ff6a00); background: rgba(255,106,0,.06); cursor: pointer; }
 .bs-zona.is-alvo { border-color: var(--orange, #ff6a00); background: rgba(255,106,0,.18); }
 .bs-zona-dica { text-align: center; color: var(--muted, #888); font-size: 12px; }
-<<<<<<< HEAD
 .bs-chip { display: grid; grid-template-columns: 64px 1fr repeat(4, auto); align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); cursor: grab; user-select: none; -webkit-user-select: none; }
-=======
-.bs-chip { display: grid; grid-template-columns: 64px 1fr repeat(3, auto); align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); cursor: grab; user-select: none; -webkit-user-select: none; }
->>>>>>> origin/master
 .bs-chip.is-remover { border-color: #c33; }
 .bs-chip-nome { display: grid; }
 .bs-chip-nome small { color: var(--muted, #aaa); font-size: 12px; }
@@ -308,8 +304,5 @@
 .bs-opcao img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; }
 .bs-opcao small { font-size: 11px; line-height: 1.3; }
 @media (max-width: 640px) { .bs-opcoes { margin-left: 0; } }
-<<<<<<< HEAD
 .adm-foto-vazia { display: grid; place-items: center; aspect-ratio: 16 / 9; border: 2px dashed var(--line); border-radius: 6px; color: var(--orange, #ff6a00); font-weight: 700; }
 @media (max-width: 640px) { .bs-chip { display: flex; flex-wrap: wrap; } .bs-chip-nome { flex: 1 1 60%; } }
-=======
->>>>>>> origin/master

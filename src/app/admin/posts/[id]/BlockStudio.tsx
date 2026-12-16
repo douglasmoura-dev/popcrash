@@ -7,11 +7,7 @@ import { ElencoFotos, type Pessoa } from './ElencoFotos';
 import { GRUPOS, type Icone } from '@/lib/block-catalog';
 
 export type Tipo = { name: string; rotulo: string; grupo: string; icone: Icone; desc: string; combina: boolean };
-<<<<<<< HEAD
 export type Atual = { index: number; component: string; rotulo: string; titulo: string; at: number; icone: Icone; fixo: boolean; preview: ReactNode; pessoas?: Pessoa[]; imagens?: number };
-=======
-export type Atual = { index: number; component: string; rotulo: string; titulo: string; at: number; icone: Icone; fixo: boolean; preview: ReactNode; pessoas?: Pessoa[] };
->>>>>>> origin/master
 type Arrasto = { kind: 'novo'; name: string } | { kind: 'mover'; index: number };
 const SEGURAR_MS = 300; // dedo: tempo segurando até começar a arrastar
 const ARRASTO_PX = 8; // distância que separa arrastar de tocar/rolar
@@ -127,10 +123,7 @@ export function BlockStudio({ id, version, paragrafos, atuais, tipos }: {
               <summary>Ver</summary>
               <div className="bs-previa">{b.preview}</div>
             </details>
-<<<<<<< HEAD
             {Boolean(b.imagens) && <a className="adm-btn" href={`/admin/posts/${id}?aba=fotos&bloco=${b.index}`} onPointerDown={(e) => e.stopPropagation()}>Imagens</a>}
-=======
->>>>>>> origin/master
             {b.pessoas && <button type="button" className="adm-btn" onPointerDown={(e) => e.stopPropagation()} onClick={() => setFotos(b.index)}>Fotos</button>}
             {remover === b.index
               ? <button type="button" className="adm-btn adm-reject" disabled={busy} onPointerDown={(e) => e.stopPropagation()} onClick={() => enviar({ op: 'remove', index: String(b.index) })}>Remover mesmo</button>
