@@ -78,7 +78,9 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
     '@context': 'https://schema.org',
     '@graph': [
       publisher,
-      { '@type': 'WebSite', '@id': `${SITE_URL}/#site`, name: SITE_NAME, url: SITE_URL, inLanguage: 'pt-BR', publisher: { '@id': `${SITE_URL}/#org` } },
+      { '@type': 'WebSite', '@id': `${SITE_URL}/#site`, name: SITE_NAME, url: SITE_URL, inLanguage: 'pt-BR', publisher: { '@id': `${SITE_URL}/#org` },
+        // A busca funciona por URL (/busca?q=), então o SearchAction é verdadeiro.
+        potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}/busca?q={search_term_string}` }, 'query-input': 'required name=search_term_string' } },
     ],
   };
 

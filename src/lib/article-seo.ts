@@ -18,6 +18,13 @@ export function modifiedAt(post: Post) {
   return isoDate(Number.isFinite(upd) && upd > pub ? post.updated_at : post.created_at);
 }
 
+// Mostra "Atualizado em" só quando a mudança veio bem depois da publicação (1 h), não no ajuste logo após aprovar.
+export function foiAtualizada(post: Post) {
+  const pub = new Date(post.created_at).getTime();
+  const upd = post.updated_at ? new Date(post.updated_at).getTime() : NaN;
+  return Number.isFinite(pub) && Number.isFinite(upd) && upd - pub > 3600_000;
+}
+
 // #206: cobertura ao vivo (bloco AoVivo) vira um LiveBlogPosting no mesmo grafo, com as entradas carimbadas pelo
 // código (liveBlogUpdate). Sem carimbo, a entrada fica de fora (datePublished é obrigatório para o Google).
 export function liveBlogLd(post: Post, b: Post | null | undefined) {

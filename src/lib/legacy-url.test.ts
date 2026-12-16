@@ -7,6 +7,11 @@ test('slug solto e com data viram o slug', () => {
   assert.equal(legacyPostSlug(['2026', '12', '15', 'steam-replay-2026']), 'steam-replay-2026');
 });
 
+test('categoria antiga + slug vira o slug', () => {
+  assert.equal(legacyPostSlug(['games', 'gta-6-vence']), 'gta-6-vence');
+  assert.equal(legacyPostSlug(['autor', 'redacao-popcrash']), null);
+});
+
 test('caminhos que não são matéria ficam de fora', () => {
   assert.equal(legacyPostSlug(['2026', '12', 'steam']), null);
   assert.equal(legacyPostSlug(['a', 'b']), null);

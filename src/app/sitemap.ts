@@ -22,16 +22,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     GROUP BY s HAVING count(DISTINCT p.id) >= 2
     ORDER BY max(p.created_at) DESC LIMIT 4000
   `;
-  const latest = posts[0]?.created_at ? new Date(posts[0].created_at) : new Date();
+  // lastmod real: home = matéria mais recente; categoria = matéria mais recente dela (não a hora de gerar o arquivo).
+  const porNicho = await db`
+    SELECT niche, max(created_at) AS mod FROM posts WHERE status = 'published' GROUP BY niche
+  `;
+  const latest = posts[0]?.created_at ? new Date(posts[0].created_at) : undefined;
+  const nichoMod = (key: string) => {
+    const r = porNicho.find((x) => x.niche === key);
+    return r?.mod ? new Date(r.mod) : undefined; // editoria sem matéria: sem lastmod
+  };
   return [
     { url: SITE_URL, lastModified: latest, changeFrequency: 'hourly', priority: 1 },
     ...NICHES.map((n) => ({
       url: `${SITE_URL}/categoria/${n.slug}`,
-      lastModified: latest,
+      lastModified: nichoMod(n.key),
       changeFrequency: 'hourly' as const,
       priority: 0.8,
     })),
-    { url: `${SITE_URL}/newsletter`, lastModified: latest, changeFrequency: 'monthly' as const, priority: 0.4 },
+    { url: `${SITE_URL}/newsletter`, changeFrequency: 'monthly' as const, priority: 0.4 },
+    ...['/sobre', '/politica-editorial', '/contato', '/privacidade'].map((path) => ({
+      url: `${SITE_URL}${path}`,
+      changeFrequency: 'yearly' as const,
+      priority: 0.3,
+    })),
     { url: `${SITE_URL}${AUTHOR.path}`, lastModified: latest, changeFrequency: 'daily' as const, priority: 0.5 },
     ...temas.map((t) => ({
       url: `${SITE_URL}/tema/${t.s}`,

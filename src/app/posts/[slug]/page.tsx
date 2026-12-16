@@ -7,9 +7,9 @@ import { MateriaBody, splitContent } from '@/components/A2uiBlocks';
 import { leaves } from '../../../../scripts/a2ui-catalog.mjs';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 import { NicheTag, PostCard, toCard } from '@/components/PostCard';
-import { formatDate, isoDate, nicheByKey, nichePath } from '@/components/niches';
+import { formatDate, formatDateTime, isoDate, nicheByKey, nichePath } from '@/components/niches';
 import { AUTHOR, absUrl } from '@/lib/seo';
-import { articleLd, describe, modifiedAt } from '@/lib/article-seo';
+import { articleLd, describe, foiAtualizada, modifiedAt } from '@/lib/article-seo';
 import { JsonLd } from '@/components/JsonLd';
 import { ArticleCover } from '@/components/ArticleCover';
 import { ArticleDoc } from '@/components/ArticleDoc';
@@ -103,7 +103,12 @@ export default async function PostPage(props: { params: Promise<{ slug: string }
               <Link href={AUTHOR.path} rel="author" className="byline">
                 Por {AUTHOR.name}
               </Link>
-              <time dateTime={isoDate(post.created_at)}>{formatDate(post.created_at, true)}</time>
+              <time dateTime={isoDate(post.created_at)}>{formatDateTime(post.created_at)}</time>
+              {foiAtualizada(post) && (
+                <span className="updated">
+                  Atualizado em <time dateTime={modifiedAt(post)}>{formatDateTime(modifiedAt(post)!)}</time>
+                </span>
+              )}
             </div>
           </header>
 
