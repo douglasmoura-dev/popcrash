@@ -213,6 +213,32 @@ function adiciona(list, op, total) {
   const v = Number(op.apos);
   return [...list, { ...novoBloco(op.value), ...(Number.isInteger(v) ? { apos: clampApos(v, total) } : {}) }];
 }
+// Fotos das pessoas do Elenco (Douglas, 16/12): value = JSON [{ k, foto }] (k = posição da pessoa; foto null tira).
+// Só passa foto do TMDB ou do Commons com crédito e página (validação do Elenco em a2ui.mjs).
+const elencoDe = (b) => nos(b).find((n) => n?.component === 'Elenco' && Array.isArray(n.pessoas));
+function lerPessoas(value) {
+  let v;
+  try { v = JSON.parse(String(value)); } catch { throw new Error('fotos inválidas'); }
+  if (!Array.isArray(v) || !v.length || v.length > 12) throw new Error('fotos inválidas');
+  return v;
+}
+function fotosDasPessoas(list, i, op) {
+  const clone = structuredClone(list[i]);
+  const elenco = elencoDe(clone);
+  if (!elenco) throw new Error('esse bloco não tem pessoas');
+  for (const { k, foto } of lerPessoas(op.value)) {
+    const p = elenco.pessoas[Number(k)];
+    if (!p || typeof p !== 'object') throw new Error('pessoa não encontrada');
+    if (!foto) { delete p.foto; continue; }
+    p.foto = { url: String(foto.url ?? ''), credito: String(foto.credito ?? ''), pagina: String(foto.pagina ?? '') };
+    if (foto.licenca) p.foto.licenca = String(foto.licenca);
+  }
+  list[i] = clone;
+  return list;
+}
+// Endereços das fotos de pessoas que ficaram no bloco i (para conferir se a validação aceitou).
+export const fotosDoElenco = (blocks, i) => (elencoDe(blocks?.[i])?.pessoas || []).map((p) => p?.foto?.url).filter(Boolean);
+
 // Operações sobre um bloco existente (index) e as que não apontam para um (add, foto).
 const POR_INDICE = {
   remove: (list, i) => list.filter((_, j) => j !== i),
@@ -220,6 +246,7 @@ const POR_INDICE = {
   down: (list, i) => troca(list, i, 'down'),
   apos: (list, i, op, total) => posicao(list, i, op.value, total),
   pontos: (list, i, op) => comPontos(list, i, op.value),
+  pessoas: (list, i, op) => fotosDasPessoas(list, i, op),
 };
 const SEM_INDICE = {
   add: (list, op, total) => adiciona(list, op, total),
@@ -255,6 +282,10 @@ export function editContent(content, op) {
   if (op?.type === 'foto') {
     const url = JSON.parse(String(op.value)).url;
     if (!fotosDosBlocos(splitContent(edited).blocks).some((f) => f.url === url)) throw new Error('a foto nova não passou na validação (endereço, texto alternativo ou crédito)');
+  }
+  if (op?.type === 'pessoas') {
+    const ficou = new Set(fotosDoElenco(splitContent(edited).blocks, Number(op.index)));
+    if (lerPessoas(op.value).some((x) => x.foto && !ficou.has(String(x.foto.url)))) throw new Error('a foto não passou na validação (só TMDB ou Commons com crédito)');
   }
   const atual = readDoc(content);
   if (atual.origem !== 'documento') return edited;

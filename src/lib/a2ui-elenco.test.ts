@@ -110,3 +110,21 @@ test('Commons: grafias de licença livre aceitas, NC/ND não', async () => {
   for (const l of ['CC-BY-4.0', 'CC0-1.0', 'CC0', 'Public domain', 'CC BY-SA 3.0']) assert.ok(await commonsPhoto('Joy Woods', { wd: um, cm: cmFake(l) }), l);
   for (const l of ['CC-BY-NC-4.0', 'CC BY-NC-SA 2.0', 'CC BY-ND 4.0', 'Copyrighted']) assert.equal(await commonsPhoto('Joy Woods', { wd: um, cm: cmFake(l) }), null, l);
 });
+
+test('/admin: opções de foto listam homônimos do TMDB com o que fizeram e a do Commons', async () => {
+  const { opcoesDeFoto, fotosNasPessoas } = await import('../../scripts/cast-photos.mjs');
+  const busca = fake([
+    { id: 1, name: 'Paulo Betti', profile_path: '/a.jpg', known_for: [{ title: 'Filme X' }, { name: 'Série Y' }] },
+    { id: 2, name: 'Paulo Betti', profile_path: null },
+    { id: 3, name: 'Paulo Betti Jr', profile_path: '/../x.svg' },
+  ]);
+  const sem = { wd: async () => ({ search: [] }), cm: async () => ({}) };
+  const ops = await opcoesDeFoto('Paulo Betti', busca, sem);
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].url, 'https://image.tmdb.org/t/p/w185/a.jpg');
+  assert.match(ops[0].legenda, /Filme X, Série Y/);
+  const pessoas: any[] = [{ nome: 'Paulo Betti' }, { nome: 'Ninguém' }];
+  assert.equal(await fotosNasPessoas(pessoas, async (q: string) => (q === 'Paulo Betti' ? { results: [{ id: 1, name: 'Paulo Betti', profile_path: '/a.jpg' }] } : { results: [] }), sem), 1);
+  assert.equal(pessoas[0].foto.pagina, 'https://www.themoviedb.org/person/1');
+  assert.equal(pessoas[1].foto, undefined);
+});

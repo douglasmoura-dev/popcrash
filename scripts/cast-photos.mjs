@@ -96,20 +96,49 @@ export const stripPhotos = (blocks) => mapLeaves(blocks, (b) => {
   return b;
 });
 
+// Foto certa de uma pessoa: TMDB (perfil único) e, sem ele, Wikidata/Commons com licença livre. Sem nenhuma = null.
+export async function fotoDaPessoa(nome, search, wiki = {}) {
+  const foto = await personPhoto(nome, search).catch((e) => {
+    if (process.env.A2UI_DEBUG) console.log(`[a2ui] elenco: sem foto de ${nome} (${e?.message || e})`);
+    return null;
+  });
+  const livre = foto ? null : await commonsPhoto(nome, wiki).catch(() => null);
+  if (!foto && !livre && process.env.A2UI_DEBUG) console.log(`[a2ui] elenco: ${nome} sem perfil único no TMDB nem foto livre no Wikidata`);
+  return foto || livre;
+}
+
+// Põe as fotos nas pessoas (lista do Elenco) que ainda não têm. Devolve quantas achou.
+export async function fotosNasPessoas(pessoas, search, wiki = {}) {
+  let achadas = 0;
+  for (const p of (Array.isArray(pessoas) ? pessoas : []).slice(0, MAX_FOTOS)) {
+    if (!p || typeof p !== 'object' || p.foto) continue;
+    const foto = await fotoDaPessoa(p.nome, search, wiki);
+    if (foto) { p.foto = foto; achadas += 1; }
+  }
+  return achadas;
+}
+
 // Põe as fotos no Elenco já validado. Sem TMDB ou sem foto certa, a pessoa fica só com nome (fallback seguro).
 export async function withCastPhotos(surface, search, wiki = {}) {
   const blocks = surfaceBlocks(surface);
   const elenco = leaves(blocks).find((b) => b.component === 'Elenco');
   if (!elenco) return surface;
-  for (const p of elenco.pessoas.slice(0, MAX_FOTOS)) {
-    if (p.foto) continue;
-    const foto = await personPhoto(p.nome, search).catch((e) => {
-      if (process.env.A2UI_DEBUG) console.log(`[a2ui] elenco: sem foto de ${p.nome} (${e?.message || e})`);
-      return null;
-    });
-    const livre = foto ? null : await commonsPhoto(p.nome, wiki).catch(() => null);
-    if (foto || livre) p.foto = foto || livre;
-    else if (process.env.A2UI_DEBUG) console.log(`[a2ui] elenco: ${p.nome} sem perfil único no TMDB nem foto livre no Wikidata`);
-  }
+  await fotosNasPessoas(elenco.pessoas, search, wiki);
   return buildSurface(blocks) ?? surface;
+}
+
+// /admin (Douglas, 16/12: "tem que ter um botão de buscar imagem"): opções de foto para o editor escolher.
+// Todos os perfis do TMDB com foto (homônimos com os títulos conhecidos, para o editor saber quem é) + a do Commons.
+const MAX_OPCOES = 6;
+export async function opcoesDeFoto(nome, search = (q) => tmdbSearch('person', q), wiki = {}) {
+  const data = await buscaComRetry(search, nome).catch(() => null);
+  const tmdb = (data?.results || [])
+    .filter((r) => Number.isInteger(r?.id) && typeof r.profile_path === 'string' && /^\/[\w-]+\.(jpg|png)$/.test(r.profile_path))
+    .slice(0, MAX_OPCOES)
+    .map((r) => ({
+      url: `https://image.tmdb.org/t/p/w185${r.profile_path}`, credito: 'TMDB', pagina: `https://www.themoviedb.org/person/${r.id}`,
+      legenda: [r.name, (r.known_for || []).map((k) => k?.title || k?.name).filter(Boolean).slice(0, 2).join(', ')].filter(Boolean).join(' · ').slice(0, 120),
+    }));
+  const livre = await commonsPhoto(nome, wiki).catch(() => null);
+  return livre ? [...tmdb, { ...livre, legenda: `${nome} · Wikimedia Commons (${livre.licenca})` }] : tmdb;
 }
