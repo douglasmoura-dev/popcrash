@@ -96,8 +96,8 @@ function Hero({ e, secoes }: { e: Entidade; secoes: Sec[] }) {
   return (
     <header className="ent-hero">
       {capa && (
-        <figure className="ent-capa">
-          <img src={capa} alt={e.nome} width={1200} height={630} fetchPriority="high" decoding="async" />
+        <figure className={e.capa?.retrato ? 'ent-capa ent-capa-retrato' : 'ent-capa'}>
+          <img src={capa} alt={e.nome} width={e.capa?.retrato ? 421 : 1200} height={e.capa?.retrato ? 632 : 630} fetchPriority="high" decoding="async" />
           <Credito e={e} />
         </figure>
       )}
