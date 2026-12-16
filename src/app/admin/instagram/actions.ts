@@ -9,16 +9,22 @@ import { SESSION_COOKIE, validSession } from '@/lib/admin-auth';
 import { desconectar, marcar, publicar, salvarApp, salvarSelecao, urlDeAutorizacao, usarTokenColado, conta } from '@/lib/instagram';
 import { lerSelecao, problemaDaSelecao } from '@/lib/instagram-core';
 import { redirectUri, STATE_COOKIE } from './config';
+import { createLimiter } from '@/lib/rate-limit';
 
-async function requireAdmin() {
+// Freio contra cliques em rajada (por instância); publicar tem ainda a trava global do Postgres e a cota diária.
+const freio = createLimiter(30, 60_000);
+const devagar = 'muitas ações seguidas; espere um minuto';
+
+async function requireAdmin(acao = 'geral') {
   if (!(await validSession((await cookies()).get(SESSION_COOKIE)?.value))) redirect('/admin/login');
+  return freio.hit(acao);
 }
 
 const volta = (msg: string, ok = false) => redirect(`/admin/instagram?${ok ? 'ok' : 'erro'}=${encodeURIComponent(msg.slice(0, 200))}`);
 const msgDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function salvarAppAction(form: FormData) {
-  await requireAdmin();
+  if (!(await requireAdmin('app'))) volta(devagar);
   const appId = String(form.get('app_id') ?? '').trim();
   const segredo = String(form.get('app_secret') ?? '').trim();
   if (!/^\d{5,30}$/.test(appId)) volta('App ID do Instagram inválido (só números)');
@@ -28,7 +34,7 @@ export async function salvarAppAction(form: FormData) {
 }
 
 export async function conectarAction() {
-  await requireAdmin();
+  if (!(await requireAdmin('conectar'))) volta(devagar);
   const c = await conta();
   if (!c.appId || !c.temSegredo) volta('preencha o App ID e a chave secreta primeiro');
   const state = randomBytes(16).toString('hex');
@@ -37,7 +43,7 @@ export async function conectarAction() {
 }
 
 export async function colarTokenAction(form: FormData) {
-  await requireAdmin();
+  if (!(await requireAdmin('token'))) volta(devagar);
   const token = String(form.get('token') ?? '').trim();
   if (!/^[A-Za-z0-9_.|-]{40,600}$/.test(token)) volta('token inválido');
   let nome = '';
@@ -63,7 +69,7 @@ const idDe = (form: FormData) => {
 
 // Liga/desliga "vai para o Instagram" direto da lista.
 export async function marcarAction(form: FormData) {
-  await requireAdmin();
+  if (!(await requireAdmin('marcar'))) throw new Error(devagar);
   const id = idDe(form);
   await marcar(id, form.get('ativo') === '1');
   const back = String(form.get('back') ?? '');
@@ -73,7 +79,7 @@ export async function marcarAction(form: FormData) {
 
 // Salva a escolha da aba Instagram (chamada pelo cliente). Devolve erro em vez de redirect.
 export async function salvarSelecaoAction(id: number, dados: unknown): Promise<{ ok: true } | { error: string }> {
-  await requireAdmin();
+  if (!(await requireAdmin('salvar'))) return { error: devagar };
   if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
   const sel = lerSelecao(dados);
   if (sel.ativo) {
@@ -91,7 +97,7 @@ export async function salvarSelecaoAction(id: number, dados: unknown): Promise<{
 
 // "Publicar agora" (matéria já no ar). forcar = publicar de novo mesmo já publicada.
 export async function publicarAgoraAction(id: number, forcar = false): Promise<{ ok: true; permalink: string | null } | { error: string }> {
-  await requireAdmin();
+  if (!(await requireAdmin('publicar'))) return { error: devagar };
   if (!Number.isInteger(id) || id <= 0) return { error: 'id inválido' };
   try {
     const r = await publicar(id, { forcar });

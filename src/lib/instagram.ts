@@ -172,18 +172,19 @@ export async function trocarCodigo(code: string, redirectUri: string) {
 
 // Token colado à mão (gerado no painel da Meta). Se for curto, troca pelo de 60 dias quando houver segredo.
 export async function usarTokenColado(token: string) {
-  let t = token;
-  let exp = 60 * 24 * 3600;
   const r = await contaRow();
   const segredo = decifra(r?.app_secret_enc ?? null);
-  if (segredo) {
-    try {
-      const longo = await tokenPost('access_token', { grant_type: 'ig_exchange_token', client_secret: segredo, access_token: token });
-      t = String(longo.access_token);
-      exp = Number(longo.expires_in ?? exp);
-    } catch { /* já era de longa duração */ }
+  if (!segredo) return guardarToken(token, 0); // sem segredo não dá para trocar: guarda como veio (a tela mostra o vencimento)
+  try {
+    const longo = await tokenPost('access_token', { grant_type: 'ig_exchange_token', client_secret: segredo, access_token: token });
+    return guardarToken(String(longo.access_token), Number(longo.expires_in ?? 0));
+  } catch (e) {
+    // Token já de longa duração não troca de novo: confere que ele funciona e renova para saber o vencimento real.
+    console.warn('[instagram] troca por token longo falhou:', (e as Error).message);
+    const novo = await tokenPost('refresh_access_token', { grant_type: 'ig_refresh_token', access_token: token }).catch(() => null);
+    if (!novo?.access_token) throw new Error('não consegui validar esse token (ele é de longa duração e da conta profissional?)');
+    return guardarToken(String(novo.access_token), Number(novo.expires_in ?? 0));
   }
-  return guardarToken(t, exp);
 }
 
 async function guardarToken(token: string, expiraEmSeg: number) {
@@ -192,23 +193,23 @@ async function guardarToken(token: string, expiraEmSeg: number) {
   return p;
 }
 
-// Token válido para publicar; renova sozinho quando faltar menos de 50 dias para vencer.
+// Token válido para publicar; renova sozinho quando faltar menos de 50 dias (ou se já venceu, tenta renovar antes de desistir).
 async function tokenAtual() {
   const r = await contaRow();
   const token = decifra(r?.token_enc ?? null);
   if (!token || !r?.ig_user_id) throw new Error('Instagram não conectado');
   const expira = r.token_expira ? new Date(r.token_expira) : null;
-  if (expira && expira.getTime() < Date.now()) throw new Error('o acesso ao Instagram venceu: conecte de novo');
-  if (precisaRenovar(expira)) {
-    try {
-      const novo = await tokenPost('refresh_access_token', { grant_type: 'ig_refresh_token', access_token: token });
-      await salvarToken(String(novo.access_token), Number(novo.expires_in ?? 0), r.ig_user_id, r.username ?? '');
-      return { token: String(novo.access_token), userId: r.ig_user_id };
-    } catch (e) {
-      console.warn('[instagram] não renovei o token:', (e as Error).message);
-    }
+  const vencido = !!expira && expira.getTime() < Date.now();
+  if (!vencido && !precisaRenovar(expira)) return { token, userId: r.ig_user_id };
+  try {
+    const novo = await tokenPost('refresh_access_token', { grant_type: 'ig_refresh_token', access_token: token });
+    await salvarToken(String(novo.access_token), Number(novo.expires_in ?? 0), r.ig_user_id, r.username ?? '');
+    return { token: String(novo.access_token), userId: r.ig_user_id };
+  } catch (e) {
+    console.warn('[instagram] não renovei o token:', (e as Error).message);
+    if (vencido) throw new Error('o acesso ao Instagram venceu: conecte de novo');
+    return { token, userId: r.ig_user_id };
   }
-  return { token, userId: r.ig_user_id };
 }
 
 export async function limiteDoDia(): Promise<{ usados: number; total: number } | null> {
@@ -298,59 +299,85 @@ async function esperarPronto(id: string, token: string) {
   throw new Error('Instagram demorou para processar as imagens; tente de novo');
 }
 
-// Publica a matéria no Instagram. Trava pela linha (estado 'publicando') para nunca sair duas vezes.
-export async function publicar(postId: number, opts: { forcar?: boolean } = {}): Promise<{ permalink: string | null }> {
+// Reserva a matéria para publicar (estado 'publicando'): nunca sai duas vezes. A função da Vercel morre em 60 s,
+// então uma reserva com mais de 3 min é de uma execução que caiu e pode ser retomada.
+async function reservar(postId: number, forcar: boolean): Promise<Registro> {
   const [r] = await db.unsafe(
     `UPDATE instagram_posts SET estado = 'publicando', erro = NULL, atualizado_em = now()
-     WHERE post_id = $1 AND ativo AND (estado NOT IN ('publicando', 'publicado') OR (estado = 'publicando' AND atualizado_em < now() - interval '10 minutes')
+     WHERE post_id = $1 AND ativo AND (estado NOT IN ('publicando', 'publicado') OR (estado = 'publicando' AND atualizado_em < now() - interval '3 minutes')
        OR ($2 AND estado = 'publicado'))
      RETURNING *`,
-    [postId, !!opts.forcar],
+    [postId, forcar],
   );
   if (!r) throw new Error('nada para publicar (não marcada, já publicada ou publicando agora)');
-  const sel = registroDe(r);
-  try {
-    // Marcada só pela lista (sem abrir a aba): vai a capa com a legenda automática.
-    if (!sel.fotos.length || !sel.legenda.trim()) {
-      const [post] = await db.unsafe('SELECT title, excerpt, niche, cover_url, content FROM posts WHERE id = $1', [postId]);
-      if (!sel.fotos.length && typeof post?.cover_url === 'string' && post.cover_url.startsWith('https://')) {
-        sel.fotos = [{ url: post.cover_url, credito: creditFromContent(String(post.content ?? '')).credit }];
-      }
-      if (!sel.legenda.trim()) sel.legenda = legendaPadrao({ title: post?.title, excerpt: post?.excerpt, niche: post?.niche }, sel.fotos);
+  return registroDe(r);
+}
+
+// Marcada só pela lista (sem abrir a aba): vai a capa com a legenda automática.
+async function completar(postId: number, sel: Registro): Promise<Registro> {
+  if (sel.fotos.length && sel.legenda.trim()) return sel;
+  const [post] = await db.unsafe('SELECT title, excerpt, niche, cover_url, content FROM posts WHERE id = $1', [postId]);
+  const capa = typeof post?.cover_url === 'string' && post.cover_url.startsWith('https://') ? post.cover_url : null;
+  const fotos = sel.fotos.length || !capa ? sel.fotos : [{ url: capa, credito: creditFromContent(String(post?.content ?? '')).credit }];
+  const legenda = sel.legenda.trim() ? sel.legenda : legendaPadrao({ title: post?.title, excerpt: post?.excerpt, niche: post?.niche }, fotos);
+  return { ...sel, fotos, legenda };
+}
+
+// Baixa (safeFetch, só host público), põe em 4:5 e sobe no R2; devolve os endereços públicos.
+async function subirFotos(postId: number, sel: Registro): Promise<string[]> {
+  return Promise.all(sel.fotos.map(async (f, i) => {
+    const jpg = await prepararFoto(await downloadImage(f.url), sel.enquadrar);
+    return uploadR2(`instagram/${postId}-${Date.now()}-${i}-${randomBytes(3).toString('hex')}.jpg`, jpg, 'image/jpeg');
+  }));
+}
+
+const criar = async (userId: string, token: string, form: Record<string, string>) =>
+  String((await graph(`${userId}/media`, token, { method: 'POST', form })).id);
+
+// Foto única ou carrossel: devolve o contêiner pronto para publicar.
+async function criarConteiner(userId: string, token: string, urls: string[], legenda: string): Promise<string> {
+  if (urls.length === 1) return criar(userId, token, { image_url: urls[0], caption: legenda });
+  const filhos = await Promise.all(urls.map((u) => criar(userId, token, { image_url: u, is_carousel_item: 'true' })));
+  await Promise.all(filhos.map((f) => esperarPronto(f, token)));
+  return criar(userId, token, { media_type: 'CAROUSEL', children: filhos.join(','), caption: legenda });
+}
+
+// Uma publicação por vez no site todo (trava do Postgres) e respeitando a cota diária do Instagram.
+async function umaPorVez<T>(fn: () => Promise<T>): Promise<T> {
+  return (await db.begin(async (tx) => {
+    const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS got', ['popcrash', 'instagram-publicar']);
+    if (!got) throw new Error('outra publicação no Instagram está em andamento; tente em alguns segundos');
+    return fn();
+  })) as T;
+}
+
+// Publica a matéria no Instagram e grava o resultado (ou o erro) na linha dela.
+export async function publicar(postId: number, opts: { forcar?: boolean } = {}): Promise<{ permalink: string | null }> {
+  return umaPorVez(async () => {
+    const sel = await completar(postId, await reservar(postId, !!opts.forcar));
+    try {
+      const problema = problemaDaSelecao(sel);
+      if (problema) throw new Error(problema);
+      const { token, userId } = await tokenAtual();
+      const cota = await limiteDoDia();
+      if (cota && cota.usados >= cota.total) throw new Error(`cota do dia do Instagram esgotada (${cota.usados}/${cota.total})`);
+      const criacao = await criarConteiner(userId, token, await subirFotos(postId, sel), sel.legenda);
+      await esperarPronto(criacao, token);
+      const mediaId = String((await graph(`${userId}/media_publish`, token, { method: 'POST', form: { creation_id: criacao } })).id);
+      const link = await graph(`${mediaId}?fields=permalink`, token).then((j) => (j.permalink ? String(j.permalink) : null)).catch(() => null);
+      await db.unsafe(
+        `UPDATE instagram_posts SET estado = 'publicado', media_id = $2, permalink = $3, erro = NULL, publicado_em = now(), atualizado_em = now() WHERE post_id = $1`,
+        [postId, mediaId, link],
+      );
+      console.info(`[instagram] post ${postId} publicado: ${link ?? mediaId}`);
+      return { permalink: link };
+    } catch (e) {
+      const msg = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+      await db.unsafe(`UPDATE instagram_posts SET estado = 'erro', erro = $2, atualizado_em = now() WHERE post_id = $1`, [postId, msg]);
+      console.warn(`[instagram] post ${postId} falhou: ${msg}`);
+      throw new Error(msg);
     }
-    const problema = problemaDaSelecao(sel);
-    if (problema) throw new Error(problema);
-    const { token, userId } = await tokenAtual();
-    const urls: string[] = [];
-    for (const [i, f] of sel.fotos.entries()) {
-      const jpg = await prepararFoto(await downloadImage(f.url), sel.enquadrar);
-      urls.push(await uploadR2(`instagram/${postId}-${Date.now()}-${i}-${randomBytes(3).toString('hex')}.jpg`, jpg, 'image/jpeg'));
-    }
-    let criacao: string;
-    if (urls.length === 1) {
-      criacao = String((await graph(`${userId}/media`, token, { method: 'POST', form: { image_url: urls[0], caption: sel.legenda } })).id);
-    } else {
-      const filhos: string[] = [];
-      for (const u of urls) filhos.push(String((await graph(`${userId}/media`, token, { method: 'POST', form: { image_url: u, is_carousel_item: 'true' } })).id));
-      for (const f of filhos) await esperarPronto(f, token);
-      criacao = String((await graph(`${userId}/media`, token, { method: 'POST', form: { media_type: 'CAROUSEL', children: filhos.join(','), caption: sel.legenda } })).id);
-    }
-    await esperarPronto(criacao, token);
-    const pub = await graph(`${userId}/media_publish`, token, { method: 'POST', form: { creation_id: criacao } });
-    const mediaId = String(pub.id);
-    const link = await graph(`${mediaId}?fields=permalink`, token).then((j) => (j.permalink ? String(j.permalink) : null)).catch(() => null);
-    await db.unsafe(
-      `UPDATE instagram_posts SET estado = 'publicado', media_id = $2, permalink = $3, erro = NULL, publicado_em = now(), atualizado_em = now() WHERE post_id = $1`,
-      [postId, mediaId, link],
-    );
-    console.info(`[instagram] post ${postId} publicado: ${link ?? mediaId}`);
-    return { permalink: link };
-  } catch (e) {
-    const msg = (e instanceof Error ? e.message : String(e)).slice(0, 300);
-    await db.unsafe(`UPDATE instagram_posts SET estado = 'erro', erro = $2, atualizado_em = now() WHERE post_id = $1`, [postId, msg]);
-    console.warn(`[instagram] post ${postId} falhou: ${msg}`);
-    throw new Error(msg);
-  }
+  });
 }
 
 // Ao aprovar no /admin: publica se a matéria estiver marcada e ainda não saiu. Nunca derruba a aprovação.
