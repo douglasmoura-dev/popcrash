@@ -7,6 +7,7 @@
 //   node scripts/posts-admin.mjs lock-public       -> liga RLS e tira anon/authenticated das tabelas e sequências do schema public
 //   node scripts/posts-admin.mjs app-role          -> cria/atualiza o papel popcrash_web do site (senha em APP_DB_PASSWORD, 32+):
 //                                                  sem BYPASSRLS, só DML nas tabelas do site, policy só para ele
+//   node scripts/posts-admin.mjs app-grants        -> só dá leitura nas tabelas visual_* ao papel do site (sem trocar senha)
 //   node scripts/posts-admin.mjs app-role-drop     -> desfaz o app-role (tira policies, grants e o papel)
 //   node scripts/posts-admin.mjs audit             -> só leitura: host, RLS por tabela, policies, roles e grants (sem senha)
 //   node scripts/posts-admin.mjs gj-doc <id> ...|auto [n] -> grava o documento da matéria generativa (#93) nesses posts
@@ -52,6 +53,21 @@ const APP_ROLE = 'popcrash_web';
 const APP_TABLES = { posts: 'rw', admin_passkeys: 'rw', poll_votes: 'rw', home_pins: 'rw', llm_runs: 'r', visual_assets: 'r', visual_asset_entities: 'r', visual_asset_uses: 'r' };
 const POLICY = 'popcrash_web_app';
 
+// Grants e policy do papel do site em cada tabela de APP_TABLES que existe (sem mexer na senha do papel).
+async function grantAppTables(tx, only = null) {
+  const tables = (await existingAppTables(tx)).filter((t) => !only || only.includes(t));
+  for (const t of tables) {
+    const privs = APP_TABLES[t] === 'rw' ? 'select, insert, update, delete' : 'select';
+    await tx.unsafe(`grant ${privs} on public.${t} to ${APP_ROLE}`);
+    await tx.unsafe(`alter table public.${t} enable row level security`);
+    await tx.unsafe(`drop policy if exists ${POLICY} on public.${t}`);
+    await tx.unsafe(APP_TABLES[t] === 'rw'
+      ? `create policy ${POLICY} on public.${t} for all to ${APP_ROLE} using (true) with check (true)`
+      : `create policy ${POLICY} on public.${t} for select to ${APP_ROLE} using (true)`);
+  }
+  return tables;
+}
+
 async function existingAppTables(tx) {
   const rows = await tx.unsafe(
     "select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p') and c.relname = any($1::text[])",
@@ -86,6 +102,13 @@ try {
       }
     });
     console.log('home_pins pronta');
+  } else if (cmd === 'app-grants') {
+    // Só leitura nas tabelas visual_* para o papel do site ("Nosso banco" do /admin). Não troca senha nem toca nas outras.
+    const visual = Object.keys(APP_TABLES).filter((t) => t.startsWith('visual_'));
+    const [{ exists }] = await db.unsafe('select exists (select 1 from pg_roles where rolname = $1) as exists', [APP_ROLE]);
+    if (!exists) throw new Error(`papel ${APP_ROLE} não existe; rode app-role`);
+    const tables = await db.begin((tx) => grantAppTables(tx, visual));
+    console.log(`select + policy ${POLICY} para ${APP_ROLE} em: ${tables.join(', ') || 'nenhuma (tabelas não existem)'}`);
   } else if (cmd === 'app-role') {
     const pw = process.env.APP_DB_PASSWORD ?? '';
     if (!/^[A-Za-z0-9_-]{32,128}$/.test(pw)) throw new Error('APP_DB_PASSWORD precisa ter 32-128 caracteres [A-Za-z0-9_-]');
@@ -111,16 +134,7 @@ try {
         if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on poll_votes from authenticated; end if;
       end $$`);
       await createHomePins(tx);
-      const tables = await existingAppTables(tx);
-      for (const t of tables) {
-        const privs = APP_TABLES[t] === 'rw' ? 'select, insert, update, delete' : 'select';
-        await tx.unsafe(`grant ${privs} on public.${t} to ${APP_ROLE}`);
-        await tx.unsafe(`alter table public.${t} enable row level security`);
-        await tx.unsafe(`drop policy if exists ${POLICY} on public.${t}`);
-        await tx.unsafe(APP_TABLES[t] === 'rw'
-          ? `create policy ${POLICY} on public.${t} for all to ${APP_ROLE} using (true) with check (true)`
-          : `create policy ${POLICY} on public.${t} for select to ${APP_ROLE} using (true)`);
-      }
+      const tables = await grantAppTables(tx);
       const seqs = await tx.unsafe(
         "select s.relname from pg_depend d join pg_class s on s.oid = d.objid and s.relkind = 'S' join pg_class t on t.oid = d.refobjid join pg_namespace n on n.oid = t.relnamespace where n.nspname = 'public' and t.relname = any($1::text[])",
         [tables.filter((t) => APP_TABLES[t] === 'rw')],
