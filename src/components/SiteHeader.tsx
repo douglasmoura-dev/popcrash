@@ -59,6 +59,7 @@ export function SiteFooter() {
           <Link href="/autor/redacao-popcrash">Redação</Link>
           <Link href="/contato">Contato</Link>
           <Link href="/privacidade">Privacidade</Link>
+          <Link href="/termos">Termos de uso</Link>
         </nav>
         © {new Date().getFullYear()} PopCrash. Imagens com crédito e licença indicados em cada matéria; cada
         matéria cita e linka a fonte original.
