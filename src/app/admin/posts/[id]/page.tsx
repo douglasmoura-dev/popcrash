@@ -339,20 +339,25 @@ async function CoverPicker({ id, post, q: typed, erro, foto }: { id: number; pos
   // A capa atual entra primeiro na biblioteca: "fundir" parte do que já está na matéria, nunca de busca sem relação.
   const credit = String(post.cover_credit ?? '') || creditFromContent(String(post.content ?? '')).credit;
   if (url && credit) own.unshift({ cover_url: url, cover_credit: credit, cover_license: '', cover_source_url: null, label: 'Capa atual' });
-  if (foto) {
-    const start = foto.vazio ? null : { cover_url: foto.url, cover_credit: foto.credito, cover_license: foto.licenca, cover_source_url: foto.pagina || null, label: 'Foto atual' };
-    return (
-      <CoverEditor id={id} q={q} own={foto.vazio ? own : own.filter((o) => o.cover_url !== foto.url)} groups={groups} project={null}
-        current={foto.vazio ? null : { url: foto.url, credit: foto.credito }} aiReady={aiCoverReady()} r2={r2Ready()}
-        target={{ ref: foto.ref, version: String(post.content_version ?? ''), start }} />
-    );
-  }
+  if (foto) return <PhotoTarget id={id} post={post} q={q} own={own} groups={groups} foto={foto} />;
   return (
     <>
       {erro && <p className="adm-error" role="alert">{erro}</p>}
       <CoverEditor id={id} q={q} own={own} groups={groups} project={await savedProject(url)}
         current={url ? { url, credit } : null} aiReady={aiCoverReady()} r2={r2Ready()} />
     </>
+  );
+}
+
+// Foto do meio da matéria no editor da capa: abre com a foto atual (ou vazio, para pôr uma) e grava só nela.
+type Own = { cover_url: string; cover_credit: string; cover_license: string; cover_source_url: string | null; label: string };
+function PhotoTarget({ id, post, q, own, groups, foto }: { id: number; post: Post; q: string; own: Own[]; groups: Parameters<typeof CoverEditor>[0]['groups']; foto: Foto }) {
+  const atual = foto.vazio ? null : foto;
+  const start = atual && { cover_url: atual.url, cover_credit: atual.credito, cover_license: atual.licenca, cover_source_url: atual.pagina || null, label: 'Foto atual' };
+  return (
+    <CoverEditor id={id} q={q} own={own.filter((o) => o.cover_url !== atual?.url)} groups={groups} project={null}
+      current={atual && { url: atual.url, credit: atual.credito }} aiReady={aiCoverReady()} r2={r2Ready()}
+      target={{ ref: foto.ref, version: String(post.content_version ?? ''), start }} />
   );
 }
 
