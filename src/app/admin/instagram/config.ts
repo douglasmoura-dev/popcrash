@@ -1,15 +1,19 @@
 import { headers } from 'next/headers';
+import { ORIGINS } from '@/lib/admin-passkey';
 
 export const STATE_COOKIE = 'popcrash_ig_state';
+const PADRAO = 'https://backoffice.popcrash.com.br/instagram/callback';
 
 // Endereço de volta do login do Instagram (tem que ser igual ao cadastrado no app da Meta).
-// INSTAGRAM_REDIRECT_URI fixa; sem ela, vem do host que atendeu o pedido: no subdomínio do backoffice o caminho
-// não leva /admin (o middleware reescreve); em outro host (dev com ADMIN_ON_MAIN) leva.
+// INSTAGRAM_REDIRECT_URI fixa. Sem ela, só aceita o host do pedido se ele estiver na lista de origens do backoffice
+// (ADMIN_ORIGIN, as mesmas da passkey) ou for localhost fora de produção; senão usa o backoffice de produção.
+// No subdomínio do backoffice o caminho não leva /admin (o middleware reescreve); em outro host leva.
 export async function redirectUri(): Promise<string> {
   if (process.env.INSTAGRAM_REDIRECT_URI) return process.env.INSTAGRAM_REDIRECT_URI;
   const h = await headers();
   const host = (h.get('x-forwarded-host') || h.get('host') || '').split(',')[0].trim().toLowerCase();
-  if (!/^[a-z0-9.-]+(:\d+)?$/.test(host)) throw new Error('host inválido');
-  const proto = host.startsWith('localhost') ? 'http' : 'https';
-  return `${proto}://${host}${host.startsWith('backoffice.') ? '' : '/admin'}/instagram/callback`;
+  const local = process.env.NODE_ENV !== 'production' && /^localhost(:\d+)?$/.test(host);
+  const origem = local ? `http://${host}` : ORIGINS.find((o) => o.toLowerCase() === `https://${host}`);
+  if (!origem) return PADRAO;
+  return `${origem}${host.startsWith('backoffice.') ? '' : '/admin'}/instagram/callback`;
 }
