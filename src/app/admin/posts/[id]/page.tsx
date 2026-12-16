@@ -17,13 +17,16 @@ import { articleImages } from '../../../../../scripts/visual/article-images.mjs'
 import { CoverEditor } from './CoverEditor';
 import { cleanProject, projectUrlFor, type Project } from '@/lib/cover-editor';
 import { PontosEditor } from './PontosEditor';
+import { AddBlock } from './AddBlock';
+import { Sugestoes } from './Sugestoes';
+import { Suspense } from 'react';
 import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
 import { aiCoverReady } from '@/lib/ai-cover';
 import { r2Ready } from '@/lib/r2';
 import { approvePost, editBlock, editTextAction, pinPost, rejectPost, setNiche, setStatus, unpinPost, unpublishPost } from '../../actions';
 import { pinnedIds } from '@/lib/home-pins';
 import { relatedPosts } from '@/lib/consistencia';
-import { bodyForEdit, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
+import { CATALOGO_ADMIN, bodyForEdit, fotosDosBlocos, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
 import { paragraphs } from '../../../../../scripts/visual-plan.mjs';
 import { AdminShell } from '../../_ui/AdminShell';
 import '../../admin.css';
@@ -147,11 +150,49 @@ function TextEditor({ id, post, erro }: { id: number; post: Post; erro?: string 
 }
 
 // Editor dos blocos A2UI: ordem, posição no texto (depois de qual parágrafo), remoção e proveniência de cada um.
-function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string }) {
+type Pedido = { parte: number | null; pedido: string } | null;
+// "Sugerir com IA" (Douglas, 16/12): escolhe a parte da matéria e, se quiser, escreve o que quer; a IA lê a matéria,
+// a fonte e o catálogo e propõe blocos já preenchidos (scripts/sugerir-blocos.mjs). Formulário GET: a sugestão
+// é feita ao abrir a página, com prévia de cada bloco.
+function SugerirForm({ id, html, atual }: { id: number; html: string; atual: Pedido }) {
+  const ps = [...html.matchAll(/<(p|ul|ol|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) => m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+  return (
+    <form method="get" className="adm-sugerir">
+      <input type="hidden" name="aba" value="blocos" />
+      <input type="hidden" name="sugerir" value="1" />
+      <label>Parte da matéria{' '}
+        <select name="parte" defaultValue={atual?.parte ?? ''}>
+          <option value="">A matéria toda</option>
+          {ps.map((t, i) => <option key={i} value={i + 1}>§{i + 1} · {t.slice(0, 70)}{t.length > 70 ? '…' : ''}</option>)}
+        </select>
+      </label>
+      <label className="adm-addblock-json">O que você quer (opcional)
+        <textarea name="pedido" rows={3} maxLength={4000} defaultValue={atual?.pedido ?? ''} placeholder="Ex.: um gráfico de linhas com as vendas por ano" />
+      </label>
+      <button className="adm-btn adm-approve">✨ Sugerir com IA</button>
+    </form>
+  );
+}
+
+function BlockEditor({ id, post, erro, sugerir }: { id: number; post: Post; erro?: string; sugerir: Pedido }) {
   const { html, blocks } = splitContent(post.content);
-  if (!blocks.length) return <p className="adm-empty">Esta matéria não tem blocos interativos.</p>;
   const total = paragraphs(html).length;
   const version = String(post.content_version ?? '');
+  const add = (
+    <>
+      <div className="adm-ia-box">
+        <h3>Sugerir com IA</h3>
+        <SugerirForm id={id} html={html} atual={sugerir} />
+        {sugerir && (
+          <Suspense fallback={<p className="adm-empty">A IA está lendo a matéria, a fonte e o catálogo… (até 1 minuto)</p>}>
+            <Sugestoes id={id} post={post} parte={sugerir.parte} pedido={sugerir.pedido} />
+          </Suspense>
+        )}
+      </div>
+      <AddBlock id={id} version={version} total={total} catalogo={CATALOGO_ADMIN} action={editBlock} />
+    </>
+  );
+  if (!blocks.length) return <section className="adm-blocks" id="blocos"><p className="adm-empty">Esta matéria não tem blocos interativos.</p>{add}</section>;
   const Op = ({ i, op, label, disabled }: { i: number; op: string; label: string; disabled?: boolean }) => (
     <form action={editBlock}>
       <input type="hidden" name="id" value={id} />
@@ -165,6 +206,7 @@ function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string
     <section className="adm-blocks" id="blocos">
       <h2>Blocos da matéria</h2>
       {erro && <p className="adm-error" role="alert">Não editei o bloco: {erro}</p>}
+      {add}
       <ol>
         {blocks.map((b: Record<string, any>, i: number) => {
           const p = provenance(b);
@@ -206,6 +248,30 @@ function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string
   );
 }
 
+// Fotos do meio da matéria (Ilustração, Galeria, imagens dos blocos): escolhe uma e edita no mesmo editor da capa.
+type Foto = { ref: string; bloco: string; url: string; alt: string; credito: string; licenca: string; pagina: string };
+function PhotoEditor({ id, post, q, foto }: { id: number; post: Post; q?: string; foto?: string }) {
+  const fotos = fotosDosBlocos(splitContent(post.content).blocks) as Foto[];
+  if (!fotos.length) return <p className="adm-empty">Esta matéria não tem fotos no meio do texto. Para pôr uma, use a aba Blocos.</p>;
+  const atual = fotos.find((f) => f.ref === foto);
+  return (
+    <section className="adm-blocks" id="fotos">
+      <h2>Fotos do meio da matéria</h2>
+      <ul className="adm-fotos">
+        {fotos.map((f) => (
+          <li key={f.ref} className={f.ref === foto ? 'is-on' : ''}>
+            <Link href={`/admin/posts/${id}?aba=fotos&foto=${encodeURIComponent(f.ref)}`}>
+              <img src={safeUrl(f.url) ?? ''} alt={f.alt} loading="lazy" />
+              <span>{f.bloco} · {f.credito || 'sem crédito'}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {atual ? <CoverPicker id={id} post={post} q={q} foto={atual} /> : <p className="adm-empty">Escolha uma foto para trocar ou editar.</p>}
+    </section>
+  );
+}
+
 // Capa feita no editor guarda o projeto ao lado (R2, .json): a aba Capa reabre a arte com as fotos e posições.
 async function savedProject(coverUrl: string | null): Promise<Project | null> {
   const at = coverUrl && projectUrlFor(coverUrl, process.env.IMG_PUBLIC_URL || 'https://img.popcrash.com.br');
@@ -219,7 +285,7 @@ async function savedProject(coverUrl: string | null): Promise<Project | null> {
   }
 }
 
-async function CoverPicker({ id, post, q: typed, erro }: { id: number; post: Post; q?: string; erro?: string }) {
+async function CoverPicker({ id, post, q: typed, erro, foto }: { id: number; post: Post; q?: string; erro?: string; foto?: Foto }) {
   // Sem busca digitada: já busca sozinho pelas palavras-chave do assunto (tags/nomes próprios), não pelo título inteiro.
   const q = typed?.trim() || coverKeywords(post);
   // Vários assuntos separados por + ou ; (ex.: "Embracer + EA"): busca cada um, para montar a capa dividida.
@@ -234,6 +300,14 @@ async function CoverPicker({ id, post, q: typed, erro }: { id: number; post: Pos
   // A capa atual entra primeiro na biblioteca: "fundir" parte do que já está na matéria, nunca de busca sem relação.
   const credit = String(post.cover_credit ?? '') || creditFromContent(String(post.content ?? '')).credit;
   if (url && credit) own.unshift({ cover_url: url, cover_credit: credit, cover_license: '', cover_source_url: null, label: 'Capa atual' });
+  if (foto) {
+    const start = { cover_url: foto.url, cover_credit: foto.credito, cover_license: foto.licenca, cover_source_url: foto.pagina || null, label: 'Foto atual' };
+    return (
+      <CoverEditor id={id} q={q} own={own.filter((o) => o.cover_url !== foto.url)} groups={groups} project={null}
+        current={{ url: foto.url, credit: foto.credito }} aiReady={aiCoverReady()} r2={r2Ready()}
+        target={{ ref: foto.ref, version: String(post.content_version ?? ''), start }} />
+    );
+  }
   return (
     <>
       {erro && <p className="adm-error" role="alert">{erro}</p>}
@@ -248,6 +322,7 @@ const ABAS = [
   { key: 'capa', label: 'Capa' },
   { key: 'texto', label: 'Texto' },
   { key: 'blocos', label: 'Blocos' },
+  { key: 'fotos', label: 'Fotos' },
 ] as const;
 type Aba = (typeof ABAS)[number]['key'];
 
@@ -255,7 +330,14 @@ const SECTION: Record<string, 'pendentes' | 'publicadas' | 'reprovadas'> = {
   published: 'publicadas', draft: 'pendentes', pending: 'pendentes', archived: 'reprovadas', rejected: 'reprovadas',
 };
 
-type Search = { aba?: string; q?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string };
+type Search = { aba?: string; q?: string; foto?: string; sugerir?: string; parte?: string; pedido?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string };
+
+// Pedido de sugestão vindo do formulário GET (parte = parágrafo; pedido = texto do editor, inteiro até 4000).
+function pedidoDe(sp: Search): Pedido {
+  if (sp.sugerir !== '1') return null;
+  const n = Number(sp.parte);
+  return { parte: sp.parte && Number.isInteger(n) && n >= 0 && n <= 60 ? n : null, pedido: String(sp.pedido ?? '').slice(0, 4000) };
+}
 
 // Aba aberta: a pedida, ou a do erro que voltou da ação (capa, bloco, texto), ou Revisar.
 function pickAba(sp: Search): Aba {
@@ -328,7 +410,8 @@ function TabBody({ id, post, aba, sp }: { id: number; post: Post; aba: Aba; sp: 
   switch (aba) {
     case 'capa': return <CoverPicker id={id} post={post} q={sp.q} erro={err(sp.erro)} />;
     case 'texto': return <TextEditor id={id} post={post} erro={err(sp.erro_texto)} />;
-    case 'blocos': return <BlockEditor id={id} post={post} erro={err(sp.erro_bloco)} />;
+    case 'blocos': return <BlockEditor id={id} post={post} erro={err(sp.erro_bloco)} sugerir={pedidoDe(sp)} />;
+    case 'fotos': return <PhotoEditor id={id} post={post} q={sp.q} foto={sp.foto} />;
     default: return <Preview post={post} />;
   }
 }

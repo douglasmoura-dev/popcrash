@@ -238,3 +238,18 @@
 .ce-slot img { width: 36px; height: 22px; object-fit: cover; border-radius: 2px; }
 .ce-form textarea.ce-prompt { min-height: 220px; resize: vertical; line-height: 1.45; font-size: 14px; }
 .ce-split { display: inline-flex; gap: 8px; align-items: center; color: var(--muted, #aaa); }
+.adm-addblock { margin: 12px 0; }
+.adm-addblock summary { display: inline-block; cursor: pointer; list-style: none; }
+.adm-addblock form { display: grid; gap: 10px; margin-top: 10px; max-width: 760px; }
+.adm-addblock-json { display: grid; gap: 6px; }
+.adm-addblock textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 13px; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; resize: vertical; }
+.adm-fotos { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin: 10px 0 16px; }
+.adm-fotos a { display: grid; gap: 4px; color: var(--text); text-decoration: none; font-size: 12px; border: 2px solid transparent; border-radius: 8px; padding: 4px; }
+.adm-fotos li.is-on a { border-color: var(--orange, #ff6a00); }
+.adm-fotos img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
+.adm-ia-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 12px 0; background: var(--surface-2); }
+.adm-ia-box h3 { margin: 0 0 8px; font-size: 16px; }
+.adm-sugerir { display: grid; gap: 10px; max-width: 760px; }
+.adm-sugerir select, .adm-sugerir textarea { width: 100%; background: var(--surface, #111); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.adm-sugestoes { list-style: none; padding: 0; display: grid; gap: 14px; margin-top: 12px; }
+.adm-sugestao-preview { background: var(--bg, #0b0b0b); border-radius: 8px; padding: 10px; margin: 8px 0; overflow: auto; }
