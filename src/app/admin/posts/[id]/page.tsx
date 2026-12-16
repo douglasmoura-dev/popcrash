@@ -32,6 +32,8 @@ import { relatedPosts } from '@/lib/consistencia';
 import { CATALOGO_ADMIN, bodyForEdit, fotosDosBlocos, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
 import { paragraphs } from '../../../../../scripts/visual-plan.mjs';
 import { AdminShell } from '../../_ui/AdminShell';
+import { InstagramTab, type Candidata } from './InstagramTab';
+import { conta as contaInstagram, registro as registroInstagram } from '@/lib/instagram';
 import '../../admin.css';
 
 export const dynamic = 'force-dynamic';
@@ -313,6 +315,42 @@ function PhotoEditor({ id, post, q, foto, bloco }: { id: number; post: Post; q?:
   );
 }
 
+// Fotos que podem ir para o Instagram: capa, imagens validadas da matéria e fotos dos blocos (sem repetir).
+function candidatasInstagram(post: Post): Candidata[] {
+  const out: Candidata[] = [];
+  const vistos = new Set<string>();
+  const add = (url: unknown, credito: unknown, rotulo: string) => {
+    const u = safeUrl(url);
+    if (!u || !u.startsWith('https://') || vistos.has(u)) return;
+    vistos.add(u);
+    out.push({ url: u, credito: String(credito ?? '').slice(0, 200), rotulo });
+  };
+  const content = String(post.content ?? '');
+  add(post.cover_url, creditFromContent(content).credit, 'Capa');
+  for (const c of articleImages(content).candidates as { url: string; credit: string; title?: string }[]) add(c.url, c.credit, c.title || 'Da matéria');
+  for (const f of fotosDosBlocos(splitContent(post.content).blocks) as Foto[]) add(f.url, f.credito, rotuloDe(f.bloco));
+  return out.slice(0, 40);
+}
+
+async function InstagramPanel({ id, post }: { id: number; post: Post }) {
+  const [c, r] = await Promise.all([contaInstagram(), registroInstagram(id)]);
+  if (!c.tabelas || !r) return <p className="adm-warn">Falta criar as tabelas do Instagram no banco. Veja em <Link href="/admin/instagram">Instagram</Link>.</p>;
+  return (
+    <InstagramTab
+      id={id}
+      publicada={String(post.status) === PUBLISHED}
+      conectada={c.conectada}
+      username={c.username}
+      candidatas={candidatasInstagram(post)}
+      inicial={{ ativo: r.ativo, fotos: r.fotos, enquadrar: r.enquadrar, legenda: r.legenda }}
+      base={{ title: String(post.title ?? ''), excerpt: String(post.excerpt ?? ''), niche: String(post.niche ?? '') }}
+      estado={r.estado}
+      permalink={safeUrl(r.permalink)}
+      erro={r.erro}
+    />
+  );
+}
+
 // Capa feita no editor guarda o projeto ao lado (R2, .json): a aba Capa reabre a arte com as fotos e posições.
 async function savedProject(coverUrl: string | null): Promise<Project | null> {
   const at = coverUrl && projectUrlFor(coverUrl, process.env.IMG_PUBLIC_URL || 'https://img.popcrash.com.br');
@@ -369,6 +407,7 @@ const ABAS = [
   { key: 'texto', label: 'Texto' },
   { key: 'blocos', label: 'Blocos' },
   { key: 'fotos', label: 'Fotos' },
+  { key: 'instagram', label: 'Instagram' },
 ] as const;
 type Aba = (typeof ABAS)[number]['key'];
 
@@ -458,6 +497,7 @@ function TabBody({ id, post, aba, sp }: { id: number; post: Post; aba: Aba; sp: 
     case 'texto': return <TextEditor id={id} post={post} erro={err(sp.erro_texto)} />;
     case 'blocos': return <BlockEditor id={id} post={post} erro={err(sp.erro_bloco)} sugerir={pedidoDe(sp)} />;
     case 'fotos': return <PhotoEditor id={id} post={post} q={sp.q} foto={sp.foto} bloco={sp.bloco} />;
+    case 'instagram': return <InstagramPanel id={id} post={post} />;
     default: return <Preview post={post} />;
   }
 }

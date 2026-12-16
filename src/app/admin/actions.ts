@@ -34,6 +34,8 @@ import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage,
 import { MAX_PINS, pin, unpin } from '@/lib/home-pins';
 import { composeCover, previewAll, seedFor, COVER_DIRECTIONS } from '../../../scripts/visual/cover-engine.mjs';
 import { coverTaken } from '../../../scripts/visual/bank.mjs';
+import { after } from 'next/server';
+import { publicarSeMarcada } from '@/lib/instagram';
 
 // Server actions podem ser chamadas direto por POST: cada uma confere a sessão de novo.
 async function requireAdmin() {
@@ -136,6 +138,8 @@ export async function setStatus(form: FormData) {
     }
     // A data da matéria passa a ser a da aprovação, para ela entrar no topo e no sitemap de notícias.
     await db.unsafe('UPDATE posts SET status = $1, created_at = now() WHERE id = $2', [status, id]);
+    // Marcada para o Instagram (aba Instagram/lista): publica depois da resposta, sem segurar a aprovação.
+    after(() => publicarSeMarcada(id));
   } else {
     await db.unsafe('UPDATE posts SET status = $1 WHERE id = $2', [status, id]);
   }

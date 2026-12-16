@@ -4,6 +4,7 @@
 //   node scripts/posts-admin.mjs reset-covers [horas] -> tira a capa dos posts recentes; o fill-news põe outra na próxima rodada
 //   node scripts/posts-admin.mjs reset-cover <id> ... -> tira a capa só desses posts
 //   node scripts/posts-admin.mjs home-pins         -> cria a tabela home_pins (matérias fixadas na home pelo /admin) e libera para o popcrash_web
+//   node scripts/posts-admin.mjs instagram-tabelas -> cria instagram_conta e instagram_posts (publicar no Instagram pelo /admin) e libera para o popcrash_web
 //   node scripts/posts-admin.mjs lock-public       -> liga RLS e tira anon/authenticated das tabelas e sequências do schema public
 //   node scripts/posts-admin.mjs app-role          -> cria/atualiza o papel popcrash_web do site (senha em APP_DB_PASSWORD, 32+):
 //                                                  sem BYPASSRLS, só DML nas tabelas do site, policy só para ele
@@ -50,7 +51,7 @@ const db = postgres(process.env.DATABASE_URL);
 
 // Tabelas que o site (Vercel) usa e o acesso de cada uma. llm_runs só é lida pelo /admin/ia; visual_* pelo "Nosso banco" do /admin.
 const APP_ROLE = 'popcrash_web';
-const APP_TABLES = { posts: 'rw', admin_passkeys: 'rw', poll_votes: 'rw', home_pins: 'rw', llm_runs: 'r', visual_assets: 'r', visual_asset_entities: 'r', visual_asset_uses: 'r' };
+const APP_TABLES = { posts: 'rw', admin_passkeys: 'rw', poll_votes: 'rw', home_pins: 'rw', instagram_conta: 'rw', instagram_posts: 'rw', llm_runs: 'r', visual_assets: 'r', visual_asset_entities: 'r', visual_asset_uses: 'r' };
 const POLICY = 'popcrash_web_app';
 
 // Grants e policy do papel do site em cada tabela de APP_TABLES que existe (sem mexer na senha do papel).
@@ -89,8 +90,51 @@ async function createHomePins(tx) {
   end $$`);
 }
 
+// DDL do Instagram no /admin (16/12): conta conectada (token cifrado pelo app) e o que vai por matéria.
+// Policy do popcrash_web é ampla (como as outras 'rw') porque só o backoffice, logado, lê e grava essas tabelas.
+async function createInstagram(tx) {
+  await tx.unsafe(`create table if not exists instagram_conta (
+    id             smallint primary key default 1 check (id = 1),
+    app_id         text,
+    app_secret_enc text,
+    token_enc      text,
+    token_expira   timestamptz,
+    ig_user_id     text,
+    username       text,
+    atualizado_em  timestamptz not null default now()
+  )`);
+  await tx.unsafe(`create table if not exists instagram_posts (
+    post_id       bigint primary key references posts(id) on delete cascade,
+    ativo         boolean not null default false,
+    fotos         jsonb not null default '[]'::jsonb,
+    enquadrar     text not null default 'preencher' check (enquadrar in ('preencher', 'inteira')),
+    legenda       text not null default '',
+    estado        text not null default 'rascunho' check (estado in ('rascunho', 'publicando', 'publicado', 'erro')),
+    media_id      text,
+    permalink     text,
+    erro          text,
+    publicado_em  timestamptz,
+    atualizado_em timestamptz not null default now()
+  )`);
+  for (const t of ['instagram_conta', 'instagram_posts']) {
+    await tx.unsafe(`alter table ${t} enable row level security`);
+    await tx.unsafe(`do $$ begin
+      if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on ${t} from anon; end if;
+      if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on ${t} from authenticated; end if;
+    end $$`);
+  }
+}
+
 try {
-  if (cmd === 'home-pins') {
+  if (cmd === 'instagram-tabelas') {
+    // Não mexe na senha do papel do site: cria as tabelas e dá o mesmo acesso das outras tabelas 'rw'.
+    const tables = await db.begin(async (tx) => {
+      await createInstagram(tx);
+      const [{ exists }] = await tx.unsafe('select exists (select 1 from pg_roles where rolname = $1) as exists', [APP_ROLE]);
+      return exists ? grantAppTables(tx, ['instagram_conta', 'instagram_posts']) : [];
+    });
+    console.log(`instagram_conta e instagram_posts prontas; acesso do ${APP_ROLE}: ${tables.join(', ') || 'papel não existe'}`);
+  } else if (cmd === 'home-pins') {
     // Não mexe na senha do papel do site: só cria a tabela e dá o mesmo acesso das outras tabelas 'rw'.
     await db.begin(async (tx) => {
       await createHomePins(tx);
