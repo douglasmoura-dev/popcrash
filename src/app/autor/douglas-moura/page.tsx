@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 import { PostCard, toCard } from '@/components/PostCard';
 import { JsonLd } from '@/components/JsonLd';
-import { AUTHOR, EDITOR, SITE_URL, editorLd } from '@/lib/seo';
+import { AUTHOR, EDITOR, INSTAGRAM_URL, SITE_URL, editorLd } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,6 +43,11 @@ export default async function EditorPage() {
             <p>
               Revisa e aprova as matérias da <Link href={AUTHOR.path}>{AUTHOR.name}</Link> antes de irem ao ar. Veja
               como trabalhamos na <Link href="/politica-editorial">política editorial</Link>.
+            </p>
+            <p className="editor-redes">
+              <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">
+                Instagram do PopCrash
+              </a>
             </p>
             {EDITOR.sameAs.length > 0 && (
               <p className="editor-redes">

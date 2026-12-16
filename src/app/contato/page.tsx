@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Institucional } from '@/components/Institucional';
-import { CONTACT_EMAIL } from '@/lib/seo';
+import { CONTACT_EMAIL, INSTAGRAM_URL } from '@/lib/seo';
 
 const DESC = 'Como falar com a redação do PopCrash: correções, sugestões de pauta e assuntos comerciais.';
 export const metadata: Metadata = { title: 'Contato', description: DESC, alternates: { canonical: '/contato' } };
@@ -11,6 +11,9 @@ export default function Contato() {
     <Institucional path="/contato" titulo="Contato" descricao={DESC}>
       <p>
         Escreva para <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. Lemos todas as mensagens.
+      </p>
+      <p>
+        No Instagram: <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">@popcrashbr</a>.
       </p>
       <ul>
         <li>
