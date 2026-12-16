@@ -4,7 +4,7 @@
 // Cada candidato passa pelo validador (#146) antes de entrar. Roda na geração, nunca na visita.
 import { createHash } from 'node:crypto';
 import { canPublish, ledger as newLedger, resolvedImage } from './contracts.mjs';
-import { findAssets, upsertAsset, recordUse, getSearch, putSearch } from './library.mjs';
+import { findAssets, upsertAsset, recordUse, getSearch, putSearch, coverUsedBy } from './library.mjs';
 import { DEFAULT_ADAPTERS } from './adapters.mjs';
 
 const MAX_PER_ADAPTER = 6; // candidatos conferidos por consulta em cada fonte
@@ -188,6 +188,8 @@ function refuse(ctx, cand, why) {
 async function saveAsset(ctx, cand, v, used, entities) {
   const { db, cost, request } = ctx;
   const { asset } = await upsertAsset(db, { ...cand, framing: v.framing || request.framing }, v, { bytes: used, sha256: v.sha256 || sha(used), entities, store: ctx.deps.store });
+  // Capa não se repete: a mesma imagem (bytes ou pHash) já é capa de outra matéria.
+  if (request.purpose === 'cover' && asset.id && await coverUsedBy(db, asset.id, ctx.deps.postId ?? null)) return refuse(ctx, cand, 'já é capa de outra matéria');
   const stored = asset.url !== cand.url;
   if (v.upscaled && !stored) return refuse(ctx, cand, 'ampliada não foi guardada');
   if (ctx.deps.store && stored) cost.add('bytesStored', used.length);

@@ -35,6 +35,7 @@ function rowToAsset(r, entities = []) {
 /**
  * Recursos ativos e publicáveis da entidade (versão exata primeiro; sem versão aceita qualquer uma).
  * Ordena por menos usado (variedade entre matérias) e maior resolução. Exclui URLs/hashes do pedido.
+ * Pedido de capa exclui recurso já usado como capa de alguma matéria (capa não se repete).
  */
 export async function findAssets(db, request, { limit = request.count * 3 } = {}) {
   const keys = [request.entity.name, ...(request.entity.aliases || [])].map(nameKey).filter(Boolean);
@@ -43,9 +44,10 @@ export async function findAssets(db, request, { limit = request.count * 3 } = {}
        from visual_assets a join visual_asset_entities e on e.asset_id = a.id
       where a.status = 'active' and e.kind = $1 and e.name_key = any($2::text[])
         and ($3 = '' or e.version = $3 or e.version = '') and a.width >= $4
+        and (not $6::boolean or not exists (select 1 from visual_asset_uses c where c.asset_id = a.id and c.role = 'cover' and c.post_id is not null))
       order by (e.version = $3) desc, uses asc, a.width desc
       limit $5`,
-    [request.entity.kind, keys, request.entity.version || '', request.minWidth, Math.max(limit, 1)],
+    [request.entity.kind, keys, request.entity.version || '', request.minWidth, Math.max(limit, 1), request.purpose === 'cover'],
   );
   const exUrl = new Set(request.constraints.excludeUrls);
   const exHash = request.constraints.excludeHashes;
@@ -60,6 +62,18 @@ export async function findAssets(db, request, { limit = request.count * 3 } = {}
       if (request.framing !== 'any' && a.framing !== request.framing && !(RATIO_OK[request.framing]?.(a.width / a.height))) return false;
       return true;
     });
+}
+
+/**
+ * Imagem não se repete como capa (Douglas 15/12): devolve o id da outra matéria que já usa o recurso como capa
+ * (ou null). Capa de pedido de capa nunca sai de recurso já usado como capa.
+ */
+export async function coverUsedBy(db, assetId, postId = null) {
+  const [r] = await db.unsafe(
+    "select post_id from visual_asset_uses where asset_id = $1 and role = 'cover' and post_id is not null and post_id is distinct from $2 limit 1",
+    [assetId, postId],
+  );
+  return r ? r.post_id : null;
 }
 
 /** Já existe um recurso igual (mesmos bytes ou mesma imagem visual)? */

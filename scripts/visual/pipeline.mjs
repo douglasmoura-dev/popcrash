@@ -10,7 +10,7 @@ import { validate as validateImage } from './validate.mjs';
 import { articleImages, articleAdapter } from './article-images.mjs';
 import { DEFAULT_ADAPTERS } from './adapters.mjs';
 import { upscaleOn, upscaleBytes } from '../upscale.mjs';
-import { recordUse } from './library.mjs';
+import { recordUse, coverUsedBy } from './library.mjs';
 import { fetchImage } from './fetch-image.mjs';
 import { composeCover, directionFor, rankDirections } from './cover-engine.mjs';
 import { createHash } from 'node:crypto';
@@ -282,9 +282,29 @@ function joinCredits(covers) {
 }
 
 /** Depois de gravar a matéria: histórico de uso na biblioteca. */
-export async function recordCoverUse(db, cover, postId) {
-  if (!db || !postId) return;
-  for (const id of cover?.assetIds || []) await recordUse(db, id, postId, 'cover').catch(() => {});
+/** Capa não se repete: conferência e registro na mesma transação, com trava por recurso. Devolve os conflitos. */
+export async function recordCoverUse(db, cover, postId, log = (m) => console.log(`[visual] ${m}`)) {
+  if (!db || !postId) return [];
+  const conflicts = [];
+  for (const id of cover?.assetIds || []) {
+    await db.begin(async (tx) => {
+      await tx.unsafe('select pg_advisory_xact_lock(hashtext($1))', [`popcrash-capa-asset-${id}`]);
+      const other = await coverUsedBy(tx, id, postId);
+      if (other) { conflicts.push({ assetId: id, postId: other }); log(`recurso ${id} já é capa da matéria ${other}; uso não registrado em ${postId}`); return; }
+      await recordUse(tx, id, postId, 'cover');
+    }).catch(() => {});
+  }
+  return conflicts;
+}
+
+/** Algum recurso da capa do agente já é capa de outra matéria? (conferido antes de gravar a matéria) */
+export async function coverAssetsTaken(db, cover, postId = null) {
+  if (!db) return null;
+  for (const id of cover?.assetIds || []) {
+    const other = await coverUsedBy(db, id, postId);
+    if (other) return other;
+  }
+  return null;
 }
 
 /** Linha de log comparável entre caminho atual e agente (lida pelas evals #150). */

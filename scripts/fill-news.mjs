@@ -37,8 +37,9 @@ import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { weakCoverName } from './cover-filter.mjs';
 import { makeCoverJudge } from './visual/cover-judge.mjs';
 import { initVision, coverMatches, resetChecks, smallCandidates, visionFailed, visionOn, askVision, verdict as visionYes } from './cover-check.mjs';
-import { visualMode, engineOn, buildDeps, agentCover, recordCoverUse, shadowLine, askEntities } from './visual/pipeline.mjs';
+import { visualMode, engineOn, buildDeps, agentCover, recordCoverUse, coverAssetsTaken, shadowLine, askEntities } from './visual/pipeline.mjs';
 import { loadClip } from './visual/clip.mjs';
+import { ingestPost, coverTaken } from './visual/bank.mjs';
 import { upscale, upscaleOn } from './upscale.mjs';
 import { createHash } from 'node:crypto';
 import { findSameStory } from './same-story.mjs';
@@ -425,8 +426,10 @@ async function tryCover(fn, query) {
 // generic = false: só foto específica do assunto (sem arte de reserva da categoria), usada na capa dupla.
 async function findCover(query, niche, title = query, generic = true) {
   resetChecks();
+  // Capa não se repete (Douglas 15/12): foto já usada como capa de outra matéria é recusada antes da visão.
+  // A arte genérica do R2 (reserva por categoria) fica de fora da regra.
   const accept = (cover, isGeneric = false, official = false) =>
-    coverMatches(cover, { title, subject: query || title, niche, generic: isGeneric, official });
+    (!isGeneric && usedCovers.has(cover?.cover_url) ? false : coverMatches(cover, { title, subject: query || title, niche, generic: isGeneric, official }));
   const official = query ? await officialArt(query, niche, accept) : null;
   if (official) return official;
   const commons = query ? await tryCover((q) => commonsCover(q, accept), query) : null;
@@ -773,8 +776,44 @@ async function backfillCovers() {
     console.log(`[capas] capa ${row.cover_url ? 'trocada' : 'adicionada'} em "${row.title}"`);
   }
 }
+// Banco de imagens próprio (Douglas 15/12): capa e fotos de cada matéria vão para a biblioteca visual (cópia no R2 quando
+// a licença deixa), sem duplicata. BANCO_IMAGENS=0 desliga. Capas já usadas não se repetem (usedCovers + pHash).
+const BANCO = process.env.BANCO_IMAGENS !== '0';
+const usedCovers = new Set((await db.unsafe(
+  "select cover_url from posts where coalesce(cover_url, '') <> '' and cover_url not like '%popcrash.com.br/%'",
+).catch(() => [])).map((r) => r.cover_url));
+let bancoOk;
+const bancoPronto = async () => (bancoOk ??= BANCO && Boolean((await db.unsafe("select to_regclass('visual_assets') is not null as ok").catch(() => [{}]))[0]?.ok));
+const r2Store = (key, body, type) => (fallbackLive() ? uploadPublic(key, { body, type }) : null);
+async function capaRepetida(cover) {
+  if (!cover?.cover_url) return null;
+  if (usedCovers.has(cover.cover_url)) return 'já usada';
+  if (!(await bancoPronto())) return null;
+  // Capa do agente: recursos da biblioteca que outra matéria já registrou como capa (o registro final também confere).
+  return (await coverAssetsTaken(db, cover).catch(() => null)) || coverTaken(db, cover).catch(() => null);
+}
+async function guardarNoBanco(post, names = []) {
+  if (!post?.id || !(await bancoPronto())) return;
+  const r = await ingestPost(db, post, { names, store: r2Store, log: (m) => console.log(`[banco] ${m}`) }).catch((e) => ({ erro: errMsg(e) }));
+  if (r.erro) console.error(`[banco] ${post.id}: ${r.erro}`);
+  else if (r.novas || r.reaproveitadas) console.log(`[banco] ${post.id}: ${r.novas} nova(s), ${r.reaproveitadas} já no banco`);
+}
+// Matérias com capa fora do banco (antigas, ou capa trocada no /admin): até 10 por rodada.
+async function sincronizarBanco() {
+  if (!(await bancoPronto())) return;
+  const rows = await db.unsafe(
+    `select p.id, p.niche::text as niche, p.content, p.cover_url${['cover_credit', 'cover_license', 'cover_source_url'].filter((c) => COLUMNS.has(c)).map((c) => `, p.${c}`).join('')} from posts p
+      where ${COLUMNS.has('status') ? "p.status::text = 'published' and " : ''} coalesce(p.cover_url, '') <> '' and p.cover_url not like '%popcrash.com.br/%'
+        and not exists (select 1 from visual_asset_uses u join visual_assets a on a.id = u.asset_id
+                         where u.post_id = p.id and u.role = 'cover' and p.cover_url in (a.url, a.original_url))
+      order by p.created_at desc limit 60`,
+  );
+  const { coverCandidate } = await import('./visual/bank.mjs');
+  for (const row of rows.filter((r) => coverCandidate(r)).slice(0, Number(process.env.BANCO_POR_RODADA || 10))) await guardarNoBanco(row);
+}
 // REFAZER pula os backfills da rodada normal: só capa genérica e blocos, para caber no tempo da tarefa.
 if (!REFAZER) await backfillCovers().catch((e) => console.error(`[capas] backfill: ${errMsg(e)}`));
+if (!REFAZER) await sincronizarBanco().catch((e) => console.error(`[banco] sincronizar: ${errMsg(e)}`));
 
 // REVISAR_CAPAS=1: confere de novo, com a checagem atual, capas de Commons e bancos de imagem já gravadas
 // (últimos REVISAR_CAPAS_DIAS, padrão 3) e troca as recusadas. Só troca se achar uma capa nova aprovada:
@@ -1248,7 +1287,15 @@ for (const feed of feedOrder) {
         // Fotos, galeria e links são extras: se falharem, fica a superfície já validada.
         if (out.surface) out.surface = await enrichSurface(out.surface, { content: out.content, niche }).catch(() => out.surface);
         if (out.surface) out.surface = await comTrailersNaGaleria(out.surface, out.content);
-        const cover = await coverFor(out, niche);
+        let cover = await coverFor(out, niche);
+        // Mesma foto vinda de outro endereço (pHash no banco de imagens): marca como usada e busca outra uma vez.
+        const repete = await capaRepetida(cover);
+        if (repete) {
+          console.log(`[banco] capa repete a da matéria ${repete}; buscando outra`);
+          usedCovers.add(cover.cover_url);
+          cover = await coverFor(out, niche);
+          if (await capaRepetida(cover)) throw new Error('capa repetida; tenta de novo na próxima rodada');
+        }
         // Sem capa não publica: o item fica para a próxima rodada.
         if (!cover?.cover_url) throw new Error('nenhuma capa encontrada; tenta de novo na próxima rodada');
         const post = await insertPost({
@@ -1260,6 +1307,8 @@ for (const feed of feedOrder) {
         });
         await logConsistencia({ id: post?.id, niche, title: out.title, excerpt: out.excerpt, tags: out.tags, content: out.content, created_at: new Date() });
         if (VISUAL !== 'off') await recordCoverUse((await visualDeps()).db, cover, post?.id).catch(() => {});
+        usedCovers.add(cover.cover_url);
+        await guardarNoBanco({ id: post?.id, niche, content: withSurface(out.content, out.surface), ...cover }, coverQueries(out));
         await saveTelemetry(post?.id, articleTelemetry(RUN, out, Date.now() - t0));
         recentTitles.push(out.title);
         done++; created++;

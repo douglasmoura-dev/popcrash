@@ -11,6 +11,7 @@ export type SourceResult = { source: string; items: CoverOption[]; error?: strin
 
 import sharp from 'sharp';
 import { safeFetch } from './safe-url.ts';
+import { bankOptions } from './image-bank.ts';
 
 const TIMEOUT = 8000;
 // Cada fonte traz até 24 candidatos; o /admin mostra 8 por página ("Carregar mais" busca a próxima).
@@ -309,8 +310,9 @@ async function openverse(q: string) {
     });
 }
 
+// "Nosso banco" primeiro: imagens já usadas nas matérias e guardadas pelo fill-news, ainda livres para capa.
 const SOURCES: [string, (q: string) => Promise<CoverOption[]>][] = [
-  ['Steam', steam], ...(EPIC_ENDPOINTS.length ? [['Epic Games Store', epic] as [string, (q: string) => Promise<CoverOption[]>]] : []), ['Xbox', xbox], ['Nintendo', nintendo], ['PlayStation', playstation],
+  ['Nosso banco', bankOptions], ['Steam', steam], ...(EPIC_ENDPOINTS.length ? [['Epic Games Store', epic] as [string, (q: string) => Promise<CoverOption[]>]] : []), ['Xbox', xbox], ['Nintendo', nintendo], ['PlayStation', playstation],
   ['TMDB (filmes e séries)', tmdb], ['AniList', anilist], ['Wikimedia Commons', commons], ['Openverse', openverse], ['Pexels', pexels], ['Unsplash', unsplash],
 ];
 

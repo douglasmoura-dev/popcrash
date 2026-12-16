@@ -28,6 +28,9 @@
 //                                                  para Reprovadas. Simula; grava só com WRITE=1. Desfaz no /admin.
 //   node scripts/posts-admin.mjs instagram <id> ...|auto [dias] -> post do Instagram citado na fonte vira bloco na matéria
 //                                                  (sem IA; auto: publicadas dos últimos dias, padrão 30). Simula; grava só com WRITE=1.
+//   node scripts/posts-admin.mjs banco-imagens [dias] -> banco de imagens próprio: guarda capa e fotos das publicadas na
+//                                                  biblioteca visual (cópia no R2 quando a licença deixa) e lista capas
+//                                                  repetidas entre matérias. Simula; grava só com WRITE=1.
 import postgres from 'postgres';
 import { fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 import { nearDuplicates } from './same-story.mjs';
@@ -44,9 +47,9 @@ import { withSurface, stripSurface } from './a2ui.mjs';
 const [cmd, ...args] = process.argv.slice(2);
 const db = postgres(process.env.DATABASE_URL);
 
-// Tabelas que o site (Vercel) usa e o acesso de cada uma. llm_runs só é lida pelo /admin/ia.
+// Tabelas que o site (Vercel) usa e o acesso de cada uma. llm_runs só é lida pelo /admin/ia; visual_* pelo "Nosso banco" do /admin.
 const APP_ROLE = 'popcrash_web';
-const APP_TABLES = { posts: 'rw', admin_passkeys: 'rw', poll_votes: 'rw', home_pins: 'rw', llm_runs: 'r' };
+const APP_TABLES = { posts: 'rw', admin_passkeys: 'rw', poll_votes: 'rw', home_pins: 'rw', llm_runs: 'r', visual_assets: 'r', visual_asset_entities: 'r', visual_asset_uses: 'r' };
 const POLICY = 'popcrash_web_app';
 
 async function existingAppTables(tx) {
@@ -334,6 +337,25 @@ try {
       console.log(`${process.env.WRITE === '1' ? 'gravado' : 'gravaria'} ${r.id} ${r.title}: ${novos.join(', ')}`);
     }
     console.log(`${mudou} de ${rows.length} matéria(s) com post do Instagram na fonte${process.env.WRITE === '1' ? '' : '; rode com WRITE=1 para gravar'}.`);
+  } else if (cmd === 'banco-imagens') {
+    const { ingestPost } = await import('./visual/bank.mjs');
+    const { uploadStored } = await import('./fallback-covers.mjs');
+    const dias = Math.min(Math.max(Number(args[0]) || 3650, 1), 3650);
+    const write = process.env.WRITE === '1';
+    const rows = await db.unsafe(
+      `select id, niche::text as niche, content, cover_url, cover_credit, cover_license, cover_source_url from posts
+        where status::text = 'published' and created_at > now() - make_interval(days => $1) order by created_at asc`,
+      [dias],
+    );
+    const tot = { novas: 0, reaproveitadas: 0, erros: 0, repetidas: [] };
+    for (const r of rows) {
+      const s = await ingestPost(db, r, { dry: !write, store: (key, body, type) => uploadStored(key, { body, type }), log: (m) => console.log(m) });
+      for (const k of ['novas', 'reaproveitadas', 'erros']) tot[k] += s[k];
+      tot.repetidas.push(...s.repetidas.map((o) => `${r.id}=${o}`));
+    }
+    const [dup] = await db.unsafe("select count(*)::int as n from (select cover_url from posts where status::text = 'published' and coalesce(cover_url, '') <> '' and cover_url not like '%popcrash.com.br/%' group by cover_url having count(*) > 1) x");
+    console.log(`${rows.length} matéria(s): ${tot.novas} imagem(ns) ${write ? 'novas' : 'entrariam'}, ${tot.reaproveitadas} já no banco, ${tot.erros} erro(s).`);
+    console.log(`Capas repetidas (pHash): ${tot.repetidas.join(', ') || 'nenhuma'}; mesmo endereço em mais de uma matéria: ${dup.n}.${write ? '' : ' Rode com WRITE=1 para gravar.'}`);
   } else if (cmd === 'fuse-check') {
     await fuseCheck(db, Number(args[0]), args.slice(1).join(' '));
   } else {
