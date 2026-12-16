@@ -12,7 +12,5 @@ export async function GET() {
     ORDER BY created_at DESC
     LIMIT 50
   `;
-  return new Response(rssFeed(posts), {
-    headers: { 'Content-Type': 'application/rss+xml; charset=utf-8', 'Cache-Control': 'public, s-maxage=600' },
-  });
+  return new Response(rssFeed(posts), { headers: { 'Content-Type': 'application/rss+xml; charset=utf-8' } });
 }
