@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validBlocks, buildSurface, surfaceBlocks } from '../../scripts/a2ui.mjs';
-import { geocode, stripGeo, withGeo, buscaDoLugar } from '../../scripts/geo.mjs';
+import { geocode, stripGeo, withGeo, buscaDoLugar, withMapaDoTexto, lugaresDoTexto } from '../../scripts/geo.mjs';
 import { vistaMapa, camadasDe } from '../../scripts/mapa-vista.mjs';
 import { ligaEstado } from '../../scripts/a2ui-state.mjs';
 import { planBlocks, CAMADA_VAR } from '../../scripts/visual-plan.mjs';
@@ -85,4 +85,22 @@ test('withGeo usa a busca da região e mantém o nome da matéria', async () => 
   assert.deepEqual(buscas, ['Brasil', 'Europa']);
   assert.equal(mapa.locais[1].nome, 'Países europeus');
   assert.ok(mapa.locais[1].geo);
+});
+
+test('Mapa pelo código: 2+ lugares além do Brasil viram Mapa depois do parágrafo do 2º', () => {
+  const html = '<p>A CMA do Reino Unido ordenou que a Meta mantenha IAs no WhatsApp.</p><p>Vale também para os demais países europeus e para a África do Sul. No Brasil, nada muda. O peru assado.</p>';
+  const nomes = lugaresDoTexto(['O Reino Unido e os EUA.', 'Estados Unidos, África do Sul e o peru.']).map((l) => l.nome);
+  assert.deepEqual(nomes, ['Reino Unido', 'EUA', 'África do Sul']);
+  const s = buildSurface([{ component: 'Destaques', itens: ['a', 'b'] }]);
+  const mapa = surfaceBlocks(withMapaDoTexto(s, html)).find((b) => b.component === 'Mapa');
+  assert.deepEqual(mapa.locais.map((l: { nome: string }) => l.nome), ['Reino Unido', 'demais países europeus', 'África do Sul', 'Brasil']);
+  assert.equal(mapa.apos, 2);
+  assert.equal(buscaDoLugar('demais países europeus'), 'Europa');
+});
+
+test('Mapa pelo código: só Brasil + 1 lugar, ou Mapa já proposto, não muda nada', () => {
+  const s = buildSurface([{ component: 'Destaques', itens: ['a', 'b'] }]);
+  assert.equal(withMapaDoTexto(s, '<p>Chega ao Brasil e ao Japão em março.</p>'), s);
+  const comMapa = buildSurface([{ component: 'Mapa', locais: [{ nome: 'Tóquio' }, { nome: 'Osaka' }] }, { component: 'Destaques', itens: ['a', 'b'] }]);
+  assert.equal(withMapaDoTexto(comMapa, '<p>Reino Unido, França e Japão.</p>'), comMapa);
 });

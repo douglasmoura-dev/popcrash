@@ -53,7 +53,7 @@ import { withBarrasCapas } from './barras-capas.mjs';
 import { withReferencias } from './referencia.mjs';
 import { withLinhaDoTempo } from './linha-do-tempo.mjs';
 import { withPremios } from './premios.mjs';
-import { withGeo } from './geo.mjs';
+import { withGeo, withMapaDoTexto } from './geo.mjs';
 import { withGallery, comImagensDosTrailers, comIlustracoes, semTitulosRuins } from './gallery.mjs';
 import { withWatchLinks, likePattern } from './watch-links.mjs';
 import { withEmbeds, embedIds } from './embeds.mjs';
@@ -327,6 +327,7 @@ const enrichSurface = async (surface, ctx = {}) => {
     etapa('referencias', (x) => withReferencias(x, ctx)),
     etapa('premios', (x) => withPremios(x)),
     etapa('capas-comparacao', (x) => withBarrasCapas(x, ctx.niche || 'games', undefined, capaDaBiblioteca)),
+    etapa('mapa-texto', (x) => withMapaDoTexto(x, ctx.content)),
     etapa('geo', (x) => withGeo(x)),
     etapa('galeria', (x) => withGallery(x, undefined, ctx)),
     etapa('onde-assistir', (x) => withWatchLinks(x, findPublishedSlug)),
