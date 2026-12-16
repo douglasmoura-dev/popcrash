@@ -60,9 +60,11 @@ export async function ingestImage(db, cand, { entities = [], postId = null, role
   const ph = await phash(bytes);
   if (role !== 'cover' || dry) return saveImage(db, cand, { bytes, sha256, ph, entities, postId, role, store, dry });
   // Capa: conferir e registrar o uso numa transação com trava (fill-news, posts-admin e /admin podem rodar juntos);
-  // sem ela, duas matérias podiam passar na conferência ao mesmo tempo com a mesma imagem.
+  // sem ela, duas matérias podiam passar na conferência ao mesmo tempo com a mesma imagem. A trava é pelo prefixo do
+  // pHash (imagens iguais por pHash quase sempre dividem o prefixo, o mesmo pré-filtro do findDuplicate): imagens
+  // diferentes não esperam umas pelas outras.
   return db.begin(async (tx) => {
-    await tx.unsafe("select pg_advisory_xact_lock(hashtext('popcrash-banco-capa'))");
+    await tx.unsafe('select pg_advisory_xact_lock(hashtext($1))', [`popcrash-capa-${ph.slice(0, 4)}`]);
     return saveImage(tx, cand, { bytes, sha256, ph, entities, postId, role, store, dry });
   });
 }

@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { coverCandidate, postImages, ingestImage, ingestPost, coverTaken, searchBank } from './bank.mjs';
 import { findAssets } from './library.mjs';
 import { visualRequest } from './contracts.mjs';
+import { recordCoverUse, coverAssetsTaken } from './pipeline.mjs';
 
 const steam = { cover_url: 'https://shared.steamstatic.com/a/header.jpg', cover_credit: 'Team Cherry (divulgação)', cover_license: 'divulgação', cover_source_url: 'https://store.steampowered.com/app/1' };
 
@@ -64,6 +65,14 @@ test('banco: guarda sem duplicata e capa não se repete', { skip: !DB && 'sem VI
     assert.equal((await findAssets(db, visualRequest({ entity: { name: names[0], kind: 'game' }, purpose: 'inline' }))).length, 1);
     assert.equal((await searchBank(db, 'silksong')).length, 1);
     assert.equal((await searchBank(db, 'silksong', { freeOnly: true })).length, 0);
+
+    // Capa do agente: recurso já registrado como capa não é registrado de novo para outra matéria.
+    const [{ id: assetId }] = await db.unsafe('select id from visual_assets limit 1');
+    assert.equal(await coverAssetsTaken(db, { assetIds: [Number(assetId)] }, 5), 1);
+    const conflicts = await recordCoverUse(db, { assetIds: [Number(assetId)] }, 5, () => {});
+    assert.deepEqual(conflicts, [{ assetId: Number(assetId), postId: 1 }]);
+    const [{ c }] = await db.unsafe("select count(*)::int as c from visual_asset_uses where post_id = 5");
+    assert.equal(c, 0);
   } finally {
     await db.unsafe('drop table if exists visual_searches, visual_asset_uses, visual_asset_entities, visual_assets, posts cascade').catch(() => {});
     await db.end();

@@ -37,7 +37,7 @@ import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { weakCoverName } from './cover-filter.mjs';
 import { makeCoverJudge } from './visual/cover-judge.mjs';
 import { initVision, coverMatches, resetChecks, smallCandidates, visionFailed, visionOn, askVision, verdict as visionYes } from './cover-check.mjs';
-import { visualMode, engineOn, buildDeps, agentCover, recordCoverUse, shadowLine, askEntities } from './visual/pipeline.mjs';
+import { visualMode, engineOn, buildDeps, agentCover, recordCoverUse, coverAssetsTaken, shadowLine, askEntities } from './visual/pipeline.mjs';
 import { loadClip } from './visual/clip.mjs';
 import { ingestPost, coverTaken } from './visual/bank.mjs';
 import { upscale, upscaleOn } from './upscale.mjs';
@@ -788,7 +788,9 @@ const r2Store = (key, body, type) => (fallbackLive() ? uploadPublic(key, { body,
 async function capaRepetida(cover) {
   if (!cover?.cover_url) return null;
   if (usedCovers.has(cover.cover_url)) return 'já usada';
-  return (await bancoPronto()) ? coverTaken(db, cover).catch(() => null) : null;
+  if (!(await bancoPronto())) return null;
+  // Capa do agente: recursos da biblioteca que outra matéria já registrou como capa (o registro final também confere).
+  return (await coverAssetsTaken(db, cover).catch(() => null)) || coverTaken(db, cover).catch(() => null);
 }
 async function guardarNoBanco(post, names = []) {
   if (!post?.id || !(await bancoPronto())) return;
