@@ -92,7 +92,7 @@ test('Mapa pelo código: 2+ lugares além do Brasil viram Mapa depois do parágr
   const nomes = lugaresDoTexto(['O Reino Unido e os EUA.', 'Estados Unidos, África do Sul e o peru.']).map((l) => l.nome);
   assert.deepEqual(nomes, ['Reino Unido', 'EUA', 'África do Sul']);
   const s = buildSurface([{ component: 'Destaques', itens: ['a', 'b'] }]);
-  const mapa = surfaceBlocks(withMapaDoTexto(s, html)).find((b) => b.component === 'Mapa');
+  const mapa = surfaceBlocks(withMapaDoTexto(s, html)).find((b: { component: string }) => b.component === 'Mapa') as { locais: Array<{ nome: string }>; apos: number };
   assert.deepEqual(mapa.locais.map((l: { nome: string }) => l.nome), ['Reino Unido', 'demais países europeus', 'África do Sul', 'Brasil']);
   assert.equal(mapa.apos, 2);
   assert.equal(buscaDoLugar('demais países europeus'), 'Europa');
