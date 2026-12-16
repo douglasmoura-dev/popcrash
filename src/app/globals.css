@@ -1633,3 +1633,11 @@ a.a2ui-cena-tempo { text-decoration: underline; text-underline-offset: 2px; }
 .institucional a { text-decoration: underline; text-underline-offset: 3px; }
 .institucional-links { margin-top: 32px; opacity: .8; }
 .notfound-cats { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 28px; }
+/* Página do responsável editorial e linha "Edição:" na matéria */
+.editor-box { display: flex; gap: 24px; align-items: flex-start; }
+.editor-foto { width: 160px; height: 160px; border-radius: 50%; object-fit: cover; flex: none; }
+.editor-cargo { color: var(--muted); margin-top: -6px; }
+.editor-redes { display: flex; gap: 14px; }
+.editor-box a, .byline-editor a { text-decoration: underline; text-underline-offset: 3px; }
+.byline-editor { font-size: 13px; color: var(--muted); }
+@media (max-width: 640px) { .editor-box { flex-direction: column; } .editor-foto { width: 120px; height: 120px; } }

@@ -29,6 +29,7 @@ export const publisher = {
   // Página que explica como as matérias são feitas (fonte citada, crédito de imagem, revisão).
   publishingPrinciples: `${SITE_URL}/politica-editorial`,
   correctionsPolicy: `${SITE_URL}/politica-editorial`,
+  founder: { '@id': `${SITE_URL}/autor/douglas-moura#person` },
   contactPoint: { '@type': 'ContactPoint', contactType: 'editorial', email: 'contato@popcrash.com.br', url: `${SITE_URL}/contato` },
 };
 
@@ -55,3 +56,25 @@ export const authorLd = {
 
 // Canal público de contato (Email Routing da Cloudflare encaminha para a caixa do responsável).
 export const CONTACT_EMAIL = 'contato@popcrash.com.br';
+
+// Responsável editorial (pessoa real, dados passados pelo Douglas em 16/12/2026). sameAs só com URL real.
+export const EDITOR = {
+  slug: 'douglas-moura',
+  name: 'Douglas Moura',
+  role: 'Fundador e editor responsável',
+  path: '/autor/douglas-moura',
+  photo: '/autor/douglas-moura.jpg',
+  bio: 'Fundador do PopCrash, desenvolvedor de software e apaixonado por cultura pop, cinema, séries e games. Une tecnologia e entretenimento para explorar tudo o que movimenta o universo geek.',
+  sameAs: [] as string[],
+};
+export const editorLd = {
+  '@type': 'Person',
+  '@id': `${SITE_URL}${EDITOR.path}#person`,
+  name: EDITOR.name,
+  url: `${SITE_URL}${EDITOR.path}`,
+  jobTitle: EDITOR.role,
+  image: `${SITE_URL}${EDITOR.photo}`,
+  description: EDITOR.bio,
+  worksFor: { '@id': `${SITE_URL}/#org` },
+  ...(EDITOR.sameAs.length ? { sameAs: EDITOR.sameAs } : {}),
+};
