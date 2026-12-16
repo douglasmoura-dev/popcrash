@@ -24,7 +24,7 @@ export function Institucional({ path, titulo, descricao, children }: { path: str
           {children}
           <p className="institucional-links">
             <Link href="/sobre">Sobre</Link> · <Link href="/politica-editorial">Política editorial</Link> ·{' '}
-            <Link href="/contato">Contato</Link> · <Link href="/privacidade">Privacidade</Link>
+            <Link href="/contato">Contato</Link> · <Link href="/privacidade">Privacidade</Link> · <Link href="/termos">Termos</Link>
           </p>
         </article>
       </main>

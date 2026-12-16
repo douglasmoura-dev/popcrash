@@ -40,7 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     })),
     { url: `${SITE_URL}/newsletter`, changeFrequency: 'monthly' as const, priority: 0.4 },
-    ...['/sobre', '/politica-editorial', '/contato', '/privacidade', '/autor/douglas-moura'].map((path) => ({
+    ...['/sobre', '/politica-editorial', '/contato', '/privacidade', '/termos', '/autor/douglas-moura'].map((path) => ({
       url: `${SITE_URL}${path}`,
       changeFrequency: 'yearly' as const,
       priority: 0.3,

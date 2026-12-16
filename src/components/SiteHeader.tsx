@@ -60,6 +60,7 @@ export function SiteFooter() {
           <Link href="/contato">Contato</Link>
           <a href="https://www.instagram.com/popcrashbr/" target="_blank" rel="noopener noreferrer me">Instagram</a>
           <Link href="/privacidade">Privacidade</Link>
+          <Link href="/termos">Termos de uso</Link>
         </nav>
         © {new Date().getFullYear()} PopCrash. Imagens com crédito e licença indicados em cada matéria; cada
         matéria cita e linka a fonte original.
