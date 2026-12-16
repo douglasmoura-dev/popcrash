@@ -7,6 +7,7 @@ import '@fontsource/barlow-condensed/800-italic.css';
 import '@fontsource/barlow-condensed/900-italic.css';
 import './globals.css';
 import { SITE_NAME, SITE_URL } from '@/lib/seo';
+import GoogleAnalytics from '@/components/GoogleAnalytics';
 
 export const metadata: Metadata = {
   title: { default: 'PopCrash: notícias de games, cultura pop e tecnologia', template: '%s | PopCrash' },
@@ -28,7 +29,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Fora do metadata: alternates das páginas (canonical) substituiriam este link. */}
         <link rel="alternate" type="application/rss+xml" title="PopCrash" href={`${SITE_URL}/feed.xml`} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <GoogleAnalytics />
+      </body>
     </html>
   );
 }
