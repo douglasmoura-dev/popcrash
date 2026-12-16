@@ -18,6 +18,8 @@ import { CoverEditor } from './CoverEditor';
 import { cleanProject, projectUrlFor, type Project } from '@/lib/cover-editor';
 import { PontosEditor } from './PontosEditor';
 import { AddBlock } from './AddBlock';
+import { Sugestoes } from './Sugestoes';
+import { Suspense } from 'react';
 import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
 import { aiCoverReady } from '@/lib/ai-cover';
 import { r2Ready } from '@/lib/r2';
@@ -142,11 +144,48 @@ function TextEditor({ id, post, erro }: { id: number; post: Post; erro?: string 
 }
 
 // Editor dos blocos A2UI: ordem, posição no texto (depois de qual parágrafo), remoção e proveniência de cada um.
-function BlockEditor({ id, post, erro }: { id: number; post: Post; erro?: string }) {
+type Pedido = { parte: number | null; pedido: string } | null;
+// "Sugerir com IA" (Douglas, 16/12): escolhe a parte da matéria e, se quiser, escreve o que quer; a IA lê a matéria,
+// a fonte e o catálogo e propõe blocos já preenchidos (scripts/sugerir-blocos.mjs). Formulário GET: a sugestão
+// é feita ao abrir a página, com prévia de cada bloco.
+function SugerirForm({ id, html, atual }: { id: number; html: string; atual: Pedido }) {
+  const ps = [...html.matchAll(/<(p|ul|ol|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) => m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+  return (
+    <form method="get" className="adm-sugerir">
+      <input type="hidden" name="aba" value="blocos" />
+      <input type="hidden" name="sugerir" value="1" />
+      <label>Parte da matéria{' '}
+        <select name="parte" defaultValue={atual?.parte ?? ''}>
+          <option value="">A matéria toda</option>
+          {ps.map((t, i) => <option key={i} value={i + 1}>§{i + 1} · {t.slice(0, 70)}{t.length > 70 ? '…' : ''}</option>)}
+        </select>
+      </label>
+      <label className="adm-addblock-json">O que você quer (opcional)
+        <textarea name="pedido" rows={3} maxLength={4000} defaultValue={atual?.pedido ?? ''} placeholder="Ex.: um gráfico de linhas com as vendas por ano" />
+      </label>
+      <button className="adm-btn adm-approve">✨ Sugerir com IA</button>
+    </form>
+  );
+}
+
+function BlockEditor({ id, post, erro, sugerir }: { id: number; post: Post; erro?: string; sugerir: Pedido }) {
   const { html, blocks } = splitContent(post.content);
   const total = paragraphs(html).length;
   const version = String(post.content_version ?? '');
-  const add = <AddBlock id={id} version={version} total={total} catalogo={CATALOGO_ADMIN} action={editBlock} />;
+  const add = (
+    <>
+      <div className="adm-ia-box">
+        <h3>Sugerir com IA</h3>
+        <SugerirForm id={id} html={html} atual={sugerir} />
+        {sugerir && (
+          <Suspense fallback={<p className="adm-empty">A IA está lendo a matéria, a fonte e o catálogo… (até 1 minuto)</p>}>
+            <Sugestoes id={id} post={post} parte={sugerir.parte} pedido={sugerir.pedido} />
+          </Suspense>
+        )}
+      </div>
+      <AddBlock id={id} version={version} total={total} catalogo={CATALOGO_ADMIN} action={editBlock} />
+    </>
+  );
   if (!blocks.length) return <section className="adm-blocks" id="blocos"><p className="adm-empty">Esta matéria não tem blocos interativos.</p>{add}</section>;
   const Op = ({ i, op, label, disabled }: { i: number; op: string; label: string; disabled?: boolean }) => (
     <form action={editBlock}>
@@ -285,7 +324,14 @@ const SECTION: Record<string, 'pendentes' | 'publicadas' | 'reprovadas'> = {
   published: 'publicadas', draft: 'pendentes', pending: 'pendentes', archived: 'reprovadas', rejected: 'reprovadas',
 };
 
-type Search = { aba?: string; q?: string; foto?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string };
+type Search = { aba?: string; q?: string; foto?: string; sugerir?: string; parte?: string; pedido?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string };
+
+// Pedido de sugestão vindo do formulário GET (parte = parágrafo; pedido = texto do editor, inteiro até 4000).
+function pedidoDe(sp: Search): Pedido {
+  if (sp.sugerir !== '1') return null;
+  const n = Number(sp.parte);
+  return { parte: sp.parte && Number.isInteger(n) && n >= 0 && n <= 60 ? n : null, pedido: String(sp.pedido ?? '').slice(0, 4000) };
+}
 
 // Aba aberta: a pedida, ou a do erro que voltou da ação (capa, bloco, texto), ou Revisar.
 function pickAba(sp: Search): Aba {
@@ -358,7 +404,7 @@ function TabBody({ id, post, aba, sp }: { id: number; post: Post; aba: Aba; sp: 
   switch (aba) {
     case 'capa': return <CoverPicker id={id} post={post} q={sp.q} erro={err(sp.erro)} />;
     case 'texto': return <TextEditor id={id} post={post} erro={err(sp.erro_texto)} />;
-    case 'blocos': return <BlockEditor id={id} post={post} erro={err(sp.erro_bloco)} />;
+    case 'blocos': return <BlockEditor id={id} post={post} erro={err(sp.erro_bloco)} sugerir={pedidoDe(sp)} />;
     case 'fotos': return <PhotoEditor id={id} post={post} q={sp.q} foto={sp.foto} />;
     default: return <Preview post={post} />;
   }

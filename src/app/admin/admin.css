@@ -247,3 +247,9 @@
 .adm-fotos a { display: grid; gap: 4px; color: var(--text); text-decoration: none; font-size: 12px; border: 2px solid transparent; border-radius: 8px; padding: 4px; }
 .adm-fotos li.is-on a { border-color: var(--orange, #ff6a00); }
 .adm-fotos img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
+.adm-ia-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 12px 0; background: var(--surface-2); }
+.adm-ia-box h3 { margin: 0 0 8px; font-size: 16px; }
+.adm-sugerir { display: grid; gap: 10px; max-width: 760px; }
+.adm-sugerir select, .adm-sugerir textarea { width: 100%; background: var(--surface, #111); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.adm-sugestoes { list-style: none; padding: 0; display: grid; gap: 14px; margin-top: 12px; }
+.adm-sugestao-preview { background: var(--bg, #0b0b0b); border-radius: 8px; padding: 10px; margin: 8px 0; overflow: auto; }
