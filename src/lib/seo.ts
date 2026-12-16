@@ -29,6 +29,7 @@ export const publisher = {
   // Página que explica como as matérias são feitas (fonte citada, crédito de imagem, revisão).
   publishingPrinciples: `${SITE_URL}/politica-editorial`,
   correctionsPolicy: `${SITE_URL}/politica-editorial`,
+  sameAs: ['https://www.instagram.com/popcrashbr/'],
   founder: { '@id': `${SITE_URL}/autor/douglas-moura#person` },
   contactPoint: { '@type': 'ContactPoint', contactType: 'editorial', email: 'contato@popcrash.com.br', url: `${SITE_URL}/contato` },
 };
@@ -67,6 +68,7 @@ export const EDITOR = {
   bio: 'Fundador do PopCrash, desenvolvedor de software e apaixonado por cultura pop, cinema, séries e games. Une tecnologia e entretenimento para explorar tudo o que movimenta o universo geek.',
   sameAs: [] as string[],
 };
+export const INSTAGRAM_URL = 'https://www.instagram.com/popcrashbr/';
 export const editorLd = {
   '@type': 'Person',
   '@id': `${SITE_URL}${EDITOR.path}#person`,

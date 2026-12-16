@@ -58,6 +58,7 @@ export function SiteFooter() {
           <Link href="/politica-editorial">Política editorial</Link>
           <Link href="/autor/redacao-popcrash">Redação</Link>
           <Link href="/contato">Contato</Link>
+          <a href="https://www.instagram.com/popcrashbr/" target="_blank" rel="noopener noreferrer me">Instagram</a>
           <Link href="/privacidade">Privacidade</Link>
         </nav>
         © {new Date().getFullYear()} PopCrash. Imagens com crédito e licença indicados em cada matéria; cada
