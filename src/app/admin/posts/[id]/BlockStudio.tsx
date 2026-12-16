@@ -5,12 +5,14 @@ import { editBlock, fillBlock } from '../../actions';
 import { BlockIcon } from './BlockIcon';
 import { ElencoFotos, type Pessoa } from './ElencoFotos';
 import { GRUPOS, type Icone } from '@/lib/block-catalog';
+import { chamar } from '@/lib/admin-call';
 
 export type Tipo = { name: string; rotulo: string; grupo: string; icone: Icone; desc: string; combina: boolean };
 export type Atual = { index: number; component: string; rotulo: string; titulo: string; at: number; icone: Icone; fixo: boolean; preview: ReactNode; pessoas?: Pessoa[]; imagens?: number };
 type Arrasto = { kind: 'novo'; name: string } | { kind: 'mover'; index: number };
 const SEGURAR_MS = 300; // dedo: tempo segurando até começar a arrastar
 const ARRASTO_PX = 8; // distância que separa arrastar de tocar/rolar
+const IA_CLIENTE_MS = 75_000; // o servidor desiste em 50 s (+ fotos); passou disso, a resposta não vem mais
 type Montagem = { name: string; apos: number; estado: 'montando' | 'pronto' | 'erro'; bloco?: Record<string, unknown>; preview?: ReactNode; erro?: string };
 
 // Aba Blocos para quem nunca mexeu (Douglas, 16/12): catálogo com desenho e explicação, arrastar o bloco para o
@@ -27,7 +29,8 @@ export function BlockStudio({ id, version, paragrafos, atuais, tipos }: {
   const [json, setJson] = useState('');
   const [busy, setBusy] = useState(false);
   const [remover, setRemover] = useState<number | null>(null);
-  const [fotos, setFotos] = useState<number | null>(null); // bloco Elenco com o painel de fotos aberto
+  const [fotos, setFotos] = useState<number | null>(null);
+  const [aviso, setAviso] = useState(''); // bloco Elenco com o painel de fotos aberto
   const drag = useRef<{ a: Arrasto; x0: number; y0: number; on: boolean; label: string; touch: boolean; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   const lista = useMemo(() => (grupo === 'Sugeridos' ? tipos.filter((t) => t.combina) : tipos.filter((t) => t.grupo === grupo)), [grupo, tipos]);
@@ -92,7 +95,7 @@ export function BlockStudio({ id, version, paragrafos, atuais, tipos }: {
   }
   async function montar(name: string, apos: number) {
     setMontagem({ name, apos, estado: 'montando' });
-    const r = await fillBlock(id, name, apos);
+    const r = await chamar(() => fillBlock(id, name, apos), IA_CLIENTE_MS, 'A IA demorou demais e não respondeu. Tente de novo.');
     if ('error' in r) return setMontagem({ name, apos, estado: 'erro', erro: r.error });
     setJson(JSON.stringify(r.bloco, null, 2));
     setMontagem({ name, apos, estado: 'pronto', bloco: r.bloco, preview: r.preview });
@@ -103,7 +106,9 @@ export function BlockStudio({ id, version, paragrafos, atuais, tipos }: {
     fd.set('id', String(id));
     fd.set('version', version);
     for (const [k, v] of Object.entries(campos)) fd.set(k, v);
-    try { await editBlock(fd); } finally { setBusy(false); }
+    // editBlock termina com redirect (a página recarrega com o bloco); erro de versão ou rede aparece aqui.
+    const r = await chamar(() => editBlock(fd), 0).finally(() => setBusy(false));
+    if (r && typeof r === 'object' && 'error' in r) setAviso(String(r.error));
   }
   const nomeDe = (n: string) => tipos.find((t) => t.name === n)?.rotulo ?? n;
 
@@ -164,6 +169,7 @@ export function BlockStudio({ id, version, paragrafos, atuais, tipos }: {
 
       <section className="bs-materia">
         <h3>2. Solte onde ele entra</h3>
+        {aviso && <p className="adm-error" role="alert">{aviso}</p>}
         {pego && <p className="bs-pego">Escolhido: <strong>{pego.kind === 'novo' ? nomeDe(pego.name) : 'mover bloco'}</strong>. Toque num dos espaços “+” da matéria. <button type="button" className="adm-link" onClick={() => setPego(null)}>Cancelar</button></p>}
         {zona(0)}
         {paragrafos.map((p, i) => (

@@ -3,6 +3,10 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { buscarFotosElenco, opcoesFotoPessoa, salvarFotoPessoa } from '../../actions';
+import { chamar } from '@/lib/admin-call';
+
+const FOTOS_CLIENTE_MS = 45_000;
+const DEMOROU = 'A busca demorou demais. Tente de novo.';
 
 type Foto = { url: string; credito: string; pagina: string; licenca?: string; legenda?: string };
 export type Pessoa = { nome: string; foto?: string };
@@ -25,7 +29,7 @@ export function ElencoFotos({ id, version, index, pessoas, onClose }: {
     setBusy(true);
     setAviso('');
     try {
-      const r = await fn();
+      const r = await chamar(fn, FOTOS_CLIENTE_MS, DEMOROU);
       if ('error' in r) return setAviso(r.error);
       setAviso(ok(r as never));
       router.refresh();
@@ -40,7 +44,7 @@ export function ElencoFotos({ id, version, index, pessoas, onClose }: {
     setOpcoes(null);
     setAviso('');
     pedido.current = k;
-    const r = await opcoesFotoPessoa(pessoas[k].nome);
+    const r = await chamar(() => opcoesFotoPessoa(pessoas[k].nome), FOTOS_CLIENTE_MS, DEMOROU);
     if (pedido.current !== k) return; // já pediu outra pessoa: resposta velha não aparece
     if ('error' in r) return setAviso(r.error);
     setOpcoes(r.opcoes);
