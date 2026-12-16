@@ -178,3 +178,22 @@ test('op pessoas põe e tira a foto de uma pessoa do Elenco (só TMDB/Commons pa
   assert.throws(() => editContent(content, { type: 'pessoas', index: 0, value: fora }), /não passou na validação/);
   assert.throws(() => editContent(content, { type: 'pessoas', index: 0, value: JSON.stringify([{ k: 9, foto }]) }), /pessoa não encontrada/);
 });
+
+test('lugar vazio de imagem: lista e põe foto (slot do bloco e camada da comparação)', () => {
+  const fig = (n: string) => ({ url: `https://img.popcrash.com.br/x/${n}.jpg`, alt: n, credito: n, licenca: 'CC BY 4.0', width: 1200, height: 630 });
+  const fonte = 'Maria Silva disse que o jogo vai sair em março.';
+  const content = withSurface(texto, buildSurface([
+    { component: 'Citacao', texto: 'o jogo vai sair em março', autor: 'Maria Silva' },
+  ], fonte));
+  const comp = withSurface(texto, buildSurface([{ component: 'ComparacaoImagens', titulo: 'Antes e depois', camadas: [{ rotulo: 'Antes', figura: fig('a') }, { rotulo: 'Depois', figura: fig('b') }] }]));
+  assert.equal(fotosDosBlocos(splitContent(comp).blocks).filter((f: any) => f.ref.includes(':camadas:')).length, 2);
+  const blocks = splitContent(content).blocks;
+  assert.equal(blocks[0].component, 'Citacao');
+  assert.equal(fotosDosBlocos(blocks).length, 0);
+  const [vazio] = fotosDosBlocos(blocks, { vazios: true });
+  assert.equal(vazio.vazio, true);
+  const nova = JSON.stringify({ ref: vazio.ref, url: 'https://img.popcrash.com.br/admin/1-foto.jpg', credito: 'Steam', licenca: 'Divulgação', width: 1200, height: 630 });
+  const [posta] = fotosDosBlocos(splitContent(editContent(content, { type: 'foto', value: nova })).blocks);
+  assert.equal(posta.url, 'https://img.popcrash.com.br/admin/1-foto.jpg');
+  assert.ok(posta.alt);
+});

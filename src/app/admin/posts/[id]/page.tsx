@@ -263,11 +263,12 @@ function Studio({ id, post, html, blocks, version }: { id: number; post: Post; h
   const paragrafos = [...html.matchAll(/<(p|ul|ol|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi)]
     .map((m) => m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).map((t) => (t.length > 160 ? `${t.slice(0, 160)}…` : t));
   const total = paragrafos.length;
+  const lugaresFoto = fotosDosBlocos(blocks, { vazios: true }) as Foto[];
   const atuais = blocks.map((b, i) => {
     const fixo = b.component === 'Destaques';
     const at = fixo ? Math.min(1, total) : Number.isInteger(b.apos) ? Math.min(b.apos, total) : Math.round(((i + 1) * total) / (blocks.length + 1));
     const info = infoDe(String(b.component));
-    return { index: i, component: String(b.component), rotulo: rotuloDe(String(b.component)), titulo: String(b.titulo || b.nome || b.pergunta || '').slice(0, 80), at, icone: info.icone, fixo, preview: renderBlock(b as never, `p${i}`, false), pessoas: pessoasDe(b) };
+    return { index: i, component: String(b.component), rotulo: rotuloDe(String(b.component)), titulo: String(b.titulo || b.nome || b.pergunta || '').slice(0, 80), at, icone: info.icone, fixo, preview: renderBlock(b as never, `p${i}`, false), pessoas: pessoasDe(b), imagens: lugaresFoto.filter((f) => f.indice === i).length };
   });
   const texto = `${post.title ?? ''} ${html.replace(/<[^>]+>/g, ' ')}`;
   const combina = new Set(selectComponents({ niche: String(post.niche ?? ''), text: texto, mode: 'dinamico' }));
@@ -281,25 +282,31 @@ const pessoasDe = (b: Record<string, any>) => (b.component === 'Elenco' && Array
   : undefined);
 
 // Fotos do meio da matéria (Ilustração, Galeria, imagens dos blocos): escolhe uma e edita no mesmo editor da capa.
-type Foto = { ref: string; bloco: string; url: string; alt: string; credito: string; licenca: string; pagina: string };
-function PhotoEditor({ id, post, q, foto }: { id: number; post: Post; q?: string; foto?: string }) {
-  const fotos = fotosDosBlocos(splitContent(post.content).blocks) as Foto[];
-  if (!fotos.length) return <p className="adm-empty">Esta matéria não tem fotos no meio do texto. Para pôr uma, use a aba Blocos.</p>;
-  const atual = fotos.find((f) => f.ref === foto);
+// Lugares vazios (bloco que aceita imagem e está sem) também aparecem, para pôr uma (Douglas, 16/12).
+// ?bloco=i mostra só as de um bloco (botão "Imagens" da aba Blocos).
+type Foto = { ref: string; bloco: string; indice: number; dica: string; vazio?: boolean; url: string; alt: string; credito: string; licenca: string; pagina: string };
+function PhotoEditor({ id, post, q, foto, bloco }: { id: number; post: Post; q?: string; foto?: string; bloco?: string }) {
+  const todas = fotosDosBlocos(splitContent(post.content).blocks, { vazios: true }) as Foto[];
+  const so = bloco !== undefined && /^\d+$/.test(bloco) ? Number(bloco) : null;
+  const fotos = so === null ? todas : todas.filter((f) => f.indice === so);
+  if (!fotos.length) return <p className="adm-empty">Esta matéria não tem lugar para foto no meio do texto. Para pôr uma, use a aba Blocos.</p>;
+  const atual = fotos.find((f) => f.ref === foto) ?? (fotos.length === 1 ? fotos[0] : undefined);
+  const filtro = so === null ? '' : `&bloco=${so}`;
   return (
     <section className="adm-blocks" id="fotos">
-      <h2>Fotos do meio da matéria</h2>
+      <h2>{so === null ? 'Fotos do meio da matéria' : `Imagens do bloco ${rotuloDe(fotos[0].bloco)}`}</h2>
+      {so !== null && <p><Link href={`/admin/posts/${id}?aba=fotos`}>Ver todas as fotos da matéria</Link></p>}
       <ul className="adm-fotos">
         {fotos.map((f) => (
-          <li key={f.ref} className={f.ref === foto ? 'is-on' : ''}>
-            <Link href={`/admin/posts/${id}?aba=fotos&foto=${encodeURIComponent(f.ref)}`}>
-              <img src={safeUrl(f.url) ?? ''} alt={f.alt} loading="lazy" />
-              <span>{f.bloco} · {f.credito || 'sem crédito'}</span>
+          <li key={f.ref} className={f.ref === atual?.ref ? 'is-on' : ''}>
+            <Link href={`/admin/posts/${id}?aba=fotos${filtro}&foto=${encodeURIComponent(f.ref)}`}>
+              {f.vazio ? <span className="adm-foto-vazia">+ Pôr imagem</span> : <img src={safeUrl(f.url) ?? ''} alt={f.alt} loading="lazy" />}
+              <span>{rotuloDe(f.bloco)}{f.dica ? ` · ${f.dica}` : ''} · {f.vazio ? 'sem imagem' : f.credito || 'sem crédito'}</span>
             </Link>
           </li>
         ))}
       </ul>
-      {atual ? <CoverPicker id={id} post={post} q={q} foto={atual} /> : <p className="adm-empty">Escolha uma foto para trocar ou editar.</p>}
+      {atual ? <CoverPicker id={id} post={post} q={q || (atual.vazio ? atual.dica : '') || undefined} foto={atual} /> : <p className="adm-empty">Escolha uma foto para trocar ou um lugar vazio para pôr uma.</p>}
     </section>
   );
 }
@@ -333,10 +340,10 @@ async function CoverPicker({ id, post, q: typed, erro, foto }: { id: number; pos
   const credit = String(post.cover_credit ?? '') || creditFromContent(String(post.content ?? '')).credit;
   if (url && credit) own.unshift({ cover_url: url, cover_credit: credit, cover_license: '', cover_source_url: null, label: 'Capa atual' });
   if (foto) {
-    const start = { cover_url: foto.url, cover_credit: foto.credito, cover_license: foto.licenca, cover_source_url: foto.pagina || null, label: 'Foto atual' };
+    const start = foto.vazio ? null : { cover_url: foto.url, cover_credit: foto.credito, cover_license: foto.licenca, cover_source_url: foto.pagina || null, label: 'Foto atual' };
     return (
-      <CoverEditor id={id} q={q} own={own.filter((o) => o.cover_url !== foto.url)} groups={groups} project={null}
-        current={{ url: foto.url, credit: foto.credito }} aiReady={aiCoverReady()} r2={r2Ready()}
+      <CoverEditor id={id} q={q} own={foto.vazio ? own : own.filter((o) => o.cover_url !== foto.url)} groups={groups} project={null}
+        current={foto.vazio ? null : { url: foto.url, credit: foto.credito }} aiReady={aiCoverReady()} r2={r2Ready()}
         target={{ ref: foto.ref, version: String(post.content_version ?? ''), start }} />
     );
   }
@@ -362,7 +369,7 @@ const SECTION: Record<string, 'pendentes' | 'publicadas' | 'reprovadas'> = {
   published: 'publicadas', draft: 'pendentes', pending: 'pendentes', archived: 'reprovadas', rejected: 'reprovadas',
 };
 
-type Search = { aba?: string; q?: string; foto?: string; sugerir?: string; parte?: string; pedido?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string };
+type Search = { aba?: string; q?: string; foto?: string; bloco?: string; sugerir?: string; parte?: string; pedido?: string; erro?: string; erro_bloco?: string; erro_status?: string; erro_texto?: string };
 
 // Pedido de sugestão vindo do formulário GET (parte = parágrafo; pedido = texto do editor, inteiro até 4000).
 function pedidoDe(sp: Search): Pedido {
@@ -443,7 +450,7 @@ function TabBody({ id, post, aba, sp }: { id: number; post: Post; aba: Aba; sp: 
     case 'capa': return <CoverPicker id={id} post={post} q={sp.q} erro={err(sp.erro)} />;
     case 'texto': return <TextEditor id={id} post={post} erro={err(sp.erro_texto)} />;
     case 'blocos': return <BlockEditor id={id} post={post} erro={err(sp.erro_bloco)} sugerir={pedidoDe(sp)} />;
-    case 'fotos': return <PhotoEditor id={id} post={post} q={sp.q} foto={sp.foto} />;
+    case 'fotos': return <PhotoEditor id={id} post={post} q={sp.q} foto={sp.foto} bloco={sp.bloco} />;
     default: return <Preview post={post} />;
   }
 }
