@@ -279,7 +279,7 @@
 .bs-zona.is-pegando { border-color: var(--orange, #ff6a00); background: rgba(255,106,0,.06); cursor: pointer; }
 .bs-zona.is-alvo { border-color: var(--orange, #ff6a00); background: rgba(255,106,0,.18); }
 .bs-zona-dica { text-align: center; color: var(--muted, #888); font-size: 12px; }
-.bs-chip { display: grid; grid-template-columns: 64px 1fr auto auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); cursor: grab; user-select: none; -webkit-user-select: none; }
+.bs-chip { display: grid; grid-template-columns: 64px 1fr repeat(3, auto); align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); cursor: grab; user-select: none; -webkit-user-select: none; }
 .bs-chip.is-remover { border-color: #c33; }
 .bs-chip-nome { display: grid; }
 .bs-chip-nome small { color: var(--muted, #aaa); font-size: 12px; }
@@ -294,3 +294,13 @@
 .bs-ghost { position: fixed; transform: translate(-50%, -130%); pointer-events: none; z-index: 60; background: var(--orange, #ff6a00); color: #111; font-weight: 800; padding: 6px 10px; border-radius: 999px; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
 .bs-mais { margin-top: 16px; }
 .bs-mais > summary { cursor: pointer; color: var(--muted, #aaa); font-size: 14px; padding: 6px 0; }
+
+/* Fotos do elenco (aba Blocos) */
+.bs-pessoas { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
+.bs-pessoa { display: grid; grid-template-columns: 56px 1fr auto auto; align-items: center; gap: 10px; }
+.bs-pessoa img, .bs-iniciais { width: 56px; height: 72px; border-radius: 6px; object-fit: cover; background: var(--surface-2); display: grid; place-items: center; font-weight: 700; }
+.bs-opcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 8px 0 0 66px; }
+.bs-opcao { display: grid; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: inherit; cursor: pointer; text-align: left; }
+.bs-opcao img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; }
+.bs-opcao small { font-size: 11px; line-height: 1.3; }
+@media (max-width: 640px) { .bs-opcoes { margin-left: 0; } }

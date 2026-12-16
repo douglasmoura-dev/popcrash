@@ -3,11 +3,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { editBlock, fillBlock } from '../../actions';
 import { BlockIcon } from './BlockIcon';
+import { ElencoFotos, type Pessoa } from './ElencoFotos';
 import { GRUPOS, type Icone } from '@/lib/block-catalog';
 
 export type Tipo = { name: string; rotulo: string; grupo: string; icone: Icone; desc: string; combina: boolean };
-export type Atual = { index: number; component: string; rotulo: string; titulo: string; at: number; icone: Icone; fixo: boolean; preview: ReactNode };
+export type Atual = { index: number; component: string; rotulo: string; titulo: string; at: number; icone: Icone; fixo: boolean; preview: ReactNode; pessoas?: Pessoa[] };
 type Arrasto = { kind: 'novo'; name: string } | { kind: 'mover'; index: number };
+const SEGURAR_MS = 300; // dedo: tempo segurando até começar a arrastar
+const ARRASTO_PX = 8; // distância que separa arrastar de tocar/rolar
 type Montagem = { name: string; apos: number; estado: 'montando' | 'pronto' | 'erro'; bloco?: Record<string, unknown>; preview?: ReactNode; erro?: string };
 
 // Aba Blocos para quem nunca mexeu (Douglas, 16/12): catálogo com desenho e explicação, arrastar o bloco para o
@@ -24,6 +27,7 @@ export function BlockStudio({ id, version, paragrafos, atuais, tipos }: {
   const [json, setJson] = useState('');
   const [busy, setBusy] = useState(false);
   const [remover, setRemover] = useState<number | null>(null);
+  const [fotos, setFotos] = useState<number | null>(null); // bloco Elenco com o painel de fotos aberto
   const drag = useRef<{ a: Arrasto; x0: number; y0: number; on: boolean; label: string; touch: boolean; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   const lista = useMemo(() => (grupo === 'Sugeridos' ? tipos.filter((t) => t.combina) : tipos.filter((t) => t.grupo === grupo)), [grupo, tipos]);
@@ -47,7 +51,7 @@ export function BlockStudio({ id, version, paragrafos, atuais, tipos }: {
         d.on = true;
         navigator.vibrate?.(20);
         setGhost({ x: d.x0, y: d.y0, label });
-      }, 300);
+      }, SEGURAR_MS);
     } else {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     }
@@ -56,7 +60,7 @@ export function BlockStudio({ id, version, paragrafos, atuais, tipos }: {
   function move(e: React.PointerEvent) {
     const d = drag.current;
     if (!d) return;
-    const longe = Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 8;
+    const longe = Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > ARRASTO_PX;
     if (!d.on && longe && d.touch) { clearTimeout(d.timer); drag.current = null; return; } // está rolando a tela
     if (!d.on && longe) d.on = true;
     if (!d.on) return;
@@ -119,6 +123,7 @@ export function BlockStudio({ id, version, paragrafos, atuais, tipos }: {
               <summary>Ver</summary>
               <div className="bs-previa">{b.preview}</div>
             </details>
+            {b.pessoas && <button type="button" className="adm-btn" onPointerDown={(e) => e.stopPropagation()} onClick={() => setFotos(b.index)}>Fotos</button>}
             {remover === b.index
               ? <button type="button" className="adm-btn adm-reject" disabled={busy} onPointerDown={(e) => e.stopPropagation()} onClick={() => enviar({ op: 'remove', index: String(b.index) })}>Remover mesmo</button>
               : <button type="button" className="bs-x" aria-label={`Remover ${b.rotulo}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => setRemover(b.index)}>×</button>}
@@ -193,6 +198,11 @@ export function BlockStudio({ id, version, paragrafos, atuais, tipos }: {
           </div>
         </div>
       )}
+
+      {fotos !== null && (() => {
+        const b = atuais.find((x) => x.index === fotos);
+        return b?.pessoas ? <ElencoFotos id={id} version={version} index={b.index} pessoas={b.pessoas} onClose={() => setFotos(null)} /> : null;
+      })()}
 
       {ghost && <div className="bs-ghost" style={{ left: ghost.x, top: ghost.y }}>{ghost.label}</div>}
     </div>

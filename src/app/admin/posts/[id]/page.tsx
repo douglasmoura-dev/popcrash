@@ -267,7 +267,7 @@ function Studio({ id, post, html, blocks, version }: { id: number; post: Post; h
     const fixo = b.component === 'Destaques';
     const at = fixo ? Math.min(1, total) : Number.isInteger(b.apos) ? Math.min(b.apos, total) : Math.round(((i + 1) * total) / (blocks.length + 1));
     const info = infoDe(String(b.component));
-    return { index: i, component: String(b.component), rotulo: rotuloDe(String(b.component)), titulo: String(b.titulo || b.nome || b.pergunta || '').slice(0, 80), at, icone: info.icone, fixo, preview: renderBlock(b as never, `p${i}`, false) };
+    return { index: i, component: String(b.component), rotulo: rotuloDe(String(b.component)), titulo: String(b.titulo || b.nome || b.pergunta || '').slice(0, 80), at, icone: info.icone, fixo, preview: renderBlock(b as never, `p${i}`, false), pessoas: pessoasDe(b) };
   });
   const texto = `${post.title ?? ''} ${html.replace(/<[^>]+>/g, ' ')}`;
   const combina = new Set(selectComponents({ niche: String(post.niche ?? ''), text: texto, mode: 'dinamico' }));
@@ -275,6 +275,10 @@ function Studio({ id, post, html, blocks, version }: { id: number; post: Post; h
   return <BlockStudio id={id} version={version} paragrafos={paragrafos} atuais={atuais} tipos={tipos} />;
 }
 const rotuloDe = (name: string) => abaRotulo(name) || name;
+// Elenco: nome e foto de cada pessoa para o painel de fotos da aba Blocos.
+const pessoasDe = (b: Record<string, any>) => (b.component === 'Elenco' && Array.isArray(b.pessoas)
+  ? b.pessoas.map((p: Record<string, any>) => ({ nome: String(p?.nome ?? ''), ...(typeof p?.foto?.url === 'string' ? { foto: safeUrl(p.foto.url) ?? undefined } : {}) }))
+  : undefined);
 
 // Fotos do meio da matéria (Ilustração, Galeria, imagens dos blocos): escolhe uma e edita no mesmo editor da capa.
 type Foto = { ref: string; bloco: string; url: string; alt: string; credito: string; licenca: string; pagina: string };

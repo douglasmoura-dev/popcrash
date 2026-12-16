@@ -10,6 +10,7 @@ import { splitContent, validBlocks } from './a2ui.mjs';
 import { paragraphs } from './visual-plan.mjs';
 import { CATALOGO_ADMIN, exemploBloco } from './editorial.mjs';
 import { COMPONENTS } from './a2ui-catalog.mjs';
+import { stripPhotos } from './cast-photos.mjs';
 
 const NO_ADMIN = new Set(CATALOGO_ADMIN.map((c) => c.name));
 export const PEDIDO_MAX = 4000;
@@ -61,7 +62,8 @@ export function filtraSugestoes(blocos, { content, title, fonte = '', repetir = 
   const ja = new Set(repetir ? [] : blocks.map((b) => b.component));
   const total = paragraphs(html).length;
   const base = `${title} ${limpa(html, 20000)} ${fonte}`;
-  return validBlocks((Array.isArray(blocos) ? blocos : []).filter((b) => NO_ADMIN.has(b?.component) && !ja.has(b.component)), base)
+  // Foto nunca vem da IA (Elenco/Barras): o código busca depois (cast-photos.mjs).
+  return validBlocks(stripPhotos((Array.isArray(blocos) ? blocos : []).filter((b) => NO_ADMIN.has(b?.component) && !ja.has(b.component))), base)
     .filter((b, i, a) => a.findIndex((x) => x.component === b.component) === i)
     .map((b) => (Number.isInteger(b.apos) && b.apos > total ? { ...b, apos: total } : b))
     .slice(0, MAX_SUGESTOES);

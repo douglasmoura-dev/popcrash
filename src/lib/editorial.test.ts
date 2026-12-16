@@ -162,3 +162,19 @@ test('fotos do meio da matéria: lista e troca uma só, com crédito', () => {
   assert.throws(() => editContent(content, { type: 'foto', value: JSON.stringify({ ref, url: 'https://img.popcrash.com.br/y.jpg', credito: '' }) }), /crédito/);
   assert.throws(() => editContent(content, { type: 'foto', value: JSON.stringify({ ref: '9:0:imagem:0', url: 'https://img.popcrash.com.br/y.jpg', credito: 'x' }) }), /não encontrada/);
 });
+
+test('op pessoas põe e tira a foto de uma pessoa do Elenco (só TMDB/Commons passa)', () => {
+  const fonte = 'Paolla Oliveira e Emílio Dantas estão no elenco.';
+  const elenco = { component: 'Elenco', titulo: 'Elenco', pessoas: [{ nome: 'Paolla Oliveira' }, { nome: 'Emílio Dantas' }] };
+  const content = withSurface(texto, buildSurface([elenco], fonte));
+  const foto = { url: 'https://image.tmdb.org/t/p/w185/abc.jpg', credito: 'TMDB', pagina: 'https://www.themoviedb.org/person/42' };
+  const com = editContent(content, { type: 'pessoas', index: 0, value: JSON.stringify([{ k: 1, foto }]) });
+  const pessoas = splitContent(com).blocks[0].pessoas;
+  assert.equal(pessoas[1].foto.url, foto.url);
+  assert.equal(pessoas[0].foto, undefined);
+  const sem = editContent(com, { type: 'pessoas', index: 0, value: JSON.stringify([{ k: 1, foto: null }]) });
+  assert.equal(splitContent(sem).blocks[0].pessoas[1].foto, undefined);
+  const fora = JSON.stringify([{ k: 0, foto: { url: 'https://img.popcrash.com.br/x.jpg', credito: 'eu', pagina: 'https://exemplo.com' } }]);
+  assert.throws(() => editContent(content, { type: 'pessoas', index: 0, value: fora }), /não passou na validação/);
+  assert.throws(() => editContent(content, { type: 'pessoas', index: 0, value: JSON.stringify([{ k: 9, foto }]) }), /pessoa não encontrada/);
+});

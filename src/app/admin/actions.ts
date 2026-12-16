@@ -24,6 +24,8 @@ import { searchCovers, type PagedResult } from '@/lib/cover-search';
 import { coverKeywords } from '@/lib/cover-keywords';
 import { editContent, editText, editorialChecks } from '../../../scripts/editorial.mjs';
 import { preencherBloco } from '../../../scripts/sugerir-blocos.mjs';
+import { fotosNasPessoas, opcoesDeFoto } from '../../../scripts/cast-photos.mjs';
+import { splitContent as lerBlocos } from '../../../scripts/a2ui.mjs';
 import { renderBlock } from '@/components/A2uiBlocks';
 import type { ReactNode } from 'react';
 import { cleanHtml } from '@/lib/html';
@@ -752,6 +754,8 @@ export async function saveBlockPhoto(postIdRaw: number, version: string, ref: st
 // dados da matéria e da fonte (scripts/sugerir-blocos.mjs, conferido como no fill-news). Nada é gravado aqui:
 // volta o bloco e a prévia; "Inserir" usa editBlock (op add). Uma IA por vez no site, com prazo.
 const IA_PRAZO_MS = 50_000;
+const FOTOS_PRAZO_MS = 30_000;
+const comPrazo = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error('a busca de fotos demorou demais; tente de novo')), ms))]);
 async function aiSlot<T>(fn: () => Promise<T>): Promise<T> {
   return (await db.begin(async (tx) => {
     const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS got', [LOCK_NS, 'admin-ia-blocos']);
@@ -769,8 +773,69 @@ export async function fillBlock(postIdRaw: number, componente: string, aposRaw: 
     if (!post) throw new Error('matéria não encontrada');
     const { bloco } = await aiSlot(() => preencherBloco(post, { componente: str(componente, 40), apos }));
     if (!bloco) return { error: 'a matéria e a fonte não têm dados para esse bloco; tente outro tipo' };
+    // Elenco já vem com as fotos certas (TMDB/Commons), como no fill-news; sem foto certa fica com as iniciais.
+    if (bloco.component === 'Elenco') await comPrazo(globalSlot('search', () => fotosNasPessoas(bloco.pessoas)), FOTOS_PRAZO_MS).catch(() => 0);
     return { bloco, preview: renderBlock(bloco as never, 'previa', false) };
   } catch (e) {
     return { error: (e instanceof Error ? e.message : 'não deu para montar o bloco').slice(0, 200) };
+  }
+}
+
+// Fotos das pessoas do Elenco no /admin (Douglas, 16/12: "add um de elenco e ele não buscou as imagens"; "tem que ter
+// um botão de buscar imagem"). Só TMDB/Commons (a validação do Elenco recusa outro host). Mesma trava otimista do editBlock.
+type FotoPessoa = { url: string; credito: string; pagina: string; licenca?: string; legenda?: string };
+async function gravaPessoas(id: number, version: string, index: number, value: { k: number; foto: FotoPessoa | null }[]) {
+  const [post] = await db.unsafe('SELECT content, md5(content) AS v FROM posts WHERE id = $1', [id]);
+  if (!post || post.v !== version) throw new Error(post ? MUDOU : 'matéria não encontrada');
+  const content = editContent(String(post.content ?? ''), { type: 'pessoas', index, value: JSON.stringify(value) } as Parameters<typeof editContent>[1]);
+  const res = await db.unsafe('UPDATE posts SET content = $1 WHERE id = $2 AND md5(content) = $3', [content, id, version]);
+  if (!res.count) throw new Error(MUDOU);
+  refresh(id);
+}
+const idx = (v: unknown, max: number) => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) < max ? Number(v) : null);
+const erroDe = (e: unknown, msg: string) => ({ error: (e instanceof Error ? e.message : msg).slice(0, 200) });
+
+export async function buscarFotosElenco(postIdRaw: number, version: string, indexRaw: number): Promise<{ achadas: number; faltam: number } | { error: string }> {
+  await requireAdmin();
+  const id = Number(postIdRaw);
+  const index = idx(indexRaw, 60);
+  if (!Number.isInteger(id) || id <= 0 || index === null) return { error: 'bloco inválido' };
+  try {
+    const [post] = await db.unsafe('SELECT content FROM posts WHERE id = $1', [id]);
+    const pessoas = (lerBlocos(String(post?.content ?? '')).blocks[index]?.pessoas ?? []) as { nome: string; foto?: FotoPessoa }[];
+    if (!Array.isArray(pessoas) || !pessoas.length) throw new Error('esse bloco não tem pessoas');
+    const copia = pessoas.map((p) => ({ ...p }));
+    const achadas = await comPrazo(globalSlot('search', () => fotosNasPessoas(copia)), FOTOS_PRAZO_MS);
+    const novas = copia.map((p, k) => ({ k, foto: p.foto ?? null })).filter((x, k) => x.foto && !pessoas[k].foto);
+    if (novas.length) await gravaPessoas(id, String(version), index, novas);
+    return { achadas, faltam: copia.filter((p) => !p.foto).length };
+  } catch (e) {
+    return erroDe(e, 'não deu para buscar as fotos');
+  }
+}
+
+export async function opcoesFotoPessoa(nomeRaw: string): Promise<{ opcoes: FotoPessoa[] } | { error: string }> {
+  await requireAdmin();
+  const nome = str(nomeRaw, 60);
+  if (!nome) return { error: 'nome vazio' };
+  try {
+    return { opcoes: await comPrazo(globalSlot('search', () => opcoesDeFoto(nome)), FOTOS_PRAZO_MS) };
+  } catch (e) {
+    return erroDe(e, 'não deu para buscar fotos');
+  }
+}
+
+export async function salvarFotoPessoa(postIdRaw: number, version: string, indexRaw: number, kRaw: number, foto: FotoPessoa | null): Promise<{ ok: true } | { error: string }> {
+  await requireAdmin();
+  const id = Number(postIdRaw);
+  const index = idx(indexRaw, 60);
+  const k = idx(kRaw, 12);
+  if (!Number.isInteger(id) || id <= 0 || index === null || k === null) return { error: 'pessoa inválida' };
+  const limpa = foto && { url: str(foto.url, 400), credito: str(foto.credito, 140), pagina: str(foto.pagina, 300), ...(foto.licenca ? { licenca: str(foto.licenca, 40) } : {}) };
+  try {
+    await gravaPessoas(id, String(version), index, [{ k, foto: limpa || null }]);
+    return { ok: true };
+  } catch (e) {
+    return erroDe(e, 'não deu para salvar a foto');
   }
 }
