@@ -9,7 +9,12 @@ export default async function Legado(props: { params: Promise<{ legado: string[]
   const { legado } = await props.params;
   const slug = legacyPostSlug(legado);
   if (!slug) notFound();
-  const [post] = await db`SELECT slug FROM posts WHERE slug = ${slug} AND status = 'published' LIMIT 1`;
+  // postgres.js: o valor interpolado vira parâmetro ($1), não texto do SQL.
+  const [post] = await db`
+    SELECT slug FROM posts
+    WHERE slug = ${slug} AND status = 'published'
+    LIMIT 1
+  `;
   if (!post) notFound();
   permanentRedirect(`/posts/${encodeURIComponent(post.slug)}`);
 }
