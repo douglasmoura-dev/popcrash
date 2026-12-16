@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
 import { safeUrl } from '@/lib/html';
 import { renderContent } from '@/lib/render';
-import { MateriaBody, splitContent } from '@/components/A2uiBlocks';
+import { MateriaBody, renderBlock, splitContent } from '@/components/A2uiBlocks';
 import { NicheTag } from '@/components/PostCard';
 import { ArticleCover } from '@/components/ArticleCover';
 import { NICHES, formatDate, isoDate } from '@/components/niches';
@@ -18,9 +18,12 @@ import { CoverEditor } from './CoverEditor';
 import { cleanProject, projectUrlFor, type Project } from '@/lib/cover-editor';
 import { PontosEditor } from './PontosEditor';
 import { AddBlock } from './AddBlock';
+import { BlockStudio } from './BlockStudio';
+import { infoDe } from '@/lib/block-catalog';
+import { selectComponents } from '../../../../../scripts/prompts.mjs';
 import { Sugestoes } from './Sugestoes';
 import { Suspense } from 'react';
-import { leaves } from '../../../../../scripts/a2ui-catalog.mjs';
+import { abaRotulo, leaves } from '../../../../../scripts/a2ui-catalog.mjs';
 import { aiCoverReady } from '@/lib/ai-cover';
 import { r2Ready } from '@/lib/r2';
 import { approvePost, editBlock, editTextAction, pinPost, rejectPost, setNiche, setStatus, unpinPost, unpublishPost } from '../../actions';
@@ -178,10 +181,12 @@ function BlockEditor({ id, post, erro, sugerir }: { id: number; post: Post; erro
   const { html, blocks } = splitContent(post.content);
   const total = paragraphs(html).length;
   const version = String(post.content_version ?? '');
-  const add = (
-    <>
+  const studio = <Studio id={id} post={post} html={html} blocks={blocks} version={version} />;
+  const mais = (
+    <details className="bs-mais" open={!!sugerir}>
+      <summary>Mais opções: a IA escolhe os blocos, ou escrever o bloco à mão</summary>
       <div className="adm-ia-box">
-        <h3>Sugerir com IA</h3>
+        <h3>Deixar a IA escolher</h3>
         <SugerirForm id={id} html={html} atual={sugerir} />
         {sugerir && (
           <Suspense fallback={<p className="adm-empty">A IA está lendo a matéria, a fonte e o catálogo… (até 1 minuto)</p>}>
@@ -190,9 +195,10 @@ function BlockEditor({ id, post, erro, sugerir }: { id: number; post: Post; erro
         )}
       </div>
       <AddBlock id={id} version={version} total={total} catalogo={CATALOGO_ADMIN} action={editBlock} />
-    </>
+    </details>
   );
-  if (!blocks.length) return <section className="adm-blocks" id="blocos"><p className="adm-empty">Esta matéria não tem blocos interativos.</p>{add}</section>;
+  const add = <>{studio}{mais}</>;
+  if (!blocks.length) return <section className="adm-blocks" id="blocos">{erro && <p className="adm-error" role="alert">Não editei o bloco: {erro}</p>}{add}</section>;
   const Op = ({ i, op, label, disabled }: { i: number; op: string; label: string; disabled?: boolean }) => (
     <form action={editBlock}>
       <input type="hidden" name="id" value={id} />
@@ -207,6 +213,8 @@ function BlockEditor({ id, post, erro, sugerir }: { id: number; post: Post; erro
       <h2>Blocos da matéria</h2>
       {erro && <p className="adm-error" role="alert">Não editei o bloco: {erro}</p>}
       {add}
+      <details className="bs-mais">
+      <summary>Lista detalhada dos blocos (origem, licença, pontos da imagem)</summary>
       <ol>
         {blocks.map((b: Record<string, any>, i: number) => {
           const p = provenance(b);
@@ -244,9 +252,29 @@ function BlockEditor({ id, post, erro, sugerir }: { id: number; post: Post; erro
           );
         })}
       </ol>
+      </details>
     </section>
   );
 }
+
+// Estúdio de blocos: dados para o componente de arrastar (parágrafos, blocos atuais com prévia e posição, catálogo
+// com desenho e o que combina com o texto). Posição igual à do MateriaBody: Resumo no topo, "apos", ou espalhado.
+function Studio({ id, post, html, blocks, version }: { id: number; post: Post; html: string; blocks: Record<string, any>[]; version: string }) {
+  const paragrafos = [...html.matchAll(/<(p|ul|ol|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi)]
+    .map((m) => m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).map((t) => (t.length > 160 ? `${t.slice(0, 160)}…` : t));
+  const total = paragrafos.length;
+  const atuais = blocks.map((b, i) => {
+    const fixo = b.component === 'Destaques';
+    const at = fixo ? Math.min(1, total) : Number.isInteger(b.apos) ? Math.min(b.apos, total) : Math.round(((i + 1) * total) / (blocks.length + 1));
+    const info = infoDe(String(b.component));
+    return { index: i, component: String(b.component), rotulo: rotuloDe(String(b.component)), titulo: String(b.titulo || b.nome || b.pergunta || '').slice(0, 80), at, icone: info.icone, fixo, preview: renderBlock(b as never, `p${i}`, false) };
+  });
+  const texto = `${post.title ?? ''} ${html.replace(/<[^>]+>/g, ' ')}`;
+  const combina = new Set(selectComponents({ niche: String(post.niche ?? ''), text: texto, mode: 'dinamico' }));
+  const tipos = CATALOGO_ADMIN.map((c: { name: string; rotulo: string }) => ({ name: c.name, rotulo: c.rotulo, ...infoDe(c.name), combina: combina.has(c.name) }));
+  return <BlockStudio id={id} version={version} paragrafos={paragrafos} atuais={atuais} tipos={tipos} />;
+}
+const rotuloDe = (name: string) => abaRotulo(name) || name;
 
 // Fotos do meio da matéria (Ilustração, Galeria, imagens dos blocos): escolhe uma e edita no mesmo editor da capa.
 type Foto = { ref: string; bloco: string; url: string; alt: string; credito: string; licenca: string; pagina: string };

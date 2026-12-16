@@ -8,7 +8,8 @@ import { fetchPublic, pageText } from './fonte.mjs';
 import { isPublicHttps } from './safe-url.mjs';
 import { splitContent, validBlocks } from './a2ui.mjs';
 import { paragraphs } from './visual-plan.mjs';
-import { CATALOGO_ADMIN } from './editorial.mjs';
+import { CATALOGO_ADMIN, exemploBloco } from './editorial.mjs';
+import { COMPONENTS } from './a2ui-catalog.mjs';
 
 const NO_ADMIN = new Set(CATALOGO_ADMIN.map((c) => c.name));
 export const PEDIDO_MAX = 4000;
@@ -55,9 +56,9 @@ async function lerFonte(url) {
 }
 
 // Sugestões validadas: só tipos do catálogo da redação, que ainda não existem na matéria, com dado conferido.
-export function filtraSugestoes(blocos, { content, title, fonte = '' }) {
+export function filtraSugestoes(blocos, { content, title, fonte = '', repetir = false }) {
   const { html, blocks } = splitContent(content);
-  const ja = new Set(blocks.map((b) => b.component));
+  const ja = new Set(repetir ? [] : blocks.map((b) => b.component));
   const total = paragraphs(html).length;
   const base = `${title} ${limpa(html, 20000)} ${fonte}`;
   return validBlocks((Array.isArray(blocos) ? blocos : []).filter((b) => NO_ADMIN.has(b?.component) && !ja.has(b.component)), base)
@@ -76,4 +77,31 @@ export async function sugerirBlocos(post, { parte = null, pedido = '' } = {}, de
     messages: [{ role: 'system', content: '/no_think' }, { role: 'user', content: promptSugestao({ title, niche: post.niche, content, fonte, parte, pedido }) }],
   });
   return { propostos: blocos.length, sugestoes: filtraSugestoes(blocos, { content, title, fonte }) };
+}
+
+// Bloco escolhido pelo editor (arrastou do catálogo para um ponto da matéria): a IA preenche SÓ esse tipo, com os
+// dados da matéria e da fonte, para aquele trecho. Mesma conferência das sugestões; pode repetir um tipo que já existe.
+export function promptPreencher({ title, niche, content, fonte = '', componente, apos = null }) {
+  const def = COMPONENTS[componente];
+  const formato = def?.prompt || JSON.stringify(exemploBloco(componente));
+  const base = promptSugestao({ title, niche, content, fonte, parte: apos });
+  return base.replace(/Você é editor visual[\s\S]*?Responda só com JSON válido: \{"blocos":\[\.\.\.\]\}\./,
+    `Você é editor visual do PopCrash. O editor escolheu um bloco ${componente} para esta matéria${Number.isInteger(apos) ? `, depois do parágrafo ${apos}` : ''}. `
+    + `Preencha exatamente UM bloco ${componente} com os dados da matéria ou da fonte (nunca invente número, data ou nome; campo sem dado fica de fora), `
+    + `com "apos": ${Number.isInteger(apos) ? apos : 'o parágrafo que fala daquilo'}. Formato: ${formato}. Responda só com JSON válido: {"blocos":[...]}.`);
+}
+
+/** @param {Record<string, any>} post @param {{ componente: string, apos?: number | null }} o @param {Record<string, any>} [deps] */
+export async function preencherBloco(post, { componente, apos = null }, deps = {}) {
+  if (!NO_ADMIN.has(componente)) throw new Error('bloco fora do catálogo');
+  const fonte = await (deps.lerFonte || lerFonte)(String(post.source_url ?? ''));
+  const content = String(post.content ?? '');
+  const title = String(post.title ?? '');
+  const { value: blocos } = await (deps.chat || chat)({
+    task: 'bloco-admin', version: PROMPT_VERSION, json: true, maxTokens: 2500, temperature: 0.1, validate: parseBlocos,
+    messages: [{ role: 'system', content: '/no_think' }, { role: 'user', content: promptPreencher({ title, niche: post.niche, content, fonte, componente, apos }) }],
+  });
+  const ok = filtraSugestoes(blocos.filter((b) => b?.component === componente), { content, title, fonte, repetir: true });
+  const bloco = ok[0] ? { ...ok[0], ...(Number.isInteger(apos) ? { apos } : {}) } : null;
+  return { bloco, propostos: blocos.length };
 }
