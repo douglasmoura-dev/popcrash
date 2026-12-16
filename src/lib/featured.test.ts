@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appeal, rankFeatured, topTopics, type TrendPost } from './featured.ts';
+import { appeal, rankFeatured, topTopics, type TrendPost, mergeFeatured } from './featured.ts';
 
 const NOW = Date.parse('2026-12-14T12:00:00Z');
 const h = (n: number) => new Date(NOW - n * 36e5).toISOString();
@@ -50,4 +50,16 @@ test('rankFeatured: sem capa cai para o fim', () => {
   const p1 = { ...post(1, 'Nintendo anuncia Zelda', ['Nintendo'], 1), has_cover: false };
   const p2 = post(2, 'Nintendo anuncia Mario', ['Nintendo'], 2);
   assert.equal(rankFeatured([p1, p2], { now: NOW })[0].post.id, 2);
+});
+
+test('fixadas abrem o carrossel e o ranking completa sem repetir', () => {
+  assert.deepEqual(mergeFeatured([9, 3], [1, 3, 2, 4, 5, 6]), [9, 3, 1, 2, 4, 5]);
+});
+
+test('sem fixadas, fica o ranking', () => {
+  assert.deepEqual(mergeFeatured([], [1, 2, 3]), [1, 2, 3]);
+});
+
+test('respeita o limite mesmo com fixadas demais', () => {
+  assert.deepEqual(mergeFeatured([1, 2, 3, 4, 5, 6, 7], [8], 6), [1, 2, 3, 4, 5, 6]);
 });

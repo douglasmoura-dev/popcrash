@@ -56,7 +56,7 @@ export function nomeCanonico(nome: string, posts: PostEntidade[]): string | null
 }
 const EVENTO = /\b(awards?|game awards|festival|fest|summer game fest|gamescom|brasil game show|bgs|ccxp|expo|e3|showcase|direct|state of play|oscar|emmy|globo de ouro|anime expo|comic-?con|tga)\b/i;
 
-export type Capa = { url: string; alt: string; credito: string | null; licenca: string | null; fonte: string | null };
+export type Capa = { url: string; alt: string; credito: string | null; licenca: string | null; fonte: string | null; retrato?: boolean };
 export type Item = { rotulo: string; valor: string; post?: string };
 export type Trailer = { videoId: string; titulo: string; post: string };
 export type Personagem = { nome: string; descricao: string; papel?: string; foto?: { url: string; credito?: string; pagina?: string } };
@@ -270,6 +270,23 @@ function descricaoDe(e: { nome: string; tipo: TipoEntidade; linha: string[]; tot
   return `${abre}. ${conta}.`.slice(0, MAX.descricao);
 }
 
+// Foto de pessoa: a do próprio elenco (TMDB/Commons, já com crédito). TMDB vem em w185; no topo usa h632.
+const TMDB_PERFIL = /^(https:\/\/image\.tmdb\.org\/t\/p\/)w185\//;
+function fotoDaPessoa(nome: string, slug: string, porPost: PorPost[]): Capa | null {
+  const x = porPost.flatMap(({ bs }) => bs.filter((b) => b.component === 'Elenco').flatMap((b) => b.pessoas ?? []))
+    .find((x: Bloco) => mesmo(s(x.nome), slug) && s(x.foto?.url));
+  if (!x) return null;
+  const f = x.foto as Bloco;
+  return { url: s(f.url).replace(TMDB_PERFIL, '$1h632/'), alt: nome, credito: s(f.credito) || null, licenca: s(f.licenca) || null, fonte: s(f.pagina) || null, retrato: true };
+}
+
+// Capa do topo: só imagem da própria entidade. Pessoa: foto dela (elenco); outros: capa de matéria sobre ela.
+// Nunca a capa de uma matéria que só cita a entidade (ex.: Lady Gaga com a capa de The Witcher 4).
+function capaDaEntidade(tipo: TipoEntidade, nome: string, slug: string, porPost: PorPost[], sobre: PorPost[]): Capa | null {
+  if (tipo === 'pessoa') return fotoDaPessoa(nome, slug, porPost);
+  return sobre.map(({ p }) => capaDe(p)).find(Boolean) ?? null;
+}
+
 export function montarEntidade(nome: string, slug: string, posts: PostEntidade[]): Entidade {
   const porPost: PorPost[] = posts.map((p) => ({ p, bs: blocosDe(p.content) }));
   // Matéria "sobre" a entidade: ficha com o mesmo nome ou a entidade é a primeira tag.
@@ -285,8 +302,7 @@ export function montarEntidade(nome: string, slug: string, posts: PostEntidade[]
   const trailers = trailersDe(porPost, new Set(sobre.map(({ p }) => p.id)), nome, slug);
   const personagens = personagensDe(blocosSobre, slug);
   const linha = linhaDe(ficha, tipo);
-  // Capa: a da matéria mais recente sobre a entidade; sem ela, a mais recente com capa.
-  const capa = [...sobre.map(({ p }) => p), ...posts].map(capaDe).find(Boolean) ?? null;
+  const capa = capaDaEntidade(tipo, nome, slug, porPost, sobre);
   return {
     slug, nome, tipo, capa, linha, notas, desempenho, trailers, personagens, obras, posts,
     ficha: fichaItens(ficha, tipo),

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { findCovers, loadImage, pollAi, saveEditorCover, startAi, stashImage } from '../../actions';
+import { findCovers, loadImage, pollAi, saveBlockPhoto, saveEditorCover, startAi, stashImage } from '../../actions';
 import { composeScreens, detectScreens } from './screens';
 import { H, W, TONE_FILTER, applyPreset, logoQuery, splitCredits, stripRects, brandsIn, box, hit, visibleCredits, type Fade, type Fill, type Layer, type Look, type Preset, type Project, type Screen, toProject } from '@/lib/cover-editor';
 
@@ -371,8 +371,10 @@ async function reopen(p: Project): Promise<Layer[]> {
 }
 
 // ---------- editor ----------
-export function CoverEditor({ id, current, own, groups, q, aiReady, r2, project }: {
+// target: em vez da capa, troca uma foto do meio da matéria (ref de fotosDosBlocos), abrindo com a foto atual.
+export function CoverEditor({ id, current, own, groups, q, aiReady, r2, project, target }: {
   id: number; current: { url: string; credit: string } | null; own: Item[]; groups: Group[]; q: string; aiReady: boolean; r2: boolean; project: Project | null;
+  target?: { ref: string; version: string; start: Item | null };
 }) {
   const router = useRouter();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -494,6 +496,12 @@ export function CoverEditor({ id, current, own, groups, q, aiReady, r2, project 
     return () => { alive = false; };
   }, [project]);
 
+  // Foto do meio da matéria: abre com a foto atual como primeira camada.
+  useEffect(() => {
+    if (target?.start) addItem(target.start);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target?.ref]);
+
   // Antes de salvar: foto que veio do computador (sem URL) sobe para o R2, para o projeto guardar só endereços.
   async function withUrls(ls: Layer[]): Promise<Layer[]> {
     const up = async (src: string) => { const r = await stashImage(src); if ('error' in r) throw new Error(r.error); return r.url; };
@@ -512,6 +520,13 @@ export function CoverEditor({ id, current, own, groups, q, aiReady, r2, project 
     const out = document.createElement('canvas');
     out.width = W; out.height = H;
     await new Promise<void>((ok) => { render(out, layers, look, null, false, () => {}); ok(); });
+    if (target) {
+      const r = await saveBlockPhoto(id, target.version, target.ref, out.toDataURL('image/jpeg', 0.9), credits);
+      setBusy('');
+      if ('error' in r) return setMsg({ error: r.error });
+      setMsg({ ok: 'Foto trocada na matéria.' });
+      return router.refresh();
+    }
     let project: Project | undefined;
     try {
       const ls = await withUrls(layers);
@@ -528,7 +543,7 @@ export function CoverEditor({ id, current, own, groups, q, aiReady, r2, project 
   return (
     <section className="adm-card ce" id="capa">
       <div className="ce-head">
-        <h2>Capa</h2>
+        <h2>{target ? 'Foto da matéria' : 'Capa'}</h2>
         {current && <span className="ce-now"><img src={current.url} alt="Capa atual" /> Atual · {current.credit || 'sem crédito'}</span>}
       </div>
 

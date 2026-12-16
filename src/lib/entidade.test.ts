@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSurface, withSurface } from '../../scripts/a2ui.mjs';
+import { withCastPhotos } from '../../scripts/cast-photos.mjs';
 import { montarEntidade, entidadeLd, mesmaObra, nomeCanonico, type PostEntidade } from './entidade.ts';
 
 const fonte = 'Grand Theft Auto VI, da Rockstar Games, ação e aventura para PS5 e Xbox Series, chega em 2026. ' +
@@ -94,4 +95,23 @@ test('filme e pessoa: FichaTitulo define o tipo; quem dirige vira pessoa com a o
   const pessoa = montarEntidade('Denis Villeneuve', 'denis-villeneuve', [p]);
   assert.equal(pessoa.tipo, 'pessoa');
   assert.deepEqual(pessoa.obras.map((o) => [o.nome, o.papel]), [['Duna Parte Três', 'Direção']]);
+});
+
+test('capa do topo: pessoa usa a própria foto do elenco; matéria que só cita não empresta capa', async () => {
+  const src = 'The Witcher 4, da CD Projekt Red, traz Lady Gaga como Aurelia e Matthew Lewis como Kaspar.';
+  const fichaW = { component: 'FichaJogo', nome: 'The Witcher 4', desenvolvedora: 'CD Projekt Red' };
+  const elenco = { component: 'Elenco', pessoas: [{ nome: 'Lady Gaga', papel: 'Aurelia' }, { nome: 'Matthew Lewis', papel: 'Kaspar' }] };
+  const base = buildSurface([fichaW, elenco], src);
+  const semWiki = { wd: async () => ({ search: [] }), cm: async () => ({}) };
+  const tmdb = async (q: string) => ({ results: q === 'Lady Gaga' ? [{ id: 237405, name: 'Lady Gaga', profile_path: '/gaga.jpg' }] : [] });
+  const p = (surface: unknown) => post(1, 'The Witcher 4 revela Lady Gaga', ['The Witcher 4', 'Lady Gaga'], [], { content: withSurface(`<p>${src}</p>`, surface) });
+  const semFoto = montarEntidade('Lady Gaga', 'lady-gaga', [p(base)]);
+  assert.equal(semFoto.tipo, 'pessoa');
+  assert.equal(semFoto.capa, null);
+  const comFoto = montarEntidade('Lady Gaga', 'lady-gaga', [p(await withCastPhotos(base, tmdb, semWiki))]);
+  assert.equal(comFoto.capa?.url, 'https://image.tmdb.org/t/p/h632/gaga.jpg');
+  assert.equal(comFoto.capa?.credito, 'TMDB');
+  assert.equal(comFoto.capa?.retrato, true);
+  // Tema citado de passagem: sem capa emprestada.
+  assert.equal(montarEntidade('Netflix', 'netflix', [post(4, 'Série nova', ['Outra Série', 'Netflix'], [])]).capa, null);
 });

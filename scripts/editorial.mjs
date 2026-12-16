@@ -3,7 +3,7 @@
 // a superfície é remontada com buildSurface, que revalida catálogo e mantém as evidências gravadas.
 import { CODE_ONLY, buildSurface, withSurface, splitContent } from './a2ui.mjs';
 import { paragraphs } from './visual-plan.mjs';
-import { CONTAINERS, mapLeaves } from './a2ui-catalog.mjs';
+import { COMPONENTS, CONTAINERS, FIGURA_BLOCKS, abaRotulo, mapLeaves } from './a2ui-catalog.mjs';
 import { readDoc, fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 import { consistencyChecks } from './consistencia.mjs';
 
@@ -71,29 +71,168 @@ function comPontos(list, i, value) {
   return list;
 }
 
+// Catálogo para o "Adicionar bloco" do /admin: blocos que a redação pode preencher (os do código, como vídeo e
+// imagens com licença, ficam de fora). O exemplo vem do prompt do registro; sem prompt, um esqueleto pelos props.
+function primeiroJson(txt) {
+  const at = txt.indexOf('{');
+  if (at < 0) return null;
+  let depth = 0, str = false;
+  for (let i = at; i < txt.length; i++) {
+    const ch = txt[i];
+    if (str) { if (ch === '\\') i++; else if (ch === '"') str = false; continue; }
+    if (ch === '"') str = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}' && --depth === 0) { try { return JSON.parse(txt.slice(at, i + 1)); } catch { return null; } }
+  }
+  return null;
+}
+// Campos de "object[]{a,b:number,c?}" no nível de cima (ignora o que está dentro de chaves/parênteses internos).
+function camposDe(inner) {
+  const out = [];
+  let depth = 0, cur = '';
+  for (const ch of inner) {
+    if ('{([' .includes(ch)) depth++;
+    if ('})]'.includes(ch)) depth--;
+    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
+  }
+  out.push(cur);
+  return out.map((f) => f.trim()).filter(Boolean).map((f) => { const m = f.match(/^(\w+)\??\s*(?::\s*(.*))?$/); return m ? [m[1], m[2] ?? 'string'] : null; })
+    .filter((x) => x && !/só código/.test(x[1]));
+}
+function vazio(t) {
+  const obj = t.match(/^object(\[\])?\{(.*)\}/);
+  if (obj) {
+    const o = Object.fromEntries(camposDe(obj[2]).map(([k, tk]) => [k, vazio(tk)]));
+    return obj[1] ? [o] : o;
+  }
+  if (/^string\[\]\[\]/.test(t)) return [['']];
+  if (/^string\[\]/.test(t)) return [''];
+  if (/\[\]/.test(t)) return [];
+  return /^number/.test(t) ? 0 : /^boolean/.test(t) ? false : '';
+}
+export function exemploBloco(name) {
+  const def = Object.hasOwn(COMPONENTS, name) ? COMPONENTS[name] : null;
+  if (!def) return null;
+  const ex = typeof def.prompt === 'string' ? primeiroJson(def.prompt) : null;
+  if (ex?.component === name) return ex;
+  const props = Object.fromEntries(Object.entries(def.props ?? {}).filter(([, t]) => !/só código/.test(String(t).replace(/\{.*\}/, ''))).map(([k, t]) => [k, vazio(String(t))]));
+  return { component: name, ...props };
+}
+// Figuras pedem imagem resolvida pela biblioteca; Controle liga estado; AoVivo é do worker.
+const FORA_DO_ADMIN = new Set(['Controle', 'AoVivo', 'Camadas']);
+export const CATALOGO_ADMIN = Object.keys(COMPONENTS)
+  .filter((k) => COMPONENTS[k].origem === 'ia' && !CONTAINERS.has(k) && !CODE_ONLY.has(k) && !FORA_DO_ADMIN.has(k) && !FIGURA_BLOCKS.has(k))
+  .map((k) => ({ name: k, rotulo: abaRotulo(k) || k, exemplo: exemploBloco(k) }))
+  .sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
+const NO_CATALOGO = new Set(CATALOGO_ADMIN.map((c) => c.name));
+
+// Bloco novo escrito no /admin: JSON de um componente do catálogo da redação. A validação de campos é a do
+// buildSurface (editContent confere que ele não caiu); sem fonte, fica como ilustração editorial.
+function novoBloco(value) {
+  let b;
+  try { b = typeof value === 'string' ? JSON.parse(value) : value; } catch { throw new Error('JSON do bloco inválido'); }
+  if (!b || typeof b !== 'object' || Array.isArray(b)) throw new Error('JSON do bloco inválido');
+  if (!NO_CATALOGO.has(b.component)) throw new Error('componente fora do catálogo');
+  const { apos, evidencias, '@metadata': _m, ...props } = b;
+  return { ...props, licenca: 'Inserido pela redação no /admin' };
+}
+
+// Fotos do meio da matéria (Ilustração, Galeria, imagem de Secao/fichas, figuras): cada uma com um endereço
+// "bloco:nó:campo:posição" (nó = ordem do bloco e dos filhos dele, em profundidade) para o /admin trocar.
+const CAMPOS_FOTO = ['imagem', 'figura', 'imagens', 'paginas', 'quadros'];
+function nos(b, out = []) {
+  out.push(b);
+  if (Array.isArray(b?.filhos)) for (const f of b.filhos) nos(f, out);
+  return out;
+}
+export function fotosDosBlocos(blocks) {
+  const out = [];
+  (Array.isArray(blocks) ? blocks : []).forEach((b, i) => nos(b).forEach((no, n) => {
+    for (const campo of CAMPOS_FOTO) {
+      const v = no?.[campo];
+      const lista = Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : [];
+      lista.forEach((img, k) => {
+        if (typeof img?.url === 'string' && img.url) {
+          out.push({ ref: `${i}:${n}:${campo}:${k}`, bloco: no.component, url: img.url, alt: String(img.alt ?? ''), credito: String(img.credito ?? ''), licenca: String(img.licenca ?? ''), pagina: String(img.pagina ?? '') });
+        }
+      });
+    }
+  }));
+  return out;
+}
+function lerFoto(value) {
+  let v;
+  try { v = typeof value === 'string' ? JSON.parse(value) : value; } catch { throw new Error('foto inválida'); }
+  const [i, n, campo, k] = String(v?.ref ?? '').split(':');
+  const pos = { bi: Number(i), ni: Number(n), campo, ki: Number(k) };
+  if (!CAMPOS_FOTO.includes(campo) || ![pos.bi, pos.ni, pos.ki].every(Number.isInteger)) throw new Error('foto não encontrada');
+  const credito = String(v?.credito ?? '').trim();
+  if (!credito) throw new Error('falta o crédito da foto');
+  return { v, pos, credito };
+}
+function fotoNo(no, campo, ki) {
+  const val = no?.[campo];
+  const alvo = Array.isArray(val) ? val[ki] : ki === 0 ? val : null;
+  if (!alvo || typeof alvo.url !== 'string') throw new Error('foto não encontrada');
+  return alvo;
+}
+const dimOk = (d) => Number.isInteger(d) && d > 0;
+function aplicaFoto(alvo, v, credito) {
+  Object.assign(alvo, { url: String(v.url ?? ''), credito, licenca: String(v.licenca ?? '').trim() || alvo.licenca || 'Uso editorial' });
+  if (typeof v.alt === 'string' && v.alt.trim()) alvo.alt = v.alt.trim();
+  delete alvo.pagina;
+  if (typeof v.pagina === 'string' && v.pagina) alvo.pagina = v.pagina;
+  for (const d of ['width', 'height']) { if (dimOk(v[d])) alvo[d] = v[d]; else delete alvo[d]; }
+}
+function trocaFoto(list, value) {
+  const { v, pos, credito } = lerFoto(value);
+  if (!list[pos.bi]) throw new Error('foto não encontrada');
+  const clone = structuredClone(list[pos.bi]);
+  aplicaFoto(fotoNo(nos(clone)[pos.ni], pos.campo, pos.ki), v, credito);
+  list[pos.bi] = clone;
+  return list;
+}
+
 // Aplica uma operação do editor na lista de blocos. Devolve lista nova (não muda a original).
 // op: { type: 'up'|'down'|'remove', index } ou { type: 'apos', index, value } (parágrafo depois do qual entra).
+function troca(list, i, type) {
+  const j = type === 'up' ? i - 1 : i + 1;
+  if (j < 0 || j >= list.length) return list;
+  [list[i], list[j]] = [list[j], list[i]];
+  // Com posição fixa no texto, trocar a ordem também troca a posição (senão a troca não aparece na matéria).
+  if (Number.isInteger(list[i].apos) && Number.isInteger(list[j].apos)) [list[i].apos, list[j].apos] = [list[j].apos, list[i].apos];
+  return list;
+}
+function posicao(list, i, value, total) {
+  const v = Number(value);
+  if (!Number.isInteger(v)) throw new Error('posição inválida');
+  list[i].apos = clampApos(v, total);
+  return list;
+}
+function adiciona(list, op, total) {
+  const v = Number(op.apos);
+  return [...list, { ...novoBloco(op.value), ...(Number.isInteger(v) ? { apos: clampApos(v, total) } : {}) }];
+}
+// Operações sobre um bloco existente (index) e as que não apontam para um (add, foto).
+const POR_INDICE = {
+  remove: (list, i) => list.filter((_, j) => j !== i),
+  up: (list, i) => troca(list, i, 'up'),
+  down: (list, i) => troca(list, i, 'down'),
+  apos: (list, i, op, total) => posicao(list, i, op.value, total),
+  pontos: (list, i, op) => comPontos(list, i, op.value),
+};
+const SEM_INDICE = {
+  add: (list, op, total) => adiciona(list, op, total),
+  foto: (list, op) => trocaFoto(list, op.value),
+};
 export function editBlocks(blocks, op, { total = MAX_APOS } = {}) {
   const list = blocks.map((b) => ({ ...b }));
+  const type = String(op?.type ?? '');
+  if (Object.hasOwn(SEM_INDICE, type)) return SEM_INDICE[type](list, op, total);
   const i = Number(op?.index);
   if (!Number.isInteger(i) || i < 0 || i >= list.length) throw new Error('bloco inválido');
-  if (op.type === 'remove') return list.filter((_, j) => j !== i);
-  if (op.type === 'up' || op.type === 'down') {
-    const j = op.type === 'up' ? i - 1 : i + 1;
-    if (j < 0 || j >= list.length) return list;
-    [list[i], list[j]] = [list[j], list[i]];
-    // Com posição fixa no texto, trocar a ordem também troca a posição (senão a troca não aparece na matéria).
-    if (Number.isInteger(list[i].apos) && Number.isInteger(list[j].apos)) [list[i].apos, list[j].apos] = [list[j].apos, list[i].apos];
-    return list;
-  }
-  if (op.type === 'apos') {
-    const v = Number(op.value);
-    if (!Number.isInteger(v)) throw new Error('posição inválida');
-    list[i].apos = clampApos(v, total);
-    return list;
-  }
-  if (op.type === 'pontos') return comPontos(list, i, op.value);
-  throw new Error('operação inválida');
+  if (!Object.hasOwn(POR_INDICE, type)) throw new Error('operação inválida');
+  return POR_INDICE[type](list, i, op, total);
 }
 
 // Content novo com os blocos editados. Sem bloco válido, a superfície sai e fica só o texto.
@@ -110,6 +249,13 @@ export function editContent(content, op) {
   const { html, blocks } = splitContent(stripDoc(content));
   const next = editBlocks(blocks, op, { total: paragraphs(html).length });
   const edited = contentWithBlocks(stripDoc(content), next);
+  if (op?.type === 'add' && splitContent(edited).blocks.length < next.length) {
+    throw new Error('o bloco não passou na validação: confira os campos do exemplo (ou a matéria já está no limite de blocos)');
+  }
+  if (op?.type === 'foto') {
+    const url = JSON.parse(String(op.value)).url;
+    if (!fotosDosBlocos(splitContent(edited).blocks).some((f) => f.url === url)) throw new Error('a foto nova não passou na validação (endereço, texto alternativo ou crédito)');
+  }
   const atual = readDoc(content);
   if (atual.origem !== 'documento') return edited;
   return withDoc(edited, fromLegacy(edited, { intencao: atual.doc.intencao }));

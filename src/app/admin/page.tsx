@@ -3,7 +3,8 @@ import { db } from '@/lib/db';
 import { safeUrl } from '@/lib/html';
 import { formatDate, nicheLabel } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
-import { approvePost, rejectPost, setStatus } from './actions';
+import { approvePost, pinPost, rejectPost, setStatus, unpinPost } from './actions';
+import { pinnedIds } from '@/lib/home-pins';
 import { AdminShell } from './_ui/AdminShell';
 import './admin.css';
 
@@ -12,7 +13,7 @@ export const metadata = { title: 'Backoffice', robots: { index: false, follow: f
 
 const TABS = [
   { key: 'pendentes', label: 'Para revisar', hint: 'Matérias novas esperando aprovação. Abra uma para revisar capa e texto.' },
-  { key: 'publicadas', label: 'Publicadas', hint: 'No ar. Abra para trocar capa, editar ou despublicar.' },
+  { key: 'publicadas', label: 'Publicadas', hint: 'No ar. Abra para trocar capa, editar ou despublicar. Fixar na home põe a matéria no topo do carrossel até você desafixar.' },
   { key: 'reprovadas', label: 'Reprovadas', hint: 'Fora do ar. Dá para aprovar de novo.' },
 ] as const;
 
@@ -33,6 +34,7 @@ export default async function AdminPage(props: { searchParams: Promise<{ s?: str
       )
     : [];
   const back = `/admin?s=${tab}`;
+  const pins = tab === 'publicadas' ? new Set(await pinnedIds()) : new Set<number>();
 
   const current = TABS.find((t) => t.key === tab)!;
 
@@ -66,13 +68,16 @@ export default async function AdminPage(props: { searchParams: Promise<{ s?: str
               </Link>
               <div className="adm-info">
                 <Link href={`/admin/posts/${p.id}`} className="adm-title">{p.title}</Link>
-                <p className="adm-meta">{p.niche ? nicheLabel(p.niche) : 'sem categoria'} · {formatDate(p.created_at, true)}</p>
+                <p className="adm-meta">{pins.has(Number(p.id)) && <strong>📌 Fixada na home · </strong>}{p.niche ? nicheLabel(p.niche) : 'sem categoria'} · {formatDate(p.created_at, true)}</p>
                 {p.excerpt && <p className="adm-excerpt">{p.excerpt}</p>}
               </div>
               <form action={setStatus} className="adm-actions">
                 <input type="hidden" name="id" value={p.id} />
                 <input type="hidden" name="back" value={back} />
                 <Link href={`/admin/posts/${p.id}`} className="adm-btn adm-primary">Revisar</Link>
+                {tab === 'publicadas' && (pins.has(Number(p.id))
+                  ? <button formAction={unpinPost} className="adm-btn">Desafixar</button>
+                  : <button formAction={pinPost} className="adm-btn">Fixar na home</button>)}
                 {tab !== 'publicadas' && <button formAction={approvePost} className="adm-btn adm-approve">Aprovar</button>}
                 {tab !== 'reprovadas' && rejectedStatus(schema) && (
                   <button formAction={rejectPost} className="adm-btn adm-reject">Reprovar</button>
