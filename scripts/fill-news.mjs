@@ -53,8 +53,8 @@ import { withBarrasCapas } from './barras-capas.mjs';
 import { withReferencias } from './referencia.mjs';
 import { withLinhaDoTempo } from './linha-do-tempo.mjs';
 import { withPremios } from './premios.mjs';
-import { withGeo } from './geo.mjs';
-import { withGallery, comImagensDosTrailers, comIlustracoes } from './gallery.mjs';
+import { withGeo, withMapaDoTexto } from './geo.mjs';
+import { withGallery, comImagensDosTrailers, comIlustracoes, semTitulosRuins } from './gallery.mjs';
 import { withWatchLinks, likePattern } from './watch-links.mjs';
 import { withEmbeds, embedIds } from './embeds.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer, outrosTrailers, surfaceComOutrosTrailers, rotuloDoPrincipal, imagensDosTrailers, searchTrailer } from './trailer.mjs';
@@ -327,6 +327,7 @@ const enrichSurface = async (surface, ctx = {}) => {
     etapa('referencias', (x) => withReferencias(x, ctx)),
     etapa('premios', (x) => withPremios(x)),
     etapa('capas-comparacao', (x) => withBarrasCapas(x, ctx.niche || 'games', undefined, capaDaBiblioteca)),
+    etapa('mapa-texto', (x) => withMapaDoTexto(x, ctx.content)),
     etapa('geo', (x) => withGeo(x)),
     etapa('galeria', (x) => withGallery(x, undefined, ctx)),
     etapa('onde-assistir', (x) => withWatchLinks(x, findPublishedSlug)),
@@ -1039,7 +1040,7 @@ async function blocksFor(row, source, strict = false) {
   // Requisitos de PC em lista viram bloco: o content sai sem as listas (só se o bloco passou na validação).
   const { surface: planned, content } = planSurfaceComTexto(blocos, `${row.title} ${source}`, row.niche, row.content);
   blocksLog.push(`propostos: ${blocos.map((b) => b?.component).filter(Boolean).join(', ') || 'nenhum'}`);
-  const existing = splitContent(row.content).blocks.filter((b) => CODE_ONLY.has(b.component));
+  const existing = semTitulosRuins(splitContent(row.content).blocks.filter((b) => CODE_ONLY.has(b.component)));
   // Trailer/Galeria já gravados ficam; sem eles, só os blocos planejados.
   return { planned: existing.length ? buildSurface([...existing, ...splitContentBlocks(planned)]) : planned, content };
 }
