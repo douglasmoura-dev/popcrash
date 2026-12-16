@@ -1,0 +1,20 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { legacyPostSlug, NICHE_ALIASES } from './legacy-url.ts';
+
+test('slug solto e com data viram o slug', () => {
+  assert.equal(legacyPostSlug(['steam-replay-2026']), 'steam-replay-2026');
+  assert.equal(legacyPostSlug(['2026', '12', '15', 'steam-replay-2026']), 'steam-replay-2026');
+});
+
+test('caminhos que não são matéria ficam de fora', () => {
+  assert.equal(legacyPostSlug(['2026', '12', 'steam']), null);
+  assert.equal(legacyPostSlug(['a', 'b']), null);
+  assert.equal(legacyPostSlug(['wp-login.php']), null);
+  assert.equal(legacyPostSlug(['ab']), null);
+  assert.equal(legacyPostSlug(['%E0%A4%A']), null);
+});
+
+test('cinema vai para filmes', () => {
+  assert.equal(NICHE_ALIASES.cinema, 'filmes');
+});

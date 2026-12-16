@@ -1,4 +1,5 @@
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { NICHE_ALIASES } from '@/lib/legacy-url';
 import type { Metadata } from 'next';
 import { db } from '@/lib/db';
 import { toCard } from '@/components/PostCard';
@@ -28,6 +29,7 @@ export async function generateMetadata(props: { params: Promise<{ niche: string 
 export default async function CategoryPage(props: { params: Promise<{ niche: string }> }) {
   const params = await props.params;
   const niche = nicheBySlug(params.niche);
+  if (!niche && Object.hasOwn(NICHE_ALIASES, params.niche)) permanentRedirect(`/categoria/${NICHE_ALIASES[params.niche]}`);
   if (!niche) notFound();
 
   const [rows, modulos] = await Promise.all([

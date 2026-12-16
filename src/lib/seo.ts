@@ -26,6 +26,8 @@ export const publisher = {
   name: SITE_NAME,
   url: SITE_URL,
   logo: { '@type': 'ImageObject', url: LOGO_URL, width: 512, height: 512 },
+  // Página que explica como as matérias são feitas (fonte citada, crédito de imagem, revisão).
+  publishingPrinciples: `${SITE_URL}/autor/redacao-popcrash`,
 };
 
 export const xmlEscape = (s: string) =>
@@ -37,9 +39,14 @@ export const AUTHOR = {
   name: 'Redação PopCrash',
   path: '/autor/redacao-popcrash',
 };
+// Bio curta da redação: vai no JSON-LD de toda matéria e no llms.txt (IA cita melhor autor com descrição).
+export const AUTHOR_BIO =
+  'A Redação PopCrash apura e escreve as notícias com ajuda de IA a partir de fontes públicas; cada matéria passa por checagem de fatos, imagem e crédito antes de ir ao ar.';
 export const authorLd = {
   '@type': 'Organization',
   '@id': `${SITE_URL}${AUTHOR.path}#author`,
   name: AUTHOR.name,
   url: `${SITE_URL}${AUTHOR.path}`,
+  description: AUTHOR_BIO,
+  parentOrganization: { '@id': `${SITE_URL}/#org` },
 };
