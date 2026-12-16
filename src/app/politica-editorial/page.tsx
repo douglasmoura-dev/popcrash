@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Institucional } from '@/components/Institucional';
-import { AUTHOR, CONTACT_EMAIL } from '@/lib/seo';
+import { AUTHOR, CONTACT_EMAIL, EDITOR } from '@/lib/seo';
 
 const DESC = 'Como o PopCrash produz, revisa e corrige as matérias, e como identifica publicidade.';
 export const metadata: Metadata = { title: 'Política editorial', description: DESC, alternates: { canonical: '/politica-editorial' } };
@@ -16,10 +16,15 @@ export default function PoliticaEditorial() {
         Não copiamos texto de outros sites. Cada matéria abre com um bloco “Em resumo” e termina com a fonte original,
         citada e linkada.
       </p>
+      <h2>Responsável editorial</h2>
+      <p>
+        O editor responsável pelo PopCrash é <Link href={EDITOR.path}>{EDITOR.name}</Link>, fundador do site. Ele responde
+        pelo que é publicado, aprova as matérias e decide as correções.
+      </p>
       <h2>Checagem e revisão</h2>
       <p>
         Antes de ir ao ar, cada matéria passa por uma checagem automática de fatos, datas, imagem e crédito. Depois, entra
-        como rascunho e só é publicada quando a redação aprova no painel.
+        como rascunho e só é publicada depois da aprovação do editor responsável.
       </p>
       <h2>Imagens</h2>
       <p>

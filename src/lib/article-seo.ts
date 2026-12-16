@@ -69,7 +69,8 @@ export function articleLd(post: Post, sourceUrl: string | null, aoVivo?: Post | 
         ...(nicheInfo ? { articleSection: nicheInfo.label } : {}),
         ...(Array.isArray(post.tags) && post.tags.length ? { keywords: post.tags.join(', ') } : {}),
         ...(sourceUrl?.startsWith('http') ? { isBasedOn: sourceUrl } : {}),
-        author: authorLd,
+        // Autor Person (editor responsável, com página própria) + a redação que apura e escreve.
+        author: [editorLd, authorLd],
         editor: editorLd,
         publisher,
       },

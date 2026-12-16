@@ -31,6 +31,7 @@ ${NICHES.map((n) => `- [${n.label}](${SITE_URL}/categoria/${n.slug}): ${n.descri
 - [Contato](${SITE_URL}/contato): ${CONTACT_EMAIL}
 - [Sitemap](${SITE_URL}/sitemap.xml)
 - [Últimas 48 horas (Google News)](${SITE_URL}/news-sitemap.xml)
+- [RSS das matérias](${SITE_URL}/feed.xml)
 
 ## Matérias recentes
 

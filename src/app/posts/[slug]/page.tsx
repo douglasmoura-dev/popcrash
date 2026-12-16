@@ -104,7 +104,7 @@ export default async function PostPage(props: { params: Promise<{ slug: string }
                 Por {AUTHOR.name}
               </Link>
               <span className="byline-editor">
-                Edição: <Link href={EDITOR.path}>{EDITOR.name}</Link>
+                Edição: <Link href={EDITOR.path} rel="author">{EDITOR.name}</Link>
               </span>
               <time dateTime={isoDate(post.created_at)}>{formatDateTime(post.created_at)}</time>
               {foiAtualizada(post) && (
