@@ -1,5 +1,5 @@
 // SEO da matéria (metadados e JSON-LD NewsArticle) num lugar só, para os dois baterem e serem testados.
-import { SITE_URL, absUrl, authorLd, clip, publisher } from './seo.ts';
+import { SITE_URL, absUrl, authorLd, clip, editorLd, publisher } from './seo.ts';
 import { safeUrl } from './html.ts';
 import { isoDate, nicheByKey, nichePath } from '../components/niches.ts';
 import { wordCount } from './article-body.ts';
@@ -70,6 +70,7 @@ export function articleLd(post: Post, sourceUrl: string | null, aoVivo?: Post | 
         ...(Array.isArray(post.tags) && post.tags.length ? { keywords: post.tags.join(', ') } : {}),
         ...(sourceUrl?.startsWith('http') ? { isBasedOn: sourceUrl } : {}),
         author: authorLd,
+        editor: editorLd,
         publisher,
       },
       {

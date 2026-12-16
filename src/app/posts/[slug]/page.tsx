@@ -8,7 +8,7 @@ import { leaves } from '../../../../scripts/a2ui-catalog.mjs';
 import { SiteFooter, SiteHeader } from '@/components/SiteHeader';
 import { NicheTag, PostCard, toCard } from '@/components/PostCard';
 import { formatDate, formatDateTime, isoDate, nicheByKey, nichePath } from '@/components/niches';
-import { AUTHOR, absUrl } from '@/lib/seo';
+import { AUTHOR, EDITOR, absUrl } from '@/lib/seo';
 import { articleLd, describe, foiAtualizada, modifiedAt } from '@/lib/article-seo';
 import { JsonLd } from '@/components/JsonLd';
 import { ArticleCover } from '@/components/ArticleCover';
@@ -103,6 +103,9 @@ export default async function PostPage(props: { params: Promise<{ slug: string }
               <Link href={AUTHOR.path} rel="author" className="byline">
                 Por {AUTHOR.name}
               </Link>
+              <span className="byline-editor">
+                Edição: <Link href={EDITOR.path}>{EDITOR.name}</Link>
+              </span>
               <time dateTime={isoDate(post.created_at)}>{formatDateTime(post.created_at)}</time>
               {foiAtualizada(post) && (
                 <span className="updated">

@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { NICHES } from '@/components/niches';
-import { AUTHOR, AUTHOR_BIO, CONTACT_EMAIL, SITE_NAME, SITE_URL } from '@/lib/seo';
+import { AUTHOR, AUTHOR_BIO, CONTACT_EMAIL, EDITOR, SITE_NAME, SITE_URL } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +27,7 @@ ${NICHES.map((n) => `- [${n.label}](${SITE_URL}/categoria/${n.slug}): ${n.descri
 - [Sobre](${SITE_URL}/sobre): o que é o PopCrash e quem publica
 - [Política editorial](${SITE_URL}/politica-editorial): uso de IA, checagem, fontes, correções e publicidade
 - [${AUTHOR.name}](${SITE_URL}${AUTHOR.path}): quem escreve e como as matérias são feitas
+- [${EDITOR.name}](${SITE_URL}${EDITOR.path}): ${EDITOR.role}
 - [Contato](${SITE_URL}/contato): ${CONTACT_EMAIL}
 - [Sitemap](${SITE_URL}/sitemap.xml)
 - [Últimas 48 horas (Google News)](${SITE_URL}/news-sitemap.xml)
