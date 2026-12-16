@@ -9,7 +9,8 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   const jar = await cookies();
-  const base = new URL(redirectUri()).origin;
+  const volta = await redirectUri();
+  const base = volta.replace(/\/instagram\/callback$/, '');
   const ir = (q: string) => {
     const res = NextResponse.redirect(`${base}/instagram?${q}`);
     res.cookies.delete(STATE_COOKIE);
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
   const code = (sp.get('code') ?? '').replace(/#_$/, '');
   if (!/^[\w.-]{10,1000}$/.test(code)) return ir('erro=' + encodeURIComponent('Instagram não mandou o código'));
   try {
-    const p = await trocarCodigo(code, redirectUri());
+    const p = await trocarCodigo(code, volta);
     return ir('ok=' + encodeURIComponent(`Conectado como @${p.username}`));
   } catch (e) {
     return ir('erro=' + encodeURIComponent((e instanceof Error ? e.message : String(e)).slice(0, 200)));

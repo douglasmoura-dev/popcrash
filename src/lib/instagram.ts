@@ -18,7 +18,6 @@ import { IG_H, IG_W, legendaPadrao, lerSelecao, precisaRenovar, problemaDaSeleca
 const GRAPH = 'https://graph.instagram.com';
 const VERSION = process.env.INSTAGRAM_API_VERSION || 'v24.0';
 export const SCOPES = 'instagram_business_basic,instagram_business_content_publish';
-export const REDIRECT_PATH = '/instagram/callback'; // no backoffice.popcrash.com.br (middleware reescreve para /admin)
 
 const missing = (e: unknown) => (e as { code?: string })?.code === '42P01';
 
@@ -278,7 +277,7 @@ export async function marcar(postId: number, ativo: boolean) {
 // ---------- imagens ----------
 // JPEG 1080x1350 (4:5). "preencher" recorta no ponto de interesse; "inteira" mostra a foto toda sobre ela mesma desfocada.
 export async function prepararFoto(buf: Buffer, modo: Enquadrar): Promise<Buffer> {
-  const base = sharp(buf, { failOn: 'none' }).rotate();
+  const base = sharp(buf, { failOn: 'none', limitInputPixels: 50_000_000 }).rotate();
   if (modo === 'preencher') {
     return base.resize(IG_W, IG_H, { fit: 'cover', position: sharp.strategy.attention }).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
   }

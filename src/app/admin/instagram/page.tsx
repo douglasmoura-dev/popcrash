@@ -77,12 +77,12 @@ async function ContaCard({ c }: { c: Conta }) {
   );
 }
 
-function Passos() {
+async function Passos() {
   return (
     <ol className="adm-ig-passos">
       <li>No app do Instagram, deixe o @popcrashbr como <strong>conta profissional</strong> (Criador ou Empresa).</li>
       <li>Em <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer">developers.facebook.com/apps ↗</a>, crie um app do tipo Empresa e adicione o produto <strong>Instagram</strong> → <em>API com login do Instagram</em>.</li>
-      <li>Em <em>Configurar login da empresa</em>, cole este endereço de redirecionamento:<br /><code className="adm-ig-code">{redirectUri()}</code></li>
+      <li>Em <em>Configurar login da empresa</em>, cole este endereço de redirecionamento:<br /><code className="adm-ig-code">{await redirectUri()}</code></li>
       <li>Em <em>Funções do app → Testadores do Instagram</em>, adicione o @popcrashbr e aceite o convite no Instagram (Configurações → Apps e sites). Com isso o app funciona em modo de desenvolvimento, sem revisão da Meta.</li>
       <li>Copie o <strong>ID do app do Instagram</strong> e a <strong>chave secreta do app do Instagram</strong> para o formulário abaixo e clique em Conectar.</li>
     </ol>

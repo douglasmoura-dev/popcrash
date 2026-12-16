@@ -39,7 +39,7 @@ export async function conectarAction() {
   if (!c.appId || !c.temSegredo) volta('preencha o App ID e a chave secreta primeiro');
   const state = randomBytes(16).toString('hex');
   (await cookies()).set(STATE_COOKIE, state, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 600 });
-  redirect(urlDeAutorizacao(c.appId!, redirectUri(), state));
+  redirect(urlDeAutorizacao(c.appId!, await redirectUri(), state));
 }
 
 export async function colarTokenAction(form: FormData) {
@@ -69,7 +69,7 @@ const idDe = (form: FormData) => {
 
 // Liga/desliga "vai para o Instagram" direto da lista.
 export async function marcarAction(form: FormData) {
-  if (!(await requireAdmin('marcar'))) throw new Error(devagar);
+  if (!(await requireAdmin('marcar'))) volta(devagar);
   const id = idDe(form);
   await marcar(id, form.get('ativo') === '1');
   const back = String(form.get('back') ?? '');
