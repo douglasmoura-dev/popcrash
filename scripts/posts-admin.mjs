@@ -342,8 +342,11 @@ try {
     const { uploadStored } = await import('./fallback-covers.mjs');
     const dias = Math.min(Math.max(Number(args[0]) || 3650, 1), 3650);
     const write = process.env.WRITE === '1';
+    // Banco de prod não tem as colunas de crédito: o crédito sai do fim do texto (coverCandidate).
+    const cols = new Set((await db.unsafe("select column_name from information_schema.columns where table_schema = 'public' and table_name = 'posts'")).map((c) => c.column_name));
+    const extra = ['cover_credit', 'cover_license', 'cover_source_url'].filter((c) => cols.has(c)).map((c) => `, ${c}`).join('');
     const rows = await db.unsafe(
-      `select id, niche::text as niche, content, cover_url, cover_credit, cover_license, cover_source_url from posts
+      `select id, niche::text as niche, content, cover_url${extra} from posts
         where status::text = 'published' and created_at > now() - make_interval(days => $1) order by created_at asc`,
       [dias],
     );

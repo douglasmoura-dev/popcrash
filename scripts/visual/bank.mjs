@@ -17,13 +17,48 @@ const sha = (b) => createHash('sha256').update(b).digest('hex');
 // Imagens do próprio PopCrash (montagem, arte genérica do R2, ampliada) não entram: são derivadas ou de reserva.
 const own = (u) => { try { return /(^|\.)popcrash\.com\.br$/.test(new URL(u).hostname); } catch { return true; } };
 
+// Banco de prod sem colunas cover_credit/cover_license/cover_source_url: o crédito fica no fim do texto
+// ("Imagem: crédito, licença"), mesma regra de src/lib/cover-credit.ts. Pega a última ocorrência.
+export function creditFromContent(content = '') {
+  const all = [...String(content).matchAll(/<p><em>Imagem: ([^<]*)<\/em><\/p>/g)];
+  const m = all[all.length - 1];
+  if (!m) return { credit: '', license: '' };
+  const txt = m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').trim();
+  const at = txt.lastIndexOf(', ');
+  const lic = at > 0 ? txt.slice(at + 2) : '';
+  return /cc|licen|dom[ií]nio|divulga|uso|copyright|©/i.test(lic) ? { credit: txt.slice(0, at), license: lic } : { credit: txt, license: '' };
+}
+
+const HOME = {
+  tmdb: 'https://www.themoviedb.org', epic: 'https://store.epicgames.com', nintendo: 'https://www.nintendo.com',
+  playstation: 'https://store.playstation.com', xbox: 'https://www.xbox.com', anilist: 'https://anilist.co',
+  pexels: 'https://www.pexels.com', unsplash: 'https://unsplash.com',
+};
+// Página de origem deduzida do endereço da imagem quando o banco não guardou (Steam: página do jogo; Commons: página
+// do arquivo; demais: site da fonte).
+export function sourcePageFor(url, source) {
+  if (source === 'steam') {
+    const id = String(url).match(/\/apps\/(\d+)\//)?.[1];
+    return id ? `https://store.steampowered.com/app/${id}` : 'https://store.steampowered.com';
+  }
+  if (source === 'commons') {
+    const parts = new URL(url).pathname.split('/');
+    const i = parts.indexOf('thumb');
+    const file = i >= 0 ? parts[i + 3] : parts[parts.length - 1];
+    return file ? `https://commons.wikimedia.org/wiki/File:${file}` : '';
+  }
+  return HOME[source] || '';
+}
+
 /** Capa gravada (formato do posts) como candidata, se a fonte tem direito conhecido. */
 export function coverCandidate(post) {
   const url = post?.cover_url;
   if (!url || own(url)) return null;
   const source = sourceOfUrl(url);
   if (!source) return null;
-  const c = candidate({ url, source, credit: post.cover_credit || '', license: post.cover_license || '', sourcePage: post.cover_source_url || '' });
+  const fromText = post.cover_credit ? { credit: post.cover_credit, license: post.cover_license || '' } : creditFromContent(post.content);
+  const sourcePage = post.cover_source_url || sourcePageFor(url, source);
+  const c = candidate({ url, source, credit: fromText.credit, license: fromText.license, sourcePage });
   return canPublish(c) ? c : null;
 }
 

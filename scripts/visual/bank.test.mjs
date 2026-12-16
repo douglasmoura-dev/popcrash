@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { coverCandidate, postImages, ingestImage, ingestPost, coverTaken, searchBank } from './bank.mjs';
+import { coverCandidate, creditFromContent, sourcePageFor, postImages, ingestImage, ingestPost, coverTaken, searchBank } from './bank.mjs';
 import { findAssets } from './library.mjs';
 import { visualRequest } from './contracts.mjs';
 import { recordCoverUse, coverAssetsTaken } from './pipeline.mjs';
@@ -14,7 +14,18 @@ test('capa entra no banco só com fonte e direito conhecidos', () => {
   assert.equal(coverCandidate(steam).source, 'steam');
   assert.equal(coverCandidate({ ...steam, cover_url: 'https://img.popcrash.com.br/montagens/x.jpg' }), null);
   assert.equal(coverCandidate({ ...steam, cover_url: 'https://site-qualquer.com/x.jpg' }), null);
-  assert.equal(coverCandidate({ ...steam, cover_source_url: '' }), null); // sem página de origem: canPublish recusa
+  assert.equal(coverCandidate({ ...steam, cover_credit: '', content: '<p>sem crédito</p>' }), null); // sem crédito: canPublish recusa
+});
+
+test('banco sem colunas de crédito: crédito do fim do texto e página deduzida do endereço', () => {
+  const content = '<!--a2ui:x--><p>texto</p><p><em>Imagem: Fulano / Wikimedia Commons, CC BY-SA 4.0</em></p>';
+  assert.deepEqual(creditFromContent(content), { credit: 'Fulano / Wikimedia Commons', license: 'CC BY-SA 4.0' });
+  assert.deepEqual(creditFromContent('<p>x</p><p><em>Imagem: Team Cherry (divulgação)</em></p>'), { credit: 'Team Cherry (divulgação)', license: '' });
+  assert.equal(sourcePageFor('https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1030300/header.jpg', 'steam'), 'https://store.steampowered.com/app/1030300');
+  assert.equal(sourcePageFor('https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Foo_Bar.jpg/1280px-Foo_Bar.jpg', 'commons'), 'https://commons.wikimedia.org/wiki/File:Foo_Bar.jpg');
+  const c = coverCandidate({ cover_url: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Foo_Bar.jpg', content });
+  assert.equal(c.rights, 'licensed');
+  assert.equal(c.sourcePage, 'https://commons.wikimedia.org/wiki/File:Foo_Bar.jpg');
 });
 
 test('postImages: capa como cover, com o nome do assunto como entidade', () => {
