@@ -7,6 +7,7 @@ import '@fontsource/barlow-condensed/800-italic.css';
 import '@fontsource/barlow-condensed/900-italic.css';
 import './globals.css';
 import { SITE_NAME, SITE_URL } from '@/lib/seo';
+import GoogleAnalytics from '@/components/GoogleAnalytics';
 
 export const metadata: Metadata = {
   title: { default: 'PopCrash: notícias de games, cultura pop e tecnologia', template: '%s | PopCrash' },
@@ -24,7 +25,10 @@ export const viewport: Viewport = { themeColor: '#0e0e0e' };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
-      <body>{children}</body>
+      <body>
+        {children}
+        <GoogleAnalytics />
+      </body>
     </html>
   );
 }
