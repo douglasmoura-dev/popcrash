@@ -27,7 +27,9 @@ export const publisher = {
   url: SITE_URL,
   logo: { '@type': 'ImageObject', url: LOGO_URL, width: 512, height: 512 },
   // Página que explica como as matérias são feitas (fonte citada, crédito de imagem, revisão).
-  publishingPrinciples: `${SITE_URL}/autor/redacao-popcrash`,
+  publishingPrinciples: `${SITE_URL}/politica-editorial`,
+  correctionsPolicy: `${SITE_URL}/politica-editorial`,
+  contactPoint: { '@type': 'ContactPoint', contactType: 'editorial', email: 'contato@popcrash.com.br', url: `${SITE_URL}/contato` },
 };
 
 export const xmlEscape = (s: string) =>
@@ -50,3 +52,6 @@ export const authorLd = {
   description: AUTHOR_BIO,
   parentOrganization: { '@id': `${SITE_URL}/#org` },
 };
+
+// Canal público de contato (Email Routing da Cloudflare encaminha para a caixa do responsável).
+export const CONTACT_EMAIL = 'contato@popcrash.com.br';

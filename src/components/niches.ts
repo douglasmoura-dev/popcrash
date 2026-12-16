@@ -35,3 +35,11 @@ export const isoDate = (d: unknown) => {
   const date = new Date(d as string);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 };
+
+// Data e hora no fuso de Brasília, para a assinatura da matéria ("15 de dezembro de 2026, 21h35").
+export const formatDateTime = (d: string | Date) => {
+  const date = new Date(d);
+  if (Number.isNaN(date.getTime())) return '';
+  const hora = date.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
+  return `${formatDate(date, true)}, ${hora}`;
+};

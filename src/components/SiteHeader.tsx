@@ -53,6 +53,13 @@ export function SiteFooter() {
         </nav>
       </div>
       <div className="container footer-legal">
+        <nav className="footer-institucional" aria-label="Institucional">
+          <Link href="/sobre">Sobre</Link>
+          <Link href="/politica-editorial">Política editorial</Link>
+          <Link href="/autor/redacao-popcrash">Redação</Link>
+          <Link href="/contato">Contato</Link>
+          <Link href="/privacidade">Privacidade</Link>
+        </nav>
         © {new Date().getFullYear()} PopCrash. Imagens com crédito e licença indicados em cada matéria; cada
         matéria cita e linka a fonte original.
         <p className="footer-tmdb">

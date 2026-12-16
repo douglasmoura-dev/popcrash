@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { NICHES } from '@/components/niches';
-import { AUTHOR, AUTHOR_BIO, SITE_NAME, SITE_URL } from '@/lib/seo';
+import { AUTHOR, AUTHOR_BIO, CONTACT_EMAIL, SITE_NAME, SITE_URL } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +14,7 @@ export async function GET() {
   `;
   const body = `# ${SITE_NAME}
 
-> Site brasileiro de notícias de games, filmes e séries, animes, cultura pop e tecnologia, em português, atualizado todo dia.
+> Site brasileiro de notícias de games, filmes e séries, animes, cultura pop e tecnologia, em português (pt-BR), atualizado todo dia.
 
 ${AUTHOR_BIO} Cada matéria abre com um bloco "Em resumo", cita e linka a fonte original e traz o crédito da imagem.
 
@@ -24,7 +24,10 @@ ${NICHES.map((n) => `- [${n.label}](${SITE_URL}/categoria/${n.slug}): ${n.descri
 
 ## Sobre
 
+- [Sobre](${SITE_URL}/sobre): o que é o PopCrash e quem publica
+- [Política editorial](${SITE_URL}/politica-editorial): uso de IA, checagem, fontes, correções e publicidade
 - [${AUTHOR.name}](${SITE_URL}${AUTHOR.path}): quem escreve e como as matérias são feitas
+- [Contato](${SITE_URL}/contato): ${CONTACT_EMAIL}
 - [Sitemap](${SITE_URL}/sitemap.xml)
 - [Últimas 48 horas (Google News)](${SITE_URL}/news-sitemap.xml)
 

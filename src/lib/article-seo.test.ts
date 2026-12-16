@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { articleLd, describe, modifiedAt } from './article-seo.ts';
+import { articleLd, describe, foiAtualizada, modifiedAt } from './article-seo.ts';
 import { jsonLd } from './seo.ts';
 
 const post = {
@@ -46,4 +46,11 @@ test('dateModified nunca fica antes de datePublished (aprovação regrava create
 test('URLs absolutas usam o host final (www), sem redirect', () => {
   const [article] = articleLd(post, null)['@graph'] as Record<string, any>[];
   assert.match(article.mainEntityOfPage, /^https:\/\/www\.popcrash\.com\.br\/posts\//);
+});
+
+test('atualizado só aparece com mudança 1 h depois da publicação', () => {
+  const base = { created_at: '2026-12-13T08:00:00Z' };
+  assert.equal(foiAtualizada({ ...base, updated_at: '2026-12-13T08:30:00Z' }), false);
+  assert.equal(foiAtualizada({ ...base, updated_at: '2026-12-13T10:00:00Z' }), true);
+  assert.equal(foiAtualizada({ ...base, updated_at: null }), false);
 });
