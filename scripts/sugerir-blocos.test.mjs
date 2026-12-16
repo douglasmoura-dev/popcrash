@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSurface, withSurface } from './a2ui.mjs';
-import { filtraSugestoes, limpaPedido, promptSugestao, sugerirBlocos } from './sugerir-blocos.mjs';
+import { filtraSugestoes, limpaPedido, preencherBloco, promptPreencher, promptSugestao, sugerirBlocos } from './sugerir-blocos.mjs';
 
 const html = '<p>GTA 6 vendeu 10 milhões em 2024, 20 milhões em 2025 e 25 milhões em 2026.</p><p>O Switch vendeu 18 milhões em 2024, 15 milhões em 2025 e 14 milhões em 2026.</p><p>Fim.</p>';
 const post = { title: 'Vendas', niche: 'games', source_url: '', content: withSurface(html, buildSurface([{ component: 'Destaques', titulo: 'Em resumo', itens: ['um ponto', 'outro ponto'] }])) };
@@ -42,4 +42,17 @@ test('pedido do editor não abre nem fecha marcações do prompt, mas vai inteir
   assert.equal(conta(p, /<\/?noticia>/g), conta(sem, /<\/?noticia>/g));
   assert.equal(limpaPedido('a  <b>  c'), 'a b c');
   assert.equal(limpaPedido('x'.repeat(5000)).length, 4000);
+});
+
+test('preencher: prompt pede só o tipo escolhido e devolve o bloco na posição', async () => {
+  const p = promptPreencher({ ...post, componente: 'Linhas', apos: 1 });
+  assert.match(p, /exatamente UM bloco Linhas/);
+  assert.match(p, /\[1\] GTA 6 vendeu/);
+  const chat = async (o) => ({ value: o.validate(JSON.stringify({ blocos: [{ component: 'Barras', itens: [] }, linhas] })) });
+  const r = await preencherBloco(post, { componente: 'Linhas', apos: 1 }, { lerFonte: async () => '', chat });
+  assert.equal(r.bloco.component, 'Linhas');
+  assert.equal(r.bloco.apos, 1);
+  const vazio = await preencherBloco(post, { componente: 'Linhas', apos: 1 }, { lerFonte: async () => '', chat: async (o) => ({ value: o.validate('{"blocos":[]}') }) });
+  assert.equal(vazio.bloco, null);
+  await assert.rejects(preencherBloco(post, { componente: 'Trailer' }), /catálogo/);
 });

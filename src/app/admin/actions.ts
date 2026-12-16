@@ -23,6 +23,9 @@ import { r2Ready, uploadR2 } from '@/lib/r2';
 import { searchCovers, type PagedResult } from '@/lib/cover-search';
 import { coverKeywords } from '@/lib/cover-keywords';
 import { editContent, editText, editorialChecks } from '../../../scripts/editorial.mjs';
+import { preencherBloco } from '../../../scripts/sugerir-blocos.mjs';
+import { renderBlock } from '@/components/A2uiBlocks';
+import type { ReactNode } from 'react';
 import { cleanHtml } from '@/lib/html';
 import { NICHES } from '@/components/niches';
 import { AI_CREDIT, AI_LICENSE, aiCoverReady, pollImage, promptFor, saveAiImage, startImage, aiImageProblem, HINT_MAX } from '@/lib/ai-cover';
@@ -738,5 +741,32 @@ export async function saveBlockPhoto(postIdRaw: number, version: string, ref: st
     return { ok: true };
   } catch (e) {
     return { error: (e instanceof Error ? e.message : 'não deu para salvar a foto').slice(0, 200) };
+  }
+}
+
+// Aba Blocos (Douglas, 16/12): o editor arrasta um tipo de bloco para um ponto da matéria e a IA preenche com os
+// dados da matéria e da fonte (scripts/sugerir-blocos.mjs, conferido como no fill-news). Nada é gravado aqui:
+// volta o bloco e a prévia; "Inserir" usa editBlock (op add). Uma IA por vez no site, com prazo.
+const IA_PRAZO_MS = 50_000;
+async function aiSlot<T>(fn: () => Promise<T>): Promise<T> {
+  return (await db.begin(async (tx) => {
+    const [{ got }] = await tx.unsafe('SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS got', [LOCK_NS, 'admin-ia-blocos']);
+    if (!got) throw new Error('a IA está montando outro bloco agora; tente em alguns segundos');
+    return Promise.race([fn(), new Promise<never>((_, no) => setTimeout(() => no(new Error('a IA demorou demais; tente de novo')), IA_PRAZO_MS))]);
+  })) as T;
+}
+export async function fillBlock(postIdRaw: number, componente: string, aposRaw: number): Promise<{ bloco: Record<string, unknown>; preview: ReactNode } | { error: string }> {
+  await requireAdmin();
+  const id = Number(postIdRaw);
+  const apos = Number(aposRaw);
+  if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(apos) || apos < 0 || apos > 60) return { error: 'posição inválida' };
+  try {
+    const [post] = await db.unsafe('SELECT title, niche, content, source_url FROM posts WHERE id = $1', [id]);
+    if (!post) throw new Error('matéria não encontrada');
+    const { bloco } = await aiSlot(() => preencherBloco(post, { componente: str(componente, 40), apos }));
+    if (!bloco) return { error: 'a matéria e a fonte não têm dados para esse bloco; tente outro tipo' };
+    return { bloco, preview: renderBlock(bloco as never, 'previa', false) };
+  } catch (e) {
+    return { error: (e instanceof Error ? e.message : 'não deu para montar o bloco').slice(0, 200) };
   }
 }
