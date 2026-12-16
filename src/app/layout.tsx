@@ -24,6 +24,10 @@ export const viewport: Viewport = { themeColor: '#0e0e0e' };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
+      <head>
+        {/* Fora do metadata: alternates das páginas (canonical) substituiriam este link. */}
+        <link rel="alternate" type="application/rss+xml" title="PopCrash" href={`${SITE_URL}/feed.xml`} />
+      </head>
       <body>{children}</body>
     </html>
   );
