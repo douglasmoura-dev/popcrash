@@ -48,6 +48,19 @@ import { fetchPublic } from './fonte.mjs';
 import { withSurface, stripSurface } from './a2ui.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
+
+// HTML da fonte para embeds e mídia: a página e, com FEED=<url do RSS>, o item do RSS com o mesmo link (site que
+// recusa a leitura da página, como o GameSpot com 403, ainda traz os links do post no corpo do RSS).
+const lePublico = (url) => fetchPublic(url).then((res) => (res.ok ? res.text() : '')).catch(() => '');
+let feedXml;
+async function htmlDaFonte(link) {
+  const pagina = await lePublico(link);
+  if (!process.env.FEED) return pagina;
+  feedXml ??= await lePublico(process.env.FEED);
+  const caminho = (() => { try { return new URL(link).pathname; } catch { return ''; } })();
+  const item = (feedXml.match(/<item[\s>][\s\S]*?<\/item>/gi) || []).find((b) => caminho.length > 1 && b.includes(caminho)) || '';
+  return `${pagina}\n${item.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')}`;
+}
 const db = postgres(process.env.DATABASE_URL);
 
 // Tabelas que o site (Vercel) usa e o acesso de cada uma. llm_runs só é lida pelo /admin/ia; visual_* pelo "Nosso banco" do /admin.
@@ -385,7 +398,7 @@ try {
       : await db.unsafe('select id, title, content, source_url from posts where id::text = any($1::text[]) order by id', [ids]);
     let mudou = 0;
     for (const r of rows) {
-      const html = await fetchPublic(r.source_url).then((res) => (res.ok ? res.text() : '')).catch(() => '');
+      const html = await htmlDaFonte(r.source_url);
       // redes (17/12): também X, Bluesky, TikTok, Reddit e Threads (bloco Social).
       if (!instagramIds(html).length && !(cmd === 'redes' && socialIds(html).length)) continue;
       const antes = readSurface(r.content);
@@ -414,7 +427,7 @@ try {
     const store = write ? (key, body, type) => uploadStored(key, { body, type }) : async (key) => `https://img.popcrash.com.br/${key}`;
     let mudou = 0;
     for (const r of rows) {
-      const html = await fetchPublic(r.source_url).then((res) => (res.ok ? res.text() : '')).catch(() => '');
+      const html = await htmlDaFonte(r.source_url);
       if (!html) { console.log(`${r.id} ${r.title}: fonte fora (${r.source_url})`); continue; }
       const antes = readSurface(r.content);
       const depois = await withFonteMidia(antes, html, { link: r.source_url, subjects: [titleSubject(r.title)], store, fetchImg: fetchPublic, fetchFn: fetchPublic, log: (m) => console.log(m) });
