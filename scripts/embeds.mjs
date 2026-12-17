@@ -5,6 +5,7 @@
 // página de embed oficial; o post aparece pelo embed oficial do Instagram).
 import { buildSurface, surfaceBlocks, stripSurface, IG_SHORTCODE } from './a2ui.mjs';
 import { paragraphs } from './visual-plan.mjs';
+import { socialIds, socialBlocos } from './social.mjs';
 
 export function embedIds(html = '') {
   const t = String(html).replace(/\\\//g, '/');
@@ -66,7 +67,7 @@ async function instagramBloco({ tipo, id }, fetchFn) {
 }
 
 // Parágrafo da matéria que fala do post (Instagram, rede social ou o @ do autor); sem isso, o bloco vai para o fim.
-const FALA_DO_POST = /instagram|redes? soci|publica[çc][ãa]o|postage|postou|publicou|perfil/;
+const FALA_DO_POST = /instagram|twitter|tiktok|reddit|bluesky|threads|tweet|redes? soci|publica[çc][ãa]o|postage|postou|publicou|perfil/;
 function aposDoPost(content, autor) {
   const paras = paragraphs(stripSurface(content));
   const at = paras.findIndex((p) => (autor && p.includes(autor.toLowerCase())) || FALA_DO_POST.test(p));
@@ -105,17 +106,19 @@ async function instagramBlocos(instagram, blocks, fetchFn, content) {
 }
 
 /**
- * Soma Audio, Modelo3D e Instagram à superfície a partir dos links da fonte. Sem confirmação do provedor (removido,
+ * Soma Audio, Modelo3D, Instagram e Social (X, Bluesky, TikTok, Reddit, Threads) à superfície a partir dos links da fonte. Sem confirmação do provedor (removido,
  * privado, rede fora), não entra. Superfície inalterada se nada muda.
  */
 export async function withEmbeds(surface, html, fetchFn = fetch, content = '') {
   const { spotify, sketchfab, instagram } = embedIds(html);
-  if (!spotify.length && !sketchfab.length && !instagram.length) return surface;
+  const temSocial = socialIds(html).length > 0;
+  if (!spotify.length && !sketchfab.length && !instagram.length && !temSocial) return surface;
   const blocks = surfaceBlocks(surface);
   const novos = [
     ...await audioBloco(spotify, blocks, fetchFn),
     ...await modelo3DBloco(sketchfab, blocks, fetchFn),
     ...await instagramBlocos(instagram, blocks, fetchFn, content),
+    ...(temSocial ? (await socialBlocos(html, blocks, fetchFn)).map((b) => ({ ...b, ...aposDoPost(content, b.autor) })) : []),
   ];
   if (!novos.length) return surface;
   return buildSurface([...blocks, ...novos]) ?? surface;

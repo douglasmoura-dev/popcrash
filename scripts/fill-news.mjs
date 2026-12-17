@@ -991,7 +991,13 @@ async function embedHtml(item) {
 // Vídeo e imagens da reportagem original (Douglas, 17/12): HTML da página da fonte; sem ele, o corpo do RSS.
 // FONTE_MIDIA=0 desliga.
 const FONTE_MIDIA = process.env.FONTE_MIDIA !== '0';
-async function paginaDaFonte(item) {
+// Uma leitura por matéria: embeds (Instagram, redes, áudio, 3D) e mídia da fonte usam o mesmo HTML.
+const paginas = new Map();
+const paginaDaFonte = (item) => {
+  if (!paginas.has(item.link)) paginas.set(item.link, lePagina(item));
+  return paginas.get(item.link);
+};
+async function lePagina(item) {
   if (!isPublicHttps(item.link)) return item.embeds || '';
   try {
     const res = await fetchFeed(item.link);
@@ -1298,7 +1304,7 @@ for (const feed of feedOrder) {
         }
         out.surface = surfaceWithTrailer(out.surface, await trailerFor(item, out));
         // #202: áudio (Spotify), 3D (Sketchfab) e post do Instagram citados na fonte; player só sob demanda.
-        out.surface = await withEmbeds(out.surface, await embedHtml(item), fetch, out.content).catch(() => out.surface);
+        out.surface = await withEmbeds(out.surface, FONTE_MIDIA ? await paginaDaFonte(item) : await embedHtml(item), fetch, out.content).catch(() => out.surface);
         // Fotos do elenco vêm do TMDB pelo código (#75); sem foto confiável, fica só o nome.
         // Fotos, galeria e links são extras: se falharem, fica a superfície já validada.
         if (out.surface) out.surface = await enrichSurface(out.surface, { content: out.content, niche }).catch(() => out.surface);

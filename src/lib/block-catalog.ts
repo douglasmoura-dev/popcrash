@@ -81,6 +81,7 @@ const DO_CODIGO: Record<string, Info> = {
   Galeria: { grupo: 'Destaques', icone: 'foto', desc: 'Galeria de imagens com crédito.' },
   Ilustracao: { grupo: 'Destaques', icone: 'foto', desc: 'Foto no meio do texto.' },
   Instagram: { grupo: 'Destaques', icone: 'foto', desc: 'Post do Instagram da fonte.' },
+  Social: { grupo: 'Destaques', icone: 'foto', desc: 'Post do X, Bluesky, TikTok, Reddit ou Threads da fonte.' },
 };
 
 const PADRAO: Info = { grupo: 'Destaques', icone: 'ficha', desc: 'Bloco visual do PopCrash.' };
