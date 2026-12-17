@@ -1,0 +1,213 @@
+// Vídeo e imagens da reportagem original (Douglas, 17/12: matéria do Polygon sobre o Winterfest do Fortnite saiu sem o
+// YouTube e sem as imagens que a fonte tinha). Só o código escolhe a mídia, nunca a IA.
+// - Vídeo: YouTube embutido no corpo da fonte entra como bloco Trailer mesmo quando a notícia não é "de trailer", desde
+//   que o título do vídeo (oEmbed oficial) traga o assunto da matéria.
+// - Imagens: as do corpo da fonte (<figure>/<img> do <article>) são copiadas para o nosso R2 (img.popcrash.com.br,
+//   nunca hotlink) e entram na Galeria, na frente das outras, com o crédito da legenda da fonte + "via <site>".
+import { createHash } from 'node:crypto';
+import sharp from 'sharp';
+import { buildSurface, surfaceBlocks, youtubeIds } from './a2ui.mjs';
+import { matchesSubject } from './trailer.mjs';
+import { isPublicHttps } from './safe-url.mjs';
+import { semInvisiveis } from './texto.mjs';
+
+const MAX_IMAGENS = 6;
+const MIN_LARGURA = Number(process.env.FONTE_MIN_LARGURA || 700);
+const MAX_BYTES = 12 * 1024 * 1024;
+const LARGURA_SALVA = 1600;
+// Logo, avatar, ícone, selo, anúncio, pixel: não é imagem da reportagem.
+const NAO_E_FOTO = /(avatar|author|autor|logo|icon|favicon|sprite|badge|placeholder|blank|pixel|spacer|emoji|gravatar|\/ads?\/|doubleclick|newsletter|sponsor)/i;
+
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
+const decode = (s = '') => String(s).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, e) => {
+  if (e[0] === '#') {
+    const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+    return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : all;
+  }
+  return ENT[e.toLowerCase()] ?? all;
+});
+const texto = (s = '') => decode(semInvisiveis(String(s)).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+const attr = (tag, nome) => {
+  const m = tag.match(new RegExp(`\\s${nome}\\s*=\\s*("([^"]*)"|'([^']*)')`, 'i'));
+  return m ? decode(m[2] ?? m[3] ?? '') : '';
+};
+
+// Corpo da reportagem: o <article> (o maior, quando há vários), sem script/estilo, cabeçalho, rodapé e laterais.
+export function corpoDaFonte(html = '') {
+  const limpo = String(html).replace(/<(script|style|template|svg)\b[\s\S]*?<\/\1>/gi, ' ');
+  const arts = limpo.match(/<article\b[\s\S]*?<\/article>/gi) || [];
+  const corpo = arts.sort((a, b) => b.length - a.length)[0] || limpo;
+  return corpo.replace(/<(header|footer|aside|nav|form)\b[\s\S]*?<\/\1>/gi, ' ');
+}
+
+// Maior candidato do srcset ("url 1200w, url 2x"); sem srcset, data-src/src.
+function melhorSrc(tag) {
+  const set = attr(tag, 'srcset') || attr(tag, 'data-srcset');
+  const cands = set.split(/,\s+(?=\S)/).map((p) => {
+    const [url, d = ''] = p.trim().split(/\s+/);
+    const w = /^\d+w$/.test(d) ? Number(d.slice(0, -1)) : /^[\d.]+x$/.test(d) ? Number(d.slice(0, -1)) * 1000 : 0;
+    return { url, w };
+  }).filter((c) => c.url);
+  const max = cands.sort((a, b) => b.w - a.w)[0];
+  return { url: max?.url || attr(tag, 'data-src') || attr(tag, 'data-lazy-src') || attr(tag, 'src'), largura: Number(attr(tag, 'width')) || max?.w || 0 };
+}
+
+// "Image: Epic Games" / "Photo: Fulano/Getty" / "Imagem: X" no fim da legenda vira crédito; o resto, legenda.
+const CREDITO = /(?:^|[\s.—–-])(?:image|images|photo|photos|screenshot|screenshots|imagem|imagens|foto|fotos|captura|cr[eé]dito|credit|source|fonte)\s*(?:credit)?\s*:\s*([^.]{2,80})\.?\s*$/i;
+function legendaECredito(cap = '') {
+  const t = texto(cap);
+  const m = t.match(CREDITO);
+  if (!m) return { legenda: t, credito: '' };
+  return { legenda: t.slice(0, m.index).trim().replace(/[\s|—–-]+$/, ''), credito: m[1].trim() };
+}
+
+export const nomeDoSite = (link = '') => {
+  try {
+    const partes = new URL(link).hostname.split('.').filter((p) => !/^(www|m|news|br|amp)$/i.test(p));
+    const base = partes[0] || 'fonte';
+    return base.charAt(0).toUpperCase() + base.slice(1);
+  } catch { return 'fonte'; }
+};
+
+/** Imagens do corpo da fonte: [{ url, alt, legenda, credito }] (URL absoluta https), sem repetir, até MAX_IMAGENS. */
+export function imagensDaFonte(html = '', link = '') {
+  const corpo = corpoDaFonte(html).replace(/<\/?noscript\b[^>]*>/gi, ' ');
+  const figuras = corpo.match(/<figure\b[\s\S]*?<\/figure>/gi) || [];
+  const soltas = corpo.replace(/<figure\b[\s\S]*?<\/figure>/gi, ' ').match(/<img\b[^>]*>/gi) || [];
+  const cands = [
+    ...figuras.map((f) => ({ tag: f.match(/<img\b[^>]*>/i)?.[0] || '', cap: f.match(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i)?.[1] || '' })),
+    // <img> fora de <figure> só com largura declarada grande (evita ícone e avatar sem atributo).
+    ...soltas.map((tag) => ({ tag, cap: '', solta: true })),
+  ];
+  const vistos = new Set();
+  const out = [];
+  for (const { tag, cap, solta } of cands) {
+    if (!tag || out.length >= MAX_IMAGENS) continue;
+    const { url: src, largura } = melhorSrc(tag);
+    if (!src || /^data:/i.test(src)) continue;
+    let url;
+    try { url = new URL(src, link || undefined).toString(); } catch { continue; }
+    if (!isPublicHttps(url) || /\.(svg|gif)(\?|$)/i.test(url) || NAO_E_FOTO.test(url) || NAO_E_FOTO.test(attr(tag, 'class'))) continue;
+    if (largura && largura < MIN_LARGURA) continue;
+    if (solta && largura < MIN_LARGURA) continue;
+    const chave = url.split('?')[0];
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    const { legenda, credito } = legendaECredito(cap);
+    out.push({ url, alt: texto(attr(tag, 'alt')) || legenda, legenda, credito });
+  }
+  return out;
+}
+
+/**
+ * Primeiro vídeo do YouTube do corpo da fonte cujo título traz o assunto (oEmbed oficial, sem chave).
+ * Sem a exigência de "trailer" no título: a reportagem pode trazer gameplay, anúncio ou vídeo da atualização.
+ */
+export async function videoDaFonte(html, subjects, fetchFn = fetch, max = 6) {
+  const corpo = corpoDaFonte(html);
+  // iframe lazy costuma guardar o endereço em atributo/JSON: procura no corpo e, sem nada, na página inteira.
+  const ids = youtubeIds(corpo).length ? youtubeIds(corpo) : youtubeIds(String(html).slice(0, 3_000_000));
+  for (const id of ids.slice(0, max)) {
+    try {
+      const url = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`;
+      const res = await fetchFn(url, { signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) continue;
+      const { title, author_name: author } = await res.json();
+      if (typeof title === 'string' && matchesSubject(title, subjects)) {
+        return { videoId: id, titulo: title.slice(0, 100), ...(author ? { canal: String(author).slice(0, 60) } : {}) };
+      }
+      console.log(`  [fonte-midia] vídeo recusado ${id}: "${title}"`);
+    } catch (e) {
+      console.log(`  [fonte-midia] oEmbed ${id}: ${e.message}`);
+    }
+  }
+  return null;
+}
+
+/** Baixa (fetchImg confere host público), confere tamanho, converte para WebP e guarda no R2. URL nossa ou null. */
+export async function copiaImagem(url, { fetchImg, store }) {
+  const res = await fetchImg(url);
+  if (!res.ok) return null;
+  const tipo = String(res.headers.get('content-type') || '');
+  if (!/^image\/(jpeg|png|webp|avif)/i.test(tipo)) return null;
+  if (Number(res.headers.get('content-length') || 0) > MAX_BYTES) return null;
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > MAX_BYTES) return null;
+  const img = sharp(buf, { limitInputPixels: 50_000_000 });
+  const { width = 0 } = await img.metadata();
+  if (width < MIN_LARGURA) return null;
+  const body = await img.resize({ width: Math.min(width, LARGURA_SALVA), withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+  const key = `fonte/${createHash('sha256').update(buf).digest('hex').slice(0, 24)}.webp`;
+  return store(key, body, 'image/webp');
+}
+
+// Troca a Galeria onde estiver (também dentro de abas/seções); sem Galeria, entra logo depois do Trailer.
+function comGaleria(blocks, galeria) {
+  let trocou = false;
+  const troca = (b) => {
+    if (b?.component === 'Galeria' && !trocou) {
+      trocou = true;
+      const juntas = [...galeria.imagens, ...(b.imagens || [])].filter((im, i, a) => a.findIndex((x) => x.url === im.url) === i).slice(0, 8);
+      return { ...b, titulo: galeria.titulo, imagens: juntas };
+    }
+    return Array.isArray(b?.filhos) ? { ...b, filhos: b.filhos.map(troca) } : b;
+  };
+  const novos = blocks.map(troca);
+  if (trocou) return novos;
+  // Uma imagem só não forma Galeria (mínimo 2): vira Ilustração.
+  if (galeria.imagens.length === 1) {
+    const { legenda, ...imagem } = galeria.imagens[0];
+    return [...novos, { component: 'Ilustracao', imagem, ...(legenda ? { legenda } : {}) }];
+  }
+  const i = novos.findIndex((b) => b.component === 'Trailer');
+  return [...novos.slice(0, i + 1), galeria, ...novos.slice(i + 1)];
+}
+
+/**
+ * Soma à superfície o vídeo e as imagens da reportagem original. opts: { link, subjects, store(key, body, type),
+ * fetchImg(url), fetchFn (oEmbed) }. Sem store (R2 fora), só o vídeo. Superfície inalterada se nada muda.
+ */
+export async function withFonteMidia(surface, html, opts = {}) {
+  if (!html) return surface;
+  const { link = '', subjects = [], store, fetchImg, fetchFn = fetch, log = () => {} } = opts;
+  let blocks = surfaceBlocks(surface);
+  let mudou = false;
+  const resumo = [];
+  if (!blocks.some((b) => b.component === 'Trailer')) {
+    const video = await videoDaFonte(html, subjects.filter(Boolean), fetchFn).catch(() => null);
+    if (video) {
+      blocks = [{ component: 'Trailer', ...video }, ...blocks];
+      mudou = true;
+      resumo.push(`vídeo ${video.videoId}`);
+    }
+  }
+  const site = nomeDoSite(link);
+  const jaTem = new Set(JSON.stringify(blocks).match(/img\.popcrash\.com\.br\/fonte\/[0-9a-f]{24}\.webp/g) || []);
+  const imagens = [];
+  if (store && fetchImg) {
+    for (const im of imagensDaFonte(html, link)) {
+      try {
+        const url = await copiaImagem(im.url, { fetchImg, store });
+        if (!url || jaTem.has(url.replace(/^https:\/\//, ''))) continue;
+        imagens.push({
+          url,
+          alt: (im.alt || `Imagem da reportagem original (${imagens.length + 1})`).slice(0, 120),
+          credito: (im.credito ? `${im.credito} via ${site}` : site).slice(0, 120),
+          licenca: 'Divulgação',
+          ...(im.legenda ? { legenda: im.legenda.slice(0, 80) } : {}),
+        });
+      } catch (e) {
+        log(`  [fonte-midia] imagem ${im.url}: ${e.message}`);
+      }
+    }
+  }
+  if (imagens.length) {
+    blocks = comGaleria(blocks, { component: 'Galeria', titulo: `Imagens da reportagem (${site})`.slice(0, 60), imagens });
+    mudou = true;
+    resumo.push(`${imagens.length} imagem(ns)`);
+  }
+  if (!mudou) return surface;
+  const novo = buildSurface(blocks);
+  if (novo) log(`  [fonte-midia] ${resumo.join(', ')} de ${link}`);
+  return novo ?? surface;
+}

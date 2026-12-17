@@ -58,6 +58,7 @@ import { withGeo, withMapaDoTexto } from './geo.mjs';
 import { withGallery, comImagensDosTrailers, comIlustracoes, semTitulosRuins } from './gallery.mjs';
 import { withWatchLinks, likePattern } from './watch-links.mjs';
 import { withEmbeds, embedIds } from './embeds.mjs';
+import { withFonteMidia } from './fonte-midia.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer, outrosTrailers, surfaceComOutrosTrailers, rotuloDoPrincipal, imagensDosTrailers, searchTrailer } from './trailer.mjs';
 import slugify from 'slugify';
 // Matéria generativa: documento editorial (#93) e rollout por flag (GJ_MODE, #97). Ver docs/materia-generativa.md.
@@ -987,6 +988,19 @@ async function embedHtml(item) {
   }
 }
 
+// Vídeo e imagens da reportagem original (Douglas, 17/12): HTML da página da fonte; sem ele, o corpo do RSS.
+// FONTE_MIDIA=0 desliga.
+const FONTE_MIDIA = process.env.FONTE_MIDIA !== '0';
+async function paginaDaFonte(item) {
+  if (!isPublicHttps(item.link)) return item.embeds || '';
+  try {
+    const res = await fetchFeed(item.link);
+    if (res.ok && String(res.headers.get('content-type') || '').includes('text/html')) return (await res.text()).slice(0, 3_000_000);
+  } catch { /* fonte fora: segue sem mídia da fonte */ }
+  return item.embeds || '';
+}
+const fonteMidiaOpts = (link, subjects) => ({ link, subjects, store: r2Store, fetchImg: fetchFeed, log: (m) => console.log(m) });
+
 // Notícia de trailer/teaser (qualquer nicho) leva o trailer oficial: vídeo do RSS ou da página da fonte.
 async function trailerFor(item, out) {
   if (!isTrailerNews(`${item.title} ${out?.title || ''}`)) return null;
@@ -1119,6 +1133,7 @@ async function addBlocks(row) {
   surface = await comTrailersNaGaleria(surface, content);
   // Áudio, 3D e post do Instagram citados na fonte (o HTML da página já está aqui).
   surface = await withEmbeds(surface, html, fetch, content).catch(() => surface);
+  if (FONTE_MIDIA) surface = await withFonteMidia(surface, html, fonteMidiaOpts(row.source_url, [titleSubject(row.title), row.title])).catch(() => surface);
   // #273: no REFAZER, a superfície anterior fica guardada para rollback (posts-admin a2ui-rollback) e a matéria
   // fica marcada com a versão do motor (rodar de novo não refaz). Simulação só loga.
   const novo = REFAZER ? comRollback(row.content, withSurface(content, surface)) : withSurface(content, surface);
@@ -1287,6 +1302,7 @@ for (const feed of feedOrder) {
         // Fotos, galeria e links são extras: se falharem, fica a superfície já validada.
         if (out.surface) out.surface = await enrichSurface(out.surface, { content: out.content, niche }).catch(() => out.surface);
         if (out.surface) out.surface = await comTrailersNaGaleria(out.surface, out.content);
+        if (FONTE_MIDIA) out.surface = await withFonteMidia(out.surface, await paginaDaFonte(item), fonteMidiaOpts(item.link, [out.image_query, titleSubject(item.title), titleSubject(out.title)])).catch(() => out.surface);
         let cover = await coverFor(out, niche);
         // Mesma foto vinda de outro endereço (pHash no banco de imagens): marca como usada e busca outra uma vez.
         const repete = await capaRepetida(cover);

@@ -395,6 +395,34 @@ try {
       console.log(`${process.env.WRITE === '1' ? 'gravado' : 'gravaria'} ${r.id} ${r.title}: ${novos.join(', ')}`);
     }
     console.log(`${mudou} de ${rows.length} matéria(s) com post do Instagram na fonte${process.env.WRITE === '1' ? '' : '; rode com WRITE=1 para gravar'}.`);
+  } else if (cmd === 'fonte-midia') {
+    // Vídeo do YouTube e imagens da reportagem original (17/12). Alvo: ids, endereços da fonte ou "auto [dias]".
+    // Simula por padrão; WRITE=1 sobe as imagens no R2 e grava.
+    const { withFonteMidia } = await import('./fonte-midia.mjs');
+    const { uploadStored } = await import('./fallback-covers.mjs');
+    const { titleSubject } = await import('./trailer.mjs');
+    const write = process.env.WRITE === '1';
+    const ids = args.filter((a) => /^\d{1,12}$/.test(a)).slice(0, 200);
+    const urls = args.filter((a) => /^https:\/\//.test(a)).slice(0, 50);
+    const dias = Math.min(Math.max(Number(args[1]) || 7, 1), 3650);
+    const rows = args[0] === 'auto'
+      ? await db.unsafe("select id, title, content, source_url from posts where status::text = 'published' and created_at > now() - make_interval(days => $1) order by created_at desc limit 300", [dias])
+      : await db.unsafe('select id, title, content, source_url from posts where id::text = any($1::text[]) or source_url = any($2::text[]) order by id', [ids, urls]);
+    // Simulação: não sobe nada, só diz o que entraria (URL fictícia com o hash).
+    const store = write ? (key, body, type) => uploadStored(key, { body, type }) : async (key) => `https://img.popcrash.com.br/${key}`;
+    let mudou = 0;
+    for (const r of rows) {
+      const html = await fetchPublic(r.source_url).then((res) => (res.ok ? res.text() : '')).catch(() => '');
+      if (!html) { console.log(`${r.id} ${r.title}: fonte fora (${r.source_url})`); continue; }
+      const antes = readSurface(r.content);
+      const depois = await withFonteMidia(antes, html, { link: r.source_url, subjects: [titleSubject(r.title)], store, fetchImg: fetchPublic, log: (m) => console.log(m) });
+      if (depois === antes) { console.log(`${r.id} ${r.title}: nada novo na fonte`); continue; }
+      mudou++;
+      if (write) await db.unsafe('update posts set content = $1 where id = $2 and content = $3', [withSurface(r.content, depois), r.id, r.content]);
+      const novos = surfaceBlocks(depois).map((b) => b.component).join(', ');
+      console.log(`${write ? 'gravado' : 'gravaria'} ${r.id} ${r.title}: [${novos}]`);
+    }
+    console.log(`${mudou} de ${rows.length} matéria(s) ganham mídia da fonte${write ? '' : '; rode com WRITE=1 para gravar'}.`);
   } else if (cmd === 'banco-imagens') {
     const { ingestPost } = await import('./visual/bank.mjs');
     const { uploadStored } = await import('./fallback-covers.mjs');
@@ -420,7 +448,7 @@ try {
   } else if (cmd === 'fuse-check') {
     await fuseCheck(db, Number(args[0]), args.slice(1).join(' '));
   } else {
-    console.error('uso: list [horas] | instagram <id> ...|auto [dias] | cobertura [dias] [--posts] | reprovar-rascunhos <AAAA-MM-DD> | a2ui-rollback <id> ...|--versao <v> | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
+    console.error('uso: list [horas] | instagram <id> ...|auto [dias] | fonte-midia <id|url> ...|auto [dias] | cobertura [dias] [--posts] | reprovar-rascunhos <AAAA-MM-DD> | a2ui-rollback <id> ...|--versao <v> | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
     process.exitCode = 1;
   }
 } finally {
