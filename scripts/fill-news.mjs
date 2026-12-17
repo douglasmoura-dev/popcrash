@@ -59,6 +59,7 @@ import { withGallery, comImagensDosTrailers, comIlustracoes, semTitulosRuins } f
 import { withWatchLinks, likePattern } from './watch-links.mjs';
 import { withEmbeds, embedIds } from './embeds.mjs';
 import { withFonteMidia } from './fonte-midia.mjs';
+import { socialIds } from './social.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer, outrosTrailers, surfaceComOutrosTrailers, rotuloDoPrincipal, imagensDosTrailers, searchTrailer } from './trailer.mjs';
 import slugify from 'slugify';
 // Matéria generativa: documento editorial (#93) e rollout por flag (GJ_MODE, #97). Ver docs/materia-generativa.md.
@@ -198,7 +199,7 @@ function parseFeed(xml) {
     const link = tag(b, 'link') || (linkAttr ? linkAttr[1] : '');
     const body = tag(b, 'content:encoded') || tag(b, 'description') || tag(b, 'summary') || tag(b, 'content');
     const e = embedIds(body);
-    return { title: tag(b, 'title'), link: link.trim(), text: stripHtml(body).slice(0, 6000), videos: youtubeIds(body), embeds: e.spotify.length || e.sketchfab.length || e.instagram.length ? body.slice(0, 200_000) : '' };
+    return { title: tag(b, 'title'), link: link.trim(), text: stripHtml(body).slice(0, 6000), videos: youtubeIds(body), embeds: e.spotify.length || e.sketchfab.length || e.instagram.length || socialIds(body).length ? body.slice(0, 200_000) : '', corpo: body.slice(0, 200_000) };
   }).filter((i) => i.title && i.link);
 }
 
@@ -997,13 +998,15 @@ const paginaDaFonte = (item) => {
   if (!paginas.has(item.link)) paginas.set(item.link, lePagina(item));
   return paginas.get(item.link);
 };
+// Página + corpo do RSS: site que recusa a leitura (GameSpot dá 403) ainda traz no RSS os links de post e vídeo.
 async function lePagina(item) {
-  if (!isPublicHttps(item.link)) return item.embeds || '';
+  const rss = item.corpo || '';
+  if (!isPublicHttps(item.link)) return rss;
   try {
     const res = await fetchFeed(item.link);
-    if (res.ok && String(res.headers.get('content-type') || '').includes('text/html')) return (await res.text()).slice(0, 3_000_000);
-  } catch { /* fonte fora: segue sem mídia da fonte */ }
-  return item.embeds || '';
+    if (res.ok && String(res.headers.get('content-type') || '').includes('text/html')) return `${(await res.text()).slice(0, 3_000_000)}\n${rss}`;
+  } catch { /* fonte fora: segue com o RSS */ }
+  return rss;
 }
 // Assuntos para conferir o vídeo: nome da busca de imagem (quando há) e o trecho do título antes do verbo.
 const fonteMidiaOpts = (link, titulos, extra = []) => ({ link, subjects: [...extra, ...titulos.map(titleSubject)], store: r2Store, fetchImg: fetchFeed, fetchFn: fetchFeed, log: (m) => console.log(m) });
