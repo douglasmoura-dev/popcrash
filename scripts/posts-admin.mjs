@@ -415,7 +415,7 @@ try {
       const html = await fetchPublic(r.source_url).then((res) => (res.ok ? res.text() : '')).catch(() => '');
       if (!html) { console.log(`${r.id} ${r.title}: fonte fora (${r.source_url})`); continue; }
       const antes = readSurface(r.content);
-      const depois = await withFonteMidia(antes, html, { link: r.source_url, subjects: [titleSubject(r.title)], store, fetchImg: fetchPublic, log: (m) => console.log(m) });
+      const depois = await withFonteMidia(antes, html, { link: r.source_url, subjects: [titleSubject(r.title)], store, fetchImg: fetchPublic, fetchFn: fetchPublic, log: (m) => console.log(m) });
       if (depois === antes) { console.log(`${r.id} ${r.title}: nada novo na fonte`); continue; }
       mudou++;
       if (write) await db.unsafe('update posts set content = $1 where id = $2 and content = $3', [withSurface(r.content, depois), r.id, r.content]);

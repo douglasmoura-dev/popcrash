@@ -999,7 +999,8 @@ async function paginaDaFonte(item) {
   } catch { /* fonte fora: segue sem mídia da fonte */ }
   return item.embeds || '';
 }
-const fonteMidiaOpts = (link, subjects) => ({ link, subjects, store: r2Store, fetchImg: fetchFeed, log: (m) => console.log(m) });
+// Assuntos para conferir o vídeo: nome da busca de imagem (quando há) e o trecho do título antes do verbo.
+const fonteMidiaOpts = (link, titulos, extra = []) => ({ link, subjects: [...extra, ...titulos.map(titleSubject)], store: r2Store, fetchImg: fetchFeed, fetchFn: fetchFeed, log: (m) => console.log(m) });
 
 // Notícia de trailer/teaser (qualquer nicho) leva o trailer oficial: vídeo do RSS ou da página da fonte.
 async function trailerFor(item, out) {
@@ -1133,7 +1134,7 @@ async function addBlocks(row) {
   surface = await comTrailersNaGaleria(surface, content);
   // Áudio, 3D e post do Instagram citados na fonte (o HTML da página já está aqui).
   surface = await withEmbeds(surface, html, fetch, content).catch(() => surface);
-  if (FONTE_MIDIA) surface = await withFonteMidia(surface, html, fonteMidiaOpts(row.source_url, [titleSubject(row.title), row.title])).catch(() => surface);
+  if (FONTE_MIDIA) surface = await withFonteMidia(surface, html, fonteMidiaOpts(row.source_url, [row.title])).catch(() => surface);
   // #273: no REFAZER, a superfície anterior fica guardada para rollback (posts-admin a2ui-rollback) e a matéria
   // fica marcada com a versão do motor (rodar de novo não refaz). Simulação só loga.
   const novo = REFAZER ? comRollback(row.content, withSurface(content, surface)) : withSurface(content, surface);
@@ -1302,7 +1303,7 @@ for (const feed of feedOrder) {
         // Fotos, galeria e links são extras: se falharem, fica a superfície já validada.
         if (out.surface) out.surface = await enrichSurface(out.surface, { content: out.content, niche }).catch(() => out.surface);
         if (out.surface) out.surface = await comTrailersNaGaleria(out.surface, out.content);
-        if (FONTE_MIDIA) out.surface = await withFonteMidia(out.surface, await paginaDaFonte(item), fonteMidiaOpts(item.link, [out.image_query, titleSubject(item.title), titleSubject(out.title)])).catch(() => out.surface);
+        if (FONTE_MIDIA) out.surface = await withFonteMidia(out.surface, await paginaDaFonte(item), fonteMidiaOpts(item.link, [item.title, out.title], [out.image_query])).catch(() => out.surface);
         let cover = await coverFor(out, niche);
         // Mesma foto vinda de outro endereço (pHash no banco de imagens): marca como usada e busca outra uma vez.
         const repete = await capaRepetida(cover);
