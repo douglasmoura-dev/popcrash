@@ -16,7 +16,7 @@ const isOfficial = (title, author) => OFFICIAL.test(title) || OFFICIAL_CHANNEL.t
 
 // Assunto a partir do título da matéria quando a IA não responde: trecho antes de ":" e antes do primeiro
 // verbo de manchete. Ex.: "Until Dawn 2 ganha trailer e data" -> "Until Dawn 2".
-const HEADLINE_VERB = /^(ganha|ganham|tem|têm|recebe|recebem|anuncia|mostra|mostram|revela|chega|chegam|estreia|estreiam|lança|confirma|divulga|apresenta|traz|terá|vai|é|será)$/i;
+const HEADLINE_VERB = /^(ganha|ganham|tem|têm|recebe|recebem|anuncia|mostra|mostram|revela|chega|chegam|estreia|estreiam|lança|confirma|divulga|apresenta|traz|terá|vai|é|será|começa|começam|volta|voltam|inicia|iniciam)$/i;
 export function titleSubject(title = '') {
   const head = String(title).split(/[:|–—]/)[0].trim().split(/\s+/);
   const cut = head.findIndex((w, i) => i > 0 && HEADLINE_VERB.test(w));
