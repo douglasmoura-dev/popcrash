@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { buildSurface, surfaceBlocks, youtubeIds } from './a2ui.mjs';
-import { matchesSubject } from './trailer.mjs';
+import { matchesSubject, searchTrailer } from './trailer.mjs';
 import { isPublicHttps } from './safe-url.mjs';
 import { semInvisiveis } from './texto.mjs';
 
@@ -174,10 +174,26 @@ function comGaleria(blocks, galeria) {
   return [...novos.slice(0, i + 1), galeria, ...novos.slice(i + 1)];
 }
 
-// Bloco Trailer com o vídeo da fonte, quando a superfície ainda não tem um.
-async function comVideo(blocks, html, subjects, fetchFn) {
+// Player próprio do site (ex.: Polygon/Valnet serve o trailer em .mp4 no player deles, sem YouTube na página).
+export const temPlayerProprio = (html = '') => /<video\b[\s\S]{0,3000}?\.(mp4|m3u8)\b/i.test(String(html).slice(0, 3_000_000));
+
+// Sem YouTube no corpo e com player próprio na fonte: trailer oficial do assunto no YouTube (canal oficial,
+// título com trailer/teaser, conferido pelo oEmbed em searchTrailer). Nunca copia o vídeo do site.
+// buscaFn: fetch comum (host fixo do YouTube; searchTrailer manda cabeçalhos no 2º argumento).
+async function videoOficial(html, subjects, buscaFn) {
+  if (!temPlayerProprio(html)) return null;
+  for (const s of subjects.slice(0, 2)) {
+    const v = await searchTrailer(s, buscaFn).catch(() => null);
+    if (v) return v;
+  }
+  return null;
+}
+
+// Bloco Trailer com o vídeo da fonte (ou o oficial, quando a fonte usa player próprio), se ainda não tem um.
+async function comVideo(blocks, html, subjects, fetchFn, buscaFn) {
   if (blocks.some((b) => b.component === 'Trailer')) return null;
-  const video = await videoDaFonte(html, subjects.filter(Boolean), fetchFn).catch(() => null);
+  const nomes = subjects.filter(Boolean);
+  const video = (await videoDaFonte(html, nomes, fetchFn).catch(() => null)) ?? (await videoOficial(html, nomes, buscaFn));
   return video && { blocks: [{ component: 'Trailer', ...video }, ...blocks], resumo: `vídeo ${video.videoId}` };
 }
 
@@ -208,11 +224,11 @@ async function copiaDaFonte(blocks, html, { link, store, fetchImg, log }) {
  */
 export async function withFonteMidia(surface, html, opts = {}) {
   if (!html) return surface;
-  const { link = '', subjects = [], store, fetchImg, fetchFn = fetchComPrazo, log = () => {} } = opts;
+  const { link = '', subjects = [], store, fetchImg, fetchFn = fetchComPrazo, buscaFn = fetch, log = () => {} } = opts;
   let blocks = surfaceBlocks(surface);
   const resumo = [];
   for (const passo of [
-    () => comVideo(blocks, html, subjects, fetchFn),
+    () => comVideo(blocks, html, subjects, fetchFn, buscaFn),
     () => (store && fetchImg ? copiaDaFonte(blocks, html, { link, store, fetchImg, log }) : null),
   ]) {
     const r = await passo();

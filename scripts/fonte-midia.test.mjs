@@ -61,3 +61,19 @@ test('withFonteMidia: Trailer no topo e Galeria com as imagens copiadas para o R
   const de_novo = await withFonteMidia(s, HTML, { link: LINK, subjects: ['Fortnite'], store, fetchImg, fetchFn: oembed({}) });
   assert.equal(de_novo, s);
 });
+
+test('fonte com player próprio (.mp4, sem YouTube): busca o trailer oficial do assunto no YouTube', async () => {
+  const html = `<article><p>Winterfest</p><div class="adsninja-video-player"><video poster="x.jpg"><source src="https://video.polygonimages.com/2026/12/fortnite-trailer.mp4" type="video/mp4"></video></div></article>`;
+  const buscas = [];
+  const buscaFn = async (url) => {
+    if (url.includes('/results?')) { buscas.push(decodeURIComponent(url)); return { ok: true, text: async () => '"videoId":"OfiCiAlTrl1"' }; }
+    return { ok: true, json: async () => ({ title: 'Fortnite Winterfest 2026 Official Trailer', author_name: 'Fortnite' }) };
+  };
+  const s = await withFonteMidia(null, html, { link: LINK, subjects: ['Fortnite Winterfest 2026'], buscaFn, fetchFn: oembed({}) });
+  const [t] = surfaceBlocks(s);
+  assert.equal(t.component, 'Trailer');
+  assert.equal(t.videoId, 'OfiCiAlTrl1');
+  assert.match(buscas[0], /Fortnite Winterfest 2026 trailer oficial/);
+  // Sem player próprio na fonte, não busca nada.
+  assert.equal(await withFonteMidia(null, '<article><p>x</p></article>', { link: LINK, subjects: ['Fortnite'], buscaFn: () => assert.fail('não devia buscar'), fetchFn: oembed({}) }), null);
+});
