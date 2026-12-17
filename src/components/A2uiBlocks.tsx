@@ -8,6 +8,7 @@ import { arvore } from '../../scripts/grafos.mjs';
 import { pollKey } from '@/lib/poll-key';
 import { textoVariacao, fmt as fmtNum } from '../../scripts/quant.mjs';
 import { CONTAINERS, isNav, slotsDe, normLayout } from '../../scripts/a2ui-catalog.mjs';
+import { socialEmbedUrl, socialLink } from '../../scripts/social.mjs';
 import { estadoInicial, normEstado } from '../../scripts/a2ui-state.mjs';
 import { EstadoProvider } from './A2uiEstado';
 import { Codigo, Terminal, Formula, Telas, Gamut, Memoria, Tokens, Especificacoes } from './A2uiTecnico';
@@ -1260,6 +1261,41 @@ function Instagram({ b }: { b: Block }) {
   );
 }
 
+// Social (Douglas, 17/12): post do X, Bluesky, TikTok, Reddit ou Threads citado na fonte. Embed oficial do provedor
+// (iframe lazy, caixa de altura fixa, sem script de terceiros na página); sem iframe, fica o autor, o texto com
+// crédito e o link oficial.
+const REDE: Record<string, { nome: string; sigla: string; alto: number }> = {
+  x: { nome: 'X', sigla: '𝕏', alto: 560 },
+  bluesky: { nome: 'Bluesky', sigla: 'bsky', alto: 520 },
+  tiktok: { nome: 'TikTok', sigla: '♪', alto: 740 },
+  reddit: { nome: 'Reddit', sigla: 'r/', alto: 520 },
+  threads: { nome: 'Threads', sigla: '@', alto: 560 },
+};
+function Social({ b }: { b: Block }) {
+  const rede = REDE[b.provedor];
+  const src = socialEmbedUrl(b.provedor, b.midia);
+  if (!rede || !src) return <></>;
+  const link = socialLink(b.provedor, b.midia, b.autor);
+  const quem = b.autor ? `@${b.autor}` : b.nome || rede.nome;
+  const titulo = `Post no ${rede.nome} de ${quem}`;
+  return (
+    <section className={`a2ui-block a2ui-social a2ui-social-${b.provedor}`} aria-label={titulo}>
+      <div className="a2ui-social-card">
+        <header className="a2ui-social-topo">
+          <span className="a2ui-social-icone" aria-hidden="true">{rede.sigla}</span>
+          <div className="a2ui-social-quem">
+            <strong>{quem}</strong>
+            <span>{b.nome && b.autor ? `${b.nome} · ` : ''}Post no {rede.nome}</span>
+          </div>
+          <a className="a2ui-social-btn" href={link} target="_blank" rel="noopener noreferrer">Ver no {rede.nome}</a>
+        </header>
+        <iframe className="a2ui-social-embed" style={{ height: rede.alto }} src={src} title={titulo} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allow="encrypted-media; fullscreen" />
+        {b.texto && <noscript><blockquote className="a2ui-social-texto">{b.texto} <cite>{quem}</cite></blockquote></noscript>}
+      </div>
+    </section>
+  );
+}
+
 // Abas (#197, navegação): rádios + CSS, sem JS. O HTML traz todas as abas (SEO e leitor de tela leem tudo);
 // sem CSS, os painéis aparecem em sequência. Cada painel é um bloco ou uma Secao (composição completa).
 // Nome do grupo estável (hash do conteúdo) para o SSR e a hidratação.
@@ -1426,7 +1462,7 @@ function Secao({ b, slug }: { b: Block; slug?: string }) {
 }
 
 const CATALOG: Record<string, (p: { b: Block; slug?: string }) => JSX.Element> = {
-  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Medidor, BarrasEmpilhadas, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Mapa, Checklist, Decisao, Chaveamento, Draft, ImagemAnotada, ComparacaoImagens, Camadas, Storyboard, Panorama, Quadrinhos, Audio, Modelo3D, Instagram,
+  Secao, Ranking, Notas, Precos, Citacao, Personagens, Contagem, Serie, Maratona, Rumores, Requisitos, Recomendacoes, Episodios, Premiacao, HistoricoPrecos, Guia, Patches, TierList, Objetos, Cenas, Variacao, Proporcao, Medidor, BarrasEmpilhadas, Simulador, Diagrama, Sinopse, OndeAssistir, Abas, Acordeao, Carrossel, Passos, Controle, Mapa, Checklist, Decisao, Chaveamento, Draft, ImagemAnotada, ComparacaoImagens, Camadas, Storyboard, Panorama, Quadrinhos, Audio, Modelo3D, Instagram, Social,
   Codigo, Terminal, Formula, Telas, Gamut, Memoria, Tokens, Especificacoes, AoVivo, Spoiler, Perspectivas, Glossario,
   FichaJogo, Trailer, Comparacao, Destaques, Numeros, Barras, Tabela, FichaTitulo, Elenco, Cronologia, Calendario, Galeria, Ilustracao, Quiz, Enquete,
   Linhas, Radar, MapaCalor, Treemap, Dispersao, Cascata, Histograma, CustoDetalhado, Fluxos, Produto, Download,

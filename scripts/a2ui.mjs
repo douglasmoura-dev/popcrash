@@ -6,6 +6,7 @@
 // Catálogo versionado: v2 = v1 + Elenco, Cronologia, Calendario, FichaTitulo, Galeria, Quiz e Enquete; posição e evidências
 // em "@metadata" (campo da spec A2UI v1.0). Superfícies v1 já gravadas continuam válidas.
 // Registro do catálogo (primitivos, intenções, nichos, limites): scripts/a2ui-catalog.mjs (#82).
+import { SOCIAL_MIDIA } from './social.mjs';
 import { totalDePremios } from './ui-first.mjs';
 import { evidenceSource, tempoPorExtenso, supports, numberWithUnit, together, roleOf, sameSentenceNumbers } from './evidence.mjs';
 import { RELACAO_TIPOS, tipoRelacao, ehArvore, vencedorNaFrase, placarNaFrase, placarOrientado, estadoPartida, regrasChave, faseDaFrase, VETO, ordemDraft, temNome } from './grafos.mjs';
@@ -2061,6 +2062,17 @@ function instagram(c) {
   return { component: 'Instagram', provedor: 'instagram', tipo: c.tipo, midia: id, ...(autor ? { autor } : {}), ...(legenda ? { legenda } : {}) };
 }
 
+// Social (Douglas, 17/12): post do X, Bluesky, TikTok, Reddit ou Threads citado na fonte, confirmado pelo provedor
+// (social.mjs). midia no formato de cada provedor; o site monta o embed oficial a partir dela.
+function social(c) {
+  const id = String(c.midia ?? '');
+  if (!SOCIAL_MIDIA[c.provedor]?.test(id)) return null;
+  const autor = /^[A-Za-z0-9_.]{1,30}$/.test(String(c.autor ?? '')) ? c.autor : '';
+  const nome = str(c.nome, 80);
+  const texto = str(c.texto, 300);
+  return { component: 'Social', provedor: c.provedor, midia: id, ...(autor ? { autor } : {}), ...(nome ? { nome } : {}), ...(texto ? { texto } : {}) };
+}
+
 // Mapa (#208, mapas): lugares reais citados na fonte; camada (tipo do lugar) só se citada. Coordenadas só do
 // código (Wikidata, ver geo.mjs): a IA nunca manda lat/lon. Mapa fictício (mundo de jogo) usa a imagem oficial
 // com pontos do /admin (ImagemAnotada, #199), não este bloco.
@@ -2097,7 +2109,7 @@ const VALIDATORS = {
   Linhas: linhas, Radar: radar, MapaCalor: mapaCalor, Treemap: treemapBloco, Dispersao: dispersao, Cascata: cascataBloco, Histograma: histogramaBloco,
   CustoDetalhado: custoDetalhado, Fluxos: fluxos, Produto: produto, Download: download,
   ImagemAnotada: imagemAnotada, ComparacaoImagens: comparacaoImagens, Camadas: camadas, Storyboard: storyboard,
-  Panorama: panorama, Quadrinhos: quadrinhos, Audio: audio, Modelo3D: modelo3D, Instagram: instagram,
+  Panorama: panorama, Quadrinhos: quadrinhos, Audio: audio, Modelo3D: modelo3D, Instagram: instagram, Social: social,
   Mapa: mapa,
 };
 // Componentes com validador (o teste do catálogo confere contra o registro).
@@ -2272,10 +2284,11 @@ export const validBlocks = (blocks, source = '') => (Array.isArray(blocks) ? blo
 const FORA_DA_CONTA = {
   Ilustracao: (b, n) => n.ilustracoes < LIMITS.maxIlustracoes && ++n.ilustracoes > 0,
   Instagram: (b, n, seen) => n.instagram < LIMITS.maxInstagram && !seen.has(`ig:${b.midia}`) && seen.add(`ig:${b.midia}`) && ++n.instagram > 0,
+  Social: (b, n, seen) => n.social < LIMITS.maxSocial && !seen.has(`social:${b.provedor}:${b.midia}`) && seen.add(`social:${b.provedor}:${b.midia}`) && ++n.social > 0,
 };
 function withinBudget(valid) {
   const seen = new Set();
-  const n = { leaves: 0, items: 0, visible: 0, visibleItems: 0, imagens: 0, figuras: 0, ilustracoes: 0, instagram: 0 };
+  const n = { leaves: 0, items: 0, visible: 0, visibleItems: 0, imagens: 0, figuras: 0, ilustracoes: 0, instagram: 0, social: 0 };
   const fits = (b, vis) => {
     if (FORA_DA_CONTA[b.component]) return vis && FORA_DA_CONTA[b.component](b, n, seen);
     const k = itemCount(b);

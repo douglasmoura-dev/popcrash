@@ -33,6 +33,7 @@ export const LIMITS = {
   maxItemsVisible: 60,
   maxImages: 2, // #148: imagens em slots (fora Galeria/Trailer/Elenco), por matéria
   maxIlustracoes: 4, // imagens no meio do texto (Ilustracao), uma por assunto
+  maxSocial: 3, // posts de X, Bluesky, TikTok, Reddit e Threads citados na fonte, fora da conta (Douglas, 17/12)
   maxInstagram: 2, // posts do Instagram citados na fonte, fora da conta de blocos visíveis (Douglas, 15/12)
   maxFiguras: 8, // #199: figuras dos blocos de mídia (ImagemAnotada, ComparacaoImagens, Camadas, Storyboard), por matéria
 };
@@ -395,6 +396,10 @@ export const COMPONENTS = {
   // HTML da fonte); autor e legenda vêm da página de embed oficial; o post aparece pelo embed oficial (iframe lazy).
   Instagram: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: true, value: 0.15,
     props: { provedor: 'instagram', tipo: 'p|reel|tv', midia: 'string (shortcode)', autor: 'string (@ sem arroba)', legenda: 'string (legenda do post, com crédito)' } },
+  // Douglas, 17/12: post de outras redes citado na fonte (X, Bluesky, TikTok, Reddit, Threads). Só código; o provedor
+  // confirma o post (social.mjs) e o site mostra o embed oficial (iframe lazy).
+  Social: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: true, value: 0.15,
+    props: { provedor: 'x|bluesky|tiktok|reddit|threads', midia: 'string (id do post no provedor)', autor: 'string (@ sem arroba)', nome: 'string', texto: 'string (texto do post, com crédito)' } },
   Trailer: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, v1: true, value: 0,
     props: { videoId: 'string', titulo: 'string' } },
   Galeria: { primitive: 'gallery', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: false, value: 13,
@@ -447,7 +452,7 @@ export const ABA_ROTULO = {
   Sinopse: 'Sinopse', Elenco: 'Elenco', OndeAssistir: 'Onde assistir', FichaTitulo: 'Ficha técnica', FichaJogo: 'Ficha técnica',
   Episodios: 'Episódios', Personagens: 'Personagens', Requisitos: 'Requisitos', Notas: 'Crítica', Precos: 'Preços',
   Cronologia: 'Cronologia', Calendario: 'Datas', Patches: 'Atualizações', Premiacao: 'Prêmios', Objetos: 'Universo',
-  ImagemAnotada: 'Detalhes', ComparacaoImagens: 'Antes e depois', Camadas: 'Versões', Storyboard: 'Quadro a quadro', Panorama: 'Panorama', Quadrinhos: 'Prévia', Audio: 'Ouça', Modelo3D: 'Em 3D', Instagram: 'Instagram',
+  ImagemAnotada: 'Detalhes', ComparacaoImagens: 'Antes e depois', Camadas: 'Versões', Storyboard: 'Quadro a quadro', Panorama: 'Panorama', Quadrinhos: 'Prévia', Audio: 'Ouça', Modelo3D: 'Em 3D', Instagram: 'Instagram', Social: 'Redes',
   Numeros: 'Números', Destaques: 'Resumo', Recomendacoes: 'Parecidos', Maratona: 'Ordem', Citacao: 'Citação', Rumores: 'Rumores',
   Codigo: 'Código', Terminal: 'Terminal', Formula: 'Conta', Telas: 'Tela', Gamut: 'Cores', Memoria: 'Memória', Tokens: 'Tokens', Especificacoes: 'Especificações',
   // #197: todo bloco tem rótulo de painel (acordeão e passos podem receber qualquer bloco).

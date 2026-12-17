@@ -43,6 +43,7 @@ import { usoA2ui } from './uso-a2ui.mjs';
 import { cobertura } from './cobertura.mjs';
 import { rollback } from './refazer.mjs';
 import { withEmbeds, instagramIds } from './embeds.mjs';
+import { socialIds } from './social.mjs';
 import { fetchPublic } from './fonte.mjs';
 import { withSurface, stripSurface } from './a2ui.mjs';
 
@@ -376,7 +377,7 @@ try {
       );
       console.log(`reprovados ${done.length} rascunho(s) até ${ate} (status ${reprovado}).`);
     } else console.log(`${rows.length} rascunho(s) até ${ate} seriam reprovados (status ${reprovado}). Rode com WRITE=1 para gravar.`);
-  } else if (cmd === 'instagram') {
+  } else if (cmd === 'instagram' || cmd === 'redes') {
     const ids = args.filter((a) => /^\d{1,12}$/.test(a)).slice(0, 200);
     const dias = Math.min(Math.max(Number(args[1]) || 30, 1), 3650);
     const rows = args[0] === 'auto'
@@ -385,10 +386,11 @@ try {
     let mudou = 0;
     for (const r of rows) {
       const html = await fetchPublic(r.source_url).then((res) => (res.ok ? res.text() : '')).catch(() => '');
-      if (!instagramIds(html).length) continue;
+      // redes (17/12): também X, Bluesky, TikTok, Reddit e Threads (bloco Social).
+      if (!instagramIds(html).length && !(cmd === 'redes' && socialIds(html).length)) continue;
       const antes = readSurface(r.content);
       const depois = await withEmbeds(antes, html, fetch, stripSurface(r.content));
-      const novos = surfaceBlocks(depois).filter((b) => b.component === 'Instagram').map((b) => `@${b.autor || '?'} ${b.tipo}/${b.midia}`);
+      const novos = surfaceBlocks(depois).filter((b) => b.component === 'Instagram' || b.component === 'Social').map((b) => `${b.provedor} @${b.autor || '?'} ${b.midia}`);
       if (depois === antes || !novos.length) continue;
       mudou++;
       if (process.env.WRITE === '1') await db.unsafe('update posts set content = $1 where id = $2 and content = $3', [withSurface(r.content, depois), r.id, r.content]);
@@ -448,7 +450,7 @@ try {
   } else if (cmd === 'fuse-check') {
     await fuseCheck(db, Number(args[0]), args.slice(1).join(' '));
   } else {
-    console.error('uso: list [horas] | instagram <id> ...|auto [dias] | fonte-midia <id|url> ...|auto [dias] | cobertura [dias] [--posts] | reprovar-rascunhos <AAAA-MM-DD> | a2ui-rollback <id> ...|--versao <v> | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
+    console.error('uso: list [horas] | instagram|redes <id> ...|auto [dias] | fonte-midia <id|url> ...|auto [dias] | cobertura [dias] [--posts] | reprovar-rascunhos <AAAA-MM-DD> | a2ui-rollback <id> ...|--versao <v> | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
     process.exitCode = 1;
   }
 } finally {

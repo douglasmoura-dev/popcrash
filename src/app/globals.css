@@ -1053,6 +1053,10 @@ ins.a2ui-codigo-linha, del.a2ui-codigo-linha { text-decoration: none; }
   --ig-roxo: #962fbf;
   --ig-azul: #4f5bd5;
   --ig-degrade: linear-gradient(45deg, var(--ig-amarelo), var(--ig-laranja) 25%, var(--ig-rosa) 50%, var(--ig-roxo) 75%, var(--ig-azul));
+  --rede-preto: #000;
+  --rede-bluesky: #1185fe;
+  --rede-reddit: #ff4500;
+  --rede-tiktok: #25f4ee;
 }
 
 /* Badge: texto sempre presente; tom só reforça. */
@@ -1422,7 +1426,7 @@ a.a2ui-cena-tempo { text-decoration: underline; text-underline-offset: 2px; }
 .a2ui-embed-audio > img { width: 120px; height: 120px; object-fit: cover; flex: none; }
 .a2ui-embed-titulo { margin: 2px 0 0; font-weight: 700; }
 /* Instagram: cartão com borda no degradê da marca, cabeçalho (ícone, @autor, botão) e o embed oficial dentro. */
-.a2ui-instagram { display: flex; justify-content: center; }
+.a2ui-instagram, .a2ui-social { display: flex; justify-content: center; }
 .a2ui-ig-card { width: 100%; max-width: 560px; padding: 2px; border-radius: 18px; background: var(--ig-degrade); box-shadow: var(--sombra-sobre); }
 .a2ui-ig-dentro { border-radius: 16px; background: var(--surface); overflow: hidden; }
 .a2ui-ig-topo { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line-soft); }
@@ -1434,6 +1438,19 @@ a.a2ui-cena-tempo { text-decoration: underline; text-underline-offset: 2px; }
 .a2ui-ig-btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .a2ui-ig-embed { display: block; width: 100%; height: 720px; border: 0; background: var(--white); }
 @media (max-width: 480px) { .a2ui-ig-embed { height: 620px; } }
+.a2ui-social-card { width: 100%; max-width: 560px; border: 1px solid var(--line-soft); border-radius: 18px; background: var(--surface); overflow: hidden; box-shadow: var(--sombra-sobre); }
+.a2ui-social-topo { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line-soft); }
+.a2ui-social-icone { width: 40px; height: 40px; flex: none; border-radius: 12px; background: var(--white); color: var(--rede-preto); display: grid; place-items: center; font-weight: 800; font-size: var(--fs-sm); }
+.a2ui-social-bluesky .a2ui-social-icone { background: var(--rede-bluesky); color: var(--white); }
+.a2ui-social-reddit .a2ui-social-icone { background: var(--rede-reddit); color: var(--white); }
+.a2ui-social-tiktok .a2ui-social-icone { background: var(--rede-preto); color: var(--white); box-shadow: inset 0 0 0 2px var(--rede-tiktok); }
+.a2ui-social-quem { min-width: 0; flex: 1; }
+.a2ui-social-quem > strong { display: block; color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a2ui-social-quem > span { font-size: var(--fs-sm); color: var(--muted); }
+.a2ui-social-btn { flex: none; display: inline-flex; align-items: center; min-height: var(--tap-sm); padding: 0 14px; border-radius: var(--radius-pill); border: 1px solid var(--line-soft); color: var(--white); font-weight: 700; font-size: var(--fs-sm); text-decoration: none; }
+.a2ui-social-btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.a2ui-social-embed { display: block; width: 100%; border: 0; background: var(--surface); }
+.a2ui-social-texto { margin: 0; padding: var(--space-4); }
 .a2ui-embed-3d { aspect-ratio: 16 / 9; background: var(--surface-2); }
 .a2ui-embed-3d > img, .a2ui-embed-3d > iframe, .a2ui-embed-3d > .a2ui-quadro-num { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .a2ui-embed-btn { position: absolute; right: 10px; bottom: 10px; min-height: 44px; padding: 0 16px; background: var(--orange); color: var(--black); font-weight: 800; border: 0; cursor: pointer; }
