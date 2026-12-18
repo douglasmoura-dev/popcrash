@@ -85,3 +85,13 @@ test('capa múltipla completa com fotos da matéria, sem repetir e sem banco de 
   assert.equal(out[0].cover_credit, 'Avengers: Doomsday / TMDB');
   assert.deepEqual(storyPhotos(null), []);
 });
+
+test('fotos da fonte copiadas pro R2 (fonte/) entram como candidatas, com a página da reportagem', () => {
+  const f = { url: `https://img.popcrash.com.br/fonte/${'a'.repeat(24)}.webp`, alt: 'Cena do trailer', credito: 'Rockstar via Polygon', licenca: 'Divulgação' };
+  const c = content([{ component: 'Galeria', titulo: 'Imagens da reportagem', imagens: [f, { ...f, url: 'https://img.popcrash.com.br/capas/x.webp' }] }]);
+  const { candidates } = articleImages(c, { sourcePage: 'https://www.polygon.com/gta-6' });
+  assert.equal(candidates.length, 1);
+  assert.equal(candidates[0].source, 'fonte');
+  assert.equal(candidates[0].sourcePage, 'https://www.polygon.com/gta-6');
+  assert.equal(candidates[0].rights, 'press_kit');
+});

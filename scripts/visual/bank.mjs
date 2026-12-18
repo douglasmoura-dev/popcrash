@@ -9,13 +9,22 @@ import { isPublicHttps } from '../safe-url.mjs';
 import { phash } from './validate.mjs';
 import { candidate, canPublish } from './contracts.mjs';
 import { upsertAsset, findDuplicate, coverUsedBy, nameKey } from './library.mjs';
-import { articleImages, sourceOfUrl } from './article-images.mjs';
+import { articleImages, sourceOfUrl, FONTE_COPY } from './article-images.mjs';
 
 const KIND_BY_NICHE = { games: 'game', filmes: 'film', animes: 'anime', tech_ai: 'product', cultura_pop: 'concept' };
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 // Imagens do próprio PopCrash (montagem, arte genérica do R2, ampliada) não entram: são derivadas ou de reserva.
-const own = (u) => { try { return /(^|\.)popcrash\.com\.br$/.test(new URL(u).hostname); } catch { return true; } };
+// Exceção: cópia no R2 das fotos da reportagem original (fonte/), que é foto de terceiro com crédito.
+const own = (u) => { if (FONTE_COPY.test(String(u))) return false; try { return /(^|\.)popcrash\.com\.br$/.test(new URL(u).hostname); } catch { return true; } };
+// Nomes do assunto para a busca "Nosso banco" (Douglas 18/12: "GTA" não achava nada): tags curtas da matéria e,
+// sem tags, o começo do título. Antes só entrava o nome da ficha ou o image_query, e a carga não passava nenhum.
+function subjectNames(post) {
+  const tags = (Array.isArray(post?.tags) ? post.tags : []).map((t) => String(t).trim()).filter((t) => t && t.length <= 60 && t.split(/\s+/).length <= 4);
+  if (tags.length) return tags.slice(0, 6);
+  const head = String(post?.title ?? '').split(/[:|–—]/)[0].trim();
+  return head && head.split(/\s+/).length <= 5 ? [head] : [];
+}
 
 // Banco de prod sem colunas cover_credit/cover_license/cover_source_url: o crédito fica no fim do texto
 // ("Imagem: crédito, licença"), mesma regra de src/lib/cover-credit.ts. Pega a última ocorrência.
@@ -57,7 +66,7 @@ export function coverCandidate(post) {
   const source = sourceOfUrl(url);
   if (!source) return null;
   const fromText = post.cover_credit ? { credit: post.cover_credit, license: post.cover_license || '' } : creditFromContent(post.content);
-  const sourcePage = post.cover_source_url || sourcePageFor(url, source);
+  const sourcePage = post.cover_source_url || (source === 'fonte' ? post.source_url || '' : sourcePageFor(url, source));
   const c = candidate({ url, source, credit: fromText.credit, license: fromText.license, sourcePage });
   return canPublish(c) ? c : null;
 }
@@ -67,9 +76,9 @@ export function coverCandidate(post) {
  * names: nomes do assunto (ex.: image_query) para a busca por entidade; a ficha da matéria entra sozinha.
  */
 export function postImages(post, { names = [] } = {}) {
-  const { entity, candidates } = articleImages(post?.content || '');
+  const { entity, candidates } = articleImages(post?.content || '', { sourcePage: post?.source_url });
   const kind = entity?.kind || KIND_BY_NICHE[post?.niche] || 'concept';
-  const entities = [...new Set([entity?.name, ...names].filter(Boolean))].map((name) => ({ kind, name }));
+  const entities = [...new Set([entity?.name, ...names, ...subjectNames(post)].filter(Boolean))].map((name) => ({ kind, name }));
   const out = [];
   const cover = coverCandidate(post);
   if (cover) out.push({ cand: cover, role: 'cover', entities });

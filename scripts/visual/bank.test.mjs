@@ -7,6 +7,7 @@ import { coverCandidate, creditFromContent, sourcePageFor, postImages, ingestIma
 import { findAssets } from './library.mjs';
 import { visualRequest } from './contracts.mjs';
 import { recordCoverUse, coverAssetsTaken } from './pipeline.mjs';
+import { buildSurface, withSurface } from '../a2ui.mjs';
 
 const steam = { cover_url: 'https://shared.steamstatic.com/a/header.jpg', cover_credit: 'Team Cherry (divulgação)', cover_license: 'divulgação', cover_source_url: 'https://store.steampowered.com/app/1' };
 
@@ -101,4 +102,13 @@ test('banco: guarda sem duplicata e capa não se repete', { skip: !DB && 'sem VI
     await db.unsafe('drop table if exists visual_searches, visual_asset_uses, visual_asset_entities, visual_assets, posts cascade').catch(() => {});
     await db.end();
   }
+});
+
+test('postImages: foto da fonte (R2) entra no banco e as tags viram nomes para a busca', () => {
+  const f = { url: `https://img.popcrash.com.br/fonte/${'b'.repeat(24)}.webp`, alt: 'Cena', credito: 'Rockstar via Polygon', licenca: 'Divulgação' };
+  const content = withSurface('<p>x</p>', buildSurface([{ component: 'Galeria', titulo: 'Imagens', imagens: [f, { ...f, url: f.url.replace('bbbb', 'cccc') }] }], 'texto'));
+  const out = postImages({ id: 2, niche: 'games', title: 'GTA 6 ganha trailer', tags: ['GTA 6', 'Rockstar Games'], source_url: 'https://www.polygon.com/gta-6', content });
+  assert.equal(out.length, 2);
+  assert.equal(out[0].role, 'inline');
+  assert.deepEqual(out[0].entities.map((e) => e.name), ['GTA 6', 'Rockstar Games']);
 });

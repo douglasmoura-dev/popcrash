@@ -447,7 +447,7 @@ try {
     const cols = new Set((await db.unsafe("select column_name from information_schema.columns where table_schema = 'public' and table_name = 'posts'")).map((c) => c.column_name));
     const extra = ['cover_credit', 'cover_license', 'cover_source_url'].filter((c) => cols.has(c)).map((c) => `, ${c}`).join('');
     const rows = await db.unsafe(
-      `select id, niche::text as niche, content, cover_url${extra} from posts
+      `select id, niche::text as niche, title, tags, source_url, content, cover_url${extra} from posts
         where status::text = 'published' and created_at > now() - make_interval(days => $1) order by created_at asc`,
       [dias],
     );
