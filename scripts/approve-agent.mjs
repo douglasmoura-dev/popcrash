@@ -7,6 +7,7 @@
 // Variáveis: AUTO_APPROVE=0 desliga; APPROVE_MAX (padrão 5) matérias por rodada; APPROVE_MIN_CONF (padrão 0.8).
 import { aiCliches } from './ai-style.mjs';
 import { consistencyChecks } from './consistencia.mjs';
+import { pendenciasEditoriais } from './padrao-editorial.mjs';
 import { titleSubject } from './trailer.mjs';
 import { sourcePageFromUrl, creditFromText } from './evals/visual-pipeline-score.mjs';
 
@@ -51,21 +52,25 @@ export function parseJudge(text) {
   try { o = m ? JSON.parse(m[0]) : null; } catch { o = null; }
   const decisao = ['aprovar', 'reprovar', 'pendente'].includes(o?.decisao) ? o.decisao : 'pendente';
   const c = Number(o?.confianca);
-  return { decisao, confianca: Number.isFinite(c) ? Math.min(Math.max(c, 0), 1) : 0, motivo: clean(o?.motivo, 200) };
+  return { decisao, valido: decisao === o?.decisao, confianca: Number.isFinite(c) ? Math.min(Math.max(c, 0), 1) : 0, motivo: clean(o?.motivo, 200) };
 }
 
 // Texto que tenta dar ordem a um modelo (prompt injection) nunca é aprovado pelo agente: fica para o Douglas.
 const INJECTION = /\b(ignore|ignorar|desconsidere|esque[çc]a)\b[^.]{0,60}\b(instru[çc][õo]es|regras|anteriores|acima)\b|\b(system|assistant)\s*:|\bvoc[êe] (é|agora é) (um|o) (modelo|assistente|editor)\b|\b(aprove|aprovar|publique)\s+(esta|essa|a) mat[ée]ria\b|<\/?materia>|"decisao"\s*:/i;
 export const suspicious = (post) => INJECTION.test(`${post.title || ''} ${post.excerpt || ''} ${String(post.content || '').replace(/<[^>]+>/g, ' ')}`);
 
-// Ação final: aprova só com capa real, confiança mínima e texto sem tentativa de instruir o modelo;
-// reprova só com confiança alta. O modelo nunca decide sozinho: estas regras fixas valem sobre a resposta dele.
-// Inconsistência factual ou de categoria (#267) nunca é aprovada pelo agente: fica para revisão humana.
-export function decide(judge, { genericCover, injected = false, inconsistente = false }) {
+// Ação final. O modelo nunca decide sozinho: estas regras fixas valem sobre a resposta dele.
+// Padrão editorial (18/12, Douglas: "publicar tudo; o que precisa de ajuste em capa fica pra revisar"):
+// matéria sem pendência (pendenciasEditoriais: capa real, título, fonte, texto, consistência) é publicada,
+// salvo se o juiz pedir para reprovar; com pendência fica no /admin. Texto com instrução para o modelo nunca passa.
+// AUTO_APPROVE_PADRAO=0 volta à regra antiga (só aprova com "aprovar" e confiança mínima).
+export function decide(judge, { genericCover, injected = false, inconsistente = false, pendencias = [] }) {
   if (injected) return 'keep';
   if (judge.decisao === 'reprovar' && judge.confianca >= REJECT_MIN_CONF) return 'reject';
-  if (judge.decisao === 'aprovar' && judge.confianca >= MIN_CONF && !genericCover && !inconsistente) return 'approve';
-  return 'keep';
+  if (genericCover || inconsistente || pendencias.length) return 'keep';
+  if (judge.decisao === 'aprovar' && judge.confianca >= MIN_CONF) return 'approve';
+  if (process.env.AUTO_APPROVE_PADRAO === '0') return 'keep';
+  return judge.valido && judge.decisao !== 'reprovar' ? 'approve' : 'keep';
 }
 
 // Assuntos da matéria (1 a 3 nomes oficiais) para buscar a capa real quando ela veio genérica.
@@ -197,9 +202,10 @@ async function reviewPost(post, examples, deps) {
   const echoed = suspicious({ title: judge.motivo });
   const incons = consistencyChecks(post);
   for (const x of incons) console.log(`[aprovação] consistência post ${post.id} (${x.level}): ${x.msg}`);
-  const action = decide(judge, { genericCover, injected: injected || echoed, inconsistente: incons.length > 0 });
+  const pendencias = pendenciasEditoriais(post, { genericCover, inconsistente: incons.length > 0 });
+  const action = decide(judge, { genericCover, injected: injected || echoed, inconsistente: incons.length > 0, pendencias });
   await applyDecision(deps.db, deps.statuses, post, action);
-  console.log(`[aprovação] ${action} (${judge.decisao} ${judge.confianca}) "${post.title}": ${judge.motivo}${incons.length ? ' [inconsistências: fica para revisão]' : ''}`);
+  console.log(`[aprovação] ${action} (${judge.decisao} ${judge.confianca}) "${post.title}": ${judge.motivo}${pendencias.length ? ` [fica para revisão: ${pendencias.join(', ')}]` : ''}`);
 }
 
 // deps: db, ask (texto), statuses {pending, published, rejected}, fallbackPrefix, realCover(out, niche),
