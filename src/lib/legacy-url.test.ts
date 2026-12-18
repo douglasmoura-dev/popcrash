@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { legacyPostSlug, NICHE_ALIASES } from './legacy-url.ts';
+import { legacyPostSlug, minHits, NICHE_ALIASES, slugWords } from './legacy-url.ts';
 
 test('slug solto e com data viram o slug', () => {
   assert.equal(legacyPostSlug(['steam-replay-2026']), 'steam-replay-2026');
@@ -30,4 +30,10 @@ test('legacyPostSlug aceita o formato Blogger /AAAA/MM/<slug>.html', () => {
   assert.equal(legacyPostSlug(['gta-6-ganha-trailer.html']), 'gta-6-ganha-trailer');
   assert.equal(legacyPostSlug(['2026', 'ab', 'gta-6-ganha-trailer.html']), null);
   assert.equal(legacyPostSlug(['2026', '12', '.html']), null);
+});
+
+test('slugWords tira artigos e repetição; minHits exige 2 e 60%', () => {
+  assert.deepEqual(slugWords('o-trailer-de-gta-6-e-o-trailer'), ['trailer', 'gta', '6']);
+  assert.equal(minHits(['a', 'b']), 2);
+  assert.equal(minHits(['a', 'b', 'c', 'd', 'e']), 3);
 });
