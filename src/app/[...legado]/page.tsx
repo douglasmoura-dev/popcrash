@@ -1,6 +1,8 @@
+import { headers } from 'next/headers';
 import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import { legacyPostSlug, minHits, slugWords } from '@/lib/legacy-url';
+import { createLimiter } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,9 +32,17 @@ async function prefixo(slug: string) {
   return p?.slug as string | undefined;
 }
 
+// A busca por palavras varre as matérias publicadas (poucas centenas): 20 por minuto por IP, na memória da
+// instância, como os limites do middleware. Estourou, pula direto para a busca (que tem limite próprio).
+const parecidoLimiter = createLimiter(20, 60_000);
+const clientIp = async () => {
+  const h = await headers();
+  return h.get('x-real-ip') || h.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
+};
+
 // Slug antigo com outras palavras: a matéria publicada que tem mais palavras em comum.
 async function parecido(words: string[]) {
-  if (words.length < 2) return undefined;
+  if (words.length < 2 || !parecidoLimiter.hit(await clientIp())) return undefined;
   const [p] = await db`
     SELECT slug, (
       SELECT count(*) FROM unnest(${words}::text[]) w
