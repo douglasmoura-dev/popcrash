@@ -51,3 +51,13 @@ export const NICHE_ALIASES: Record<string, string> = {
   ia: 'tech-ia',
   cultura: 'cultura-pop',
 };
+
+// Palavras do slug antigo que valem para achar a matéria parecida (sem artigos/preposições).
+const STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'o', 'a', 'os', 'as', 'em', 'no', 'na', 'nos', 'nas', 'um', 'uma', 'para', 'por', 'com', 'que', 'se', 'ao', 'the', 'of', 'and', 'html']);
+export function slugWords(slug: string): string[] {
+  const words = slug.split('-').filter((w) => (w.length >= 3 || /^\d+$/.test(w)) && !STOP.has(w));
+  return [...new Set(words)].slice(0, 12);
+}
+
+// Quantas palavras precisam bater para aceitar a matéria parecida: no mínimo 2 e 60% das palavras.
+export const minHits = (words: string[]) => Math.max(2, Math.ceil(words.length * 0.6));
