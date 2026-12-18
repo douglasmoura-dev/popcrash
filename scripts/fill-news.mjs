@@ -27,7 +27,7 @@ import postgres from 'postgres';
 import { ensureLibrary, pickFallback, fallbackLive, FALLBACK_PREFIX, uploadPublic } from './fallback-covers.mjs';
 import { composeMulti, multiCredit } from './multi-cover.mjs';
 import { storyPhotos } from './visual/article-images.mjs';
-import { runApprovalAgent, fixGenericCover, stockMontage } from './approve-agent.mjs';
+import { runApprovalAgent, fixGenericCover, stockMontage, isGenericCover } from './approve-agent.mjs';
 import { isPublicHttps } from './safe-url.mjs';
 import { fetchPublic, pageText } from './fonte.mjs';
 import { semInvisiveis } from './texto.mjs';
@@ -37,7 +37,7 @@ import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
 import { weakCoverName } from './cover-filter.mjs';
 import { makeCoverJudge } from './visual/cover-judge.mjs';
 import { initVision, coverMatches, resetChecks, smallCandidates, visionFailed, visionOn, askVision, verdict as visionYes } from './cover-check.mjs';
-import { visualMode, engineOn, buildDeps, agentCover, recordCoverUse, coverAssetsTaken, shadowLine, askEntities } from './visual/pipeline.mjs';
+import { visualMode, engineOn, buildDeps, agentCover, recordCoverUse, coverAssetsTaken, shadowLine, judgedAgentCover, askEntities } from './visual/pipeline.mjs';
 import { loadClip } from './visual/clip.mjs';
 import { ingestPost, coverTaken } from './visual/bank.mjs';
 import { upscale, upscaleOn } from './upscale.mjs';
@@ -70,7 +70,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { consistencyChecks, nichoSugerido, materiasRelacionadas } from './consistencia.mjs';
-import { contextoRelacionado, contextoPrompt, linkarRelacionadas, fontePrimaria, fontePrimariaPrompt, comFontePrimaria } from './padrao-editorial.mjs';
+import { contextoRelacionado, contextoPrompt, linkarRelacionadas, fontePrimaria, fontePrimariaPrompt, comFontePrimaria, encurtarTitulo } from './padrao-editorial.mjs';
 import { limitaPorHost } from './rate-limit.mjs';
 
 // Toda chamada externa do worker (feeds, lojas, TMDB, YouTube, LLM) passa pelo limite por host.
@@ -453,9 +453,9 @@ async function findCover(query, niche, title = query, generic = true) {
 
 // Último recurso: nenhuma fonte tinha imagem grande. Amplia a maior das pequenas com Real-ESRGAN, sobe no R2
 // e confere de novo (tamanho + visão, sem rosto nem texto em destaque).
-async function upscaledCover() {
+async function upscaledCover(candidates = smallCandidates()) {
   if (!fallbackLive() || !(await upscaleOn())) return null;
-  for (const { cover, width, ctx } of smallCandidates().slice(0, 2)) {
+  for (const { cover, width, ctx } of candidates.slice(0, 2)) {
     try {
       const file = await upscale(cover.cover_url, width, (u) => fetchFeed(u));
       const key = `ampliadas/${createHash('sha1').update(cover.cover_url).digest('hex').slice(0, 16)}.jpg`;
@@ -503,8 +503,8 @@ const composeR2 = async (urls) => {
   return uploadPublic(key, file);
 };
 // Motor de capas: em "on" a capa editorial vai para capas/; em "shadow" só uma prévia em sombra/ (não publicada).
-const engineFor = () => (engineOn() && fallbackLive() ? { prefix: VISUAL === 'on' ? 'capas' : 'sombra' } : null);
-const runAgent = async (out, niche) => agentCover(coverQueries(out), { ...out, content: contentWithPhotos(out) }, niche, { ...(await visualDeps()), engine: engineFor() }, { compose: composeR2, credit: multiCredit });
+const engineFor = (publicar = VISUAL === 'on') => (engineOn() && fallbackLive() ? { prefix: publicar ? 'capas' : 'sombra' } : null);
+const runAgent = async (out, niche, publicar) => agentCover(coverQueries(out), { ...out, content: contentWithPhotos(out) }, niche, { ...(await visualDeps()), engine: engineFor(publicar) }, { compose: composeR2, credit: multiCredit });
 
 async function coverFor(out, niche, generic = true) {
   if (VISUAL === 'on' && out.image_query) {
@@ -516,8 +516,16 @@ async function coverFor(out, niche, generic = true) {
   }
   const cover = await currentCoverFor(out, niche, generic);
   if (VISUAL === 'shadow' && out.image_query) {
-    await runAgent(out, niche).then((agent) => console.log(shadowLine(out.title, cover, agent)))
-      .catch((e) => console.error(`[visual] sombra falhou: ${errMsg(e)}`));
+    // 18/12 (Douglas: publicar sozinho com a melhor capa): se o caminho atual ficou sem foto real (genérica do R2 ou
+    // nada), a capa do agente aprovada pelo juiz é gravada em capas/ e usada. Com foto real, o agente segue só em sombra.
+    const semFoto = !cover?.cover_url || isGenericCover(cover.cover_url, FALLBACK_PREFIX);
+    const agent = await runAgent(out, niche, semFoto).catch((e) => { console.error(`[visual] sombra falhou: ${errMsg(e)}`); return null; });
+    if (agent) console.log(shadowLine(out.title, cover, agent));
+    const melhor = semFoto ? judgedAgentCover(agent) : null;
+    if (melhor) {
+      console.log(`[visual] capa do agente (juiz ok) no lugar da ${cover?.cover_url ? 'genérica' : 'falta de capa'}: ${melhor.cover_url}`);
+      return melhor;
+    }
   }
   return cover;
 }
@@ -525,8 +533,10 @@ async function coverFor(out, niche, generic = true) {
 // Douglas 18/12: "se tiver foto da matéria, usa a foto da matéria". A 1ª foto da matéria (reportagem original,
 // galeria, elenco; já com crédito) que passa na checagem (tamanho + visão) vira a capa sozinha. Sem foto da matéria:
 // 1 foto do assunto, ou 2 lado a lado quando a notícia é sobre 2 pessoas ou coisas.
+const STORY_MIN_UPSCALE = 600;
 async function storyCover(out, niche) {
   const title = out.title;
+  const smalls = [];
   for (const c of storyPhotos(contentWithPhotos(out)).slice(0, 3)) {
     if (usedCovers.has(c.cover_url)) continue;
     resetChecks();
@@ -534,8 +544,14 @@ async function storyCover(out, niche) {
       console.log(`[capas] capa com a foto da matéria: ${c.cover_url}`);
       return c;
     }
+    smalls.push(...smallCandidates());
   }
-  return null;
+  // 18/12: foto da matéria abaixo de 1200px (ex.: 1000x667) perdia para a arte genérica do R2 e a matéria travava
+  // no /admin. A foto da própria matéria vale mais: amplia (Real-ESRGAN, 600px+) antes de buscar fora.
+  const ampliavel = smalls.filter((s) => s.width >= STORY_MIN_UPSCALE).sort((a, b) => b.width - a.width);
+  if (!ampliavel.length) return null;
+  resetChecks();
+  return upscaledCover(ampliavel);
 }
 
 async function currentCoverFor(out, niche, generic = true) {
@@ -1307,6 +1323,8 @@ for (const feed of feedOrder) {
           .catch((e) => { console.error(`  contexto: ${errMsg(e)}`); return []; });
         item.primaria = fontePrimaria(item.corpo, item.link);
         const out = await rewrite(item, feed.niche);
+        const curto = await encurtarTitulo(out.title, askText).catch(() => null);
+        if (curto && curto !== out.title) { console.log(`  título encurtado (${out.title.length} -> ${curto.length}): ${curto}`); out.title = curto; }
         if (BRASIL_ONLY && !feed.intl && out.categoria !== 'descartar' && !out.brasil) {
           console.log(`- sem ligação com o Brasil: ${item.link}`);
           await skipLater(item.link);
