@@ -90,6 +90,8 @@ export function coverRequest(query, out, niche, extra = {}) {
 }
 
 const MAX_ENTITY_TRIES = 4;
+// Capa com no máximo 2 fotos (Douglas 18/12: 3 fotos ficavam "sem foco nenhum").
+export const MAX_COVER_PHOTOS = 2;
 const MAX_ARTICLE_CALLS = 40; // teto de chamadas externas por matéria, somando todos os alvos
 const addCost = (total, part) => {
   for (const [k, v] of Object.entries(part)) if (k !== 'ms' && k !== 'usd' && typeof v === 'number') total.add(k, v);
@@ -146,9 +148,9 @@ export function coverTargets(queries, out = {}, niche) {
 }
 
 /**
- * Capa pelo agente: 1 assunto = capa única; 2-3 = montagem (compose) com crédito de todas.
+ * Capa pelo agente: 1 assunto = capa única; 2 = montagem (compose) com crédito das duas.
  * Assunto sem imagem validada não encerra a busca: tenta os outros e depois as entidades da matéria,
- * até juntar quantas fotos os assuntos pediam (máx. 3). Devolve { cover | null, results, cost }.
+ * até juntar quantas fotos os assuntos pediam (máx. MAX_COVER_PHOTOS). Devolve { cover | null, results, cost }.
  */
 export async function agentCover(queries, out, niche, deps, { compose, credit } = {}) {
   const cost = newLedger();
@@ -157,19 +159,18 @@ export async function agentCover(queries, out, niche, deps, { compose, credit } 
   return { cover, results, cost: cost.snapshot() };
 }
 
-// Imagens que a matéria já mostra (Galeria, figuras, slots) e a capa atual com crédito entram antes da busca externa,
-// sem o cache de abstenção (a busca antiga não conhecia essas imagens). Alvo = assunto da ficha; sem ficha, o 1º
-// assunto; sem nenhum, o título. O alvo da matéria pode render até 3 fotos (o diretor de arte funde numa capa só),
-// deixando 1 vaga para cada outro assunto. Pedido do Douglas, 14/12: "usar as imagens que já tem" e "add tudo junto".
+// Imagens que a matéria já mostra (Galeria, figuras, slots, fotos da reportagem original) e a capa atual com crédito
+// entram antes da busca externa, sem o cache de abstenção. Alvo = assunto da ficha; sem ficha, o 1º assunto; sem
+// nenhum, o título. Douglas 18/12: "se tiver foto da matéria, usa a foto da matéria" e no máximo 2 fotos. A foto da
+// matéria vale sozinha: nada de juntar várias cenas da matéria; outro assunto em destaque ganha só a 2ª vaga.
 export function withArticleTarget(targets, out = {}) {
   const { entity, candidates } = articleImages(out.content || '', { current: out.currentCover });
   if (!candidates.length) return targets;
   const base = entity || targets.main[0] || (out.title ? { name: String(out.title).slice(0, 80), kind: undefined } : null);
   if (!base) return targets;
   const k = keyOf(base.name);
-  const main = targets.main.filter((t) => keyOf(t.name) !== k).slice(0, 2);
-  const take = Math.max(1, 3 - main.length);
-  return { main: [{ ...base, adapters: [articleAdapter(candidates)], take }, ...main], extra: targets.extra.filter((t) => keyOf(t.name) !== k) };
+  const main = targets.main.filter((t) => keyOf(t.name) !== k).slice(0, MAX_COVER_PHOTOS - 1);
+  return { main: [{ ...base, adapters: [articleAdapter(candidates)], take: 1 }, ...main], extra: targets.extra.filter((t) => keyOf(t.name) !== k) };
 }
 
 const depsFor = (t, deps, own) => (t.adapters
@@ -179,13 +180,13 @@ const depsFor = (t, deps, own) => (t.adapters
 // Busca alvo por alvo (assuntos, depois entidades) até ter as fotos pedidas. Teto de chamadas é por matéria
 // e conferido entre alvos (limite brando: um alvo pode passar um pouco, nunca mais que o orçamento dele).
 async function pickAssets({ main, extra }, out, niche, deps, cost) {
-  let want = Math.min(3, Math.max(1, main.length));
+  const want = Math.min(MAX_COVER_PHOTOS, Math.max(1, main.length));
   const results = [];
   const picked = [];
   const usedHashes = [];
   for (const t of [...main, ...extra]) {
     if (picked.length >= want || cost.snapshot().externalCalls >= MAX_ARTICLE_CALLS) break;
-    const count = Math.min(t.take || 1, 3 - picked.length);
+    const count = Math.min(t.take || 1, MAX_COVER_PHOTOS - picked.length);
     const req = coverRequest(t, out, niche, { count, constraints: { excludeHashes: usedHashes } });
     // Orçamento por alvo (o do pedido vale para uma busca); o custo da matéria soma todos.
     const own = newLedger();
@@ -198,13 +199,11 @@ async function pickAssets({ main, extra }, out, niche, deps, cost) {
       picked.push(a);
       if (a.phash) usedHashes.push(a.phash);
     }
-    // Fotos a mais da matéria aumentam a capa (fusão), sem tirar a vaga dos outros assuntos.
-    if (t.take) want = Math.min(3, Math.max(want, picked.length + main.length - 1 - main.indexOf(t)));
   }
   return { picked, results };
 }
 
-// Motor de capas > montagem (2-3 fotos) > foto única. null quando não há foto.
+// Motor de capas > montagem (2 fotos) > foto única. null quando não há foto.
 async function coverFrom(picked, out, niche, deps, { compose, credit }) {
   if (!picked.length) return null;
   let cover = null;
@@ -258,7 +257,7 @@ const recentDirections = []; // por rodada: evita a mesma direção em matérias
 export async function editorialCover(picked, out, niche, deps, { credit = joinCredits, direction: forced } = {}) {
   if (!deps.store) return null;
   const assets = [];
-  for (const a of picked.slice(0, 3)) {
+  for (const a of picked.slice(0, MAX_COVER_PHOTOS)) {
     assets.push({ buf: await deps.fetchImage(a.url), rights: a.rights, credit: a.credit, sourcePage: a.sourcePage, license: a.license, kind: a.entities?.[0]?.kind, ...(a.focal ? { focal: a.focal } : {}) });
   }
   const entities = picked.map((a) => ({ kind: a.entities?.[0]?.kind || kindFor(niche) }));

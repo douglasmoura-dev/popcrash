@@ -365,7 +365,6 @@ function validateOutput(o, item) {
     meta_description: plain(o?.meta_description, 160) || null,
     image_query: plain(o?.image_query, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
     image_query_2: plain(o?.image_query_2, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
-    image_query_3: plain(o?.image_query_3, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
     entidades_visuais: visualEntities(o?.entidades_visuais),
     image_prompt: plain(o?.image_prompt, 500),
     brasil: o?.brasil === true,
@@ -469,17 +468,20 @@ async function upscaledCover() {
   return null;
 }
 
-// Matéria sobre 2 ou 3 pessoas ou coisas: uma foto validada de cada, lado a lado. Faltou a 3ª, monta com 2;
-// faltou a 2ª, volta para capa única.
+// Capa com no máximo 2 fotos (Douglas 18/12: 3 fotos "sem foco nenhum"). Matéria sobre 2 pessoas ou coisas: uma
+// foto validada de cada, lado a lado; faltou a 2ª, volta para capa única.
+const MAX_FOTOS_CAPA = 2;
 function coverQueries(out) {
   const seen = new Set();
-  return [out.image_query, out.image_query_2, out.image_query_3].filter((q) => {
+  return [out.image_query, out.image_query_2].filter((q) => {
     const k = (q || '').toLowerCase();
     if (!k || seen.has(k)) return false;
     seen.add(k);
     return true;
-  });
+  }).slice(0, MAX_FOTOS_CAPA);
 }
+// Conteúdo com os blocos (galeria, fotos da reportagem original): é onde estão as fotos da matéria.
+const contentWithPhotos = (out) => (out.surface ? withSurface(out.content || '', out.surface) : out.content);
 
 // Pipeline visual (#145-#147), flag VISUAL_AGENT=off|shadow|on (padrão off). Dependências montadas uma vez por rodada.
 const VISUAL = visualMode();
@@ -499,7 +501,7 @@ const composeR2 = async (urls) => {
 };
 // Motor de capas: em "on" a capa editorial vai para capas/; em "shadow" só uma prévia em sombra/ (não publicada).
 const engineFor = () => (engineOn() && fallbackLive() ? { prefix: VISUAL === 'on' ? 'capas' : 'sombra' } : null);
-const runAgent = async (out, niche) => agentCover(coverQueries(out), out, niche, { ...(await visualDeps()), engine: engineFor() }, { compose: composeR2, credit: multiCredit });
+const runAgent = async (out, niche) => agentCover(coverQueries(out), { ...out, content: contentWithPhotos(out) }, niche, { ...(await visualDeps()), engine: engineFor() }, { compose: composeR2, credit: multiCredit });
 
 async function coverFor(out, niche, generic = true) {
   if (VISUAL === 'on' && out.image_query) {
@@ -517,7 +519,25 @@ async function coverFor(out, niche, generic = true) {
   return cover;
 }
 
+// Douglas 18/12: "se tiver foto da matéria, usa a foto da matéria". A 1ª foto da matéria (reportagem original,
+// galeria, elenco; já com crédito) que passa na checagem (tamanho + visão) vira a capa sozinha. Sem foto da matéria:
+// 1 foto do assunto, ou 2 lado a lado quando a notícia é sobre 2 pessoas ou coisas.
+async function storyCover(out, niche) {
+  const title = out.title;
+  for (const c of storyPhotos(contentWithPhotos(out)).slice(0, 3)) {
+    if (usedCovers.has(c.cover_url)) continue;
+    resetChecks();
+    if (await coverMatches(c, { title, subject: out.image_query || title, niche })) {
+      console.log(`[capas] capa com a foto da matéria: ${c.cover_url}`);
+      return c;
+    }
+  }
+  return null;
+}
+
 async function currentCoverFor(out, niche, generic = true) {
+  const own = await storyCover(out, niche).catch((e) => { console.error(`[capas] foto da matéria: ${e.message}`); return null; });
+  if (own) return own;
   const queries = coverQueries(out);
   const found = [];
   // fallbackLive(): o domínio público do R2 serve imagens; sem isso a capa montada sairia quebrada no site.
@@ -526,13 +546,10 @@ async function currentCoverFor(out, niche, generic = true) {
       for (const q of queries) {
         const c = await findCover(q, niche, out.title, false);
         if (c?.cover_url && !found.some((f) => f.cover_url === c.cover_url)) found.push(c);
-        else console.log(`[capas] capa múltipla sem foto de "${q}"`);
+        else console.log(`[capas] capa dupla sem foto de "${q}"`);
         if (found.length === 0) break;
       }
-      // Douglas 15/12: "se já existir foto na matéria pode usar". Completa a montagem com fotos do corpo (galeria,
-      // elenco, ficha), que já vieram de fonte com crédito; banco de imagens fica de fora (foto genérica).
-      for (const c of storyPhotos(out.surface ? withSurface('', out.surface) : out.content, found)) if (found.length < 3) found.push(c);
-      if (found.length > 1) {
+      if (found.length === MAX_FOTOS_CAPA) {
         const { key, ...file } = await composeMulti(found.map((c) => c.cover_url));
         const url = await uploadPublic(key, file);
         if (url) {
@@ -540,7 +557,7 @@ async function currentCoverFor(out, niche, generic = true) {
           return { cover_url: url, ...multiCredit(found) };
         }
       }
-    } catch (e) { console.error(`[capas] capa múltipla falhou (${e.message}), usando capa única`); }
+    } catch (e) { console.error(`[capas] capa dupla falhou (${e.message}), usando capa única`); }
   }
   // Reaproveita a 1ª foto já validada; só busca de novo se não houver.
   return found[0]?.cover_url ? found[0] : findCover(out.image_query, niche, out.title, generic);
