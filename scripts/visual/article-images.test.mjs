@@ -54,28 +54,41 @@ test('sem ficha: imagens da matéria entram com o alt (identidade fica com o val
   assert.equal(articleImages('<p>x</p>', { current: { ...current, url: 'https://img.popcrash.com.br/capas/x.jpg' } }).candidates.length, 0);
 });
 
-test('sem ficha: as imagens vão para o 1º assunto, que pode render até 3 fotos menos os outros assuntos', () => {
+test('sem ficha: a foto da matéria vai para o 1º assunto (1 foto) e só mais 1 assunto cabe na capa', () => {
   const c = content([{ component: 'Galeria', titulo: 'Imagens', imagens: [img(1), img(2)] }]);
-  const t = withArticleTarget({ main: [{ name: 'Avengers: Doomsday', kind: 'film' }, { name: 'Robert Downey Jr.', kind: 'person' }], extra: [] }, { content: c });
+  const t = withArticleTarget({ main: [{ name: 'Avengers: Doomsday', kind: 'film' }, { name: 'Robert Downey Jr.', kind: 'person' }, { name: 'Chris Evans', kind: 'person' }], extra: [] }, { content: c });
   assert.equal(t.main[0].name, 'Avengers: Doomsday');
-  assert.equal(t.main[0].take, 2);
-  assert.equal(t.main.length, 2);
+  assert.equal(t.main[0].take, 1);
+  assert.deepEqual(t.main.map((x) => x.name), ['Avengers: Doomsday', 'Robert Downey Jr.']);
   const so = withArticleTarget({ main: [], extra: [] }, { content: c, title: 'Avengers: Doomsday ganha trailer' });
   assert.equal(so.main[0].name, 'Avengers: Doomsday ganha trailer');
-  assert.equal(so.main[0].take, 3);
+  assert.equal(so.main[0].take, 1);
 });
 
-test('agente: 3 imagens da matéria viram uma montagem só ("add tudo junto")', async () => {
+const agenteComGaleria = async (queries) => {
   const { agentCover } = await import('./pipeline.mjs');
   const { verdict } = await import('./contracts.mjs');
   const okV = async (cand, r, { bytes }) => verdict({ identity: { pass: true, method: 'rule', score: 1 }, rights: { pass: true, method: 'rule' } }, { phash: bytes.toString('hex').padEnd(16, '0').slice(0, 16), width: 1920, height: 1080 });
   const c = content([ficha, { component: 'Galeria', titulo: 'Imagens', imagens: [img(1), img(2), img(3)] }]);
   let urls = null;
-  const r = await agentCover([], { title: 'Avengers: Doomsday', content: c }, 'filmes', {
-    validate: okV, fetchImage: async (u) => Buffer.from(u.match(/(\d+)\.jpg/)[1].padStart(8, '0')), adapters: [{ name: 'vazio', search: async () => [] }],
-  }, { compose: async (u) => { urls = u; return 'https://img.popcrash.com.br/m/3.jpg'; }, credit: () => ({ cover_credit: 'TMDB' }) });
-  assert.equal(urls.length, 3);
-  assert.equal(r.cover.cover_url, 'https://img.popcrash.com.br/m/3.jpg');
+  const { candidate } = await import('./contracts.mjs');
+  const other = { name: 'outra', search: async (_q, req) => (req.entity.name === 'Robert Downey Jr.' ? [candidate({ url: 'https://image.tmdb.org/t/p/w1280/rdj98765432.jpg', source: 'tmdb', title: 'Robert Downey Jr.', credit: 'TMDB', license: 'Divulgação', sourcePage: 'https://www.themoviedb.org/person/3223' })] : []) };
+  const r = await agentCover(queries, { title: 'Avengers: Doomsday', content: c }, 'filmes', {
+    validate: okV, fetchImage: async (u) => Buffer.from(u.match(/(\d+)\.jpg/)[1].padStart(8, '0')), adapters: [other],
+  }, { compose: async (u) => { urls = u; return 'https://img.popcrash.com.br/m/2.jpg'; }, credit: () => ({ cover_credit: 'TMDB' }) });
+  return { r, urls };
+};
+
+test('agente: com foto da matéria, a capa é só a foto da matéria (sem juntar 3 cenas)', async () => {
+  const { r, urls } = await agenteComGaleria([]);
+  assert.equal(urls, null);
+  assert.equal(r.cover.cover_url, 'https://image.tmdb.org/t/p/w1280/abc1.jpg');
+});
+
+test('agente: 2 assuntos em destaque = no máximo 2 fotos (foto da matéria + o outro assunto)', async () => {
+  const { urls } = await agenteComGaleria(['Avengers: Doomsday', 'Robert Downey Jr.', 'Chris Evans']);
+  assert.equal(urls.length, 2);
+  assert.equal(urls[0], 'https://image.tmdb.org/t/p/w1280/abc1.jpg');
 });
 
 test('capa múltipla completa com fotos da matéria, sem repetir e sem banco de imagens', () => {

@@ -153,7 +153,7 @@ export async function fixGenericCover(post, { db, ask, fallbackPrefix, realCover
   }
   const currentCover = currentCoverOf(post, fallbackPrefix);
   const cover = await realCover(
-    { title: post.title, excerpt: post.excerpt, content: post.content, image_query: subjects[0], image_query_2: subjects[1], image_query_3: subjects[2], currentCover }, post.niche,
+    { title: post.title, excerpt: post.excerpt, content: post.content, image_query: subjects[0], image_query_2: subjects[1], currentCover }, post.niche,
   );
   if (!cover?.cover_url || isGenericCover(cover.cover_url, fallbackPrefix)) return false;
   const content = withCredit(String(post.content).replace(/<p><em>Imagem: [^<]*<\/em><\/p>\s*$/, ''), cover);
