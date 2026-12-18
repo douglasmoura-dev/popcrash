@@ -155,3 +155,12 @@ test('juiz da capa: reprovada tenta outra direção e grava a que passa', async 
   assert.equal(r.cover.direction, seen[1]);
   assert.equal(r.cover.juiz.ok, true);
 });
+
+test('judgedAgentCover: só a capa com juiz ok substitui a do caminho atual', async () => {
+  const { judgedAgentCover } = await import('./pipeline.mjs');
+  assert.equal(judgedAgentCover(null), null);
+  assert.equal(judgedAgentCover({ cover: { cover_url: 'https://img/c.jpg', juiz: { ok: false } } }), null);
+  assert.equal(judgedAgentCover({ cover: { cover_url: 'https://img/c.jpg' } }), null);
+  const c = { cover_url: 'https://img/c.jpg', juiz: { ok: true, identidade: true, relevancia: true } };
+  assert.equal(judgedAgentCover({ cover: c }), c);
+});

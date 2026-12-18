@@ -7,7 +7,7 @@
 // Variáveis: AUTO_APPROVE=0 desliga; APPROVE_MAX (padrão 5) matérias por rodada; APPROVE_MIN_CONF (padrão 0.8).
 import { aiCliches } from './ai-style.mjs';
 import { consistencyChecks } from './consistencia.mjs';
-import { pendenciasEditoriais } from './padrao-editorial.mjs';
+import { pendenciasEditoriais, encurtarTitulo } from './padrao-editorial.mjs';
 import { titleSubject } from './trailer.mjs';
 import { sourcePageFromUrl, creditFromText } from './evals/visual-pipeline-score.mjs';
 
@@ -15,6 +15,7 @@ export const MIN_CONF = Number(process.env.APPROVE_MIN_CONF || 0.8);
 export const REJECT_MIN_CONF = Math.max(MIN_CONF, 0.9);
 const MAX = Number(process.env.APPROVE_MAX || 5);
 const EXAMPLES = 25;
+const RETRY_OLD = Math.max(Number(process.env.APPROVE_RETRY_OLD ?? 2) || 0, 0);
 // Chave fixa do advisory lock do agente de aprovação (número escolhido só para ele).
 const LOCK_KEY = '7310353637383901';
 
@@ -196,6 +197,13 @@ async function reviewPost(post, examples, deps) {
     genericCover = !(await fixGenericCover(post, deps));
     if (genericCover) console.log(`[aprovação] sem foto real para "${post.title}": fica pendente`);
   }
+  // Título fora do tamanho era o motivo nº 1 de matéria parada (18/12). Encurta e grava antes de julgar.
+  const curto = await encurtarTitulo(post.title, deps.ask).catch(() => null);
+  if (curto && curto !== post.title && deps.statuses?.pending) {
+    await deps.db.unsafe('update posts set title = $1 where id = $2 and status::text = $3', [curto, Number(post.id), deps.statuses.pending]);
+    console.log(`[aprovação] título encurtado post ${post.id} (${String(post.title).length} -> ${curto.length}): ${curto}`);
+    post.title = curto;
+  }
   const injected = suspicious(post);
   const judge = injected ? { decisao: 'pendente', confianca: 0, motivo: 'texto com instrução para o modelo' } : await judgePost(examples, post, deps.ask);
   // A resposta do modelo também passa pelo filtro: se ela mesma trouxer instrução, nada muda.
@@ -213,10 +221,18 @@ async function reviewPost(post, examples, deps) {
 export async function runApprovalAgent(deps) {
   const { db, statuses } = deps;
   if (process.env.AUTO_APPROVE === '0' || !statuses.pending) return;
-  const drafts = await db.unsafe(
-    'select id, title, niche, excerpt, content, source_url, cover_url, tags, created_at from posts where status::text = $1 order by created_at limit $2',
-    [statuses.pending, MAX],
+  // Fila (18/12): antes pegava sempre as MAX mais antigas; se elas travavam, as novas nunca eram avaliadas.
+  // Agora: as mais novas primeiro + RETRY_OLD antigas sorteadas (a pendência delas pode ter sido resolvida no /admin).
+  const cols = 'id, title, niche, excerpt, content, source_url, cover_url, tags, created_at';
+  const novas = await db.unsafe(
+    `select ${cols} from posts where status::text = $1 order by created_at desc limit $2`,
+    [statuses.pending, Math.max(MAX - RETRY_OLD, 1)],
   );
+  const antigas = await db.unsafe(
+    `select ${cols} from posts where status::text = $1 and not (id::text = any($2::text[])) order by random() limit $3`,
+    [statuses.pending, novas.map((r) => String(r.id)), RETRY_OLD],
+  );
+  const drafts = [...novas, ...antigas].slice(0, Math.max(MAX, 1));
   if (drafts.length === 0) return;
   // Uma execução por vez no banco todo (advisory lock numa conexão reservada): duas instâncias nunca mexem
   // na mesma matéria. Dentro da execução, as matérias são tratadas em sequência. Chave fixa (sem hash),

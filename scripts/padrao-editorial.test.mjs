@@ -46,3 +46,23 @@ test('padrão editorial: publica sem pendência, segura com pendência', () => {
   assert.equal(decide(parseJudge('lixo'), { genericCover: false }), 'keep');
   assert.equal(decide(pend, { genericCover: false, injected: true }), 'keep');
 });
+
+test('encurtarTitulo: título no tamanho volta igual; longo usa a IA validada; IA ruim cai no corte', async () => {
+  const { encurtarTitulo, tituloValido, tituloCortado } = await import('./padrao-editorial.mjs');
+  const ok = 'GTA 6 ganha trailer novo com data de lançamento';
+  assert.equal(await encurtarTitulo(ok, async () => 'x'), ok);
+  const longo = 'Elizabeth Holmes usa documentário da A24 em nova tentativa de anular condenação por fraude';
+  assert.equal(await encurtarTitulo(longo, async () => '"Elizabeth Holmes usa documentário da A24 para anular condenação."'),
+    'Elizabeth Holmes usa documentário da A24 para anular condenação');
+  // Reescrita livre com vocabulário do original mas outro começo: recusa (pr-reviewer 331).
+  assert.equal(tituloValido('Documentário da A24 vira arma de Elizabeth Holmes contra condenação', longo), null);
+  // Mais de 1 palavra nova de 4+ letras: recusa.
+  assert.equal(tituloValido('Elizabeth Holmes processa Netflix após escândalo bilionário', longo), null);
+  // IA trocou o assunto: recusa; sem ":" que sirva, fica null (vira pendência).
+  assert.equal(tituloValido('Netflix anuncia série nova com elenco brasileiro', longo), null);
+  assert.equal(await encurtarTitulo(longo, async () => 'Netflix anuncia série nova com elenco brasileiro'), null);
+  const comDoisPontos = 'Fire Emblem Fortune\'s Weave ganha DLC nova: segunda onda do Expansion Pass traz três deuses recrutáveis';
+  assert.equal(tituloCortado(comDoisPontos), 'Fire Emblem Fortune\'s Weave ganha DLC nova');
+  assert.equal(await encurtarTitulo(comDoisPontos, async () => { throw new Error('429'); }), 'Fire Emblem Fortune\'s Weave ganha DLC nova');
+  assert.equal(tituloValido('<b>Elizabeth Holmes</b> usa documentário da A24 hoje', longo), null);
+});

@@ -29,8 +29,20 @@ const LANCA = /\b(estreia|estrear|estreara|lanca|lancad[oa]|lancamento|chega|che
 // Marca de futuro/previsão: só essas frases contam (passado "estreou em maio" não é aviso).
 const FUTURO = /\b(previst[oa]s?|marcad[oa]s?|programad[oa]s?|agendad[oa]s?|tem estreia|vai (estrear|chegar|sair)|deve (estrear|chegar|sair)|chegara|estreara|saira|sera lancad[oa]|estreia (em|no dia|nos cinemas)|chega (em|aos|ao|as|no|na))\b/;
 
+// Marca de passado no trecho da data: "lançado em abril de 2025, o jogo chega ao estádio..." (18/12, Clair Obscur:
+// o "chega" da outra oração fazia a data de lançamento já passado virar previsão vencida).
+const PASSADO = /\b(lancad[oa]s?|lancou|estreou|estreado|chegou|saiu|lancad[oa] originalmente|foi lancad[oa]|desde)\b/;
+
+// Data só conta como previsão se o trecho dela (entre vírgulas, parênteses ou travessões) não está no passado
+// e, quando o trecho tem verbo próprio de lançamento, ele está no futuro.
 function datas(frase) {
-  return [...frase.matchAll(DATA)].map((m) => ({ dia: m[1] ? Number(m[1]) : null, mes: MESES.indexOf(m[2]) + 1, ano: Number(m[3]) }));
+  return [...frase.matchAll(DATA)].filter((m) => {
+    const ini = Math.max(...[',', ';', '(', ')', ' - ', '—', '–'].map((c) => frase.lastIndexOf(c, m.index)));
+    const fins = [',', ';', '(', ')', ' - ', '—', '–'].map((c) => frase.indexOf(c, m.index + m[0].length)).filter((i) => i >= 0);
+    const trecho = frase.slice(ini + 1, fins.length ? Math.min(...fins) : frase.length);
+    if (PASSADO.test(trecho)) return false;
+    return !LANCA.test(trecho) || FUTURO.test(trecho);
+  }).map((m) => ({ dia: m[1] ? Number(m[1]) : null, mes: MESES.indexOf(m[2]) + 1, ano: Number(m[3]) }));
 }
 const rotulo = (d) => `${d.dia ? `${d.dia} de ` : ''}${NOME_MES[d.mes - 1]} de ${d.ano}`;
 // Último instante da data citada (mês inteiro quando não há dia), em UTC.

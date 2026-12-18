@@ -33,6 +33,16 @@ test('passado ("estreou em maio") e data futura não são aviso', () => {
   assert.equal(datasVencidas('<p>O jogo chega em abril de 2027 ao PC.</p>', '2026-12-15').length, 0);
 });
 
+test('18/12 Clair Obscur: lançamento passado em outra oração da frase com "chega" não bloqueia', () => {
+  const html = '<p>Lançado em abril de 2025, o jogo chega agora ao estádio com a trilha sonora ao vivo.</p>' +
+    '<p>O jogo, lançado em abril de 2025, chega ao segundo show em março de 2027.</p>' +
+    '<p>Clair Obscur: Expedition 33 foi lançado em abril de 2025 e chega a novos públicos com o show.</p>';
+  assert.equal(datasVencidas(html, '2026-12-18').length, 0);
+  // Previsão vencida de verdade continua bloqueando, mesmo com passado em outra oração.
+  const r = datasVencidas('<p>Lançado em 2024, o jogo chega ao Switch 2 em abril de 2025, segundo a Nintendo.</p>', '2026-12-18');
+  assert.equal(r.length, 1);
+});
+
 test('167 x 201: mesma estreia com datas diferentes entre matérias', () => {
   const r = datasEntreMaterias(RDJ, [DESTINO]);
   assert.equal(r.length, 1);
