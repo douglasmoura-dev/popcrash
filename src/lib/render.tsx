@@ -14,14 +14,14 @@ const decode = (s: string) =>
     return m;
   });
 
-type Node = { tag: string; children: (Node | string)[] };
+type Node = { tag: string; href?: string; children: (Node | string)[] };
 
 // Converte o HTML (já limpo: só tags simples e sem atributos) em elementos React, sem injetar HTML cru.
 // used: termos já ligados (compartilhado entre trechos da mesma matéria, para ligar só a 1ª menção).
 export function renderContent(html: string, links: TermLink[] = [], used: Set<string> = new Set()): ReactNode[] {
   const root: Node = { tag: 'root', children: [] };
   const stack: Node[] = [root];
-  for (const [, text, close, tag] of cleanHtml(html).matchAll(/([^<]+)|<(\/?)([a-z0-9]+)\s*\/?>/gi)) {
+  for (const [, text, close, tag, attrs] of cleanHtml(html).matchAll(/([^<]+)|<(\/?)([a-z0-9]+)((?:\s+[a-z-]+="[^"]*")*)\s*\/?>/gi)) {
     const top = stack[stack.length - 1];
     if (text) top.children.push(decode(text));
     else if (tag === 'br') top.children.push({ tag: 'br', children: [] });
@@ -30,6 +30,8 @@ export function renderContent(html: string, links: TermLink[] = [], used: Set<st
       if (i > 0) stack.length = i;
     } else {
       const node: Node = { tag, children: [] };
+      // cleanHtml só deixa href de /posts/<slug> ou https; aqui só lê o valor.
+      if (tag === 'a') node.href = decode(attrs?.match(/href="([^"]*)"/)?.[1] ?? '');
       top.children.push(node);
       stack.push(node);
     }
@@ -43,6 +45,13 @@ export function renderContent(html: string, links: TermLink[] = [], used: Set<st
   const toReact = (n: Node | string, key: number, inTitle = false): ReactNode => {
     if (typeof n === 'string') return links.length && !inTitle ? linkText(n, key) : n;
     const title = inTitle || n.tag === 'h2' || n.tag === 'h3';
+    if (n.tag === 'a') {
+      // Texto de link não ganha outro link de tema dentro dele.
+      const kids = n.children.map((c, i) => toReact(c, i, true));
+      if (n.href?.startsWith('/posts/')) return createElement(Link, { key, href: n.href, className: 'materia-link' }, ...kids);
+      if (n.href?.startsWith('https://')) return createElement('a', { key, href: n.href, target: '_blank', rel: 'noopener noreferrer nofollow' }, ...kids);
+      return createElement('span', { key }, ...kids);
+    }
     return createElement(n.tag, { key }, ...(n.tag === 'br' ? [] : n.children.map((c, i) => toReact(c, i, title))));
   };
   return root.children.map((n, i) => toReact(n, i));

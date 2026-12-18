@@ -6,6 +6,7 @@
 // O resto do content continua sendo o HTML legado (com o <!--a2ui:...--> no começo), que é o fallback:
 // quem não entende o documento (site atual, busca, newsletter, anti-cópia) lê o content como sempre.
 import { surfaceBlocks, splitContent, CATALOG_ID } from './a2ui.mjs';
+import { anchorOpen } from './padrao-editorial.mjs';
 
 export const DOC_KIND = 'popcrash.article';
 export const DOC_VERSION = 1;
@@ -44,11 +45,15 @@ const MARK = /<!--pcdoc:([A-Za-z0-9_-]+)-->\s*$/;
 const INLINE = new Set(['strong', 'em', 'b', 'i', 'br']);
 
 const str = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
-// Texto inline: só strong/em/b/i/br, sem atributos; o resto vira texto. "<" solto é escapado.
+// Texto inline: só strong/em/b/i/br sem atributos e <a href> de link permitido (padrao-editorial.mjs); o resto vira texto. "<" solto é escapado.
 export function inline(html, max = LIMITES.texto) {
   const s = String(html ?? '')
-    .replace(/<\/?([a-z0-9]+)\b[^>]*>/gi, (t, tag) => (INLINE.has(tag.toLowerCase()) ? t.replace(/\s[^>]*?(\/?)>$/, '$1>').toLowerCase() : ' '))
-    .replace(/<(?!\/?(?:strong|em|b|i|br)\/?>)/gi, '&lt;')
+    .replace(/<\/?([a-z0-9]+)\b[^>]*>/gi, (t, tag) => {
+      const low = tag.toLowerCase();
+      if (low === 'a') return t.startsWith('</') ? '</a>' : anchorOpen(t) ?? ' ';
+      return INLINE.has(low) ? t.replace(/\s[^>]*?(\/?)>$/, '$1>').toLowerCase() : ' ';
+    })
+    .replace(/<(?!\/?(?:strong|em|b|i|br)\/?>|a href="[^"<>]*">|\/a>)/gi, '&lt;')
     .replace(/\s+/g, ' ')
     .trim();
   return s.slice(0, max);

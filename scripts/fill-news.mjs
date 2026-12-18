@@ -70,6 +70,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { consistencyChecks, nichoSugerido, materiasRelacionadas } from './consistencia.mjs';
+import { contextoRelacionado, contextoPrompt, linkarRelacionadas, fontePrimaria, fontePrimariaPrompt, comFontePrimaria } from './padrao-editorial.mjs';
 import { limitaPorHost } from './rate-limit.mjs';
 
 // Toda chamada externa do worker (feeds, lojas, TMDB, YouTube, LLM) passa pelo limite por host.
@@ -227,7 +228,7 @@ async function rewriteOnce(item, niche, maxTokens, strict = false) {
     },
     {
       role: 'user',
-      content: `Nicho: ${niche}\n<noticia>\nTítulo: ${noTags(item.title, 300)}\n\n${noTags(item.text)}\n</noticia>`,
+      content: `Nicho: ${niche}\n<noticia>\nTítulo: ${noTags(item.title, 300)}\n\n${noTags(item.text)}\n</noticia>${contextoPrompt(item.relacionadas)}${fontePrimariaPrompt(item.primaria)}`,
     },
   ],
   });
@@ -360,7 +361,9 @@ function validateOutput(o, item) {
     categoria: NICHE_KEYS.includes(o?.categoria) || o?.categoria === 'descartar' ? o.categoria : null,
     title: fixCase(plain(o?.title, 200)),
     excerpt: plain(o?.excerpt, 300) || null,
-    content: typeof o?.content === 'string' ? sanitize(o.content.slice(0, 20000)) : '',
+    // Padrão editorial: [[N|âncora]] vira link da matéria N do contexto; link oficial da fonte vai no fim.
+    // A IA nunca escreve <a>: o sanitize tira, e só o código monta os links (slug do banco, URL do HTML da fonte).
+    content: typeof o?.content === 'string' ? comFontePrimaria(linkarRelacionadas(sanitize(o.content.slice(0, 20000)), item.relacionadas), item.primaria) : '',
     tags: Array.isArray(o?.tags) ? o.tags.map((t) => plain(t, 40)).filter(Boolean).slice(0, 5) : [],
     meta_description: plain(o?.meta_description, 160) || null,
     image_query: plain(o?.image_query, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
@@ -1300,6 +1303,9 @@ for (const feed of feedOrder) {
       RUN = newRun({ fonte: item.link, nicho_feed: feed.niche });
       const t0 = Date.now();
       try {
+        item.relacionadas = await contextoRelacionado(db, `${item.title} ${item.text.slice(0, 500)}`)
+          .catch((e) => { console.error(`  contexto: ${errMsg(e)}`); return []; });
+        item.primaria = fontePrimaria(item.corpo, item.link);
         const out = await rewrite(item, feed.niche);
         if (BRASIL_ONLY && !feed.intl && out.categoria !== 'descartar' && !out.brasil) {
           console.log(`- sem ligação com o Brasil: ${item.link}`);

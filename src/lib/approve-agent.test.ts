@@ -5,7 +5,7 @@ import { slices as multiSlices, multiCredit } from '../../scripts/multi-cover.mj
 import { slices, montageUrl, montageParts, montageCredit } from './cover-montage.ts';
 
 test('parseJudge aceita só valores conhecidos', () => {
-  assert.deepEqual(parseJudge('<think>x</think> {"decisao":"aprovar","confianca":0.9,"motivo":"ok"}'), { decisao: 'aprovar', confianca: 0.9, motivo: 'ok' });
+  assert.deepEqual(parseJudge('<think>x</think> {"decisao":"aprovar","confianca":0.9,"motivo":"ok"}'), { decisao: 'aprovar', valido: true, confianca: 0.9, motivo: 'ok' });
   assert.equal(parseJudge('{"decisao":"publicar já","confianca":2}').decisao, 'pendente');
   assert.equal(parseJudge('{"decisao":"aprovar","confianca":7}').confianca, 1);
   assert.equal(parseJudge('lixo').decisao, 'pendente');
