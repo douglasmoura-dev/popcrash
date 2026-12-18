@@ -232,7 +232,7 @@ export async function runApprovalAgent(deps) {
     `select ${cols} from posts where status::text = $1 and not (id::text = any($2::text[])) order by random() limit $3`,
     [statuses.pending, novas.map((r) => String(r.id)), RETRY_OLD],
   );
-  const drafts = [...novas, ...antigas];
+  const drafts = [...novas, ...antigas].slice(0, Math.max(MAX, 1));
   if (drafts.length === 0) return;
   // Uma execução por vez no banco todo (advisory lock numa conexão reservada): duas instâncias nunca mexem
   // na mesma matéria. Dentro da execução, as matérias são tratadas em sequência. Chave fixa (sem hash),

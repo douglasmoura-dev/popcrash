@@ -548,7 +548,7 @@ async function storyCover(out, niche) {
   }
   // 18/12: foto da matéria abaixo de 1200px (ex.: 1000x667) perdia para a arte genérica do R2 e a matéria travava
   // no /admin. A foto da própria matéria vale mais: amplia (Real-ESRGAN, 600px+) antes de buscar fora.
-  const ampliavel = smalls.filter((s) => s.width >= STORY_MIN_UPSCALE).sort((a, b) => b.width - a.width);
+  const ampliavel = smalls.filter((s) => s.width >= STORY_MIN_UPSCALE && isPublicHttps(s.cover?.cover_url)).sort((a, b) => b.width - a.width);
   if (!ampliavel.length) return null;
   resetChecks();
   return upscaledCover(ampliavel);

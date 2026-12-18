@@ -54,6 +54,10 @@ test('encurtarTitulo: título no tamanho volta igual; longo usa a IA validada; I
   const longo = 'Elizabeth Holmes usa documentário da A24 em nova tentativa de anular condenação por fraude';
   assert.equal(await encurtarTitulo(longo, async () => '"Elizabeth Holmes usa documentário da A24 para anular condenação."'),
     'Elizabeth Holmes usa documentário da A24 para anular condenação');
+  // Reescrita livre com vocabulário do original mas outro começo: recusa (pr-reviewer 331).
+  assert.equal(tituloValido('Documentário da A24 vira arma de Elizabeth Holmes contra condenação', longo), null);
+  // Mais de 1 palavra nova de 4+ letras: recusa.
+  assert.equal(tituloValido('Elizabeth Holmes processa Netflix após escândalo bilionário', longo), null);
   // IA trocou o assunto: recusa; sem ":" que sirva, fica null (vira pendência).
   assert.equal(tituloValido('Netflix anuncia série nova com elenco brasileiro', longo), null);
   assert.equal(await encurtarTitulo(longo, async () => 'Netflix anuncia série nova com elenco brasileiro'), null);
