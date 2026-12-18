@@ -94,7 +94,9 @@ const palavras = (t) => strip(t).toLowerCase().normalize('NFD').replace(/[\u0300
 // Corte sem IA: a parte antes de ":" ou " - " quando ela sozinha já é um título no tamanho. Senão, null.
 export function tituloCortado(title = '') {
   const t = strip(title);
-  for (const sep of [':', ' – ', ' — ', ' - ']) {
+  // 18/12: "Anthropic abre catálogo ... e oferece até US$ 100 milhões ..." (104) ficou sem corte: a 1ª oração
+  // antes de " e "/" para "/" após " também é título completo.
+  for (const sep of [':', ' – ', ' — ', ' - ', ' e ', ' após ', ' para ', ' com ', ' mas ']) {
     const i = t.indexOf(sep);
     if (i > 0) {
       const antes = t.slice(0, i).trim();

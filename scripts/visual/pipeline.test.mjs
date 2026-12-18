@@ -161,6 +161,8 @@ test('judgedAgentCover: só a capa com juiz ok substitui a do caminho atual', as
   assert.equal(judgedAgentCover(null), null);
   assert.equal(judgedAgentCover({ cover: { cover_url: 'https://img/c.jpg', juiz: { ok: false } } }), null);
   assert.equal(judgedAgentCover({ cover: { cover_url: 'https://img/c.jpg' } }), null);
+  // Visão fora do ar: juiz não conferiu nada (null) mas devolve ok=true. Não serve.
+  assert.equal(judgedAgentCover({ cover: { cover_url: 'https://img/c.jpg', juiz: { ok: true, identidade: null, relevancia: null } } }), null);
   const c = { cover_url: 'https://img/c.jpg', juiz: { ok: true, identidade: true, relevancia: true } };
   assert.equal(judgedAgentCover({ cover: c }), c);
 });
