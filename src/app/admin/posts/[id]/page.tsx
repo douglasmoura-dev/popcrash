@@ -327,7 +327,7 @@ function candidatasInstagram(post: Post): Candidata[] {
   };
   const content = String(post.content ?? '');
   add(post.cover_url, creditFromContent(content).credit, 'Capa');
-  for (const c of articleImages(content).candidates as { url: string; credit: string; title?: string }[]) add(c.url, c.credit, c.title || 'Da matéria');
+  for (const c of articleImages(content, { sourcePage: safeUrl(post.source_url) ?? '' }).candidates as { url: string; credit: string; title?: string }[]) add(c.url, c.credit, c.title || 'Da matéria');
   for (const f of fotosDosBlocos(splitContent(post.content).blocks) as Foto[]) add(f.url, f.credito, rotuloDe(f.bloco));
   return out.slice(0, 40);
 }
@@ -372,7 +372,7 @@ async function CoverPicker({ id, post, q: typed, erro, foto }: { id: number; pos
   const groups = (await Promise.all(terms.map(async (t) => (await searchCovers(t))
     .map((r) => ({ ...r, term: t, base: r.source, source: terms.length > 1 ? `${t} · ${r.source}` : r.source }))))).flat();
   // Imagens que a matéria já mostra (galeria, figuras dos blocos), com o crédito gravado: primeiro grupo, aberto.
-  const own = (articleImages(String(post.content ?? '')).candidates as { url: string; credit: string; license: string; sourcePage: string; title: string }[])
+  const own = (articleImages(String(post.content ?? ''), { sourcePage: safeUrl(post.source_url) ?? '' }).candidates as { url: string; credit: string; license: string; sourcePage: string; title: string }[])
     .filter((c) => c.credit)
     .map((c) => ({ cover_url: c.url, cover_credit: c.credit, cover_license: c.license, cover_source_url: c.sourcePage || null, label: c.title || c.credit }));
   const url = safeUrl(post.cover_url);

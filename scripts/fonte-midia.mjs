@@ -197,8 +197,10 @@ async function comVideo(blocks, html, subjects, fetchFn, buscaFn) {
   return video && { blocks: [{ component: 'Trailer', ...video }, ...blocks], resumo: `vídeo ${video.videoId}` };
 }
 
-const imagemDaGaleria = (im, url, site, n) => ({
+const imagemDaGaleria = (im, url, site, n, link) => ({
   url,
+  // Página de origem: sem ela a foto não vira capa nem entra no banco (canPublish exige crédito e página).
+  ...(/^https:\/\//.test(link || '') ? { pagina: link } : {}),
   alt: (im.alt || `Imagem da reportagem original (${n})`).slice(0, 120),
   credito: (im.credito ? `${im.credito} via ${site}` : site).slice(0, 120),
   licenca: 'Divulgação',
@@ -212,7 +214,7 @@ async function copiaDaFonte(blocks, html, { link, store, fetchImg, log }) {
   const imagens = [];
   for (const im of imagensDaFonte(html, link)) {
     const url = await copiaImagem(im.url, { fetchImg, store }).catch((e) => log(`  [fonte-midia] imagem ${im.url}: ${e.message}`));
-    if (url && !jaTem.has(url.replace(/^https:\/\//, ''))) imagens.push(imagemDaGaleria(im, url, site, imagens.length + 1));
+    if (url && !jaTem.has(url.replace(/^https:\/\//, ''))) imagens.push(imagemDaGaleria(im, url, site, imagens.length + 1, link));
   }
   if (!imagens.length) return null;
   return { blocks: comGaleria(blocks, { component: 'Galeria', titulo: `Imagens da reportagem (${site})`.slice(0, 60), imagens }), resumo: `${imagens.length} imagem(ns)` };

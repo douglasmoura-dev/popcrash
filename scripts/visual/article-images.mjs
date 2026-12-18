@@ -19,7 +19,10 @@ const SOURCE_BY_IMAGE_HOST = [
   [/(^|\.)(xbox\.com|s-microsoft\.com|xboxlive\.com)$/, 'xbox'],
   [/(^|\.)anilist\.co$/, 'anilist'],
 ];
+// Cópia no R2 das fotos do corpo da reportagem original (scripts/fonte-midia.mjs): o resto do img.popcrash segue fora.
+export const FONTE_COPY = /^https:\/\/img\.popcrash\.com\.br\/fonte\/[0-9a-f]{24}\.webp$/;
 export const sourceOfUrl = (u) => {
+  if (FONTE_COPY.test(String(u))) return 'fonte';
   try {
     const host = new URL(u).hostname;
     for (const [re, s] of SOURCE_BY_IMAGE_HOST) if (re.test(host)) return s;
@@ -46,14 +49,15 @@ function* walk(v, depth = 0) {
  * Imagens da Galeria montada pela ficha levam o nome da ficha no título (como na loja/catálogo). As outras levam
  * só o alt: a identidade fica com o validador (texto e, na dúvida, visão), sem ganhar o nome do assunto de graça.
  * `current` = capa atual com crédito e página de origem: o diretor de arte pode reaproveitá-la na montagem.
+ * `sourcePage` = link da reportagem original (posts.source_url): página das fotos copiadas da fonte que não a gravaram.
  * @returns {{ entity: { name: string, kind: string } | null, candidates: import('./contracts.mjs').Candidate[] }}
  */
-export function articleImages(content = '', { current } = {}) {
+export function articleImages(content = '', { current, sourcePage } = {}) {
   const blocks = splitContent(content).blocks;
   const all = leaves(blocks);
   const entity = fichaEntity(all);
   const galeria = new Set(entity ? all.filter((b) => b.component === 'Galeria').flatMap((b) => b.imagens || []) : []);
-  const bag = collector(entity);
+  const bag = collector(entity, /^https:\/\//.test(sourcePage || '') ? sourcePage : '');
   // Galeria primeiro (vem da ficha validada), depois as demais imagens na ordem da matéria e, por fim, a capa atual.
   for (const i of galeria) bag.add(i, true);
   for (const raw of walk(blocks)) if (!galeria.has(raw)) bag.add(resolved(raw), false);
@@ -79,7 +83,7 @@ function currentAsImage(c) {
 }
 
 // Junta as candidatas sem repetir URL e só de fontes conhecidas.
-function collector(entity) {
+function collector(entity, fontePage) {
   const seen = new Set();
   const list = [];
   const add = (i, fromGaleria) => {
@@ -90,7 +94,7 @@ function collector(entity) {
     seen.add(url);
     const alt = altSemNumero(i.alt);
     list.push(candidate({
-      url, source, credit: i.credito, license: i.licenca, sourcePage: i.pagina || '',
+      url, source, credit: i.credito, license: i.licenca, sourcePage: i.pagina || (source === 'fonte' ? fontePage : ''),
       title: fromGaleria ? `${entity.name} — ${alt}` : alt, query: entity?.name || alt,
     }));
   };

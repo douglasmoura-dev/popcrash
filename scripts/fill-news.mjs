@@ -800,18 +800,22 @@ async function guardarNoBanco(post, names = []) {
   if (r.erro) console.error(`[banco] ${post.id}: ${r.erro}`);
   else if (r.novas || r.reaproveitadas) console.log(`[banco] ${post.id}: ${r.novas} nova(s), ${r.reaproveitadas} já no banco`);
 }
-// Matérias com capa fora do banco (antigas, ou capa trocada no /admin): até 10 por rodada.
+// Matérias com imagens fora do banco (antigas, capa trocada no /admin, fotos da fonte copiadas pro R2): até 10 por rodada.
 async function sincronizarBanco() {
   if (!(await bancoPronto())) return;
+  const extra = ['cover_credit', 'cover_license', 'cover_source_url', 'tags', 'source_url', 'title'].filter((c) => COLUMNS.has(c)).map((c) => `, p.${c}`).join('');
   const rows = await db.unsafe(
-    `select p.id, p.niche::text as niche, p.content, p.cover_url${['cover_credit', 'cover_license', 'cover_source_url'].filter((c) => COLUMNS.has(c)).map((c) => `, p.${c}`).join('')} from posts p
-      where ${COLUMNS.has('status') ? "p.status::text = 'published' and " : ''} coalesce(p.cover_url, '') <> '' and p.cover_url not like '%popcrash.com.br/%'
-        and not exists (select 1 from visual_asset_uses u join visual_assets a on a.id = u.asset_id
-                         where u.post_id = p.id and u.role = 'cover' and p.cover_url in (a.url, a.original_url))
+    `select p.id, p.niche::text as niche, p.content, p.cover_url${extra} from posts p
+      where ${COLUMNS.has('status') ? "p.status::text = 'published' and " : ''}
+        ((coalesce(p.cover_url, '') <> '' and p.cover_url not like '%popcrash.com.br/%'
+          and not exists (select 1 from visual_asset_uses u join visual_assets a on a.id = u.asset_id
+                           where u.post_id = p.id and u.role = 'cover' and p.cover_url in (a.url, a.original_url)))
+         or (p.content like '%img.popcrash.com.br/fonte/%'
+          and not exists (select 1 from visual_asset_uses u where u.post_id = p.id and u.role = 'inline')))
       order by p.created_at desc limit 60`,
   );
-  const { coverCandidate } = await import('./visual/bank.mjs');
-  for (const row of rows.filter((r) => coverCandidate(r)).slice(0, Number(process.env.BANCO_POR_RODADA || 10))) await guardarNoBanco(row);
+  const { postImages } = await import('./visual/bank.mjs');
+  for (const row of rows.filter((r) => postImages(r).length).slice(0, Number(process.env.BANCO_POR_RODADA || 10))) await guardarNoBanco(row);
 }
 // REFAZER pula os backfills da rodada normal: só capa genérica e blocos, para caber no tempo da tarefa.
 if (!REFAZER) await backfillCovers().catch((e) => console.error(`[capas] backfill: ${errMsg(e)}`));
@@ -1334,7 +1338,7 @@ for (const feed of feedOrder) {
         await logConsistencia({ id: post?.id, niche, title: out.title, excerpt: out.excerpt, tags: out.tags, content: out.content, created_at: new Date() });
         if (VISUAL !== 'off') await recordCoverUse((await visualDeps()).db, cover, post?.id).catch(() => {});
         usedCovers.add(cover.cover_url);
-        await guardarNoBanco({ id: post?.id, niche, content: withSurface(out.content, out.surface), ...cover }, coverQueries(out));
+        await guardarNoBanco({ id: post?.id, niche, title: out.title, tags: out.tags, source_url: item.link, content: withSurface(out.content, out.surface), ...cover }, coverQueries(out));
         await saveTelemetry(post?.id, articleTelemetry(RUN, out, Date.now() - t0));
         recentTitles.push(out.title);
         done++; created++;

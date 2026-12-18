@@ -17,6 +17,8 @@ export const RATIOS = { '16:9': 16 / 9, '1.91:1': 1.91, '4:3': 4 / 3, '1:1': 1, 
 export const SOURCES = {
   library: 'library',
   steam: 'official', epic: 'official', xbox: 'official', nintendo: 'official', playstation: 'official', tmdb: 'official', anilist: 'official', youtube: 'official',
+  // Fotos do corpo da reportagem original copiadas para o R2 (fonte-midia, "Divulgação" com crédito "X via Site").
+  fonte: 'official',
   commons: 'licensed', openverse: 'licensed', pexels: 'stock', unsplash: 'stock',
   r2_fallback: 'own', composed: 'own', ai: 'ai',
 };
