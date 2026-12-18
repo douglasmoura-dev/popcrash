@@ -23,3 +23,11 @@ test('caminhos que não são matéria ficam de fora', () => {
 test('cinema vai para filmes', () => {
   assert.equal(NICHE_ALIASES.cinema, 'filmes');
 });
+
+test('legacyPostSlug aceita o formato Blogger /AAAA/MM/<slug>.html', () => {
+  assert.equal(legacyPostSlug(['2026', '12', 'gta-6-ganha-trailer.html']), 'gta-6-ganha-trailer');
+  assert.equal(legacyPostSlug(['2026', '12', '15', 'gta-6-ganha-trailer.html']), 'gta-6-ganha-trailer');
+  assert.equal(legacyPostSlug(['gta-6-ganha-trailer.html']), 'gta-6-ganha-trailer');
+  assert.equal(legacyPostSlug(['2026', 'ab', 'gta-6-ganha-trailer.html']), null);
+  assert.equal(legacyPostSlug(['2026', '12', '.html']), null);
+});
