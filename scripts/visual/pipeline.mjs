@@ -307,8 +307,12 @@ export async function coverAssetsTaken(db, cover, postId = null) {
 }
 
 /** Linha de log comparável entre caminho atual e agente (lida pelas evals #150). */
-// Capa do agente que pode substituir a do caminho atual (18/12): só a aprovada pelo juiz (identidade + relevância).
-export const judgedAgentCover = (agent) => (agent?.cover?.cover_url && agent.cover.juiz?.ok === true ? agent.cover : null);
+// Capa do agente que pode substituir a do caminho atual (18/12): só com identidade E relevância confirmadas pelo
+// juiz. Com a visão fora do ar o juiz devolve null nas duas e ok=true; isso não basta para publicar sozinho.
+export const judgedAgentCover = (agent) => {
+  const j = agent?.cover?.juiz;
+  return agent?.cover?.cover_url && j?.ok === true && j.identidade === true && j.relevancia === true ? agent.cover : null;
+};
 
 export function shadowLine(title, current, agent) {
   return `[visual] sombra ${JSON.stringify({

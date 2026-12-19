@@ -64,5 +64,7 @@ test('encurtarTitulo: título no tamanho volta igual; longo usa a IA validada; I
   const comDoisPontos = 'Fire Emblem Fortune\'s Weave ganha DLC nova: segunda onda do Expansion Pass traz três deuses recrutáveis';
   assert.equal(tituloCortado(comDoisPontos), 'Fire Emblem Fortune\'s Weave ganha DLC nova');
   assert.equal(await encurtarTitulo(comDoisPontos, async () => { throw new Error('429'); }), 'Fire Emblem Fortune\'s Weave ganha DLC nova');
+  assert.equal(tituloCortado('Anthropic abre catálogo de conjecturas biológicas e oferece até US$ 100 milhões para cientistas testarem'),
+    'Anthropic abre catálogo de conjecturas biológicas');
   assert.equal(tituloValido('<b>Elizabeth Holmes</b> usa documentário da A24 hoje', longo), null);
 });
