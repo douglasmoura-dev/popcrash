@@ -149,37 +149,49 @@ async function refused(res: Response): Promise<boolean> {
 // Tenta cada modelo; 422 (parâmetro recusado) tenta de novo só com o prompt (padrões do modelo).
 // Filtro de conteúdo tenta o próximo (cada modelo tem seu filtro), mas o erro final diz que foi recusa.
 // O erro final lista o que cada modelo respondeu, para dar para ver qual caiu.
+type Attempt = { tried: string[]; filtered: number };
+
+// Um modelo da NVIDIA: devolve o passo (imagem ou reqId) ou null para tentar o próximo (anotando o motivo).
+async function tryNvidiaModel(id: string, prompt: string, log: Attempt): Promise<Step | null> {
+  const model = MODELS[id];
+  const name = id.split('/')[1];
+  try {
+    let res = await call(model, model.body(prompt));
+    if (res.status === 422) {
+      if (await refused(res)) { log.filtered++; log.tried.push(`${name} recusou`); return null; }
+      res = await call(model, id.includes('cosmos') ? { model_mode: 'text2image', prompt } : { prompt });
+    }
+    if (SKIP(res.status)) { res.body?.cancel().catch(() => {}); log.tried.push(`${name} ${res.status}`); return null; }
+    return await read(res);
+  } catch (e) {
+    if (e instanceof FilteredError) log.filtered++;
+    log.tried.push(`${name} ${e instanceof FilteredError ? 'recusou' : e instanceof Error ? e.message.slice(0, 60) : 'falhou'}`);
+    return null;
+  }
+}
+
+// NVIDIA toda fora ou recusando: a Cloudflare é a última tentativa antes de desistir.
+async function tryCloudflare(prompt: string, log: Attempt): Promise<Step | null> {
+  if (!cloudflareReady()) return null;
+  try {
+    return { img: await cloudflareImage(prompt) };
+  } catch (e) {
+    log.tried.push(e instanceof Error ? e.message.slice(0, 60) : 'cloudflare falhou');
+    return null;
+  }
+}
+
 export async function startImage(prompt: string): Promise<Step> {
-  const tried: string[] = [];
-  let filtered = 0;
+  const log: Attempt = { tried: [], filtered: 0 };
   for (const id of process.env.NVIDIA_API_KEY ? IMAGE_MODELS : []) {
-    const model = MODELS[id];
-    const name = id.split('/')[1];
-    try {
-      let res = await call(model, model.body(prompt));
-      if (res.status === 422) {
-        if (await refused(res)) { filtered++; tried.push(`${name} recusou`); continue; }
-        res = await call(model, id.includes('cosmos') ? { model_mode: 'text2image', prompt } : { prompt });
-      }
-      if (SKIP(res.status)) { res.body?.cancel().catch(() => {}); tried.push(`${name} ${res.status}`); continue; }
-      return await read(res);
-    } catch (e) {
-      if (e instanceof FilteredError) filtered++;
-      tried.push(`${name} ${e instanceof FilteredError ? 'recusou' : e instanceof Error ? e.message.slice(0, 60) : 'falhou'}`);
-    }
+    const step = await tryNvidiaModel(id, prompt, log);
+    if (step) return step;
   }
-  // NVIDIA toda fora ou recusando: tenta a Cloudflare antes de desistir.
-  if (cloudflareReady()) {
-    try {
-      return { img: await cloudflareImage(prompt) };
-    } catch (e) {
-      tried.push(e instanceof Error ? e.message.slice(0, 60) : 'cloudflare falhou');
-    }
-  }
-  if (filtered) {
-    throw new Error(`${FILTERED} (${tried.join(', ')}). ${TIP}`);
-  }
-  throw new Error(`nenhum modelo de imagem respondeu (${tried.join(', ') || 'nenhum configurado'})`);
+  const cf = await tryCloudflare(prompt, log);
+  if (cf) return cf;
+  const tried = log.tried.join(', ');
+  if (log.filtered) throw new Error(`${FILTERED} (${tried}). ${TIP}`);
+  throw new Error(`nenhum modelo de imagem respondeu, nem NVIDIA nem Cloudflare (${tried || 'nenhum configurado'})`);
 }
 
 export async function pollImage(reqId: string): Promise<Step> {
@@ -196,7 +208,7 @@ export async function pollImage(reqId: string): Promise<Step> {
 }
 
 export async function saveAiImage(postId: number, img: { body: Buffer; type: string }): Promise<string> {
-  if (!aiCoverReady()) throw new Error('geração por IA não configurada na Vercel (faltam chaves da NVIDIA ou Cloudflare, ou do R2)');
+  if (!aiCoverReady()) throw new Error('geração por IA não configurada na Vercel (falta NVIDIA_API_KEY ou CF_AI_TOKEN, ou as chaves do R2)');
   return uploadR2(`ai/${postId}-${Date.now()}.${img.type === 'image/png' ? 'png' : 'jpg'}`, img.body, img.type);
 }
 
