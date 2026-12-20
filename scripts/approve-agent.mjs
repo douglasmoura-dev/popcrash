@@ -199,36 +199,57 @@ async function applyDecision(db, statuses, post, action) {
   await db.unsafe(sql, [status, Number(post.id), statuses.pending]);
 }
 
-async function reviewPost(post, examples, deps) {
-  let genericCover = isGenericCover(post.cover_url, deps.fallbackPrefix);
-  if (genericCover) {
-    genericCover = !(await fixGenericCover(post, deps));
-    if (genericCover) console.log(`[aprovação] sem foto real para "${post.title}": fica pendente`);
-  }
-  // Título fora do tamanho era o motivo nº 1 de matéria parada (18/12). Encurta e grava antes de julgar.
+// Parte capa: só a capa é refeita. Devolve true se continua genérica.
+async function etapaCapa(post, deps) {
+  if (!isGenericCover(post.cover_url, deps.fallbackPrefix)) return false;
+  const generica = !(await fixGenericCover(post, deps));
+  if (generica) console.log(`[aprovação] sem foto real para "${post.title}": fica pendente`);
+  return generica;
+}
+
+// Título fora do tamanho era o motivo nº 1 de matéria parada (18/12). Encurta e grava antes de julgar.
+async function etapaTitulo(post, deps) {
   const curto = await encurtarTitulo(post.title, deps.ask).catch(() => null);
-  if (curto && curto !== post.title && deps.statuses?.pending) {
-    await deps.db.unsafe('update posts set title = $1 where id = $2 and status::text = $3', [curto, Number(post.id), deps.statuses.pending]);
-    console.log(`[aprovação] título encurtado post ${post.id} (${String(post.title).length} -> ${curto.length}): ${curto}`);
-    post.title = curto;
-  }
-  // Texto com instrução para modelo não vai para a IA da meta nem é mexido: fica para o Douglas (pr-reviewer 335).
-  const injected = suspicious(post);
-  let judge = injected ? { decisao: 'pendente', confianca: 0, motivo: 'texto com instrução para o modelo' } : await judgePost(examples, post, deps.ask);
-  if (!injected && deps.clique !== false) judge = await rodadasClique(post, examples, judge, deps);
+  if (!curto || curto === post.title || !deps.statuses?.pending) return;
+  await deps.db.unsafe('update posts set title = $1 where id = $2 and status::text = $3', [curto, Number(post.id), deps.statuses.pending]);
+  console.log(`[aprovação] título encurtado post ${post.id} (${String(post.title).length} -> ${curto.length}): ${curto}`);
+  post.title = curto;
+}
+
+// Parte texto/meta/links/A2UI: juiz + rodadas de correção. Texto com instrução para modelo não vai para a IA nem é
+// mexido: fica para o Douglas (pr-reviewer 335).
+async function etapaTexto(post, examples, deps) {
+  if (suspicious(post)) return { judge: { decisao: 'pendente', confianca: 0, motivo: 'texto com instrução para o modelo' }, injected: true };
+  const judge = await judgePost(examples, post, deps.ask);
+  return { judge: deps.clique === false ? judge : await rodadasClique(post, examples, judge, deps), injected: false };
+}
+
+function pendenciasFinais(post, { genericCover, incons, judge, injected, clique }) {
+  const extra = clique === false || injected ? [] : [...checklistClique(post, { links: post.linksOk || [], angulo: judge.angulo }), ...falhasA2ui(post)];
+  return [...pendenciasEditoriais(post, { genericCover, inconsistente: incons.length > 0 }), ...extra];
+}
+
+async function depoisDaDecisao(db, post, action, pendencias, judge) {
+  if (action === 'approve') await filaSocial(db, post).catch((e) => console.error(`[social] post ${post.id}: ${e.message}`));
+  if (action === 'keep') await registrarMotivo(db, post.id, pendencias, judge.motivo).catch(() => {});
+  const extra = pendencias.length ? ` [fica para revisão: ${pendencias.join(', ')}]` : '';
+  console.log(`[aprovação] ${action} (${judge.decisao} ${judge.confianca}) "${post.title}": ${judge.motivo}${extra}`);
+}
+
+// Juiz por partes (Douglas 20/12): capa, título, texto, meta, links e A2UI são avaliados e refeitos separadamente;
+// só publica quando tudo passa.
+async function reviewPost(post, examples, deps) {
+  const genericCover = await etapaCapa(post, deps);
+  await etapaTitulo(post, deps);
+  const { judge, injected } = await etapaTexto(post, examples, deps);
   // A resposta do modelo também passa pelo filtro: se ela mesma trouxer instrução, nada muda.
   const echoed = suspicious({ title: judge.motivo });
   const incons = consistencyChecks(post);
   for (const x of incons) console.log(`[aprovação] consistência post ${post.id} (${x.level}): ${x.msg}`);
-  const pendencias = [
-    ...pendenciasEditoriais(post, { genericCover, inconsistente: incons.length > 0 }),
-    ...(deps.clique === false || injected ? [] : [...checklistClique(post, { links: post.linksOk || [], angulo: judge.angulo }), ...falhasA2ui(post)]),
-  ];
+  const pendencias = pendenciasFinais(post, { genericCover, incons, judge, injected, clique: deps.clique });
   const action = decide(judge, { genericCover, injected: injected || suspicious(post) || echoed, inconsistente: incons.length > 0, pendencias });
   await applyDecision(deps.db, deps.statuses, post, action);
-  if (action === 'approve') await filaSocial(deps.db, post).catch((e) => console.error(`[social] post ${post.id}: ${e.message}`));
-  if (action === 'keep') await registrarMotivo(deps.db, post.id, pendencias, judge.motivo).catch(() => {});
-  console.log(`[aprovação] ${action} (${judge.decisao} ${judge.confianca}) "${post.title}": ${judge.motivo}${pendencias.length ? ` [fica para revisão: ${pendencias.join(', ')}]` : ''}`);
+  await depoisDaDecisao(deps.db, post, action, pendencias, judge);
 }
 
 // Checklist de clique (20/12): meta description no padrão, links internos que existem e pelo menos 1 do mesmo tema.
