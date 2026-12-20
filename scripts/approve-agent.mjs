@@ -9,7 +9,7 @@ import { aiCliches } from './ai-style.mjs';
 import { consistencyChecks } from './consistencia.mjs';
 import {
   pendenciasEditoriais, encurtarTitulo, ajustarMeta, checklistClique, linksInternos, semLinksQuebrados, comLeiaTambem,
-  contextoRelacionado, pacoteSocial,
+  contextoRelacionado, relacionadasPorTag, pacoteSocial, corrigirRodada, RODADAS,
 } from './padrao-editorial.mjs';
 import { titleSubject } from './trailer.mjs';
 import { sourcePageFromUrl, creditFromText } from './evals/visual-pipeline-score.mjs';
@@ -213,17 +213,17 @@ async function reviewPost(post, examples, deps) {
   }
   // Texto com instrução para modelo não vai para a IA da meta nem é mexido: fica para o Douglas (pr-reviewer 335).
   const injected = suspicious(post);
-  if (!injected) await padraoClique(post, deps);
-  const judge = injected ? { decisao: 'pendente', confianca: 0, motivo: 'texto com instrução para o modelo' } : await judgePost(examples, post, deps.ask);
+  let judge = injected ? { decisao: 'pendente', confianca: 0, motivo: 'texto com instrução para o modelo' } : await judgePost(examples, post, deps.ask);
+  if (!injected && deps.clique !== false) judge = await rodadasClique(post, examples, judge, deps);
   // A resposta do modelo também passa pelo filtro: se ela mesma trouxer instrução, nada muda.
   const echoed = suspicious({ title: judge.motivo });
   const incons = consistencyChecks(post);
   for (const x of incons) console.log(`[aprovação] consistência post ${post.id} (${x.level}): ${x.msg}`);
   const pendencias = [
     ...pendenciasEditoriais(post, { genericCover, inconsistente: incons.length > 0 }),
-    ...(deps.clique === false ? [] : checklistClique(post, { links: post.linksOk || [], angulo: judge.angulo })),
+    ...(deps.clique === false || injected ? [] : checklistClique(post, { links: post.linksOk || [], angulo: judge.angulo })),
   ];
-  const action = decide(judge, { genericCover, injected: injected || echoed, inconsistente: incons.length > 0, pendencias });
+  const action = decide(judge, { genericCover, injected: injected || suspicious(post) || echoed, inconsistente: incons.length > 0, pendencias });
   await applyDecision(deps.db, deps.statuses, post, action);
   if (action === 'approve') await filaSocial(deps.db, post).catch((e) => console.error(`[social] post ${post.id}: ${e.message}`));
   if (action === 'keep') await registrarMotivo(deps.db, post.id, pendencias, judge.motivo).catch(() => {});
@@ -250,8 +250,9 @@ export async function padraoClique(post, { db, ask, statuses }) {
     : new Set();
   content = semLinksQuebrados(content, ok);
   if (ok.size === 0) {
-    const rel = (await contextoRelacionado(db, `${post.title} ${clean(post.content, 500)}`).catch(() => []))
+    let rel = (await contextoRelacionado(db, `${post.title} ${clean(post.content, 500)}`).catch(() => []))
       .filter((r) => String(r.id) !== String(post.id));
+    if (!rel.length) rel = await relacionadasPorTag(db, post.tags, post.id).catch(() => []);
     content = comLeiaTambem(content, rel);
     for (const r of rel.slice(0, 2)) ok.add(r.slug);
   }
@@ -262,6 +263,38 @@ export async function padraoClique(post, { db, ask, statuses }) {
   }
   post.linksOk = linksInternos(content).filter((s) => ok.has(s));
 }
+
+// Rodadas de correção (Douglas 20/12): corrige meta e links (banco) e título/lead/ângulo (IA), revalida e repete até
+// RODADAS vezes. Só grava em matéria pendente. Devolve o veredito do juiz sobre a versão final.
+export async function rodadasClique(post, examples, judge, deps) {
+  const { db, ask, statuses } = deps;
+  for (let r = 1; r <= RODADAS; r++) {
+    await padraoClique(post, deps);
+    const falhas = checklistClique(post, { links: post.linksOk || [], angulo: judge.angulo });
+    if (!falhas.length) {
+      if (r > 1) console.log(`[clique] post ${post.id} cumpriu o checklist na rodada ${r}`);
+      return judge;
+    }
+    console.log(`[clique] post ${post.id} rodada ${r}/${RODADAS}: ${falhas.join('; ')}`);
+    if (r === RODADAS) break;
+    const mud = await corrigirRodada(post, falhas, ask).catch(() => ({}));
+    if (!Object.keys(mud).length) continue;
+    const prox = { ...post, ...mud };
+    if (suspicious(prox)) break;
+    for (const [col, val] of Object.entries(mud)) {
+      await db.unsafe(MUD_SQL[col], [val, Number(post.id), statuses.pending]);
+      post[col] = val;
+    }
+    console.log(`[clique] post ${post.id} corrigido: ${Object.keys(mud).join(', ')}`);
+    if (mud.content || mud.title) judge = await judgePost(examples, post, ask);
+  }
+  return judge;
+}
+// SQL fixo por coluna corrigida (nunca monta nome de coluna em string); só matéria ainda pendente.
+const MUD_SQL = {
+  title: 'update posts set title = $1 where id = $2 and status::text = $3',
+  content: 'update posts set content = $1 where id = $2 and status::text = $3',
+};
 
 // Pacote social da matéria publicada vira rascunho na aba Instagram do /admin (ativo=false: nada sai sozinho).
 // Não sobrescreve o que o Douglas já mexeu (on conflict do nothing).

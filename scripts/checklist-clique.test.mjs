@@ -101,3 +101,31 @@ test('meta da IA com marcação ou linha extra é recusada; checklist vazio só 
   assert.ok(checklistClique({ title: 'US$ 75 mi: Vingadores', meta_description: META, content: '<p>x</p>' }, { links: ['a'] }).some((m) => /parágrafo/.test(m)));
   assert.ok(checklistClique({ title: 'US$ 75 mi: Vingadores', meta_description: META, content: CORPO }, { links: ['a', 'b', 'c', 'd'] }).some((m) => /demais/.test(m)));
 });
+
+test('rodadas: corrige título, lead e ângulo com fatos da matéria e recusa número inventado', async () => {
+  const { corrigirRodada, tituloCliqueValido, anguloValido, trocarLead, comAngulo } = await import('./padrao-editorial.mjs');
+  const post = { title: 'Como Vingadores foi nas pré-estreias', content: CORPO };
+  assert.equal(tituloCliqueValido('US$ 75 mi: Vingadores bate recorde em pré-estreias', post), 'US$ 75 mi: Vingadores bate recorde em pré-estreias');
+  assert.equal(tituloCliqueValido('US$ 90 mi: Vingadores bate recorde em pré-estreias', post), null);
+  assert.equal(tituloCliqueValido('US$ 75 mi: filme bate recorde em pré-estreias de quinta', post), null); // perdeu o nome
+  const ang = 'Para quem vai ao cinema no Brasil, o recorde sinaliza mais sessões e salas maiores na estreia, como já aconteceu com Ultimato nas semanas de lançamento.';
+  assert.equal(anguloValido(ang, post), ang);
+  assert.equal(anguloValido(`${ang} Foram 300 salas.`, post), null);
+  assert.match(trocarLead(CORPO, 'Novo lead. Segunda frase.'), /^<p>Novo lead\. Segunda frase\.<\/p><p>Contexto/);
+  assert.match(comAngulo(CORPO, 'Ângulo.'), /MCU\.<\/p><p>Ângulo\.<\/p><p>Contexto/);
+  const respostas = ['US$ 75 mi: Vingadores bate recorde em pré-estreias', ang];
+  const mud = await corrigirRodada(post, ['título sem dado nem nome principal no começo', 'sem ângulo próprio (reescrita pura)'], async () => respostas.shift());
+  assert.equal(mud.title, 'US$ 75 mi: Vingadores bate recorde em pré-estreias');
+  assert.ok(mud.content.includes(ang));
+});
+
+test('rodadasClique: corrige, rejulga e para quando cumpre tudo', async () => {
+  const { rodadasClique } = await import('./approve-agent.mjs');
+  const ang = 'Para quem vai ao cinema no Brasil, o recorde sinaliza mais sessões e salas maiores na estreia, como já aconteceu com Ultimato nas semanas de lançamento.';
+  const db = { unsafe: async (sql) => (/select slug from posts/.test(sql) ? [{ slug: 'a-b' }] : []) };
+  const post = { id: 9, title: 'US$ 75 mi: Vingadores bate recorde', meta_description: META, tags: [], content: `${CORPO}<p><a href="/posts/a-b">x</a></p>` };
+  const ask = async (p) => (/"decisao"/.test(p) ? '{"decisao":"aprovar","confianca":0.9,"angulo":true,"motivo":"ok"}' : ang);
+  const judge = await rodadasClique(post, { approved: [], rejected: [] }, { decisao: 'aprovar', confianca: 0.9, angulo: false }, { db, ask, statuses: { pending: 'draft' } });
+  assert.equal(judge.angulo, true);
+  assert.ok(post.content.includes(ang));
+});
