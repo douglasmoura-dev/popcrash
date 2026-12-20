@@ -43,8 +43,10 @@ test('videoDaFonte: vídeo do corpo com o assunto, mesmo sem "trailer"', async (
 });
 
 test('withFonteMidia: Trailer no topo e Galeria com as imagens copiadas para o R2', async () => {
-  const jpg = await sharp({ create: { width: 1000, height: 600, channels: 3, background: '#c33' } }).jpeg().toBuffer();
-  const jpg2 = await sharp({ create: { width: 1000, height: 600, channels: 3, background: '#33c' } }).jpeg().toBuffer();
+  // Foto de verdade tem detalhe: imagem lisa agora é recusada (quaseVazia), então o teste usa ruído.
+  const foto = (seed) => sharp(Buffer.from(Array.from({ length: 1000 * 600 * 3 }, (_, i) => (i * 2654435761 + seed * 97) % 251)), { raw: { width: 1000, height: 600, channels: 3 } }).jpeg().toBuffer();
+  const jpg = await foto(1);
+  const jpg2 = await foto(2);
   const fetchImg = async (url) => ({ ok: true, headers: new Headers({ 'content-type': 'image/jpeg' }), arrayBuffer: async () => (url.includes('skin') ? jpg : jpg2) });
   const guardadas = [];
   const store = async (key) => { guardadas.push(key); return `https://img.popcrash.com.br/${key}`; };
@@ -76,4 +78,13 @@ test('fonte com player próprio (.mp4, sem YouTube): busca o trailer oficial do 
   assert.match(buscas[0], /Fortnite Winterfest 2026 trailer oficial/);
   // Sem player próprio na fonte, não busca nada.
   assert.equal(await withFonteMidia(null, '<article><p>x</p></article>', { link: LINK, subjects: ['Fortnite'], buscaFn: () => assert.fail('não devia buscar'), fetchFn: oembed({}) }), null);
+});
+
+test('imagem lisa, borrada ou faixa de banner não é copiada da fonte', async () => {
+  const { quaseVazia } = await import('./fonte-midia.mjs');
+  const lisa = sharp(await sharp({ create: { width: 1000, height: 600, channels: 3, background: '#222' } }).jpeg().toBuffer());
+  assert.equal(await quaseVazia(lisa, 1000, 600), true);
+  const ruido = sharp(Buffer.from(Array.from({ length: 900 * 600 * 3 }, (_, i) => (i * 2654435761) % 251)), { raw: { width: 900, height: 600, channels: 3 } });
+  assert.equal(await quaseVazia(ruido, 900, 600), false);
+  assert.equal(await quaseVazia(ruido, 1800, 400), true); // proporção de banner
 });

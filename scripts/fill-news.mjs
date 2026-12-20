@@ -1049,7 +1049,16 @@ async function lePagina(item) {
   return rss;
 }
 // Assuntos para conferir o vídeo: nome da busca de imagem (quando há) e o trecho do título antes do verbo.
-const fonteMidiaOpts = (link, titulos, extra = []) => ({ link, subjects: [...extra, ...titulos.map(titleSubject)], store: r2Store, fetchImg: fetchFeed, fetchFn: fetchFeed, log: (m) => console.log(m) });
+// Juiz das imagens do corpo (20/12, Douglas: "como que isso passou?"): visão confere cada imagem copiada da fonte.
+const confereImagemDaFonte = (titulos) => async (url, im) => {
+  if (!visionOn()) return false;
+  const pergunta = `Notícia: "${String(titulos[0] || '').slice(0, 160)}". Legenda da fonte: "${String(im?.legenda || im?.alt || '').slice(0, 160)}". ` +
+    'Esta imagem é uma foto, cena ou arte de divulgação nítida ligada ao assunto da notícia? Responda NAO se for anúncio, banner, ' +
+    'recorte de outra página, texto solto ou cortado, imagem borrada ou quase vazia, logo sozinho ou print de outro assunto. ' +
+    'Termine a resposta com SIM ou NAO.';
+  return askVision(url, pergunta);
+};
+const fonteMidiaOpts = (link, titulos, extra = []) => ({ link, subjects: [...extra, ...titulos.map(titleSubject)], store: r2Store, fetchImg: fetchFeed, fetchFn: fetchFeed, log: (m) => console.log(m), confere: confereImagemDaFonte(titulos) });
 
 // Notícia de trailer/teaser (qualquer nicho) leva o trailer oficial: vídeo do RSS ou da página da fonte.
 async function trailerFor(item, out) {
@@ -1402,6 +1411,7 @@ await runApprovalAgent({
   db, ask: askText, columns: COLUMNS, fallbackPrefix: FALLBACK_PREFIX, withCredit,
   statuses: { pending: DRAFT, published: 'published', rejected: statusFrom(['archived', 'rejected']) },
   realCover: (out, niche) => coverFor(out, niche, false),
+  confereImagem: FONTE_MIDIA ? (post) => confereImagemDaFonte([post.title]) : undefined,
 }).catch((e) => console.error(`[aprovação] ${errMsg(e)}`));
 if (RUN.calls.length) console.log(telemetryLine(RUN.summary()));
 await db.end();

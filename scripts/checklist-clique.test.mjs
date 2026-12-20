@@ -154,3 +154,43 @@ test('saída da IA com ordem para modelo é recusada; link válido perde atribut
   assert.equal(mud.title, undefined);
   assert.equal(semLinksQuebrados('<a href="/posts/a-b" onclick="x()">t</a>', new Set(['a-b'])), '<a href="/posts/a-b">t</a>');
 });
+
+test('crédito de imagem repetido fica só o último', async () => {
+  const { creditoUnico, semCredito } = await import('./padrao-editorial.mjs');
+  const html = '<p>a</p><p><em>Imagem: Ilustração PopCrash (gerada por IA)</em></p><p>doc</p><p><em>Imagem: TMDB, Divulgação</em></p>';
+  assert.equal(creditoUnico(html), '<p>a</p><p>doc</p><p><em>Imagem: TMDB, Divulgação</em></p>');
+  assert.equal(semCredito(html), '<p>a</p><p>doc</p>');
+  assert.equal(creditoUnico('<p>a</p>'), '<p>a</p>');
+});
+
+test('juiz das imagens do corpo tira da Galeria a imagem recusada', async () => {
+  const { revisarImagensDoCorpo } = await import('./approve-agent.mjs');
+  const { buildSurface, withSurface, splitContent } = await import('./a2ui.mjs');
+  const img = (h) => ({ url: `https://img.popcrash.com.br/fonte/${h.repeat(24)}.webp`, alt: `Imagem da reportagem original (${h})`, credito: 'Epic Games via Polygon', licenca: 'Divulgação', pagina: 'https://www.polygon.com/x' });
+  const surface = buildSurface([{ component: 'Destaques', itens: ['Recorde do MCU', 'US$ 75 milhões'] }, { component: 'Galeria', titulo: 'Imagens da reportagem (Polygon)', imagens: [img('a'), img('b'), img('c')] }]);
+  assert.ok(surface, 'galeria montada');
+  const post = { id: 3, content: withSurface(CORPO, surface) };
+  const novo = await revisarImagensDoCorpo(post, async (url) => !url.includes('bbbb'));
+  // Galeria precisa de 2+ imagens (validador): sobram a e c.
+  const gal = splitContent(novo).blocks.find((b) => b.component === 'Galeria');
+  assert.deepEqual(gal.imagens.map((i) => i.url), [img('a').url, img('c').url]);
+  assert.equal(await revisarImagensDoCorpo(post, async () => true), null);
+  assert.ok(!splitContent(await revisarImagensDoCorpo(post, async () => false)).blocks.some((b) => b.component === 'Galeria'));
+});
+
+test('matéria-lista sem bloco dos títulos falha e o refazer pede a lista sem perder os blocos antigos', async () => {
+  const { falhasA2ui, refazerBlocos } = await import('./approve-agent.mjs');
+  const { buildSurface, withSurface, splitContent } = await import('./a2ui.mjs');
+  const texto = '<p>Red Dead Redemption 2 e God of War marcaram a década, ao lado de The Witcher 3 e Dark Souls.</p>';
+  const base = withSurface(texto, buildSurface([{ component: 'Destaques', itens: ['Década de 2010', 'Mundos abertos'] }]));
+  const post = { id: 5, title: '6 jogos que definiram os anos 2010', content: base };
+  assert.deepEqual(falhasA2ui(post), ['matéria-lista sem bloco A2UI dos títulos citados']);
+  assert.deepEqual(falhasA2ui({ ...post, title: 'GTA 6 ganha trailer' }), []);
+  let pedido = '';
+  const rec = { component: 'Recomendacoes', titulo: 'Os jogos', itens: [{ nome: 'Red Dead Redemption 2', motivo: 'marcou a década com mundo aberto' }, { nome: 'God of War', motivo: 'marcou a década com narrativa' }] };
+  const novo = await refazerBlocos(post, { sugerirBlocos: async (_p, o) => { pedido = o.pedido; return { sugestoes: [rec] }; } });
+  assert.match(pedido, /lista/);
+  const comps = splitContent(novo || '').blocks.map((b) => b.component);
+  assert.ok(comps.includes('Destaques'), 'mantém o bloco antigo');
+  assert.ok(comps.includes('Recomendacoes'), `ganhou a lista: ${comps}`);
+});
