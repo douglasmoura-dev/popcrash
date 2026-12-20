@@ -38,12 +38,15 @@ const CHAT_MODELS = [process.env.NVIDIA_MODEL, 'nvidia/nemotron-3.5-lightning-30
 // (~170 imagens). Token com permissão Workers AI em CF_AI_TOKEN; a conta é a mesma do R2.
 const CF_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 const cfAccount = () => process.env.CF_ACCOUNT_ID || process.env.R2_ACCOUNT_ID || '';
-export const cloudflareReady = () => Boolean(process.env.CF_AI_TOKEN && /^[a-f0-9]{32}$/i.test(cfAccount()));
+// Token da API da Cloudflare: 40 caracteres de letras, números, _ e -; conta: 32 hex. Fora disso, não chama.
+const cfToken = () => (/^[\w-]{30,80}$/.test(process.env.CF_AI_TOKEN || '') ? process.env.CF_AI_TOKEN : '');
+export const cloudflareReady = () => Boolean(cfToken() && /^[a-f0-9]{32}$/i.test(cfAccount()));
 
 export async function cloudflareImage(prompt: string): Promise<{ body: Buffer; type: string }> {
+  if (!cloudflareReady()) throw new Error('cloudflare não configurada (CF_AI_TOKEN ou conta inválidos)');
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfAccount()}/ai/run/${CF_MODEL}`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.CF_AI_TOKEN}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${cfToken()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt: prompt.slice(0, PROMPT_MAX), steps: 8 }),
     signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
   });

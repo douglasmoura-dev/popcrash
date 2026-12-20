@@ -81,12 +81,15 @@ async function callModel(model, prompt) {
 
 // Reserva grátis fora da NVIDIA: Workers AI da Cloudflare (FLUX.1 schnell, 1024x1024), mesmo token do /admin.
 const cfAccount = () => process.env.CF_ACCOUNT_ID || process.env.R2_ACCOUNT_ID || '';
-export const cloudflareReady = () => Boolean(process.env.CF_AI_TOKEN && /^[a-f0-9]{32}$/i.test(cfAccount()));
+// Token da API da Cloudflare: 40 caracteres de letras, números, _ e -; conta: 32 hex. Fora disso, não chama.
+const cfToken = () => (/^[\w-]{30,80}$/.test(process.env.CF_AI_TOKEN || '') ? process.env.CF_AI_TOKEN : '');
+export const cloudflareReady = () => Boolean(cfToken() && /^[a-f0-9]{32}$/i.test(cfAccount()));
 
 export async function cloudflareImage(prompt, doFetch = fetch) {
+  if (!cloudflareReady()) throw new Error('Cloudflare não configurada (CF_AI_TOKEN ou conta inválidos)');
   const res = await doFetch(`https://api.cloudflare.com/client/v4/accounts/${cfAccount()}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.CF_AI_TOKEN}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${cfToken()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt: prompt.slice(0, 2000), steps: 8 }),
     signal: AbortSignal.timeout(120_000),
   });
