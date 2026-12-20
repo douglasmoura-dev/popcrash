@@ -195,6 +195,16 @@ test('matéria-lista sem bloco dos títulos falha e o refazer pede a lista sem p
   assert.ok(comps.includes('Recomendacoes'), `ganhou a lista: ${comps}`);
 });
 
+test('juiz das imagens fora do ar não tira imagem', async () => {
+  const { revisarImagensDoCorpo } = await import('./approve-agent.mjs');
+  const { buildSurface, withSurface } = await import('./a2ui.mjs');
+  const img = (h) => ({ url: `https://img.popcrash.com.br/fonte/${h.repeat(24)}.webp`, alt: `Imagem da reportagem original (${h})`, credito: 'Epic Games via Polygon', licenca: 'Divulgação', pagina: 'https://www.polygon.com/x' });
+  const surface = buildSurface([{ component: 'Destaques', itens: ['Recorde do MCU', 'US$ 75 milhões'] }, { component: 'Galeria', titulo: 'Imagens da reportagem (Polygon)', imagens: [img('a'), img('b')] }]);
+  const post = { id: 4, content: withSurface(CORPO, surface) };
+  assert.equal(await revisarImagensDoCorpo(post, async () => { throw new Error('visão 503'); }), null);
+  assert.equal(post.imagensSemJuiz, true, 'matéria fica segura até a visão voltar');
+});
+
 test('título em inglês é barrado e nome de obra em inglês passa', async () => {
   const { tituloEmIngles, checklistClique, tituloCliqueValido } = await import('./padrao-editorial.mjs');
   assert.equal(tituloEmIngles('New Halo movie and Warcraft TV series announced by Skydance'), true);
@@ -203,4 +213,12 @@ test('título em inglês é barrado e nome de obra em inglês passa', async () =
   const post = { title: 'New Halo movie and Warcraft TV series announced by Skydance', content: '<p>Halo e Warcraft.</p>' };
   assert.ok(checklistClique(post).some((f) => /inglês/.test(f)));
   assert.equal(tituloCliqueValido('New Halo movie and Warcraft series announced by Skydance', post), null);
+});
+
+test('visão fora do ar vira pendência: a matéria não publica sem conferir as imagens', async () => {
+  const { pendenciasFinais } = await import('./approve-agent.mjs');
+  const base = { title: 'GTA 6 ganha trailer novo com data de lançamento', cover_url: 'https://x/c.jpg', source_url: 'https://x', content: '<p>' + 'a'.repeat(700) + '</p>' };
+  const args = { genericCover: false, incons: [], judge: { angulo: true }, injected: false, clique: false };
+  assert.ok(!pendenciasFinais(base, args).some((p) => /sem conferência/.test(p)));
+  assert.ok(pendenciasFinais({ ...base, imagensSemJuiz: true }, args).some((p) => /sem conferência/.test(p)));
 });
