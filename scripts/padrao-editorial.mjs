@@ -227,7 +227,8 @@ export function linksInternos(html = '') {
 // Tira o <a> (mantém o texto) dos links internos cujo slug não é matéria publicada: link quebrado nunca vai ao ar.
 export function semLinksQuebrados(html = '', validos = new Set()) {
   return String(html).replace(/<a\b[^>]*\bhref\s*=\s*["'](?:https:\/\/www\.popcrash\.com\.br)?\/posts\/([a-z0-9-]+)["'][^>]*>([\s\S]*?)<\/a>/gi,
-    (all, slug, txt) => (validos.has(slug) ? all : txt));
+    // Link válido é reconstruído só com o href interno (qualquer outro atributo some); o inválido vira só o texto.
+    (all, slug, txt) => (validos.has(slug) && SLUG.test(slug) ? `<a href="/posts/${slug}">${txt}</a>` : txt));
 }
 
 // "Leia também" com matérias do mesmo tema (contextoRelacionado) quando a IA não citou nenhuma. Antes do crédito.
@@ -243,7 +244,7 @@ export function comLeiaTambem(html = '', relacionadas = [], max = 2) {
 // Meta description no tamanho e sem número que não está na matéria (não inventa dado).
 export function metaValida(meta = '', post = {}) {
   const m = strip(meta).replace(/<think>[\s\S]*?<\/think>/g, '').split('\n')[0].replace(/^["“'«]+|["”'»]+$/g, '').trim();
-  if (m.length < META_MIN || m.length > META_MAX || /[<>[\]{}]/.test(m)) return null;
+  if (m.length < META_MIN || m.length > META_MAX || /[<>[\]{}]/.test(m) || ORDEM_IA.test(m)) return null;
   const base = new Set(numeros(`${post.title} ${post.excerpt} ${post.content}`));
   return numeros(m).every((n) => base.has(n)) ? m : null;
 }
@@ -352,9 +353,12 @@ const ANGULO_PROMPT = (post) =>
   'e compare com algo concreto citado no texto (versão anterior, concorrente, preço ou data de antes). Só fatos do texto: sem número, ' +
   'data, preço ou nome que não esteja nele; sem clichê de IA e sem moral no fim. Responda só com o parágrafo, sem aspas.';
 
+// Saída da IA que traz instrução para modelo (ou fala de si mesma) nunca entra na matéria.
+export const ORDEM_IA = /\b(ignore|ignorar|desconsidere|instru[çc][õo]es)\b|\b(system|assistant|user)\s*:|\bcomo (um )?modelo de linguagem\b|"decisao"/i;
 async function pedir(ask, prompt, valida, post) {
   for (let i = 0; i < 2; i++) {
-    const ok = valida(await comPrazo(ask(prompt(post)), TITULO_MS).catch(() => ''), post);
+    const resp = await comPrazo(ask(prompt(post)), TITULO_MS).catch(() => '');
+    const ok = ORDEM_IA.test(String(resp)) ? null : valida(resp, post);
     if (ok) return ok;
   }
   return null;
