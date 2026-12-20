@@ -227,9 +227,9 @@ async function aprovada(confere, url, im, log) {
     const ok = await confere(url, im);
     if (!ok) log(`  [fonte-midia] imagem recusada pelo juiz: ${im.url}`);
     return ok;
-  } catch (e) {
+  } catch {
     // Juiz fora do ar: fica com os filtros de código (largura, banner, imagem lisa), não descarta às cegas.
-    log(`  [fonte-midia] juiz fora do ar (${e.message}); imagem mantida pelos filtros de código: ${im.url}`);
+    log(`  [fonte-midia] juiz fora do ar; imagem mantida pelos filtros de código: ${im.url}`);
     return true;
   }
 }
