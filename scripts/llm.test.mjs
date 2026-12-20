@@ -202,3 +202,32 @@ test('modelo morto (410) não faz esperar', async () => {
   await assert.rejects(chat({ task: 't', messages: msgs }, deps), /nenhum modelo chamado/);
   assert.deepEqual(waits, []);
 });
+
+test('nemotron que recusa chat_template_kwargs (400) é chamado de novo sem ele', async () => {
+  resetHealth();
+  const nemo = { provider: 'nvidia', model: 'nvidia/nemotron-x', tier: 'free', in: 0, out: 0 };
+  const bodies = [];
+  const fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    return body.chat_template_kwargs ? { ...reply('', 400), text: async () => '{"error":"unknown field"}' } : reply('ok');
+  };
+  const r = await chat({ task: 't', messages: msgs }, { env, chain: [nemo], fetch });
+  assert.equal(r.text, 'ok');
+  assert.equal(bodies.length, 2);
+  await chat({ task: 't', messages: msgs }, { env, chain: [nemo], fetch });
+  assert.equal(bodies.length, 3, 'depois disso já vai sem o kwargs');
+  assert.equal(bodies[2].chat_template_kwargs, undefined);
+});
+
+test('modelo com 400 seguidos sai da execução', async () => {
+  resetHealth();
+  let calls = 0;
+  const fetch = async (url, init) => {
+    const { model } = JSON.parse(init.body);
+    if (model === 'free-a') { calls++; return reply('', 400); }
+    return reply('ok');
+  };
+  for (let i = 0; i < 5; i++) await chat({ task: 't', messages: msgs }, { env, chain: [free, free2], fetch });
+  assert.equal(calls, 3);
+});

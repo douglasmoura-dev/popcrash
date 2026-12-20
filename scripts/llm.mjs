@@ -100,7 +100,12 @@ const isDown = (m, now = Date.now()) => {
   const h = health.get(m.model);
   return h && (h.dead || h.until > now);
 };
-export function resetHealth() { health.clear(); }
+export function resetHealth() { health.clear(); bad400.clear(); noKwargs.clear(); }
+// 20/12: nemotron-3-ultra respondia 400 em toda chamada e cada matéria gastava 2-8 chamadas nele.
+// Modelo com 400 seguidos sai da execução; modelo que recusa chat_template_kwargs passa a ir sem ele.
+const MAX_400 = 3;
+const bad400 = new Map();
+const noKwargs = new Set();
 
 function cacheDir(env = process.env) {
   return env.LLM_CACHE === '0' ? null : (env.LLM_CACHE_DIR || join(tmpdir(), 'popcrash-llm-cache'));
@@ -162,11 +167,41 @@ function markHealth(m, res) {
 }
 
 async function callModel(m, o, env, doFetch) {
+  try {
+    const data = await postModel(m, o, env, doFetch, !noKwargs.has(m.model));
+    bad400.delete(m.model);
+    return data;
+  } catch (e) {
+    if (e.status !== 400) throw e;
+    if (e.kwargs) {
+      // Alguns modelos recusam o chat_template_kwargs (enable_thinking): tenta de novo sem ele.
+      const data = await postModel(m, o, env, doFetch, false).catch((e2) => { throw count400(m, e2); });
+      noKwargs.add(m.model);
+      bad400.delete(m.model);
+      return data;
+    }
+    throw count400(m, e);
+  }
+}
+
+function count400(m, e) {
+  if (e.status !== 400) return e;
+  const n = (bad400.get(m.model) || 0) + 1;
+  bad400.set(m.model, n);
+  if (n >= MAX_400) {
+    health.set(m.model, { dead: true });
+    console.error(`  modelo ${m.model} fora desta execução: ${n} respostas 400 seguidas (${e.message})`);
+  }
+  return e;
+}
+
+async function postModel(m, o, env, doFetch, kwargs) {
   const p = PROVIDERS[m.provider];
   const body = { model: m.model, messages: o.messages, max_tokens: o.maxTokens || 2000, temperature: o.temperature ?? 0 };
   if (o.json && p.json) body.response_format = { type: 'json_object' };
   // Nemotron raciocina por padrão e gasta o max_tokens pensando (finish length, sem JSON). Redação não precisa disso.
-  if (m.provider === 'nvidia' && /nemotron/i.test(m.model) && !o.think) body.chat_template_kwargs = { enable_thinking: false };
+  const useKwargs = kwargs && m.provider === 'nvidia' && /nemotron/i.test(m.model) && !o.think;
+  if (useKwargs) body.chat_template_kwargs = { enable_thinking: false };
   const res = await doFetch(`${p.base}/chat/completions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${env[p.key]}`, 'Content-Type': 'application/json' },
@@ -175,8 +210,9 @@ async function callModel(m, o, env, doFetch) {
   });
   if (!res.ok) {
     markHealth(m, res);
-    await res.body?.cancel?.().catch(() => {});
-    throw new Error(`HTTP ${res.status}`);
+    const detail = res.status === 400 && typeof res.text === 'function' ? await res.text().then((t) => `: ${t.replace(/\s+/g, ' ').slice(0, 160)}`).catch(() => '') : '';
+    if (!detail) await res.body?.cancel?.().catch(() => {});
+    throw Object.assign(new Error(`HTTP ${res.status}${detail}`), { status: res.status, kwargs: Boolean(useKwargs) });
   }
   return res.json();
 }
