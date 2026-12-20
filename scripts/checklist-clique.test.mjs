@@ -203,3 +203,13 @@ test('juiz das imagens fora do ar não tira imagem', async () => {
   const post = { id: 4, content: withSurface(CORPO, surface) };
   assert.equal(await revisarImagensDoCorpo(post, async () => { throw new Error('visão 503'); }), null);
 });
+
+test('título em inglês é barrado e nome de obra em inglês passa', async () => {
+  const { tituloEmIngles, checklistClique, tituloCliqueValido } = await import('./padrao-editorial.mjs');
+  assert.equal(tituloEmIngles('New Halo movie and Warcraft TV series announced by Skydance'), true);
+  assert.equal(tituloEmIngles('The Last of Us: 2ª temporada estreia em abril na HBO'), false);
+  assert.equal(tituloEmIngles('Halo ganha filme novo e Warcraft vira série pela Skydance'), false);
+  const post = { title: 'New Halo movie and Warcraft TV series announced by Skydance', content: '<p>Halo e Warcraft.</p>' };
+  assert.ok(checklistClique(post).some((f) => /inglês/.test(f)));
+  assert.equal(tituloCliqueValido('New Halo movie and Warcraft series announced by Skydance', post), null);
+});
