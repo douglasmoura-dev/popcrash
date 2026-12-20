@@ -195,6 +195,16 @@ function count400(m, e) {
   return e;
 }
 
+// Começo do corpo do 400 (motivo da recusa), sem chave nem token; os outros erros só descartam o corpo.
+async function errorDetail(res) {
+  if (res.status !== 400 || typeof res.text !== 'function') {
+    await res.body?.cancel?.().catch(() => {});
+    return '';
+  }
+  const text = await res.text().catch(() => '');
+  return text ? `: ${redact(text.replace(/\s+/g, ' ')).slice(0, 160)}` : '';
+}
+
 async function postModel(m, o, env, doFetch, kwargs) {
   const p = PROVIDERS[m.provider];
   const body = { model: m.model, messages: o.messages, max_tokens: o.maxTokens || 2000, temperature: o.temperature ?? 0 };
@@ -210,8 +220,7 @@ async function postModel(m, o, env, doFetch, kwargs) {
   });
   if (!res.ok) {
     markHealth(m, res);
-    const detail = res.status === 400 && typeof res.text === 'function' ? await res.text().then((t) => `: ${t.replace(/\s+/g, ' ').slice(0, 160)}`).catch(() => '') : '';
-    if (!detail) await res.body?.cancel?.().catch(() => {});
+    const detail = await errorDetail(res);
     throw Object.assign(new Error(`HTTP ${res.status}${detail}`), { status: res.status, kwargs: Boolean(useKwargs) });
   }
   return res.json();

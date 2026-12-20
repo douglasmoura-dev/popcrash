@@ -231,3 +231,20 @@ test('modelo com 400 seguidos sai da execução', async () => {
   for (let i = 0; i < 5; i++) await chat({ task: 't', messages: msgs }, { env, chain: [free, free2], fetch });
   assert.equal(calls, 3);
 });
+
+test('400 intercalado com sucesso não tira o modelo', async () => {
+  resetHealth();
+  const seq = [400, 400, 'ok', 400, 400, 'ok'];
+  let calls = 0;
+  const fetch = async (url, init) => {
+    const { model } = JSON.parse(init.body);
+    if (model !== 'free-a') return reply('b');
+    calls++;
+    const next = seq.shift();
+    return typeof next === 'number' ? { ...reply('', next), text: async () => 'Bearer abc123segredo' } : reply(next);
+  };
+  const run = newRun();
+  for (let i = 0; i < 6; i++) await chat({ task: 't', messages: msgs, run }, { env, chain: [free, free2], fetch });
+  assert.equal(calls, 6);
+  assert.ok(!JSON.stringify(run.calls).includes('abc123segredo'), 'corpo do erro sai sem token');
+});
