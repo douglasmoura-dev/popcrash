@@ -246,5 +246,5 @@ test('400 intercalado com sucesso não tira o modelo', async () => {
   const run = newRun();
   for (let i = 0; i < 6; i++) await chat({ task: 't', messages: msgs, run }, { env, chain: [free, free2], fetch });
   assert.equal(calls, 6);
-  assert.ok(!JSON.stringify(run.calls).includes('abc123segredo'), 'corpo do erro sai sem token');
+  assert.ok(!JSON.stringify(run.calls).includes('abc123segredo'), 'corpo do erro não vai para a telemetria');
 });
