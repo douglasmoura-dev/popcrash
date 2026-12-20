@@ -231,4 +231,8 @@ test('título longo entra nas rodadas de correção', async () => {
   assert.ok(falhasDoTitulo('Vingadores: Doutor Destino fatura US$ 365 mi em fim de semana histórico e supera recorde de 2019 com Duna').some((f) => /caracteres/.test(f)), 'muito longo');
   assert.ok(falhasDoTitulo('GTA 6 adiado').some((f) => /caracteres/.test(f)), `abaixo de ${TITULO_MIN ?? 'mínimo'}`);
   assert.deepEqual(falhasDoTitulo('GTA 6 ganha novo trailer com data de lançamento em maio'), []);
+  // Fora do tamanho nunca publica: além das rodadas, pendenciasEditoriais segura a matéria.
+  const { pendenciasEditoriais } = await import('./padrao-editorial.mjs');
+  const longo = { ...post, cover_url: 'https://x/c.jpg', source_url: 'https://x', content: `<p>${'a'.repeat(700)}</p>` };
+  assert.ok(pendenciasEditoriais(longo).some((p) => /^título com 79 caracteres/.test(p)));
 });
