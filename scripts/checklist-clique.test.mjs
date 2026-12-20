@@ -125,7 +125,23 @@ test('rodadasClique: corrige, rejulga e para quando cumpre tudo', async () => {
   const db = { unsafe: async (sql) => (/select slug from posts/.test(sql) ? [{ slug: 'a-b' }] : []) };
   const post = { id: 9, title: 'US$ 75 mi: Vingadores bate recorde', meta_description: META, tags: [], content: `${CORPO}<p><a href="/posts/a-b">x</a></p>` };
   const ask = async (p) => (/"decisao"/.test(p) ? '{"decisao":"aprovar","confianca":0.9,"angulo":true,"motivo":"ok"}' : ang);
-  const judge = await rodadasClique(post, { approved: [], rejected: [] }, { decisao: 'aprovar', confianca: 0.9, angulo: false }, { db, ask, statuses: { pending: 'draft' } });
+  const judge = await rodadasClique(post, { approved: [], rejected: [] }, { decisao: 'aprovar', confianca: 0.9, angulo: false }, { db, ask, statuses: { pending: 'draft' }, sugerirBlocos: async () => ({ sugestoes: [{ component: 'Destaques', titulo: 'Destaques', itens: ['Vingadores arrecadou US$ 75 milhões nas pré-estreias', 'É o maior valor do MCU'] }] }) });
   assert.equal(judge.angulo, true);
+  assert.equal((await import('./a2ui.mjs')).splitContent(post.content).blocks.length, 1);
   assert.ok(post.content.includes(ang));
+});
+
+test('A2UI por partes: sem bloco válido refaz só os blocos e mantém o texto', async () => {
+  const { falhasA2ui, refazerBlocos } = await import('./approve-agent.mjs');
+  const { splitContent } = await import('./a2ui.mjs');
+  assert.deepEqual(falhasA2ui({ content: CORPO }), ['sem bloco A2UI válido']);
+  assert.deepEqual(falhasA2ui({ content: `<!--a2ui:lixo-->${CORPO}` }), ['sem bloco A2UI válido']);
+  const bloco = { component: 'Destaques', titulo: 'Destaques', itens: ['Vingadores arrecadou US$ 75 milhões nas pré-estreias', 'É o maior valor do MCU'] };
+  const post = { id: 1, title: 'US$ 75 mi: Vingadores bate recorde', content: CORPO };
+  const novo = await refazerBlocos(post, { sugerirBlocos: async () => ({ sugestoes: [bloco] }) });
+  assert.ok(novo, 'gerou superfície');
+  assert.equal(splitContent(novo).blocks.length, 1);
+  assert.equal(splitContent(novo).html, CORPO);
+  assert.deepEqual(falhasA2ui({ content: novo }), []);
+  assert.equal(await refazerBlocos(post, { sugerirBlocos: async () => ({ sugestoes: [] }) }), null);
 });

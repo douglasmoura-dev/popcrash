@@ -12,6 +12,7 @@ import {
   contextoRelacionado, relacionadasPorTag, pacoteSocial, corrigirRodada, RODADAS,
 } from './padrao-editorial.mjs';
 import { titleSubject } from './trailer.mjs';
+import { splitContent, buildSurface, withSurface } from './a2ui.mjs';
 import { sourcePageFromUrl, creditFromText } from './evals/visual-pipeline-score.mjs';
 
 export const MIN_CONF = Number(process.env.APPROVE_MIN_CONF || 0.8);
@@ -221,7 +222,7 @@ async function reviewPost(post, examples, deps) {
   for (const x of incons) console.log(`[aprovação] consistência post ${post.id} (${x.level}): ${x.msg}`);
   const pendencias = [
     ...pendenciasEditoriais(post, { genericCover, inconsistente: incons.length > 0 }),
-    ...(deps.clique === false || injected ? [] : checklistClique(post, { links: post.linksOk || [], angulo: judge.angulo })),
+    ...(deps.clique === false || injected ? [] : [...checklistClique(post, { links: post.linksOk || [], angulo: judge.angulo }), ...falhasA2ui(post)]),
   ];
   const action = decide(judge, { genericCover, injected: injected || suspicious(post) || echoed, inconsistente: incons.length > 0, pendencias });
   await applyDecision(deps.db, deps.statuses, post, action);
@@ -270,7 +271,7 @@ export async function rodadasClique(post, examples, judge, deps) {
   const { db, ask, statuses } = deps;
   for (let r = 1; r <= RODADAS; r++) {
     await padraoClique(post, deps);
-    const falhas = checklistClique(post, { links: post.linksOk || [], angulo: judge.angulo });
+    const falhas = [...checklistClique(post, { links: post.linksOk || [], angulo: judge.angulo }), ...falhasA2ui(post)];
     if (!falhas.length) {
       if (r > 1) console.log(`[clique] post ${post.id} cumpriu o checklist na rodada ${r}`);
       return judge;
@@ -278,6 +279,10 @@ export async function rodadasClique(post, examples, judge, deps) {
     console.log(`[clique] post ${post.id} rodada ${r}/${RODADAS}: ${falhas.join('; ')}`);
     if (r === RODADAS) break;
     const mud = await corrigirRodada(post, falhas, ask).catch(() => ({}));
+    if (falhas.some((f) => /A2UI/.test(f))) {
+      const c = await refazerBlocos({ ...post, ...mud }, deps).catch((e) => { console.error(`[a2ui] post ${post.id}: ${e.message}`); return null; });
+      if (c) mud.content = c;
+    }
     if (!Object.keys(mud).length) continue;
     const prox = { ...post, ...mud };
     if (suspicious(prox)) break;
@@ -290,6 +295,22 @@ export async function rodadasClique(post, examples, judge, deps) {
   }
   return judge;
 }
+// A2UI por partes (Douglas 20/12: "e o A2UI também"): a matéria precisa de pelo menos 1 bloco válido do catálogo.
+// Marcador corrompido ou bloco que não passa na validação conta como sem bloco. Só o bloco é refeito, o texto fica.
+export function falhasA2ui(post) {
+  return splitContent(post?.content).blocks.length ? [] : ['sem bloco A2UI válido'];
+}
+// Refaz só os blocos: a IA propõe pelo catálogo (sugerirBlocos lê a fonte e valida contra matéria+fonte) e o código
+// regrava a superfície validando de novo contra a matéria. Devolve o content novo ou null.
+export async function refazerBlocos(post, deps) {
+  const sugerir = deps.sugerirBlocos || (await import('./sugerir-blocos.mjs')).sugerirBlocos;
+  const { sugestoes = [] } = await sugerir(post);
+  if (!sugestoes.length) return null;
+  const { html } = splitContent(post.content);
+  const surface = buildSurface(sugestoes, `${post.title} ${String(html).replace(/<[^>]+>/g, ' ')}`);
+  return surface ? withSurface(post.content, surface) : null;
+}
+
 // SQL fixo por coluna corrigida (nunca monta nome de coluna em string); só matéria ainda pendente.
 const MUD_SQL = {
   title: 'update posts set title = $1 where id = $2 and status::text = $3',
