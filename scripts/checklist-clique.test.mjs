@@ -202,6 +202,7 @@ test('juiz das imagens fora do ar não tira imagem', async () => {
   const surface = buildSurface([{ component: 'Destaques', itens: ['Recorde do MCU', 'US$ 75 milhões'] }, { component: 'Galeria', titulo: 'Imagens da reportagem (Polygon)', imagens: [img('a'), img('b')] }]);
   const post = { id: 4, content: withSurface(CORPO, surface) };
   assert.equal(await revisarImagensDoCorpo(post, async () => { throw new Error('visão 503'); }), null);
+  assert.equal(post.imagensSemJuiz, true, 'matéria fica segura até a visão voltar');
 });
 
 test('título em inglês é barrado e nome de obra em inglês passa', async () => {

@@ -234,7 +234,8 @@ async function etapaTexto(post, examples, deps) {
 
 function pendenciasFinais(post, { genericCover, incons, judge, injected, clique }) {
   const extra = clique === false || injected ? [] : [...checklistClique(post, { links: post.linksOk || [], angulo: judge.angulo }), ...falhasA2ui(post)];
-  return [...pendenciasEditoriais(post, { genericCover, inconsistente: incons.length > 0 }), ...extra];
+  const semJuiz = post.imagensSemJuiz ? ['imagens do corpo sem conferência (visão fora do ar)'] : [];
+  return [...pendenciasEditoriais(post, { genericCover, inconsistente: incons.length > 0 }), ...extra, ...semJuiz];
 }
 
 async function depoisDaDecisao(db, post, action, pendencias, judge) {
@@ -366,8 +367,9 @@ export async function revisarImagensDoCorpo(post, confere) {
     if (b?.component !== 'Galeria' || !Array.isArray(b.imagens)) return b;
     const imagens = [];
     for (const im of b.imagens) {
-      // Erro do juiz (visão fora do ar) mantém a imagem: só um NAO de verdade tira (20/12, post 599 perdeu 6 boas).
-      const ok = !DA_FONTE.test(String(im?.url || '')) || (await confere(im.url, im).catch(() => true));
+      // Erro do juiz (visão fora do ar) mantém a imagem, mas a matéria não publica sem conferência: fica segura até a
+      // visão voltar (post.imagensSemJuiz vira pendência). Só um NAO de verdade tira (20/12, post 599 perdeu 6 boas).
+      const ok = !DA_FONTE.test(String(im?.url || '')) || (await confere(im.url, im).catch(() => { post.imagensSemJuiz = true; return true; }));
       if (ok) imagens.push(im);
       else { mudou = true; console.log(`[aprovação] imagem do corpo recusada post ${post.id}: ${im.url}`); }
     }
