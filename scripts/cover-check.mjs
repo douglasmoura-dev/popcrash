@@ -13,8 +13,16 @@ const VISION = /(-vl\b|-vl-|vision|gemma-4|llama-4-maverick|mistral-small-3)/i;
 const MAX_INLINE = 180_000; // imagem embutida em base64 tem limite no endpoint hospedado
 const MAX_CHECKS = 8; // por matéria, para não gastar demais
 let model;
+let models = [];
 let checks = 0;
-import { fetchWithRetry } from './retry.mjs';
+// Modelo que falhou por erro do servidor (5xx/429, ex.: 20/12 "content safety screening is temporarily unavailable")
+// fica de fora por um tempo e a pergunta vai para o próximo modelo de visão disponível.
+const DOWN_MS = Number(process.env.VISION_DOWN_MIN || 15) * 60_000;
+const downUntil = new Map();
+const isDown = (m) => (downUntil.get(m) || 0) > Date.now();
+export const visionDown = () => models.length > 0 && models.every(isDown);
+import { fetchWithRetry, RETRY_STATUS } from './retry.mjs';
+const VISION_TRIES = Number(process.env.VISION_RETRIES || 2); // poucas tentativas: o próximo modelo é a reserva
 import { bigEnough } from './image-size.mjs';
 import sharp from 'sharp';
 
@@ -23,7 +31,9 @@ let safeFetch = fetch;
 // fetcher: fetch que só segue destinos https públicos (o do fill-news), usado para baixar a imagem.
 export async function initVision(ids, fetcher) {
   if (fetcher) safeFetch = fetcher;
-  model = PREFERRED.find((m) => ids.has(m)) || [...ids].find((m) => VISION.test(m)) || null;
+  models = [...new Set([...PREFERRED.filter((m) => ids.has(m)), ...[...ids].filter((m) => VISION.test(m))])].slice(0, 4);
+  model = models[0] || null;
+  downUntil.clear();
   console.log(model ? `Modelo de visão: ${model}` : 'Sem modelo de visão: capas não serão conferidas');
 }
 
@@ -60,7 +70,23 @@ export async function shrink(buf) {
   return null;
 }
 
+// Pergunta ao primeiro modelo de visão que não está fora do ar; erro do servidor tira o modelo da vez.
 async function ask(imageUrl, question) {
+  let last;
+  for (const m of models.filter((x) => !isDown(x))) {
+    try {
+      return await askModel(m, imageUrl, question);
+    } catch (e) {
+      last = e;
+      if (!e.transient) throw e;
+      downUntil.set(m, Date.now() + DOWN_MS);
+      console.error(`  visão ${m} fora do ar por ${DOWN_MS / 60_000} min (${e.message})`);
+    }
+  }
+  throw last || Object.assign(new Error('visão fora do ar'), { transient: true });
+}
+
+async function askModel(model, imageUrl, question) {
   const res = await fetchWithRetry(() => fetch(`${API}/chat/completions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, 'Content-Type': 'application/json' },
@@ -73,8 +99,10 @@ async function ask(imageUrl, question) {
         { type: 'image_url', image_url: { url: imageUrl } },
       ] }],
     }),
-  }));
-  if (!res.ok) throw new Error(`visão ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  }), { tries: VISION_TRIES });
+  if (!res.ok) {
+    throw Object.assign(new Error(`visão ${res.status}: ${(await res.text()).slice(0, 200)}`), { transient: RETRY_STATUS.has(res.status) });
+  }
   const text = ((await res.json()).choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
   return verdict(text);
 }
@@ -103,6 +131,10 @@ export async function coverMatches(cover, { title, subject, niche, generic = fal
   const onSmall = (width) => { if (!generic && !upscaled) small.push({ cover, width, ctx: { title, subject, niche, official } }); };
   if (!(await bigEnough(cover.cover_url, safeFetch, onSmall))) return false;
   if (!model) return true;
+  // Toda a visão fora do ar (5xx/429): arte oficial (já casou pelo nome na loja) e a genérica do nosso banco
+  // passam sem conferência, para a matéria não ficar sem capa (19-20/12 nada foi publicado por isso).
+  // Foto de outras fontes continua recusada: sem visão não dá para saber se é do assunto.
+  if (visionDown()) return acceptBlind(cover, { official, generic, upscaled });
   if (checks >= MAX_CHECKS) return false;
   checks++;
   const question = generic
@@ -133,6 +165,7 @@ export async function coverMatches(cover, { title, subject, niche, generic = fal
     try {
       ok = await ask(cover.cover_url, asked);
     } catch (e) {
+      if (e.transient) throw e; // servidor fora do ar: base64 não resolve
       // Alguns modelos hospedados só aceitam a imagem embutida (base64).
       const data = await inline(cover.cover_url);
       if (!data) throw e;
@@ -142,9 +175,17 @@ export async function coverMatches(cover, { title, subject, niche, generic = fal
     return ok;
   } catch (e) {
     failed = true;
+    if (visionDown()) return acceptBlind(cover, { official, generic, upscaled });
     console.error(`  conferência de capa falhou (${e.message}); capa recusada`);
     return false;
   }
+}
+
+function acceptBlind(cover, { official, generic, upscaled }) {
+  failed = true; // não medido: quem troca capa já gravada não deve trocar às cegas
+  const ok = (official || generic) && !upscaled;
+  console.error(`  visão fora do ar: ${ok ? `${official ? 'arte oficial' : 'arte genérica'} aceita sem conferência` : 'capa recusada'}: ${cover.cover_url}`);
+  return ok;
 }
 
 // Pergunta SIM/NAO livre sobre uma imagem (usada pelos evals). Sem modelo de visão, lança erro.
