@@ -52,8 +52,8 @@ test('encurtarTitulo: título no tamanho volta igual; longo usa a IA validada; I
   const ok = 'GTA 6 ganha trailer novo com data de lançamento';
   assert.equal(await encurtarTitulo(ok, async () => 'x'), ok);
   const longo = 'Elizabeth Holmes usa documentário da A24 em nova tentativa de anular condenação por fraude';
-  assert.equal(await encurtarTitulo(longo, async () => '"Elizabeth Holmes usa documentário da A24 para anular condenação."'),
-    'Elizabeth Holmes usa documentário da A24 para anular condenação');
+  assert.equal(await encurtarTitulo(longo, async () => '"Elizabeth Holmes usa documentário da A24 contra condenação."'),
+    'Elizabeth Holmes usa documentário da A24 contra condenação');
   // Reescrita livre com vocabulário do original mas outro começo: recusa (pr-reviewer 331).
   assert.equal(tituloValido('Documentário da A24 vira arma de Elizabeth Holmes contra condenação', longo), null);
   // Mais de 1 palavra nova de 4+ letras: recusa.

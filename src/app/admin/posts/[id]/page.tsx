@@ -502,6 +502,22 @@ function TabBody({ id, post, aba, sp }: { id: number; post: Post; aba: Aba; sp: 
   }
 }
 
+// Por que o agente de aprovação segurou a matéria (checklist de clique, 20/12). Gravado pelo fill-news em llm_runs.
+async function MotivoAgente({ id }: { id: number }) {
+  const rows = await db.unsafe(
+    `SELECT data->'segurada' AS m, created_at FROM llm_runs WHERE post_id = $1 AND data->>'fase' = 'aprovacao'
+     AND data ? 'segurada' ORDER BY created_at DESC LIMIT 1`, [id],
+  ).catch(() => [] as Row[]);
+  const motivos = Array.isArray(rows[0]?.m) ? (rows[0].m as unknown[]).map(String).slice(0, 10) : [];
+  if (!motivos.length) return null;
+  return (
+    <section className="adm-card" aria-label="Motivo do agente">
+      <h2>Segurada pelo agente</h2>
+      <ul>{motivos.map((m) => <li key={m}>{m}</li>)}</ul>
+    </section>
+  );
+}
+
 export default async function PreviewPage(props: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   const searchParams = await props.searchParams;
   const id = Number((await props.params).id);
@@ -518,6 +534,7 @@ export default async function PreviewPage(props: { params: Promise<{ id: string 
       <div className="adm-layout">
         <div className="adm-main"><TabBody id={id} post={post} aba={aba} sp={searchParams} /></div>
         <aside className="adm-side">
+          {section === 'pendentes' && <MotivoAgente id={id} />}
           <Checks id={id} post={post} outras={outras} />
           <Structure post={post} />
         </aside>
