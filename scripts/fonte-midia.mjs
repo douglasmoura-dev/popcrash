@@ -136,6 +136,16 @@ export async function videoDaFonte(html, subjects, fetchFn = fetchComPrazo, max 
 }
 
 /** Baixa (fetchImg confere host público), confere tamanho, converte para WebP e guarda no R2. URL nossa ou null. */
+// Faixa/banner (muito larga) ou imagem quase lisa (fundo chapado com pouco detalhe, ex.: recorte de anúncio "ge skills"
+// borrado no post do Homem-Aranha, 20/12): não é foto da reportagem.
+export const MAX_PROPORCAO = 3;
+export const MIN_ENTROPIA = Number(process.env.FONTE_MIN_ENTROPIA || 5);
+export async function quaseVazia(img, width, height) {
+  if (height && width / height > MAX_PROPORCAO) return true;
+  const { entropy = 8 } = await img.clone().stats();
+  return entropy < MIN_ENTROPIA;
+}
+
 export async function copiaImagem(url, { fetchImg, store }) {
   const res = await fetchImg(url);
   if (!res.ok) return null;
@@ -145,8 +155,9 @@ export async function copiaImagem(url, { fetchImg, store }) {
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length > MAX_BYTES) return null;
   const img = sharp(buf, { limitInputPixels: 50_000_000 });
-  const { width = 0 } = await img.metadata();
+  const { width = 0, height = 0 } = await img.metadata();
   if (width < MIN_LARGURA) return null;
+  if (await quaseVazia(img, width, height)) return null;
   const body = await img.resize({ width: Math.min(width, LARGURA_SALVA), withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
   const key = `fonte/${createHash('sha256').update(buf).digest('hex').slice(0, 24)}.webp`;
   return store(key, body, 'image/webp');
@@ -208,13 +219,22 @@ const imagemDaGaleria = (im, url, site, n, link) => ({
 });
 
 // Copia as fotos da fonte para o R2; pula as que a superfície já tem (rodar de novo não duplica).
-async function copiaDaFonte(blocks, html, { link, store, fetchImg, log }) {
+// Juiz da imagem do corpo (20/12): a visão confere se é foto/arte do assunto e não anúncio, banner ou recorte.
+// Sem juiz (opts.confere ausente) só valem os filtros de código. Juiz que falha recusa (imagem do corpo não é obrigatória).
+async function aprovada(confere, url, im, log) {
+  if (!confere) return true;
+  const ok = await confere(url, im).catch(() => false);
+  if (!ok) log(`  [fonte-midia] imagem recusada pelo juiz: ${im.url}`);
+  return ok;
+}
+
+async function copiaDaFonte(blocks, html, { link, store, fetchImg, log, confere }) {
   const site = nomeDoSite(link);
   const jaTem = new Set(JSON.stringify(blocks).match(/img\.popcrash\.com\.br\/fonte\/[0-9a-f]{24}\.webp/g) || []);
   const imagens = [];
   for (const im of imagensDaFonte(html, link)) {
     const url = await copiaImagem(im.url, { fetchImg, store }).catch((e) => log(`  [fonte-midia] imagem ${im.url}: ${e.message}`));
-    if (url && !jaTem.has(url.replace(/^https:\/\//, ''))) imagens.push(imagemDaGaleria(im, url, site, imagens.length + 1, link));
+    if (url && !jaTem.has(url.replace(/^https:\/\//, '')) && (await aprovada(confere, url, im, log))) imagens.push(imagemDaGaleria(im, url, site, imagens.length + 1, link));
   }
   if (!imagens.length) return null;
   return { blocks: comGaleria(blocks, { component: 'Galeria', titulo: `Imagens da reportagem (${site})`.slice(0, 60), imagens }), resumo: `${imagens.length} imagem(ns)` };
@@ -226,12 +246,12 @@ async function copiaDaFonte(blocks, html, { link, store, fetchImg, log }) {
  */
 export async function withFonteMidia(surface, html, opts = {}) {
   if (!html) return surface;
-  const { link = '', subjects = [], store, fetchImg, fetchFn = fetchComPrazo, buscaFn = fetch, log = () => {} } = opts;
+  const { link = '', subjects = [], store, fetchImg, fetchFn = fetchComPrazo, buscaFn = fetch, log = () => {}, confere } = opts;
   let blocks = surfaceBlocks(surface);
   const resumo = [];
   for (const passo of [
     () => comVideo(blocks, html, subjects, fetchFn, buscaFn),
-    () => (store && fetchImg ? copiaDaFonte(blocks, html, { link, store, fetchImg, log }) : null),
+    () => (store && fetchImg ? copiaDaFonte(blocks, html, { link, store, fetchImg, log, confere }) : null),
   ]) {
     const r = await passo();
     if (r) ({ blocks } = r);
