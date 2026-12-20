@@ -214,3 +214,11 @@ test('título em inglês é barrado e nome de obra em inglês passa', async () =
   assert.ok(checklistClique(post).some((f) => /inglês/.test(f)));
   assert.equal(tituloCliqueValido('New Halo movie and Warcraft series announced by Skydance', post), null);
 });
+
+test('visão fora do ar vira pendência: a matéria não publica sem conferir as imagens', async () => {
+  const { pendenciasFinais } = await import('./approve-agent.mjs');
+  const base = { title: 'GTA 6 ganha trailer novo com data de lançamento', cover_url: 'https://x/c.jpg', source_url: 'https://x', content: '<p>' + 'a'.repeat(700) + '</p>' };
+  const args = { genericCover: false, incons: [], judge: { angulo: true }, injected: false, clique: false };
+  assert.ok(!pendenciasFinais(base, args).some((p) => /sem conferência/.test(p)));
+  assert.ok(pendenciasFinais({ ...base, imagensSemJuiz: true }, args).some((p) => /sem conferência/.test(p)));
+});

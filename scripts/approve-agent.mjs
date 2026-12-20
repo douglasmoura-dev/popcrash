@@ -232,7 +232,7 @@ async function etapaTexto(post, examples, deps) {
   return { judge: deps.clique === false ? judge : await rodadasClique(post, examples, judge, deps), injected: false };
 }
 
-function pendenciasFinais(post, { genericCover, incons, judge, injected, clique }) {
+export function pendenciasFinais(post, { genericCover, incons, judge, injected, clique }) {
   const extra = clique === false || injected ? [] : [...checklistClique(post, { links: post.linksOk || [], angulo: judge.angulo }), ...falhasA2ui(post)];
   const semJuiz = post.imagensSemJuiz ? ['imagens do corpo sem conferência (visão fora do ar)'] : [];
   return [...pendenciasEditoriais(post, { genericCover, inconsistente: incons.length > 0 }), ...extra, ...semJuiz];
