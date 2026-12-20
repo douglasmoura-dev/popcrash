@@ -1,6 +1,6 @@
 // Capa gerada por IA no /admin: a IA lê a matéria, escreve o pedido da imagem e a NVIDIA (FLUX) desenha.
 // A imagem vai para o R2 (img.popcrash.com.br) e entra com crédito explícito de ilustração por IA.
-// Variáveis na Vercel: NVIDIA_API_KEY, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
+// Variáveis na Vercel: NVIDIA_API_KEY e/ou CF_AI_TOKEN (Workers AI, reserva grátis; CF_ACCOUNT_ID opcional), R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
 // R2_BUCKET (padrão popcrash), IMG_PUBLIC_URL (padrão https://img.popcrash.com.br), NVIDIA_IMAGE_MODEL, NVIDIA_MODEL.
 import sharp from 'sharp';
 import { r2Ready, uploadR2 } from './r2.ts';
@@ -34,8 +34,30 @@ export const PROMPT_MAX = 2000;
 const CHAT_MODELS = [process.env.NVIDIA_MODEL, 'nvidia/nemotron-3.5-lightning-30b-a3b', 'meta/llama-4-maverick-17b-128e-instruct']
   .filter(Boolean) as string[];
 
+// Reserva grátis fora da NVIDIA (Douglas 20/12): Workers AI da Cloudflare, FLUX.1 schnell, 10 mil neurons por dia
+// (~170 imagens). Token com permissão Workers AI em CF_AI_TOKEN; a conta é a mesma do R2.
+const CF_MODEL = '@cf/black-forest-labs/flux-1-schnell';
+const cfAccount = () => process.env.CF_ACCOUNT_ID || process.env.R2_ACCOUNT_ID || '';
+export const cloudflareReady = () => Boolean(process.env.CF_AI_TOKEN && /^[a-f0-9]{32}$/i.test(cfAccount()));
+
+export async function cloudflareImage(prompt: string): Promise<{ body: Buffer; type: string }> {
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfAccount()}/ai/run/${CF_MODEL}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.CF_AI_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt: prompt.slice(0, PROMPT_MAX), steps: 8 }),
+    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    res.body?.cancel().catch(() => {});
+    throw new Error(`cloudflare ${res.status}`);
+  }
+  const b64 = String((await res.json())?.result?.image ?? '');
+  if (!b64) throw new Error('cloudflare não devolveu imagem');
+  return { body: Buffer.from(b64, 'base64'), type: b64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg' };
+}
+
 export const aiCoverReady = () =>
-  Boolean(process.env.NVIDIA_API_KEY) && r2Ready();
+  Boolean(process.env.NVIDIA_API_KEY || cloudflareReady()) && r2Ready();
 
 const auth = () => ({ Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, 'Content-Type': 'application/json', Accept: 'application/json' });
 // Direção do editor: vai INTEIRA para o modelo de imagem (nunca resumida). Só tira marcação e espaço repetido.
@@ -130,7 +152,7 @@ async function refused(res: Response): Promise<boolean> {
 export async function startImage(prompt: string): Promise<Step> {
   const tried: string[] = [];
   let filtered = 0;
-  for (const id of IMAGE_MODELS) {
+  for (const id of process.env.NVIDIA_API_KEY ? IMAGE_MODELS : []) {
     const model = MODELS[id];
     const name = id.split('/')[1];
     try {
@@ -146,10 +168,18 @@ export async function startImage(prompt: string): Promise<Step> {
       tried.push(`${name} ${e instanceof FilteredError ? 'recusou' : e instanceof Error ? e.message.slice(0, 60) : 'falhou'}`);
     }
   }
+  // NVIDIA toda fora ou recusando: tenta a Cloudflare antes de desistir.
+  if (cloudflareReady()) {
+    try {
+      return { img: await cloudflareImage(prompt) };
+    } catch (e) {
+      tried.push(e instanceof Error ? e.message.slice(0, 60) : 'cloudflare falhou');
+    }
+  }
   if (filtered) {
     throw new Error(`${FILTERED} (${tried.join(', ')}). ${TIP}`);
   }
-  throw new Error(`nenhum modelo de imagem da NVIDIA respondeu (${tried.join(', ') || 'nenhum configurado'})`);
+  throw new Error(`nenhum modelo de imagem respondeu (${tried.join(', ') || 'nenhum configurado'})`);
 }
 
 export async function pollImage(reqId: string): Promise<Step> {
@@ -166,7 +196,7 @@ export async function pollImage(reqId: string): Promise<Step> {
 }
 
 export async function saveAiImage(postId: number, img: { body: Buffer; type: string }): Promise<string> {
-  if (!aiCoverReady()) throw new Error('geração por IA não configurada na Vercel (faltam chaves da NVIDIA/R2)');
+  if (!aiCoverReady()) throw new Error('geração por IA não configurada na Vercel (faltam chaves da NVIDIA ou Cloudflare, ou do R2)');
   return uploadR2(`ai/${postId}-${Date.now()}.${img.type === 'image/png' ? 'png' : 'jpg'}`, img.body, img.type);
 }
 

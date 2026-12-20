@@ -4,7 +4,7 @@
 //
 // Variáveis: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (sem elas, não há reserva),
 // R2_BUCKET (padrão popcrash), IMG_PUBLIC_URL (padrão https://img.popcrash.com.br),
-// FALLBACK_PER_NICHE (padrão 6), NVIDIA_API_KEY, NVIDIA_IMAGE_MODEL.
+// FALLBACK_PER_NICHE (padrão 6), NVIDIA_API_KEY, NVIDIA_IMAGE_MODEL; CF_AI_TOKEN (Workers AI, reserva grátis).
 import { AwsClient } from 'aws4fetch';
 
 const BUCKET = process.env.R2_BUCKET || 'popcrash';
@@ -79,7 +79,38 @@ async function callModel(model, prompt) {
   });
 }
 
+// Reserva grátis fora da NVIDIA: Workers AI da Cloudflare (FLUX.1 schnell, 1024x1024), mesmo token do /admin.
+const cfAccount = () => process.env.CF_ACCOUNT_ID || process.env.R2_ACCOUNT_ID || '';
+export const cloudflareReady = () => Boolean(process.env.CF_AI_TOKEN && /^[a-f0-9]{32}$/i.test(cfAccount()));
+
+export async function cloudflareImage(prompt, doFetch = fetch) {
+  const res = await doFetch(`https://api.cloudflare.com/client/v4/accounts/${cfAccount()}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.CF_AI_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt: prompt.slice(0, 2000), steps: 8 }),
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!res.ok) {
+    await res.body?.cancel?.().catch(() => {});
+    throw new Error(`Cloudflare imagem ${res.status}`);
+  }
+  const b64 = String((await res.json())?.result?.image || '');
+  if (!b64) throw new Error('Cloudflare imagem sem conteúdo');
+  return { body: Buffer.from(b64, 'base64'), type: b64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg' };
+}
+
 async function generate(prompt) {
+  try {
+    return await generateNvidia(prompt);
+  } catch (e) {
+    if (!cloudflareReady()) throw e;
+    console.error(`[capas] NVIDIA falhou (${e.message}); usando a Cloudflare`);
+    return cloudflareImage(prompt);
+  }
+}
+
+async function generateNvidia(prompt) {
+  if (!process.env.NVIDIA_API_KEY) throw new Error('sem NVIDIA_API_KEY');
   let res;
   while (IMAGE_MODELS.length > 0) {
     res = await callModel(IMAGE_MODELS[0], prompt);

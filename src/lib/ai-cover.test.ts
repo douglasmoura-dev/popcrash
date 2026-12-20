@@ -67,3 +67,31 @@ test('startImage: pula modelos fora do ar e explica recusa do filtro', async () 
     globalThis.fetch = real;
   }
 });
+
+test('startImage: NVIDIA fora do ar cai na Cloudflare (Workers AI)', async () => {
+  process.env.NVIDIA_API_KEY = 'teste';
+  process.env.CF_AI_TOKEN = 'cf-teste';
+  process.env.CF_ACCOUNT_ID = 'a'.repeat(32);
+  const { startImage } = await import('./ai-cover.ts');
+  const real = globalThis.fetch;
+  const seen: string[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    seen.push(String(url));
+    if (String(url).includes('api.cloudflare.com')) {
+      assert.equal((init?.headers as Record<string, string>).Authorization, 'Bearer cf-teste');
+      return new Response(JSON.stringify({ success: true, result: { image: '/9j/4AAQ' } }), { status: 200 });
+    }
+    return new Response('', { status: 503 });
+  }) as typeof fetch;
+  try {
+    const ok = await startImage('cena');
+    assert.ok('img' in ok && ok.img.type === 'image/jpeg');
+    assert.match(seen.at(-1) ?? '', /accounts\/a{32}\/ai\/run\/@cf\/black-forest-labs\/flux-1-schnell/);
+    globalThis.fetch = (async () => new Response('', { status: 429 })) as typeof fetch;
+    await assert.rejects(startImage('cena'), /cloudflare 429/);
+  } finally {
+    globalThis.fetch = real;
+    delete process.env.CF_AI_TOKEN;
+    delete process.env.CF_ACCOUNT_ID;
+  }
+});
