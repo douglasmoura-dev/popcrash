@@ -222,3 +222,9 @@ test('visão fora do ar vira pendência: a matéria não publica sem conferir as
   assert.ok(!pendenciasFinais(base, args).some((p) => /sem conferência/.test(p)));
   assert.ok(pendenciasFinais({ ...base, imagensSemJuiz: true }, args).some((p) => /sem conferência/.test(p)));
 });
+
+test('título longo entra nas rodadas de correção', async () => {
+  const { checklistClique } = await import('./padrao-editorial.mjs');
+  const post = { title: 'The Pitt: cartaz inédito da 3ª temporada tem Noah Wyle; estreia em 7 de janeiro', content: '<p>x</p>' };
+  assert.ok(checklistClique(post).some((f) => /^título com 79 caracteres/.test(f)));
+});

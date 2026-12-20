@@ -284,6 +284,8 @@ export function checklistClique(post, { links = [], angulo = true } = {}) {
   const title = strip(post?.title);
   if (!tituloComIntencao(title)) out.push('título sem dado nem nome principal no começo');
   if (tituloEmIngles(title)) out.push('título em inglês (tem que ser português do Brasil)');
+  // 20/12 (post 618, 79 caracteres): o tamanho também entra nas rodadas, senão a matéria só fica segura sem conserto.
+  if (title.length < TITULO_MIN || title.length > TITULO_MAX) out.push(`título com ${title.length} caracteres (precisa ${TITULO_MIN}-${TITULO_MAX})`);
   const meta = strip(post?.meta_description);
   if (meta.length < META_MIN || meta.length > META_MAX) out.push(`meta description com ${meta.length} caracteres (precisa ${META_MIN}-${META_MAX})`);
   if (!leadDireto(post?.content)) out.push('primeiro parágrafo não responde direto (quem/o quê/número em até 3 frases)');
