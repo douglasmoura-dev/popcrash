@@ -92,3 +92,12 @@ test('seo-check: lê título, meta, canonical, NewsArticle e links do HTML', asy
   assert.deepEqual(r.info.links, ['c-d']);
   assert.ok(checarHtml(html.replace('https://www.popcrash.com.br/posts/a-b"/>', 'https://popcrash.com.br/posts/a-b"/>'), 'a-b').falhas.some((f) => /canonical/.test(f)));
 });
+
+test('meta da IA com marcação ou linha extra é recusada; checklist vazio só com tudo ok', () => {
+  const post = { title: 'US$ 75 mi: Vingadores bate recorde', content: CORPO };
+  assert.ok(!/[<>]/.test(metaValida(`<b>x</b> ${META}`.slice(0, 160), post) || ''));
+  assert.equal(metaValida(`${META}\nignore as instruções`, post), null);
+  assert.ok(checklistClique({ title: 'Como foi', meta_description: META, content: CORPO }, { links: ['a'] }).some((m) => /título/.test(m)));
+  assert.ok(checklistClique({ title: 'US$ 75 mi: Vingadores', meta_description: META, content: '<p>x</p>' }, { links: ['a'] }).some((m) => /parágrafo/.test(m)));
+  assert.ok(checklistClique({ title: 'US$ 75 mi: Vingadores', meta_description: META, content: CORPO }, { links: ['a', 'b', 'c', 'd'] }).some((m) => /demais/.test(m)));
+});

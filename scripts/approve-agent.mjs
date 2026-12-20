@@ -211,8 +211,9 @@ async function reviewPost(post, examples, deps) {
     console.log(`[aprovação] título encurtado post ${post.id} (${String(post.title).length} -> ${curto.length}): ${curto}`);
     post.title = curto;
   }
-  await padraoClique(post, deps);
+  // Texto com instrução para modelo não vai para a IA da meta nem é mexido: fica para o Douglas (pr-reviewer 335).
   const injected = suspicious(post);
+  if (!injected) await padraoClique(post, deps);
   const judge = injected ? { decisao: 'pendente', confianca: 0, motivo: 'texto com instrução para o modelo' } : await judgePost(examples, post, deps.ask);
   // A resposta do modelo também passa pelo filtro: se ela mesma trouxer instrução, nada muda.
   const echoed = suspicious({ title: judge.motivo });
