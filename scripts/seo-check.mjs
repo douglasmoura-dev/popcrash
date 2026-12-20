@@ -10,36 +10,53 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ent = (s = '') => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 const attr = (html, re) => ent(html.match(re)?.[1] || '');
 
-// Confere o HTML de uma matéria. Devolve { falhas: [], info: {} }. Pura (testável sem rede).
-export function checarHtml(html, slug) {
-  const falhas = [];
-  const url = `${SITE}/posts/${slug}`;
-  const titulo = ent(html.match(/<title>([^<]*)<\/title>/)?.[1] || '').replace(/\s*[|–-]\s*PopCrash\s*$/i, '');
-  const meta = attr(html, /<meta name="description" content="([^"]*)"/);
-  const canonical = attr(html, /<link rel="canonical" href="([^"]*)"/);
-  const ogImage = attr(html, /<meta property="og:image" content="([^"]*)"/);
-  const robots = attr(html, /<meta name="robots" content="([^"]*)"/);
-  if (!titulo || titulo.length > TITULO_MAX + 5) falhas.push(`título com ${titulo.length} caracteres`);
-  if (meta.length < META_MIN || meta.length > META_MAX) falhas.push(`meta com ${meta.length} caracteres`);
-  if (canonical !== url) falhas.push(`canonical ${canonical || 'ausente'}`);
-  if (!/^https:\/\//.test(ogImage)) falhas.push('og:image ausente');
-  if (!/max-image-preview:large/.test(robots)) falhas.push('sem max-image-preview:large');
-  const lds = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].flatMap((m) => {
+function lerCabecalho(html) {
+  return {
+    titulo: ent(html.match(/<title>([^<]*)<\/title>/)?.[1] || '').replace(/\s*[|–-]\s*PopCrash\s*$/i, ''),
+    meta: attr(html, /<meta name="description" content="([^"]*)"/),
+    canonical: attr(html, /<link rel="canonical" href="([^"]*)"/),
+    ogImage: attr(html, /<meta property="og:image" content="([^"]*)"/),
+    robots: attr(html, /<meta name="robots" content="([^"]*)"/),
+  };
+}
+
+function falhasCabecalho(h, url) {
+  const regras = [
+    [!h.titulo || h.titulo.length > TITULO_MAX + 5, `título com ${h.titulo.length} caracteres`],
+    [h.meta.length < META_MIN || h.meta.length > META_MAX, `meta com ${h.meta.length} caracteres`],
+    [h.canonical !== url, `canonical ${h.canonical || 'ausente'}`],
+    [!/^https:\/\//.test(h.ogImage), 'og:image ausente'],
+    [!/max-image-preview:large/.test(h.robots), 'sem max-image-preview:large'],
+  ];
+  return regras.filter(([falhou]) => falhou).map(([, msg]) => msg);
+}
+
+function jsonLds(html) {
+  return [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].flatMap((m) => {
     try { const j = JSON.parse(m[1]); return j['@graph'] || [j]; } catch { return []; }
   });
-  const art = lds.find((n) => n['@type'] === 'NewsArticle');
-  if (!art) falhas.push('sem NewsArticle');
-  else {
-    for (const k of ['headline', 'datePublished', 'dateModified', 'image', 'mainEntityOfPage']) if (!art[k]) falhas.push(`NewsArticle sem ${k}`);
-    if (art.mainEntityOfPage && art.mainEntityOfPage !== url && art.mainEntityOfPage?.['@id'] !== url) falhas.push('mainEntityOfPage fora do canonical');
-    const autores = [].concat(art.author || []);
-    if (!autores.some((a) => a?.['@type'] === 'Person' && /Douglas Moura/.test(a?.name || ''))) falhas.push('author sem Person Douglas Moura');
-    if (!/Organization$/.test(art.publisher?.['@type'] || '') || !art.publisher?.logo) falhas.push('publisher sem Organization/logo');
-  }
+}
+
+const temDouglas = (a) => a?.['@type'] === 'Person' && /Douglas Moura/.test(a?.name || '');
+function falhasNewsArticle(art, url) {
+  if (!art) return ['sem NewsArticle'];
+  const out = ['headline', 'datePublished', 'dateModified', 'image', 'mainEntityOfPage'].filter((k) => !art[k]).map((k) => `NewsArticle sem ${k}`);
+  const me = art.mainEntityOfPage;
+  if (me && me !== url && me?.['@id'] !== url) out.push('mainEntityOfPage fora do canonical');
+  if (![].concat(art.author || []).some(temDouglas)) out.push('author sem Person Douglas Moura');
+  if (!/Organization$/.test(art.publisher?.['@type'] || '') || !art.publisher?.logo) out.push('publisher sem Organization/logo');
+  return out;
+}
+
+// Confere o HTML de uma matéria. Devolve { falhas: [], info: {} }. Pura (testável sem rede).
+export function checarHtml(html, slug) {
+  const url = `${SITE}/posts/${slug}`;
+  const h = lerCabecalho(html);
+  const falhas = [...falhasCabecalho(h, url), ...falhasNewsArticle(jsonLds(html).find((n) => n['@type'] === 'NewsArticle'), url)];
   const corpo = html.match(/<article[\s\S]*<\/article>/)?.[0] || html;
   if (!leadDireto(corpo)) falhas.push('lead não é resposta direta');
   const links = linksInternos(corpo).filter((s) => s !== slug && SLUG.test(s));
-  return { falhas, info: { titulo, meta: meta.length, links } };
+  return { falhas, info: { titulo: h.titulo, meta: h.meta.length, links } };
 }
 
 async function status(url, method = 'HEAD') {
