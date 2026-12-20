@@ -220,12 +220,18 @@ const imagemDaGaleria = (im, url, site, n, link) => ({
 
 // Copia as fotos da fonte para o R2; pula as que a superfície já tem (rodar de novo não duplica).
 // Juiz da imagem do corpo (20/12): a visão confere se é foto/arte do assunto e não anúncio, banner ou recorte.
-// Sem juiz (opts.confere ausente) só valem os filtros de código. Juiz que falha recusa (imagem do corpo não é obrigatória).
+// Sem juiz (opts.confere ausente) ou com o juiz fora do ar (erro), só valem os filtros de código.
 async function aprovada(confere, url, im, log) {
   if (!confere) return true;
-  const ok = await confere(url, im).catch(() => false);
-  if (!ok) log(`  [fonte-midia] imagem recusada pelo juiz: ${im.url}`);
-  return ok;
+  try {
+    const ok = await confere(url, im);
+    if (!ok) log(`  [fonte-midia] imagem recusada pelo juiz: ${im.url}`);
+    return ok;
+  } catch (e) {
+    // Juiz fora do ar: fica com os filtros de código (largura, banner, imagem lisa), não descarta às cegas.
+    log(`  [fonte-midia] juiz fora do ar (${e.message}); imagem mantida pelos filtros de código: ${im.url}`);
+    return true;
+  }
 }
 
 async function copiaDaFonte(blocks, html, { link, store, fetchImg, log, confere }) {

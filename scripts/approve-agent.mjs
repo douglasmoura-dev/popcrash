@@ -366,7 +366,8 @@ export async function revisarImagensDoCorpo(post, confere) {
     if (b?.component !== 'Galeria' || !Array.isArray(b.imagens)) return b;
     const imagens = [];
     for (const im of b.imagens) {
-      const ok = !DA_FONTE.test(String(im?.url || '')) || (await confere(im.url, im).catch(() => false));
+      // Erro do juiz (visão fora do ar) mantém a imagem: só um NAO de verdade tira (20/12, post 599 perdeu 6 boas).
+      const ok = !DA_FONTE.test(String(im?.url || '')) || (await confere(im.url, im).catch(() => true));
       if (ok) imagens.push(im);
       else { mudou = true; console.log(`[aprovação] imagem do corpo recusada post ${post.id}: ${im.url}`); }
     }

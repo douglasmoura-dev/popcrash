@@ -1051,11 +1051,13 @@ async function lePagina(item) {
 // Assuntos para conferir o vídeo: nome da busca de imagem (quando há) e o trecho do título antes do verbo.
 // Juiz das imagens do corpo (20/12, Douglas: "como que isso passou?"): visão confere cada imagem copiada da fonte.
 const confereImagemDaFonte = (titulos) => async (url, im) => {
-  if (!visionOn()) return false;
+  if (!visionOn()) throw new Error('sem modelo de visão');
   const pergunta = `Notícia: "${String(titulos[0] || '').slice(0, 160)}". Legenda da fonte: "${String(im?.legenda || im?.alt || '').slice(0, 160)}". ` +
     'Esta imagem é uma foto, cena ou arte de divulgação nítida ligada ao assunto da notícia? Responda NAO se for anúncio, banner, ' +
     'recorte de outra página, texto solto ou cortado, imagem borrada ou quase vazia, logo sozinho ou print de outro assunto. ' +
     'Termine a resposta com SIM ou NAO.';
+  // Visão fora do ar (503/429) não é "NAO": lança, e quem chamou mantém a imagem que já passou nos filtros de código
+  // (20/12: com a NVIDIA em 503 o juiz tirou as 6 imagens boas do post 599).
   return askVision(url, pergunta);
 };
 const fonteMidiaOpts = (link, titulos, extra = []) => ({ link, subjects: [...extra, ...titulos.map(titleSubject)], store: r2Store, fetchImg: fetchFeed, fetchFn: fetchFeed, log: (m) => console.log(m), confere: confereImagemDaFonte(titulos) });

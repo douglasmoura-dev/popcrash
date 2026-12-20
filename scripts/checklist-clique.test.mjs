@@ -194,3 +194,12 @@ test('matéria-lista sem bloco dos títulos falha e o refazer pede a lista sem p
   assert.ok(comps.includes('Destaques'), 'mantém o bloco antigo');
   assert.ok(comps.includes('Recomendacoes'), `ganhou a lista: ${comps}`);
 });
+
+test('juiz das imagens fora do ar não tira imagem', async () => {
+  const { revisarImagensDoCorpo } = await import('./approve-agent.mjs');
+  const { buildSurface, withSurface } = await import('./a2ui.mjs');
+  const img = (h) => ({ url: `https://img.popcrash.com.br/fonte/${h.repeat(24)}.webp`, alt: `Imagem da reportagem original (${h})`, credito: 'Epic Games via Polygon', licenca: 'Divulgação', pagina: 'https://www.polygon.com/x' });
+  const surface = buildSurface([{ component: 'Destaques', itens: ['Recorde do MCU', 'US$ 75 milhões'] }, { component: 'Galeria', titulo: 'Imagens da reportagem (Polygon)', imagens: [img('a'), img('b')] }]);
+  const post = { id: 4, content: withSurface(CORPO, surface) };
+  assert.equal(await revisarImagensDoCorpo(post, async () => { throw new Error('visão 503'); }), null);
+});
