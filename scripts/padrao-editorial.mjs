@@ -407,3 +407,16 @@ export async function corrigirRodada(post, falhas, ask) {
   }
   return mud;
 }
+
+// Crédito de imagem repetido (20/12, post do Homem-Aranha: "Ilustração PopCrash (gerada por IA)" + o crédito da foto
+// real). O documento generativo fica no fim do content, então o crédito velho não estava no fim e a troca de capa só
+// acrescentava. Fica só o último crédito (o da capa atual), no lugar dele.
+const CREDITO = /<p><em>Imagem: [^<]*(?:<a\b[^>]*>[^<]*<\/a>[^<]*)*<\/em><\/p>\s*/g;
+export function creditoUnico(html = '') {
+  const t = String(html);
+  const todos = [...t.matchAll(CREDITO)];
+  if (todos.length <= 1) return t;
+  let i = 0;
+  return t.replace(CREDITO, (m) => (++i === todos.length ? m : ''));
+}
+export const semCredito = (html = '') => String(html).replace(CREDITO, '');

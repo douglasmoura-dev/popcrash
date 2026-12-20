@@ -9,10 +9,12 @@ import { aiCliches } from './ai-style.mjs';
 import { consistencyChecks } from './consistencia.mjs';
 import {
   pendenciasEditoriais, encurtarTitulo, ajustarMeta, checklistClique, linksInternos, semLinksQuebrados, comLeiaTambem,
-  contextoRelacionado, relacionadasPorTag, pacoteSocial, corrigirRodada, RODADAS,
+  contextoRelacionado, relacionadasPorTag, creditoUnico, semCredito, pacoteSocial, corrigirRodada, RODADAS,
 } from './padrao-editorial.mjs';
 import { titleSubject } from './trailer.mjs';
 import { splitContent, buildSurface, withSurface } from './a2ui.mjs';
+
+const DA_FONTE = /^https:\/\/img\.popcrash\.com\.br\/fonte\/[0-9a-f]{24}\.webp$/;
 import { sourcePageFromUrl, creditFromText } from './evals/visual-pipeline-score.mjs';
 
 export const MIN_CONF = Number(process.env.APPROVE_MIN_CONF || 0.8);
@@ -170,7 +172,8 @@ export async function fixGenericCover(post, { db, ask, fallbackPrefix, realCover
     { title: post.title, excerpt: post.excerpt, content: post.content, image_query: subjects[0], image_query_2: subjects[1], currentCover }, post.niche,
   );
   if (!cover?.cover_url || isGenericCover(cover.cover_url, fallbackPrefix)) return false;
-  const content = withCredit(String(post.content).replace(/<p><em>Imagem: [^<]*<\/em><\/p>\s*$/, ''), cover);
+  // Tira todo crédito antigo (não só o do fim: o documento generativo fica depois dele) e põe o da capa nova.
+  const content = withCredit(semCredito(post.content), cover);
   await db.unsafe('update posts set cover_url = $1, content = $2 where id = $3', [cover.cover_url, content, post.id]);
   for (const [col, sql] of Object.entries(CREDIT_SQL)) {
     if (columns.has(col)) await db.unsafe(sql, [cover[col] ?? null, post.id]);
@@ -220,6 +223,11 @@ async function etapaTitulo(post, deps) {
 // mexido: fica para o Douglas (pr-reviewer 335).
 async function etapaTexto(post, examples, deps) {
   if (suspicious(post)) return { judge: { decisao: 'pendente', confianca: 0, motivo: 'texto com instrução para o modelo' }, injected: true };
+  const corpo = await revisarImagensDoCorpo(post, deps.confereImagem?.(post)).catch(() => null);
+  if (corpo && deps.statuses?.pending) {
+    await deps.db.unsafe(MUD_SQL.content, [corpo, Number(post.id), deps.statuses.pending]);
+    post.content = corpo;
+  }
   const judge = await judgePost(examples, post, deps.ask);
   return { judge: deps.clique === false ? judge : await rodadasClique(post, examples, judge, deps), injected: false };
 }
@@ -265,7 +273,7 @@ export async function padraoClique(post, { db, ask, statuses }) {
       post.meta_description = meta;
     }
   }
-  let content = String(post.content || '');
+  let content = creditoUnico(String(post.content || ''));
   const slugs = linksInternos(content);
   const ok = slugs.length
     ? new Set((await db.unsafe(`select slug from posts where status::text = 'published' and slug = any($1::text[])`, [slugs])).map((r) => r.slug))
@@ -318,18 +326,56 @@ export async function rodadasClique(post, examples, judge, deps) {
 }
 // A2UI por partes (Douglas 20/12: "e o A2UI também"): a matéria precisa de pelo menos 1 bloco válido do catálogo.
 // Marcador corrompido ou bloco que não passa na validação conta como sem bloco. Só o bloco é refeito, o texto fica.
+// Matéria-lista ("6 jogos que definiram os anos 2010", Douglas 20/12: "fala sobre os games e nem aparece nada") precisa
+// de um bloco que mostre os títulos citados (lista, ranking, galeria), não só texto corrido.
+const LISTA = /^\s*(top\s*)?\d{1,2}\s+(jogos|games|filmes|s[ée]ries|animes|mang[áa]s|personagens|t[íi]tulos|momentos|trailers|lan[çc]amentos)\b/i;
+const MOSTRA_TITULOS = new Set(['Recomendacoes', 'TierList', 'Ranking', 'Galeria', 'Maratona', 'Personagens', 'Tabela']);
+const folhas = (bs) => bs.flatMap((b) => (Array.isArray(b?.filhos) ? folhas(b.filhos) : [b]));
 export function falhasA2ui(post) {
-  return splitContent(post?.content).blocks.length ? [] : ['sem bloco A2UI válido'];
+  const { blocks } = splitContent(post?.content);
+  if (!blocks.length) return ['sem bloco A2UI válido'];
+  if (LISTA.test(String(post?.title || '')) && !folhas(blocks).some((b) => MOSTRA_TITULOS.has(b?.component))) {
+    return ['matéria-lista sem bloco A2UI dos títulos citados'];
+  }
+  return [];
 }
 // Refaz só os blocos: a IA propõe pelo catálogo (sugerirBlocos lê a fonte e valida contra matéria+fonte) e o código
 // regrava a superfície validando de novo contra a matéria. Devolve o content novo ou null.
 export async function refazerBlocos(post, deps) {
   const sugerir = deps.sugerirBlocos || (await import('./sugerir-blocos.mjs')).sugerirBlocos;
-  const { sugestoes = [] } = await sugerir(post);
+  const lista = LISTA.test(String(post.title || ''));
+  const pedido = lista ? 'A matéria é uma lista: monte um bloco Recomendacoes (ou TierList/Ranking) com cada título citado no texto, na ordem do texto.' : '';
+  const { sugestoes = [] } = await sugerir(post, { pedido });
   if (!sugestoes.length) return null;
-  const { html } = splitContent(post.content);
-  const surface = buildSurface(sugestoes, `${post.title} ${String(html).replace(/<[^>]+>/g, ' ')}`);
+  const { html, blocks } = splitContent(post.content);
+  // Os novos são conferidos contra a matéria; os que já existiam ficam como estão (reconstrução sem fonte).
+  const novos = buildSurface(sugestoes, `${post.title} ${String(html).replace(/<[^>]+>/g, ' ')}`);
+  if (!novos) return null;
+  const surface = buildSurface([...blocks, ...splitContent(withSurface('', novos)).blocks]);
   return surface ? withSurface(post.content, surface) : null;
+}
+
+// Imagens do corpo copiadas da fonte (Galeria) também passam pelo juiz (20/12, Homem-Aranha com recorte de anúncio).
+// Recusada sai da Galeria; Galeria vazia sai da matéria. Devolve o content novo ou null se nada mudou.
+export async function revisarImagensDoCorpo(post, confere) {
+  if (!confere) return null;
+  const { blocks } = splitContent(post.content);
+  let mudou = false;
+  const revisa = async (b) => {
+    if (Array.isArray(b?.filhos)) return { ...b, filhos: (await Promise.all(b.filhos.map(revisa))).filter(Boolean) };
+    if (b?.component !== 'Galeria' || !Array.isArray(b.imagens)) return b;
+    const imagens = [];
+    for (const im of b.imagens) {
+      const ok = !DA_FONTE.test(String(im?.url || '')) || (await confere(im.url, im).catch(() => false));
+      if (ok) imagens.push(im);
+      else { mudou = true; console.log(`[aprovação] imagem do corpo recusada post ${post.id}: ${im.url}`); }
+    }
+    return imagens.length ? { ...b, imagens } : null;
+  };
+  const novos = (await Promise.all(blocks.map(revisa))).filter(Boolean);
+  if (!mudou) return null;
+  // Sem fonte = reconstrução: os outros blocos ficam como estão (a checagem de fatos já foi feita ao gravar).
+  return withSurface(post.content, buildSurface(novos));
 }
 
 // SQL fixo por coluna corrigida (nunca monta nome de coluna em string); só matéria ainda pendente.
