@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buscaJogosLojas, dataSteam, idsSteam, idsXbox, jogoSteam, jogosNintendo, jogosXbox, juntaLojas } from './lancamentos-jogos.ts';
+import { buscaJogosLojas, linkLoja, dataSteam, idsSteam, idsXbox, jogoSteam, jogosNintendo, jogosXbox, juntaLojas } from './lancamentos-jogos.ts';
 
 const HOJE = '2026-12-21';
 const FIM = '2027-03-21';
@@ -53,4 +53,11 @@ test('buscaJogosLojas: uma loja fora do ar não derruba as outras', async () => 
   const r = await buscaJogosLojas(HOJE, FIM, 90, get);
   console.error = err;
   assert.deepEqual(r.map((i) => i.nome), ['Jogo X']);
+});
+
+test('linkLoja: só https nas lojas; resto vira a reserva', () => {
+  assert.equal(linkLoja('https://store.steampowered.com/app/1/', 'r'), 'https://store.steampowered.com/app/1/');
+  assert.equal(linkLoja('https://evil.com/x', 'r'), 'r');
+  assert.equal(linkLoja('javascript:alert(1)', 'r'), 'r');
+  assert.equal(jogosNintendo({ response: { docs: [{ title: 'N', dates_released_dts: ['2027-03-01T00:00:00Z'], url: '//evil.com/x' }] } })[0].url, 'https://www.nintendo.com/evil.com/x');
 });

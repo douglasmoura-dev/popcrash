@@ -9,6 +9,16 @@ type Jogo = { nome: string; iso: string; loja: string; plataforma: string; url: 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   .replace(/[™®©]/g, '').replace(/\b(nintendo switch 2 edition|standard edition|edicao padrao)\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+// Link "Fonte" só para página das próprias lojas (o caminho vem da resposta da loja).
+const LOJAS = /^(store\.steampowered\.com|www\.xbox\.com|www\.nintendo\.com)$/;
+export const linkLoja = (u: string, reserva: string) => {
+  try {
+    const url = new URL(u);
+    return url.protocol === 'https:' && LOJAS.test(url.hostname) ? url.href : reserva;
+  } catch {
+    return reserva;
+  }
+};
 const valida = (iso: string | null | undefined, hoje: string, fim: string): iso is string =>
   !!iso && ISO.test(iso) && iso >= hoje && iso <= fim && !iso.endsWith('-12-31');
 
@@ -70,7 +80,7 @@ export function jogosNintendo(json: unknown): Jogo[] {
     const iso = String(d.dates_released_dts?.[0] ?? '').slice(0, 10);
     if (typeof d.title !== 'string' || !ISO.test(iso)) return [];
     const sistema = d.system_names_txt?.find((s) => /switch/i.test(s)) ?? 'Switch';
-    return [{ nome: d.title.trim(), iso, loja: 'Nintendo', plataforma: sistema.replace(/^Nintendo /, ''), url: d.url ? `https://www.nintendo.com${d.url.startsWith('/') ? '' : '/'}${d.url}` : 'https://www.nintendo.com/' }];
+    return [{ nome: d.title.trim(), iso, loja: 'Nintendo', plataforma: sistema.replace(/^Nintendo /, ''), url: linkLoja(`https://www.nintendo.com/${String(d.url ?? '').replace(/^\/+/, '')}`, 'https://www.nintendo.com/') }];
   });
 }
 async function nintendo(get: Get, dias: number): Promise<Jogo[]> {
@@ -96,7 +106,7 @@ export function juntaLojas(listas: Jogo[][], { hoje, fim }: { hoje: string; fim:
   }
   return [...por.values()]
     .sort((a, b) => b.lojas.size - a.lojas.size || a.ordem - b.ordem)
-    .map(({ j, onde }) => ({ nome: j.nome, data: dataExtenso(j.iso), iso: j.iso, onde: [...onde], niche: 'games', fonte: { nome: j.loja, url: j.url } }));
+    .map(({ j, onde }) => ({ nome: j.nome, data: dataExtenso(j.iso), iso: j.iso, onde: [...onde], niche: 'games', fonte: { nome: j.loja, url: linkLoja(j.url, 'https://popcrash.com.br/') } }));
 }
 
 export async function buscaJogosLojas(hoje: string, fim: string, dias: number, get: Get): Promise<ItemLancamento[]> {
