@@ -117,6 +117,9 @@ async function pickModel() {
   console.log(`Cadeia de modelos: ${CHAIN.map((m) => `${m.provider}:${m.model}(${m.tier})`).join(' > ')}`);
 }
 const MAX_PER_FEED = Number(process.env.MAX_PER_FEED || 1);
+// Reescritas tentadas por feed numa rodada (21/12: o g1 teve ~50 itens reescritos e descartados pela anti-cópia
+// numa rodada só, gastando a cota grátis da Cloudflare; a lista de descartadas fica em /tmp e zera a cada deploy).
+const MAX_TENTATIVAS_FEED = Math.max(1, Number(process.env.MAX_TENTATIVAS_FEED || 3));
 const MAX_PER_RUN = Number(process.env.MAX_PER_RUN || 3);
 
 // Feeds brasileiros: só notícia com ligação com o Brasil (padrão; Douglas 14/12: notícia de fora vem das fontes intl).
@@ -1276,14 +1279,17 @@ for (const feed of feedOrder) {
   try {
     const items = feed.pauta ? await loadPage(feed.url) : await loadItems(feed);
     let done = 0;
+    let tentativas = 0;
     for (const item of items) {
       if (done >= MAX_PER_FEED || created >= MAX_PER_RUN) break;
+      if (tentativas >= MAX_TENTATIVAS_FEED) { console.log(`feed ${feed.url}: ${tentativas} tentativa(s) sem matéria, próximo feed`); break; }
       if (isPromo(item) || skipped.has(item.link)) continue;
       if (relatoPessoal(item)) { console.log(`  relato pessoal da fonte (descartado): ${item.title}`); continue; }
       // Fonte sem texto (só título) vira matéria inventada: pula.
       if ((item.text || '').length < 300) continue;
       const [exists] = await db.unsafe(DEDUPE_SQL[DEDUPE_COL], [item.link]);
       if (exists) continue;
+      tentativas++;
       RUN = newRun({ fonte: item.link, nicho_feed: feed.niche });
       const t0 = Date.now();
       try {
