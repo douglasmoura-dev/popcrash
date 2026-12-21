@@ -292,7 +292,7 @@ export function falhasDoTitulo(title = '') {
 // inglês misturado; Douglas: "muito texto, é de se cansar"). Texto em bloco tem conserto sem IA (quebrarParagrafos);
 // primeira pessoa e inglês misturado são tradução da fonte: seguram a matéria.
 export const PARAGRAFO_MAX = 600;
-const paragrafos = (html = '') => [...String(html).matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => strip(m[1])).filter(Boolean);
+const paragrafos = (html = '') => [...String(html ?? '').matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => strip(m[1])).filter(Boolean);
 const PRIMEIRA_PESSOA = /\b(eu|joguei|comecei|decidi|aproveitei|confesso|me disse|me deixou|pude|consegui|testei)\b/gi;
 export function emPrimeiraPessoa(html = '') {
   const texto = paragrafos(html).join(' ').replace(/[“"][^”"]{0,300}[”"]/g, ' ');
@@ -307,17 +307,31 @@ export function inglesMisturado(html = '') {
 export function falhasDeLeitura(html = '') {
   const out = [];
   const ps = paragrafos(html);
-  const maior = Math.max(0, ...ps.map((t) => t.length));
+  const maior = ps.reduce((m, t) => Math.max(m, t.length), 0);
   if (maior > PARAGRAFO_MAX) out.push(`texto em bloco (parágrafo com ${maior} caracteres, máx. ${PARAGRAFO_MAX})`);
   if (emPrimeiraPessoa(html)) out.push('texto em primeira pessoa (tradução de relato da fonte)');
   if (inglesMisturado(html)) out.push('texto com inglês misturado (tradução da fonte)');
+  return out;
+}
+// Frase gigante sem pontuação (sem tag dentro): corta em espaço perto do alvo, para nenhum pedaço passar de PARAGRAFO_MAX.
+function cortarFrase(f, alvo) {
+  if (f.length <= PARAGRAFO_MAX || /</.test(f)) return [f];
+  const out = [];
+  let resto = f;
+  while (resto.length > alvo) {
+    const i = resto.lastIndexOf(' ', alvo);
+    const corte = i > alvo / 2 ? i : alvo;
+    out.push(resto.slice(0, corte) + ' ');
+    resto = resto.slice(corte).trimStart();
+  }
+  if (resto) out.push(resto);
   return out;
 }
 // Quebra parágrafo longo em pedaços de 2-3 frases (até ~400 caracteres), sem mudar uma palavra.
 export function quebrarParagrafos(html = '', alvo = 400) {
   return String(html).replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, (all, inner) => {
     if (strip(inner).length <= PARAGRAFO_MAX || /<(?!\/?(strong|em|a)\b)[^>]+>/i.test(inner)) return all;
-    const frases = inner.match(/[^.!?]+[.!?]+["”»)]*\s*|[^.!?]+$/g) || [inner];
+    const frases = (inner.match(/[^.!?]+[.!?]+["”»)]*\s*|[^.!?]+$/g) || [inner]).flatMap((f) => cortarFrase(f, alvo));
     const blocos = [];
     let atual = '';
     for (const f of frases) {

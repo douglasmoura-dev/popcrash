@@ -256,4 +256,9 @@ test('leitura: bloco de texto quebra sem mudar palavra; primeira pessoa e inglê
   assert.ok(checklistClique(post).some((f) => /^texto em bloco/.test(f)));
   const mud = await corrigirRodada(post, ['texto em bloco (parágrafo com 900 caracteres, máx. 600)'], async () => '');
   assert.ok(mud.content && (mud.content.match(/<p>/g) || []).length >= 3);
+  // Frase gigante sem pontuação também quebra; entrada vazia ou nula não quebra a checagem.
+  const semPonto = `<p>${'palavra '.repeat(200)}</p>`;
+  assert.deepEqual(falhasDeLeitura(quebrarParagrafos(semPonto)), []);
+  assert.deepEqual(falhasDeLeitura(null), []);
+  assert.deepEqual(falhasDeLeitura(undefined), []);
 });
