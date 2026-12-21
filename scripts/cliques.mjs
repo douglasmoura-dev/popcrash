@@ -68,7 +68,7 @@ export async function googleToken(creds, fetchFn = fetch, agora = Date.now()) {
     signal: AbortSignal.timeout(PRAZO_MS),
   });
   if (!res.ok) throw new Error(`token Google HTTP ${res.status}`);
-  const json = await res.json();
+  const json = await res.json().catch(() => null);
   if (typeof json?.access_token !== 'string' || !json.access_token) throw new Error('token Google sem access_token');
   tokens.set(creds.client_email, { token: json.access_token, ate: agora + (Math.min(Number(json.expires_in) || 3600, 3600) - 300) * 1000 });
   return json.access_token;
