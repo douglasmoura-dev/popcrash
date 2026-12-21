@@ -793,6 +793,23 @@ function totalDaPremiacao(total, ganhou, source) {
   if (!Number.isInteger(total) || total < ganhou || total > 50 || (total === ganhou && source)) return 0;
   return !source || totalDePremios(source) === total || frasesComTotal(source, total) ? total : 0;
 }
+// Votação em pódio (PlayStation Blog, 21/12): a fonte não diz "venceu", dá platina, ouro, prata e bronze. Vencedor da
+// categoria = quem está rotulado com platina no trecho dela; sem rótulo no trecho, o 1º da lista, só quando a fonte
+// explica a ordem (platina, ouro, prata e bronze na mesma passagem) e há 3+ colocados. Fora disso, ninguém é marcado.
+const PLATINA = /\bplatin(a|um)\b/;
+const PLATINA_ANTES = /\bplatin(a|um)\b(\s+(trophy|winner|vencedor))*\s*[:–—-]?\s*$/;
+const PLATINA_DEPOIS = /^\s*[(–—:,-]?\s*(trofeu\s+(de\s+)?)?platin(a|um)\b(?!\s*[:–—-])/;
+const ORDEM_PODIO = /\bplatin(a|um)\b[^]{0,80}\b(ouro|gold)\b[^]{0,80}\b(prata|silver)\b[^]{0,80}\bbronze\b/;
+function vencedorDoPodio(trecho, indicados, fonte) {
+  if (!trecho || indicados.length < 2) return '';
+  const pos = indicados.map((n) => ({ n, i: trecho.indexOf(norm(n)) })).filter((x) => x.i >= 0).sort((a, b) => a.i - b.i);
+  if (PLATINA.test(trecho)) {
+    const rotulado = pos.find((x) => PLATINA_ANTES.test(trecho.slice(Math.max(0, x.i - 60), x.i)))
+      || pos.find((x) => PLATINA_DEPOIS.test(trecho.slice(x.i + norm(x.n).length)));
+    return rotulado?.n || '';
+  }
+  return pos.length >= 3 && ORDEM_PODIO.test(norm(fonte)) ? pos[0].n : '';
+}
 const frasesComTotal = (source, n) => String(source).split(/(?<=[.!?])\s+/).some((f) => totalDePremios(f) === n);
 function premiacao(c, source, ev) {
   const raw = (Array.isArray(c.categorias) ? c.categorias : [])
@@ -813,7 +830,8 @@ function premiacao(c, source, ev) {
     .map((k) => {
       const t = trechos?.[norm(k.categoria)];
       const indicados = k.indicados.filter((n) => !trechos || (t && t.includes(norm(n))));
-      return { categoria: k.categoria, indicados, ...(venceu(k) ? { vencedor: k.vencedor } : {}) };
+      const vencedor = venceu(k) ? k.vencedor : vencedorDoPodio(t, indicados, source);
+      return { categoria: k.categoria, indicados, ...(vencedor ? { vencedor } : {}) };
     })
     .filter((k) => k.indicados.length >= 2 || k.vencedor)
     .filter((k, i, a) => a.findIndex((x) => norm(x.categoria) === norm(k.categoria)) === i);
