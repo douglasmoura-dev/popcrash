@@ -7,9 +7,9 @@ import { safeUrl } from '@/lib/html';
 import { pollKey } from '@/lib/poll-key';
 import { tagPath } from '@/lib/tags';
 import type { ModulosHome, PainelRadar } from '@/lib/home-radar';
-import type { ItemLancamento } from '@/lib/lancamentos';
+import type { AbaAgenda } from '@/lib/lancamentos';
 
-type Modulos = Omit<ModulosHome, 'agenda'> & { agenda: ItemLancamento[] };
+type Modulos = Omit<ModulosHome, 'agenda'> & { agenda: AbaAgenda[] };
 
 // Home generativa (#268): módulos A2UI da home, todos SSR. Cada módulo some sem dado (ver lib/home-radar.ts).
 // data-home-modulo marca cada módulo para medir engajamento por módulo (cliques/scroll) sem mudar o schema.
@@ -70,14 +70,23 @@ function Radar({ paineis, metodologia, largo }: { paineis: PainelRadar[]; metodo
 // `parte`: 'radar' rende só o radar (vai no fim da home); 'principal' rende o resto.
 export function HomeModulos({ m: todos, parte = 'principal' }: { m: Modulos; parte?: 'principal' | 'radar' }) {
   const m = parte === 'radar' ? { ...todos, resumo: [], agenda: [], enquete: null } : { ...todos, radar: [] };
-  const temAgenda = m.agenda.length >= 2;
+  const temAgenda = (m.agenda[0]?.itens.length ?? 0) >= 2;
   if (!m.resumo.length && !m.radar.length && !temAgenda && !m.enquete) return null;
   return (
     <div className="home-modulos">
       {m.resumo.length > 0 && <Resumo itens={m.resumo} largo={!temAgenda} />}
       {temAgenda && (
         <div className="home-agenda" data-home-modulo="agenda">
-          <CalendarioInterativo titulo="Próximos lançamentos" itens={m.agenda} />
+          {m.agenda.length > 1 ? (
+            <RadioTabs
+              nome="home-agenda"
+              titulo="Próximos lançamentos"
+              className=""
+              paineis={m.agenda.map((a) => ({ rotulo: a.rotulo, node: <CalendarioInterativo itens={a.itens} /> }))}
+            />
+          ) : (
+            <CalendarioInterativo titulo="Próximos lançamentos" itens={m.agenda[0].itens} />
+          )}
           <p className="home-metodologia">Datas das matérias do PopCrash, do TMDB (filmes nos cinemas do Brasil e séries no streaming), das lojas Steam e Nintendo (jogos) e do AniList (animes).</p>
         </div>
       )}

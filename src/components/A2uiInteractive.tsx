@@ -239,7 +239,7 @@ function ItemAgendaLi({ i, hoje, hora, podeBaixar, baixar }: { i: ItemAgenda; ho
 
 // Calendario (Calendar + ReleaseTimeline): SSR igual ao bloco estático. Com JS: "Já saiu"/"Hoje" pela data do leitor,
 // horário no fuso do leitor (só fuso sem ambiguidade) e botão "Adicionar à agenda" (.ics gerado aqui, sem servidor).
-export function CalendarioInterativo({ titulo, itens }: { titulo: string; itens: ItemAgenda[] }) {
+export function CalendarioInterativo({ titulo, itens }: { titulo?: string; itens: ItemAgenda[] }) {
   const on = useHydrated();
   const hoje = on ? hojeIso() : '';
   const fusoLeitor = on ? Intl.DateTimeFormat().resolvedOptions().timeZone : '';
@@ -260,7 +260,7 @@ export function CalendarioInterativo({ titulo, itens }: { titulo: string; itens:
   };
   return (
     <section className="a2ui-block a2ui-calendario">
-      <h2 className="a2ui-title">{titulo}</h2>
+      {titulo && <h2 className="a2ui-title">{titulo}</h2>}
       <ul>
         {itens.map((i, k) => <ItemAgendaLi key={k} i={i} hoje={hoje} hora={local(i)} podeBaixar={on} baixar={baixar} />)}
       </ul>

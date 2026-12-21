@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buscaFilmes, candidatosTmdb, dataExtenso, estreiaBrasil, juntaAgenda, type ItemLancamento } from './lancamentos.ts';
+import { abasAgenda, buscaFilmes, candidatosTmdb, dataExtenso, estreiaBrasil, juntaAgenda, type ItemLancamento } from './lancamentos.ts';
 
 const HOJE = '2026-12-21';
 
@@ -52,4 +52,15 @@ test('buscaFilmes: discover + release_dates, chave v3 na query', async () => {
   const r = await buscaFilmes(HOJE, { chave: 'abc', get });
   assert.deepEqual(r.map((f) => [f.nome, f.iso]), [['Filme BR', '2027-01-15']]);
   assert.ok(urls[0].includes('region=BR') && urls[0].includes('api_key=abc'));
+});
+
+test('abasAgenda: Todos + uma aba por categoria com item; matéria na aba da editoria', () => {
+  const materia = [{ nome: 'Exodus', data: 'x', iso: '2027-04-07', href: '/posts/exodus', materia: 'M', niche: 'games' }];
+  const filmes = [ext('Filme 1', '2027-01-05')];
+  const animes = [ext('Anime 1', '2027-01-10', 'AniList')];
+  const abas = abasAgenda(materia, [filmes, [], [], animes], { hoje: HOJE });
+  assert.deepEqual(abas.map((a) => a.rotulo), ['Todos', 'Jogos', 'Filmes', 'Animes']);
+  assert.deepEqual(abas[0].itens.map((i) => i.nome), ['Filme 1', 'Anime 1', 'Exodus']);
+  assert.deepEqual(abas[1].itens.map((i) => i.nome), ['Exodus']);
+  assert.deepEqual(abasAgenda([], [], { hoje: HOJE }), []);
 });

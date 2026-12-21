@@ -9,7 +9,7 @@ import { pinnedIds } from '@/lib/home-pins';
 import { HomeModulos } from '@/components/HomeModulos';
 import { modulosHomeCache } from '@/lib/home-modulos';
 import { hojeBrasilia } from '@/lib/home-radar';
-import { juntaAgenda } from '@/lib/lancamentos';
+import { abasAgenda } from '@/lib/lancamentos';
 import { lancamentosExternosCache } from '@/lib/lancamentos-cache';
 import { SITE_NAME, SITE_URL, publisher } from '@/lib/seo';
 
@@ -55,7 +55,7 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
     // Lançamentos de fato (TMDB, lojas de jogos, AniList), com cache de 6 h.
     lancamentosExternosCache(hoje),
   ]);
-  const modulos = { ...modulosMaterias, agenda: juntaAgenda(modulosMaterias.agenda, externos, { hoje }) };
+  const modulos = { ...modulosMaterias, agenda: abasAgenda(modulosMaterias.agenda, externos, { hoje }) };
 
   const cards = rows.map(toCard);
   const trendInput = rows.map((r) => ({

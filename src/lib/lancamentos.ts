@@ -75,6 +75,24 @@ export function juntaAgenda(daMateria: ItemAgendaHome[], externos: ItemLancament
     .slice(0, limite);
 }
 
+// ---------- Abas por categoria ----------
+export type AbaAgenda = { rotulo: string; itens: ItemLancamento[] };
+// `externos` na ordem de lancamentosExternos: [filmes, séries, jogos, animes]. Matéria entra na aba da editoria
+// (Filmes & Séries vai em Filmes). Aba sem item some; com só "Todos", não há abas.
+export function abasAgenda(daMateria: ItemAgendaHome[], externos: ItemLancamento[][], { hoje, porAba = 6 }: { hoje: string; porAba?: number }): AbaAgenda[] {
+  const [filmes = [], series = [], jogos = [], animes = []] = externos;
+  const da = (niche: string) => daMateria.filter((i) => i.niche === niche);
+  const cat = (m: ItemAgendaHome[], l: ItemLancamento[]) => juntaAgenda(m, [l], { hoje, limite: porAba, porFonte: porAba });
+  const abas: AbaAgenda[] = [
+    { rotulo: 'Todos', itens: juntaAgenda(daMateria, externos, { hoje }) },
+    { rotulo: 'Jogos', itens: cat(da('games'), jogos) },
+    { rotulo: 'Filmes', itens: cat(da('filmes'), filmes) },
+    { rotulo: 'Séries', itens: cat([], series) },
+    { rotulo: 'Animes', itens: cat(da('animes'), animes) },
+  ];
+  return abas.filter((a) => a.itens.length > 0);
+}
+
 // ---------- Busca (servidor) ----------
 const SEIS_HORAS = 6 * 3600;
 type Get = (url: string, init?: RequestInit) => Promise<unknown>;
