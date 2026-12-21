@@ -73,7 +73,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { consistencyChecks, nichoSugerido, materiasRelacionadas } from './consistencia.mjs';
-import { contextoRelacionado, contextoPrompt, linkarRelacionadas, fontePrimaria, fontePrimariaPrompt, comFontePrimaria, encurtarTitulo, emPrimeiraPessoa, inglesMisturado, quebrarParagrafos, relatoPessoal } from './padrao-editorial.mjs';
+import { contextoRelacionado, contextoPrompt, linkarRelacionadas, fontePrimaria, fontePrimariaPrompt, comFontePrimaria, encurtarTitulo, emPrimeiraPessoa, inglesMisturado, quebrarParagrafos, relatoPessoal, promoFora } from './padrao-editorial.mjs';
 import { limitaPorHost } from './rate-limit.mjs';
 
 // Toda chamada externa do worker (feeds, lojas, TMDB, YouTube, LLM) passa pelo limite por host.
@@ -1320,6 +1320,7 @@ for (const feed of feedOrder) {
       if (done >= MAX_PER_FEED || created >= MAX_PER_RUN) break;
       if (tentativas >= MAX_TENTATIVAS_FEED) { console.log(`feed ${feed.url}: ${tentativas} tentativa(s) sem matéria, próximo feed`); break; }
       if (isPromo(item) || skipped.has(item.link)) continue;
+      if (promoFora(item)) { console.log(`  promoção fora do Brasil (descartada): ${item.title}`); continue; }
       if (relatoPessoal(item)) { console.log(`  relato pessoal da fonte (descartado): ${item.title}`); continue; }
       // Fonte sem texto (só título) vira matéria inventada: pula.
       if ((item.text || '').length < 300) continue;

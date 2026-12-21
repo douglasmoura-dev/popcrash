@@ -302,3 +302,17 @@ test('link interno: tag de ano ou genérica não liga matérias', async () => {
   await relacionadasPorTag(db, ['2026', 'Helldivers 2']);
   assert.deepEqual(chamada[0], ['helldivers 2']);
 });
+
+test('promoção fora do Brasil é descartada na fonte e reprovada na matéria', async () => {
+  const { promoFora, checklistClique } = await import('./padrao-editorial.mjs');
+  const { decide } = await import('./approve-agent.mjs');
+  assert.equal(promoFora({ title: 'PS5 Pro hits all-time low price at Best Buy' }), true);
+  assert.equal(promoFora({ title: 'Best Black Friday deals on Switch 2 games' }), true);
+  assert.equal(promoFora({ title: 'God of War em promoção', text: 'O jogo sai por US$ 19,99 na PlayStation Store americana.' }), true);
+  assert.equal(promoFora({ title: 'God of War em promoção na PS Store', text: 'O jogo sai por R$ 99,90 até domingo.' }), false);
+  assert.equal(promoFora({ title: 'Universal lands Titanique deal', text: 'The deal covers US rights.' }), false);
+  assert.equal(promoFora({ title: 'Vingadores fatura US$ 975 mi na estreia', text: 'A bilheteria global...' }), false);
+  assert.equal(promoFora(null), false);
+  assert.ok(checklistClique({ title: 'Steam Deck tem desconto de US$ 100 nos EUA', content: '<p>Valve dá desconto de US$ 100.</p>' }).includes('promoção fora do Brasil'));
+  assert.equal(decide({ decisao: 'aprovar', valido: true, confianca: 0.9 }, { genericCover: false, pendencias: ['promoção fora do Brasil'] }), 'reject');
+});
