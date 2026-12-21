@@ -262,3 +262,24 @@ test('leitura: bloco de texto quebra sem mudar palavra; primeira pessoa e inglê
   assert.deepEqual(falhasDeLeitura(null), []);
   assert.deepEqual(falhasDeLeitura(undefined), []);
 });
+
+test('relato pessoal: fonte de preview/review ou em 1ª pessoa é descartada; matéria assim é reprovada', async () => {
+  const { relatoPessoal, checklistClique } = await import('./padrao-editorial.mjs');
+  const { decide } = await import('./approve-agent.mjs');
+  assert.equal(relatoPessoal({ title: 'Wuthering Waves 3.0 preview: a mechsuit and the open sea' }), true);
+  assert.equal(relatoPessoal({ title: 'Hands-on: Switch 2 Lite' }), true);
+  assert.equal(relatoPessoal({ title: 'Crítica: Avatar 3 é longo demais' }), true);
+  const eu = 'I knew what the game was, but I had never played it. I spent hours with my team and I think my favorite part was the sea. '.repeat(2);
+  assert.equal(relatoPessoal({ title: 'Wuthering Waves 3.0', text: eu }), true);
+  const pt = 'Eu joguei por duas horas e confesso que meu personagem favorito foi Anna. Testei o traje novo. ';
+  assert.equal(relatoPessoal({ title: 'Wuthering Waves', text: pt }), true);
+  const noticia = 'A Kuro Games anunciou a versão 3.0 para 25 de dezembro. O diretor disse: "I love this update and my team too". A atualização chega ao PC e consoles.';
+  assert.equal(relatoPessoal({ title: 'Wuthering Waves 3.0 chega em 25 de dezembro', text: noticia }), false);
+  assert.equal(relatoPessoal({ title: 'Filme recebe críticas', text: '' }), false);
+  assert.equal(relatoPessoal(null), false);
+  assert.ok(checklistClique({ title: 'Review: Wuthering Waves 3.0 tem mar aberto' }).some((f) => /^relato pessoal/.test(f)));
+  const judge = { decisao: 'aprovar', valido: true, confianca: 0.9 };
+  assert.equal(decide(judge, { genericCover: false, pendencias: ['texto em primeira pessoa (tradução de relato da fonte)'] }), 'reject');
+  assert.equal(decide(judge, { genericCover: false, pendencias: ['relato pessoal da fonte (preview/review/impressões)'] }), 'reject');
+  assert.equal(decide(judge, { genericCover: false, pendencias: ['título em inglês'] }), 'keep');
+});

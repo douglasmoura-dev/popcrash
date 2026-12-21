@@ -304,6 +304,17 @@ export function inglesMisturado(html = '') {
   const en = w.filter((x) => EN.has(x) || /^(the|with|and|of)$/.test(x)).length;
   return en / w.length > 0.02;
 }
+// Fonte que é relato pessoal (preview, hands-on, review, "joguei", "I played") não vira matéria (21/12, post 619 do
+// Wuthering Waves; Douglas: "o texto fala sobre uma xp pessoal do dono da matéria, isso tem que ser reprovado").
+// Notícia é fato; experiência de quem escreveu a fonte não é, nem reescrita em 3ª pessoa.
+const RELATO_TITULO = /\b(preview|hands[- ]on|impress(ões|oes|ions)|review|first look|cr[ií]tica|an[áa]lise|testamos|jogamos|joguei|testei|we played|i played|played it|tried it)\b/i;
+const EU_EN = /\b(i|i'm|i've|i'd|i'll|my|me|myself)\b/gi;
+const EU_PT = /\b(eu|joguei|comecei|decidi|confesso|testei|pude|consegui|minha|meu|jogamos|testamos)\b/gi;
+export function relatoPessoal(item = {}) {
+  if (RELATO_TITULO.test(String(item?.title ?? ''))) return true;
+  const t = String(item?.text ?? '').slice(0, 4000).replace(/[“"][^”"]{0,300}[”"]/g, ' ');
+  return (t.match(EU_EN) || []).length >= 6 || (t.match(EU_PT) || []).length >= 4;
+}
 export function falhasDeLeitura(html = '') {
   const out = [];
   const ps = paragrafos(html);
@@ -349,6 +360,7 @@ export function checklistClique(post, { links = [], angulo = true } = {}) {
   const title = strip(post?.title);
   out.push(...falhasDoTitulo(title));
   out.push(...falhasDeLeitura(post?.content));
+  if (RELATO_TITULO.test(title)) out.push('relato pessoal da fonte (preview/review/impressões)');
   const meta = strip(post?.meta_description);
   if (meta.length < META_MIN || meta.length > META_MAX) out.push(`meta description com ${meta.length} caracteres (precisa ${META_MIN}-${META_MAX})`);
   if (!leadDireto(post?.content)) out.push('primeiro parágrafo não responde direto (quem/o quê/número em até 3 frases)');
