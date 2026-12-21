@@ -49,20 +49,33 @@ export async function buscaSeries(hoje: string, fim: string, { chave, get }: { c
 // ---------- Animes (AniList) ----------
 export const ANILIST_QUERY = 'query($inicio:FuzzyDateInt,$fim:FuzzyDateInt){Page(perPage:25){media(type:ANIME,status:NOT_YET_RELEASED,isAdult:false,sort:POPULARITY_DESC,startDate_greater:$inicio,startDate_lesser:$fim){id siteUrl format title{romaji english} startDate{year month day}}}}';
 type AniMedia = { id?: number; siteUrl?: string; format?: string; title?: { romaji?: string; english?: string }; startDate?: { year?: number; month?: number; day?: number } };
-const FORMATO: Record<string, string> = { TV: 'Anime (TV)', TV_SHORT: 'Anime (TV)', MOVIE: 'Anime (filme)', ONA: 'Anime (streaming)', OVA: 'Anime (OVA)' };
+const FORMATO: Record<string, string | undefined> = { TV: 'Anime (TV)', TV_SHORT: 'Anime (TV)', MOVIE: 'Anime (filme)', ONA: 'Anime (streaming)', OVA: 'Anime (OVA)' };
 
+// Valida a resposta da AniList antes de usar: data só com ano/mês/dia inteiros e válidos, id inteiro, título texto.
+const inteiro = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
+export function dataAnilist(d: unknown): string | null {
+  const { year, month, day } = (d ?? {}) as Record<string, unknown>;
+  if (!inteiro(year, 2000, 2100) || !inteiro(month, 1, 12) || !inteiro(day, 1, 31)) return null;
+  const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return new Date(`${iso}T12:00:00Z`).toISOString().slice(0, 10) === iso ? iso : null; // 31/02 não passa
+}
+const tituloAnilist = (t: unknown) => {
+  const { english, romaji } = (t ?? {}) as Record<string, unknown>;
+  const v = typeof english === 'string' && english.trim() ? english : typeof romaji === 'string' ? romaji : '';
+  return v.trim().slice(0, 120);
+};
+function animeAnilist(m: AniMedia, hoje: string, fim: string): ItemLancamento | null {
+  const iso = dataAnilist(m?.startDate);
+  const nome = tituloAnilist(m?.title);
+  if (!nome || !inteiro(m?.id, 1, Number.MAX_SAFE_INTEGER) || !dentro(iso, hoje, fim)) return null;
+  return {
+    nome, data: dataExtenso(iso), iso, onde: [FORMATO[String(m.format)] ?? 'Anime'], niche: 'animes',
+    fonte: { nome: 'AniList', url: `https://anilist.co/anime/${m.id}` },
+  };
+}
 export function animesAnilist(json: unknown, { hoje, fim }: { hoje: string; fim: string }): ItemLancamento[] {
   const media = (json as { data?: { Page?: { media?: AniMedia[] } } })?.data?.Page?.media;
-  return (Array.isArray(media) ? media : []).flatMap((m) => {
-    const d = m.startDate;
-    const iso = d?.year && d.month && d.day ? `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}` : null;
-    const nome = (m.title?.english || m.title?.romaji || '').trim();
-    if (!nome || typeof m.id !== 'number' || !dentro(iso, hoje, fim)) return [];
-    return [{
-      nome, data: dataExtenso(iso), iso, onde: [FORMATO[m.format ?? ''] ?? 'Anime'], niche: 'animes',
-      fonte: { nome: 'AniList', url: `https://anilist.co/anime/${m.id}` },
-    }];
-  });
+  return (Array.isArray(media) ? media : []).map((m) => animeAnilist(m, hoje, fim)).filter((x): x is ItemLancamento => x !== null);
 }
 
 export async function buscaAnimes(hoje: string, fim: string, get: Get): Promise<ItemLancamento[]> {

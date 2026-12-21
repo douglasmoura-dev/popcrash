@@ -103,7 +103,9 @@ export async function buscaFilmes(hoje: string, { chave = process.env.TMDB_READ_
 }
 
 // Uma fonte fora do ar não derruba a outra nem a home.
+// `hoje` vem do relógio do servidor (hojeBrasilia), nunca do visitante; mesmo assim só aceita aaaa-mm-dd.
 export async function lancamentosExternos(hoje: string): Promise<ItemLancamento[][]> {
+  if (!ISO.test(hoje)) return [];
   const tenta = (p: Promise<ItemLancamento[]>, nome: string) => p.catch((e) => (console.error(`[lancamentos] ${nome}`, e), []));
   const fim = somaDias(hoje, 90);
   const chave = process.env.TMDB_READ_TOKEN || process.env.TMDB_API_KEY;

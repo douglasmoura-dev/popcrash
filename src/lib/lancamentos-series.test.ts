@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { animesAnilist, buscaSeries, serieTmdb } from './lancamentos-series.ts';
+import { animesAnilist, buscaSeries, dataAnilist, serieTmdb } from './lancamentos-series.ts';
 
 const J = { hoje: '2026-12-21', fim: '2027-03-21' };
 
@@ -34,4 +34,12 @@ test('animesAnilist: só data completa na janela, nome em inglês quando houver'
     { id: 3, format: 'TV', title: { romaji: 'Longe' }, startDate: { year: 2027, month: 9, day: 1 } },
   ] } } }, J);
   assert.deepEqual(r.map((a) => [a.nome, a.iso, a.onde]), [['Attack', '2027-01-08', ['Anime (TV)']]]);
+});
+
+test('dataAnilist: rejeita data inválida ou com tipo errado', () => {
+  assert.equal(dataAnilist({ year: 2027, month: 2, day: 31 }), null);
+  assert.equal(dataAnilist({ year: '2027', month: 1, day: 8 }), null);
+  assert.equal(dataAnilist({ year: 2027, month: 13, day: 1 }), null);
+  assert.equal(dataAnilist(null), null);
+  assert.equal(dataAnilist({ year: 2027, month: 1, day: 8 }), '2027-01-08');
 });
