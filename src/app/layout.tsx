@@ -8,6 +8,7 @@ import '@fontsource/barlow-condensed/900-italic.css';
 import './globals.css';
 import { SITE_NAME, SITE_URL } from '@/lib/seo';
 import { THEME_COLORS, THEME_INIT_SCRIPT } from '@/lib/theme';
+import Script from 'next/script';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 
 export const metadata: Metadata = {
@@ -28,7 +29,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pt-BR" data-theme="dark" suppressHydrationWarning>
       <head>
         {/* Tema salvo (claro/escuro) aplicado antes da pintura. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <Script id="tema-inicial" strategy="beforeInteractive">
+          {THEME_INIT_SCRIPT}
+        </Script>
         {/* Fora do metadata: alternates das páginas (canonical) substituiriam este link. */}
         <link rel="alternate" type="application/rss+xml" title="PopCrash" href={`${SITE_URL}/feed.xml`} />
       </head>

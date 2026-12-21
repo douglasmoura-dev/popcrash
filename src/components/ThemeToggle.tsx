@@ -21,8 +21,9 @@ export function ThemeToggle() {
     aplicar(novo);
     try {
       localStorage.setItem(THEME_KEY, novo);
-    } catch {
-      /* navegação privada: vale só nesta página */
+    } catch (e) {
+      // Navegação privada/armazenamento bloqueado: o tema vale só nesta página.
+      console.warn('popcrash: não deu para salvar o tema', e);
     }
     setTema(novo);
   }
