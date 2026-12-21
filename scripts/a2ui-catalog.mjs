@@ -180,7 +180,7 @@ export const COMPONENTS = {
   // #88: episódios com data conferida, onde assistir (serviço/região) e resumo com spoiler opt-in (<details>).
   Episodios: { primitive: 'timeline', intents: ['cronologia', 'ficha'], niches: ['filmes', 'animes', 'cultura_pop'], origem: 'ia', interactive: false, value: 5.2,
     props: { titulo: 'string', serie: 'string', onde: 'object[]{servico,regiao?,data?}', itens: 'object[]{numero?,titulo,data?,resumo?,spoiler:boolean}' } },
-  // #91: premiações; indicados no trecho da categoria, vencedor só com "venceu/ganhou" na frase da fonte.
+  // #91: premiações; indicados no trecho da categoria, vencedor só com "venceu/ganhou" na frase da fonte ou platina no pódio.
   Premiacao: { primitive: 'grid', intents: ['ordenar', 'resumir'], niches: ALL, origem: 'ia', interactive: false, value: 2.8,
     props: { titulo: 'string', evento: 'string', data: 'string', destaque: 'string (só código)', categorias: 'object[]{categoria,indicados:string[],vencedor?}' } },
   // #92: preço em datas diferentes (valor e data na mesma frase da fonte); menor preço calculado pelo código.

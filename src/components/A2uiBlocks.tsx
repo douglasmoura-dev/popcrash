@@ -281,17 +281,25 @@ function Premiacao({ b }: { b: Block }) {
   const n = categorias.length;
   const nome = `premios-${hash(`${b.titulo || ''}|${categorias.map((k) => k.categoria).join('|')}`)}`;
   const id = (i: number) => `${nome}-${(i + n) % n}`;
-  const card = (k: Block) => (
-    <>
-      <h3>{k.categoria}</h3>
-      {k.vencedor && (b.destaque
-        ? <p className={`a2ui-vencedor ${k.vencedor === b.destaque ? 'a2ui-trofeu-ganho' : 'a2ui-trofeu-perdido'}`}><span className="a2ui-trofeu" aria-hidden="true">🏆</span> {k.vencedor === b.destaque ? <>{k.vencedor}</> : <>Ficou com {k.vencedor}</>}</p>
-        : <p className="a2ui-vencedor"><Badge tom="destaque">Vencedor</Badge> {k.vencedor}</p>)}
-      {k.indicados?.length > 0 && (
-        <ul>{k.indicados.filter((x: string) => x !== k.vencedor).map((x: string) => <li key={x}>{x}</li>)}</ul>
-      )}
-    </>
-  );
+  const card = (k: Block) => {
+    const indicados: string[] = Array.isArray(k.indicados) ? k.indicados : [];
+    // Vencedor que está na lista: fica na 1ª linha dela, na cor de vencedor (Douglas, 21/12).
+    const naLista = !!k.vencedor && indicados.length > 1 && indicados.includes(k.vencedor);
+    return (
+      <>
+        <h3>{k.categoria}</h3>
+        {k.vencedor && !naLista && (b.destaque
+          ? <p className={`a2ui-vencedor ${k.vencedor === b.destaque ? 'a2ui-trofeu-ganho' : 'a2ui-trofeu-perdido'}`}><span className="a2ui-trofeu" aria-hidden="true">🏆</span> {k.vencedor === b.destaque ? <>{k.vencedor}</> : <>Ficou com {k.vencedor}</>}</p>
+          : <p className="a2ui-vencedor"><Badge tom="destaque">Vencedor</Badge> {k.vencedor}</p>)}
+        {indicados.length > 0 && (
+          <ul>
+            {naLista && <li className="a2ui-indicado-vencedor">{k.vencedor}<span className="sr-only"> (vencedor)</span></li>}
+            {indicados.filter((x) => x !== k.vencedor).map((x) => <li key={x}>{x}</li>)}
+          </ul>
+        )}
+      </>
+    );
+  };
   return (
     <section className={`a2ui-block a2ui-premiacao${n > 1 ? ' a2ui-premios-slide' : ''}`} aria-label={b.titulo} aria-roledescription={n > 1 ? 'carrossel' : undefined}>
       <h2 className="a2ui-title">{b.titulo}</h2>

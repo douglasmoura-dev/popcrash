@@ -672,6 +672,7 @@ h1, h2, h3 { margin: 0; }
 .a2ui-premiacao-cat h3 { margin: 0 0 .4rem; font-size: .95rem; text-transform: uppercase; letter-spacing: .03em; color: var(--amber); }
 .a2ui-premiacao-cat ul { margin: .3rem 0 0; padding-left: 1.1rem; }
 .a2ui-vencedor { margin: 0; font-weight: 800; }
+.a2ui-indicado-vencedor, .a2ui-indicado-vencedor::marker { color: var(--success); font-weight: 800; }
 .a2ui-vencedor .a2ui-badge { margin-right: .3rem; vertical-align: 2px; }
 
 /* A2UI #92: Histórico de preço */

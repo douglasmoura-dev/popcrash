@@ -23,3 +23,23 @@ test('#91 Premiação: ida e volta', () => {
   const surface = buildSurface([{ component: 'Premiacao', categorias: [{ categoria: 'Jogo do Ano', indicados: ['Ghost of Yotei', 'Silksong'] }] }], src);
   assert.deepEqual(surfaceBlocks(surface)[0].categorias[0].indicados, ['Ghost of Yotei', 'Silksong']);
 });
+
+// Votação em pódio (PlayStation Blog): sem "venceu" na fonte, a platina diz quem ganhou.
+const cat = (categoria: string, indicados: string[]) => ({ component: 'Premiacao', categorias: [{ categoria, indicados }] });
+const jogos = ['Control Resonant', 'Grand Theft Auto VI', 'Pragmata'];
+const vencedor = (bloco: object, fonte: string) => validBlocks([bloco], fonte)[0]?.categorias[0].vencedor;
+
+test('Premiação em pódio: rótulo de platina antes ou depois do nome marca o vencedor', () => {
+  const bloco = cat('Melhor Direção de Arte', jogos);
+  assert.equal(vencedor(bloco, 'Melhor Direção de Arte Platina: Grand Theft Auto VI Ouro: Control Resonant Prata: Pragmata'), 'Grand Theft Auto VI');
+  assert.equal(vencedor(bloco, 'Melhor Direção de Arte: Grand Theft Auto VI (platina), Control Resonant (ouro) e Pragmata (prata).'), 'Grand Theft Auto VI');
+  assert.equal(vencedor(bloco, 'Melhor Direção de Arte. Ouro: Control Resonant, Platina: Grand Theft Auto VI, Prata: Pragmata.'), 'Grand Theft Auto VI');
+});
+
+test('Premiação em pódio: lista sem rótulo só vale quando a fonte explica a ordem', () => {
+  const bloco = cat('Melhor Direção de Arte', jogos);
+  const lista = 'Melhor Direção de Arte: Grand Theft Auto VI, Control Resonant, Pragmata.';
+  assert.equal(vencedor(bloco, `O mais votado leva o troféu de platina, e os seguintes ficam com ouro, prata e bronze. ${lista}`), 'Grand Theft Auto VI');
+  assert.equal(vencedor(bloco, `Conheça os indicados. ${lista}`), undefined);
+  assert.equal(vencedor(bloco, `GTA VI levou nove troféus de platina. ${lista}`), undefined);
+});
