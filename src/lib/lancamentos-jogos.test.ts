@@ -66,3 +66,9 @@ test('linkLoja: recusa usuário/senha e porta', () => {
   assert.equal(linkLoja('https://user:pw@store.steampowered.com/app/1/', 'r'), 'r');
   assert.equal(linkLoja('https://store.steampowered.com:8443/app/1/', 'r'), 'r');
 });
+
+test('juntaLojas: intercala as lojas (a 2ª loja não fica atrás da 1ª inteira)', () => {
+  const j = (nome: string, loja: string) => ({ nome, iso: '2027-01-20', loja, plataforma: loja, url: 'https://store.steampowered.com/' });
+  const r = juntaLojas([[j('S1', 'Steam'), j('S2', 'Steam'), j('S3', 'Steam')], [j('N1', 'Nintendo'), j('N2', 'Nintendo')]], { hoje: HOJE, fim: FIM });
+  assert.deepEqual(r.map((i) => i.nome), ['S1', 'N1', 'S2', 'N2', 'S3']);
+});
