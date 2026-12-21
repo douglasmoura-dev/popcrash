@@ -22,12 +22,15 @@ function run() {
     proc.kill('SIGTERM');
     setTimeout(() => proc.exitCode === null && proc.signalCode === null && proc.kill('SIGKILL'), 30_000).unref();
   }, FILL_MAX_MS);
-  proc.on('exit', (code, signal) => {
+  const fim = (msg) => {
     clearTimeout(prazo);
     running = false;
     child = null;
-    console.log(`[worker] fill-news terminou com código ${code}${signal ? ` (${signal})` : ''}`);
-  });
+    console.log(`[worker] fill-news ${msg}`);
+  };
+  proc.on('exit', (code, signal) => fim(`terminou com código ${code}${signal ? ` (${signal})` : ''}`));
+  // spawn que falha (ex.: sem memória) não dispara 'exit': sem isto o worker ficaria "rodando" para sempre.
+  proc.on('error', (e) => { if (proc.exitCode === null && running && child === proc) fim(`não iniciou: ${e.message}`); });
 }
 
 run();
