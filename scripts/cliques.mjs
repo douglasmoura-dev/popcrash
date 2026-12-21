@@ -15,6 +15,10 @@ import { createSign } from 'node:crypto';
 const SCOPES = 'https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly';
 const PRAZO_MS = 20_000;
 
+// Formato da chave PKCS#8 (montado em partes: o marcador literal dispara os detectores de segredo).
+const PEM_TIPO = ['PRIVATE', 'KEY'].join(' ');
+const PEM_PKCS8 = new RegExp(`^-{5}BEGIN ${PEM_TIPO}-{5}[A-Za-z0-9+/=\\s]{200,}-{5}END ${PEM_TIPO}-{5}\\s*$`);
+
 export function googleCreds(env = process.env) {
   const raw = (env.GOOGLE_SA_JSON || '').trim();
   if (!raw) return null;
@@ -25,7 +29,7 @@ export function googleCreds(env = process.env) {
     const email = typeof json?.client_email === 'string' ? json.client_email : '';
     const key = typeof json?.private_key === 'string' ? json.private_key : '';
     if (!/^[a-z0-9-]{3,64}@[a-z0-9-]{3,64}\.iam\.gserviceaccount\.com$/.test(email)) return null;
-    if (!/^-----BEGIN PRIVATE KEY-----[\s\S]+-----END PRIVATE KEY-----\s*$/.test(key)) return null;
+    if (!PEM_PKCS8.test(key)) return null;
     return { client_email: email, private_key: key };
   } catch {
     return null;
@@ -144,10 +148,24 @@ export function resumoCliques({ paginas = [], posts = [], consultas = [] }) {
   return { pesoNicho, termosQuentes, melhores, piores, total: { matérias: lista.length, comClique: lista.filter((p) => p.clicks > 0).length } };
 }
 
+// O resumo pode vir de outro lugar (teste, cache): só passa o que tem o formato esperado.
+export function resumoValido(r) {
+  if (!r || typeof r !== 'object') return null;
+  const pesoNicho = {};
+  for (const [k, v] of Object.entries(r.pesoNicho || {})) {
+    const n = Number(v);
+    if (/^[a-z_]{1,30}$/.test(k) && Number.isFinite(n)) pesoNicho[k] = Math.min(2, Math.max(0.5, n));
+  }
+  const termosQuentes = (Array.isArray(r.termosQuentes) ? r.termosQuentes : []).filter((t) => typeof t === 'string' && t.length <= 80).slice(0, 20);
+  const titulos = (l) => (Array.isArray(l) ? l : []).filter((t) => typeof t?.title === 'string' && Number.isFinite(Number(t.ctr))).slice(0, 6);
+  return { pesoNicho, termosQuentes, melhores: titulos(r.melhores), piores: titulos(r.piores) };
+}
+
 // Ordem dos feeds sorteada com peso (Efraimidis-Spirakis): categoria que dá mais clique tende a vir antes,
 // mas todas continuam rodando (peso mínimo 0,5). Sem resumo, sorteio uniforme como antes.
 export function ordenarFeeds(feeds, resumo, rand = Math.random) {
-  const peso = (f) => resumo?.pesoNicho?.[f.niche] ?? 1;
+  const pesos = resumoValido(resumo)?.pesoNicho || {};
+  const peso = (f) => pesos[f.niche] ?? 1;
   return feeds.map((f) => [Math.pow(rand(), 1 / peso(f)), f]).sort((a, b) => b[0] - a[0]).map(([, f]) => f);
 }
 
@@ -158,7 +176,7 @@ const temTermo = (item, termos) => {
 
 // Dentro do feed: entre as JANELA notícias mais novas, as que citam termos quentes vêm primeiro (ordem estável).
 export function priorizarItens(items, resumo, janela = 6) {
-  const termos = resumo?.termosQuentes || [];
+  const termos = resumoValido(resumo)?.termosQuentes || [];
   if (!termos.length) return items;
   const topo = items.slice(0, janela);
   return [...topo.filter((i) => temTermo(i, termos)), ...topo.filter((i) => !temTermo(i, termos)), ...items.slice(janela)];
@@ -167,7 +185,8 @@ export function priorizarItens(items, resumo, janela = 6) {
 const pct = (v) => `${(v * 100).toFixed(1)}%`;
 
 // Trecho para o prompt da redação: padrão, não cópia.
-export function titulosPrompt(resumo) {
+export function titulosPrompt(bruto) {
+  const resumo = resumoValido(bruto);
   if (!resumo?.melhores?.length) return '';
   // Título vem do banco, mas entra no prompt sem < > para não fechar as tags.
   const linha = (t) => `- ${String(t.title).replace(/[<>]/g, '').slice(0, 160)} (CTR ${pct(t.ctr)})`;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import { googleCreds, jwtAssertion, slugDe, resumoCliques, ordenarFeeds, priorizarItens, titulosPrompt, carregarCliques } from './cliques.mjs';
+import { resumoValido, googleCreds, jwtAssertion, slugDe, resumoCliques, ordenarFeeds, priorizarItens, titulosPrompt, carregarCliques } from './cliques.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
@@ -117,4 +117,12 @@ test('googleToken reaproveita o token até perto de vencer', async () => {
   assert.equal(await googleToken(c, f, 0), 't1');
   assert.equal(await googleToken(c, f, 1000), 't1');
   assert.equal(await googleToken(c, f, 3400_000), 't2');
+});
+
+test('resumoValido descarta peso fora do formato e termo que não é texto', () => {
+  const r = resumoValido({ pesoNicho: { games: 9, filmes: 'x', 'DROP TABLE': 1 }, termosQuentes: ['gta 6', 42, null], melhores: [{ title: 1, ctr: 0.1 }] });
+  assert.deepEqual(r.pesoNicho, { games: 2 });
+  assert.deepEqual(r.termosQuentes, ['gta 6']);
+  assert.deepEqual(r.melhores, []);
+  assert.equal(resumoValido(null), null);
 });
