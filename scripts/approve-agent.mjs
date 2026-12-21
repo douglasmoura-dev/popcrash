@@ -9,7 +9,7 @@ import { aiCliches } from './ai-style.mjs';
 import { consistencyChecks } from './consistencia.mjs';
 import {
   pendenciasEditoriais, encurtarTitulo, ajustarMeta, checklistClique, linksInternos, semLinksQuebrados, comLeiaTambem,
-  contextoRelacionado, relacionadasPorTag, creditoUnico, semCredito, pacoteSocial, corrigirRodada, RODADAS,
+  contextoRelacionado, relacionadasPorTag, creditoUnico, semCredito, pacoteSocial, corrigirRodada, ANGULO_FEITO, RODADAS,
 } from './padrao-editorial.mjs';
 import { titleSubject } from './trailer.mjs';
 import { splitContent, buildSurface, withSurface } from './a2ui.mjs';
@@ -50,7 +50,8 @@ export function buildJudgePrompt({ approved, rejected }, post) {
     (cliches.length ? `Clichês de IA encontrados no texto: ${cliches.join(', ')}.\n` : '') +
     'Ângulo próprio: "angulo" é true só se o texto, além de recontar o fato da fonte, tem um parágrafo que diz o que isso muda ' +
     'para o leitor, compara com algo concreto (versão anterior, concorrente, preço ou data de antes) ou dá contexto brasileiro; ' +
-    'reescrita pura do comunicado ou da fonte é false.\n' +
+    'reescrita pura do comunicado ou da fonte é false. A falta de ângulo vai só nesse campo: não é motivo para reprovar ' +
+    '(o ângulo é conferido e corrigido à parte).\n' +
     'Responda só com JSON: {"decisao":"aprovar|reprovar|pendente","confianca":0.0,"angulo":true,"motivo":"uma frase"}'
   );
 }
@@ -235,7 +236,7 @@ async function etapaTexto(post, examples, deps) {
 }
 
 export function pendenciasFinais(post, { genericCover, incons, judge, injected, clique }) {
-  const extra = clique === false || injected ? [] : [...checklistClique(post, { links: post.linksOk || [], angulo: judge.angulo }), ...falhasA2ui(post)];
+  const extra = clique === false || injected ? [] : [...checklistClique(post, { links: post.linksOk || [], angulo: Boolean(judge.angulo || post.anguloProprio) }), ...falhasA2ui(post)];
   const semJuiz = post.imagensSemJuiz ? ['imagens do corpo sem conferência (visão fora do ar)'] : [];
   return [...pendenciasEditoriais(post, { genericCover, inconsistente: incons.length > 0 }), ...extra, ...semJuiz];
 }
@@ -303,7 +304,7 @@ export async function rodadasClique(post, examples, judge, deps) {
   const { db, ask, statuses } = deps;
   for (let r = 1; r <= RODADAS; r++) {
     await padraoClique(post, deps);
-    const falhas = [...checklistClique(post, { links: post.linksOk || [], angulo: judge.angulo }), ...falhasA2ui(post)];
+    const falhas = [...checklistClique(post, { links: post.linksOk || [], angulo: Boolean(judge.angulo || post.anguloProprio) }), ...falhasA2ui(post)];
     if (!falhas.length) {
       if (r > 1) console.log(`[clique] post ${post.id} cumpriu o checklist na rodada ${r}`);
       return judge;
@@ -322,7 +323,9 @@ export async function rodadasClique(post, examples, judge, deps) {
       await db.unsafe(MUD_SQL[col], [val, Number(post.id), statuses.pending]);
       post[col] = val;
     }
-    console.log(`[clique] post ${post.id} corrigido: ${Object.keys(mud).join(', ')}`);
+    // Ângulo escrito e validado pelo código (só fatos da matéria) cumpre o item; o juiz segue decidindo o resto.
+    if (mud[ANGULO_FEITO]) post.anguloProprio = true;
+    console.log(`[clique] post ${post.id} corrigido: ${Object.keys(mud).join(', ')}${mud[ANGULO_FEITO] ? ' (ângulo)' : ''}`);
     if (mud.content || mud.title) judge = await judgePost(examples, post, ask);
   }
   return judge;
