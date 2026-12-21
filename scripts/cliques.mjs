@@ -205,7 +205,9 @@ export function titulosPrompt(bruto) {
   const resumo = resumoValido(bruto);
   if (!resumo?.melhores?.length) return '';
   // Título vem do banco, mas entra no prompt sem < > para não fechar as tags.
-  const linha = (t) => `- ${String(t.title).replace(/[<>]/g, '').slice(0, 160)} (CTR ${pct(t.ctr)})`;
+  // Sem < >, quebra de linha ou caractere de controle: um título não consegue abrir/fechar tag nem virar instrução em linha própria.
+  const limpo = (v) => String(v).replace(/[<>\u0000-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+  const linha = (t) => `- ${limpo(t.title)} (CTR ${pct(Math.min(1, Math.max(0, Number(t.ctr))))})`;
   const bons = resumo.melhores.map(linha).join('\n');
   const ruins = (resumo.piores || []).map(linha).join('\n');
   return `\n<titulos_que_dao_clique>\nTítulos do PopCrash que mais deram clique no Google nas últimas semanas. Use o padrão (dado concreto, nome conhecido no início, promessa clara), nunca copie:\n${bons}${ruins ? `\nTítulos que quase ninguém clicou (evite o padrão):\n${ruins}` : ''}\n</titulos_que_dao_clique>`;
@@ -235,7 +237,8 @@ export async function carregarCliques({ db, env = process.env, fetchFn = fetch, 
     const posts = (Array.isArray(linhasDb) ? linhasDb : []).filter(postValido).map(postLimpo);
     const resumo = resumoCliques({ paginas: [...paginas.values()], posts, consultas });
     if (!resumo) { log('[cliques] sem dados de clique na janela'); return null; }
-    log(`[cliques] ${resumo.total.comClique}/${resumo.total.matérias} matérias com clique; pesos ${JSON.stringify(resumo.pesoNicho)}; termos ${resumo.termosQuentes.slice(0, 8).join(', ')}`);
+    // Só números no log: termos vêm de buscas do Google e não são registrados.
+    log(`[cliques] ${resumo.total.comClique}/${resumo.total.matérias} matérias com clique; pesos ${JSON.stringify(resumo.pesoNicho)}; ${resumo.termosQuentes.length} termo(s) quente(s)`);
     // O fill-news só recebe o resumo já validado (pesos, termos e títulos no formato esperado).
     return { ...resumoValido(resumo), total: resumo.total };
   } catch (e) {
