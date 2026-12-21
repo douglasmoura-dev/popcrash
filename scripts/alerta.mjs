@@ -42,8 +42,12 @@ export function decidir({ tipo, ativo, assunto, texto, estado, now = Date.now(),
 }
 
 export async function enviar({ assunto, texto }, cfg = alertConfig(), fetcher = fetch) {
+  // Só o assunto e o texto do alerta (contagens e horas) vão para o log; chave e endereços nunca.
   console.error(`[alerta] ${assunto}: ${texto}`);
-  if (!cfg.key || !cfg.from) return false;
+  if (!/^re_[A-Za-z0-9_]{8,}$/.test(cfg.key || '') || !cfg.from || !cfg.to) {
+    console.error('[alerta] e-mail desligado: RESEND_API_KEY/ALERT_EMAIL_FROM ausentes ou inválidas');
+    return false;
+  }
   const quando = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
   const html = `<p>${esc(texto)}</p><p style="color:#666">${esc(quando)} (Brasília). Logs: Coolify, app popcrash-news.</p>`;
   try {
@@ -56,7 +60,7 @@ export async function enviar({ assunto, texto }, cfg = alertConfig(), fetcher = 
     if (!res.ok) console.error(`[alerta] Resend respondeu ${res.status}`);
     return res.ok;
   } catch (e) {
-    console.error(`[alerta] e-mail não enviado: ${e instanceof Error ? e.message : e}`);
+    console.error(`[alerta] e-mail não enviado: ${String(e instanceof Error ? e.message : e).slice(0, 200)}`);
     return false;
   }
 }

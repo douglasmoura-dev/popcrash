@@ -35,8 +35,8 @@ test('enviar sem chave só registra; com chave chama o Resend', async () => {
   const fake = async (url, opt) => { chamado = { url, body: JSON.parse(opt.body) }; return { ok: true, status: 200 }; };
   assert.equal(await enviar({ assunto: 's', texto: 't' }, { key: '', from: '' }, fake), false);
   assert.equal(chamado, null);
-  assert.equal(await enviar({ assunto: 's', texto: '<b>' }, { key: 'k', from: 'f@x', to: 'y@x' }, fake), true);
+  assert.equal(await enviar({ assunto: 's', texto: '<b>' }, { key: 're_chave12345', from: 'f@x.io', to: 'y@x.io' }, fake), true);
   assert.equal(chamado.url, 'https://api.resend.com/emails');
-  assert.deepEqual(chamado.body.to, ['y@x']);
+  assert.deepEqual(chamado.body.to, ['y@x.io']);
   assert.ok(chamado.body.html.includes('&lt;b&gt;'));
 });

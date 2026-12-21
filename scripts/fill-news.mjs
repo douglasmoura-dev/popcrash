@@ -293,7 +293,7 @@ async function rewrite(item, niche) {
   // 21/12: fonte em português (g1) saía com 40-85% copiado mesmo na segunda tentativa, porque o modelo via o texto
   // original. Se a primeira copiou, a segunda escreve só a partir de uma lista de fatos em estilo telegráfico.
   const copiou = isCopy(written(out), source);
-  const fatos = copiou ? await fatosDaFonte(item).catch((e) => { console.error(`  fatos da fonte falharam: ${e.message}`); return null; }) : null;
+  const fatos = copiou ? await fatosDaFonte(item).catch((e) => { console.error(`  fatos da fonte falharam: ${String(e.message).slice(0, 200)}`); return null; }) : null;
   const again = await rewriteJson(item, niche, true, { evitar: copiedExcerpts(written(out), source), fatos });
   if (again.categoria === 'descartar') return again;
   if (isCopy(written(again), source)) {
