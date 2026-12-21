@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { SITE_URL } from '@/lib/seo';
 import type { Row } from 'postgres';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import { safeUrl } from '@/lib/html';
 import { renderContent } from '@/lib/render';
@@ -519,7 +519,13 @@ async function MotivoAgente({ id }: { id: number }) {
 
 export default async function PreviewPage(props: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   const searchParams = await props.searchParams;
-  const id = Number((await props.params).id);
+  const param = (await props.params).id;
+  const id = Number(param);
+  // Link interno do texto (/posts/<slug>) clicado na prévia: no subdomínio cai aqui; abre a mesma matéria no backoffice.
+  if (!/^\d+$/.test(param)) {
+    const [alvo] = await db.unsafe('SELECT id FROM posts WHERE slug = $1', [decodeURIComponent(param)]);
+    if (alvo) redirect(`/admin/posts/${alvo.id}`);
+  }
   if (!Number.isInteger(id) || id <= 0) notFound();
   const [post] = await db.unsafe('SELECT *, status::text AS status, md5(content) AS content_version FROM posts WHERE id = $1', [id]);
   if (!post) notFound();

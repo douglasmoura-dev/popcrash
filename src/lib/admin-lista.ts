@@ -107,3 +107,18 @@ export async function proximaPendente(id: number, createdAt: unknown, f: Filtros
   const [row] = await db`SELECT id FROM posts WHERE ${where} AND id <> ${id} ORDER BY ${ordem} LIMIT 1`;
   return row ? Number(row.id) : null;
 }
+
+export type Fixada = { id: number; title: string; cover_url: string | null; posicao: number | null };
+
+// Fixadas na ordem do carrossel da home. A home pula as que saíram do ar: elas ficam sem posição, mas ocupam vaga.
+export async function fixadasNaHome(): Promise<Fixada[]> {
+  const ids = await pinnedIds();
+  if (!ids.length) return [];
+  const rows = await db`
+    SELECT id, title, cover_url, status::text AS status FROM posts
+    WHERE id = ANY(${ids}::bigint[]) ORDER BY array_position(${ids}::bigint[], id::bigint)`;
+  let n = 0;
+  return rows.map((r) => ({
+    id: Number(r.id), title: String(r.title), cover_url: r.cover_url, posicao: r.status === PUBLISHED ? ++n : null,
+  }));
+}

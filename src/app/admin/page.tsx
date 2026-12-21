@@ -7,9 +7,9 @@ import { safeUrl } from '@/lib/html';
 import { NICHES, formatDate, nicheLabel } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
 import { INSTAGRAM, ORDENS, PERIODOS, SEM_CATEGORIA, lerFiltros, situacoesDe, temFiltro, urlDaLista, type Filtros as F } from '@/lib/admin-filtros';
-import { LISTA_COOKIE, NICHOS, listar, seguradas, type ContagemNicho } from '@/lib/admin-lista';
+import { LISTA_COOKIE, NICHOS, fixadasNaHome, listar, seguradas, type ContagemNicho, type Fixada } from '@/lib/admin-lista';
 import { approvePost, pinPost, rejectPost, setStatus, unpinPost } from './actions';
-import { pinnedIds } from '@/lib/home-pins';
+import { MAX_PINS } from '@/lib/home-pins';
 import { AdminShell } from './_ui/AdminShell';
 import { Filtros } from './_ui/Filtros';
 import { registros as registrosInstagram } from '@/lib/instagram';
@@ -29,17 +29,20 @@ export default async function AdminPage(props: { searchParams: Promise<Record<st
   const schema = await postsSchema();
   const presas = await seguradas();
   const { rows, total, nichos, pagina, paginas } = await listar(filtros, presas);
-  const [ig, pins] = await Promise.all([
+  const [ig, fixadas] = await Promise.all([
     registrosInstagram(rows.map((r) => Number(r.id))).catch(() => new Map()),
-    pinnedIds().then((ids) => new Set(ids)),
+    fixadasNaHome(),
   ]);
   const atual = { ...filtros, p: pagina };
   const back = urlDaLista(atual, { p: pagina });
+  const pins = new Map(fixadas.map((x) => [x.id, x]));
   const filtrado = temFiltro(filtros);
 
   return (
     <AdminShell active={filtros.s}>
       <header className="adm-head"><h1>{TITULO[filtros.s]}</h1></header>
+
+      {filtros.s === 'publicadas' && <NaHome fixadas={fixadas} back={back} />}
 
       <Filtros
         filtros={atual}
@@ -68,7 +71,7 @@ export default async function AdminPage(props: { searchParams: Promise<Record<st
       <ul className="adm-list is-enxuta">
         {rows.map((p) => (
           <Item
-            key={p.id} p={p} back={back} fixada={pins.has(Number(p.id))} motivos={presas.get(Number(p.id))}
+            key={p.id} p={p} back={back} fixada={pins.get(Number(p.id))} motivos={presas.get(Number(p.id))}
             reprovada={rejectedStatus(schema)} mostrarStatus={filtros.s === 'todas'} ig={ig.get(Number(p.id))}
           />
         ))}
@@ -82,6 +85,33 @@ export default async function AdminPage(props: { searchParams: Promise<Record<st
         </nav>
       )}
     </AdminShell>
+  );
+}
+
+// O que está fixado no carrossel da home agora, na ordem em que aparece. Não depende dos filtros da lista.
+function NaHome({ fixadas, back }: { fixadas: Fixada[]; back: string }) {
+  return (
+    <section className="adm-home" aria-labelledby="adm-home-t">
+      <h2 id="adm-home-t">📌 Fixadas na home <small>{fixadas.length} de {MAX_PINS}</small></h2>
+      {!fixadas.length && <p className="adm-empty">Nenhuma. A home está escolhendo os destaques sozinha.</p>}
+      <ol>
+        {fixadas.map((x) => {
+          const cover = safeUrl(x.cover_url);
+          return (
+            <li key={x.id}>
+              <b title={x.posicao ? `Posição ${x.posicao} no carrossel` : 'Fora do ar: não aparece na home'}>{x.posicao ?? '–'}</b>
+              {cover ? <img src={cover} alt="" loading="lazy" /> : <span className="adm-home-vazia" />}
+              <Link href={`/admin/posts/${x.id}`}>{x.title}{x.posicao ? '' : ' (fora do ar)'}</Link>
+              <form action={unpinPost}>
+                <input type="hidden" name="id" value={x.id} />
+                <input type="hidden" name="back" value={back} />
+                <button className="adm-btn" aria-label={`Desafixar ${x.title}`}>Desafixar</button>
+              </form>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 
@@ -109,7 +139,7 @@ function Categorias({ filtros, nichos }: { filtros: F; nichos: ContagemNicho[] }
 const STATUS: Record<string, string> = { published: 'Publicada', draft: 'Para revisar', pending: 'Para revisar', archived: 'Reprovada', rejected: 'Reprovada' };
 
 type ItemProps = {
-  p: Row; back: string; fixada: boolean; motivos?: string[]; reprovada: string | null; mostrarStatus: boolean;
+  p: Row; back: string; fixada?: Fixada; motivos?: string[]; reprovada: string | null; mostrarStatus: boolean;
   ig?: { ativo: boolean; estado: string; fotos: unknown[] };
 };
 
@@ -119,7 +149,7 @@ function Item({ p, back, fixada, motivos, reprovada, mostrarStatus, ig }: ItemPr
   const href = `/admin/posts/${p.id}`;
   const publicada = p.status === PUBLISHED;
   return (
-    <li className="adm-item">
+    <li className={`adm-item${fixada ? ' is-fixada' : ''}`}>
       <Link href={href} className="adm-thumb" tabIndex={-1} aria-hidden="true">
         {cover ? <img src={cover} alt="" loading="lazy" /> : <span>sem capa</span>}
       </Link>
@@ -127,7 +157,7 @@ function Item({ p, back, fixada, motivos, reprovada, mostrarStatus, ig }: ItemPr
         <Link href={href} className="adm-title">{p.title}</Link>
         <div className="adm-meta">
           {mostrarStatus && <span className={`adm-status adm-status-${p.status}`}>{STATUS[p.status] ?? p.status}</span>}
-          {fixada && <strong>📌 Na home</strong>}
+          {fixada && <strong className="adm-fixada">📌 Fixada{fixada.posicao ? ` · posição ${fixada.posicao}` : ''}</strong>}
           <span>{p.niche ? nicheLabel(p.niche) : 'sem categoria'} · {formatDate(p.created_at)}</span>
           {p.status !== reprovada && <IgChip id={Number(p.id)} r={ig} back={back} />}
           {motivos && <span className="adm-motivo" title={motivos.join('; ')}>Segurada: {motivos[0]}{motivos.length > 1 ? ` (+${motivos.length - 1})` : ''}</span>}
