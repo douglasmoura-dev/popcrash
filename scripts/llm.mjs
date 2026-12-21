@@ -23,7 +23,18 @@ export const PROVIDERS = {
   openrouter: { base: 'https://openrouter.ai/api/v1', key: 'OPENROUTER_API_KEY', json: true },
   deepseek: { base: 'https://api.deepseek.com/v1', key: 'DEEPSEEK_API_KEY', json: true },
   gemini: { base: 'https://generativelanguage.googleapis.com/v1beta/openai', key: 'GEMINI_API_KEY', json: true },
+  // 21/12: reserva grátis fora da NVIDIA (Workers AI, endpoint compatível com OpenAI). Mesmo CF_AI_TOKEN da geração
+  // de imagem (PR 338); a conta é a do R2 quando não há CF_ACCOUNT_ID.
+  cloudflare: {
+    base: (env) => `https://api.cloudflare.com/client/v4/accounts/${cfConta(env)}/ai/v1`,
+    key: 'CF_AI_TOKEN',
+    json: false,
+    pronto: (env) => /^[a-f0-9]{32}$/i.test(cfConta(env)) && /^[\w-]{30,80}$/.test(env.CF_AI_TOKEN || ''),
+  },
 };
+function cfConta(env) {
+  return env.CF_ACCOUNT_ID || env.R2_ACCOUNT_ID || '';
+}
 
 export const TIERS = ['free', 'cheap', 'premium'];
 
@@ -33,6 +44,7 @@ export const DEFAULT_CHAIN = [
   // 13/12: nemotron-3-super-120b, llama-4-maverick e qwen3-next respondem HTTP 410 (aposentados na NVIDIA).
   { provider: 'nvidia', model: 'nvidia/nemotron-3-ultra-550b-a55b', tier: 'free', in: 0, out: 0 },
   { provider: 'nvidia', model: 'nvidia/nemotron-3.5-lightning-30b-a3b', tier: 'free', in: 0, out: 0 },
+  { provider: 'cloudflare', model: '@cf/openai/gpt-oss-120b', tier: 'free', in: 0, out: 0 },
   { provider: 'openrouter', model: 'openrouter/free', tier: 'free', in: 0, out: 0 },
   { provider: 'deepseek', model: 'deepseek-chat', tier: 'cheap', in: 0.28, out: 0.42 },
   { provider: 'deepseek', model: 'deepseek-reasoner', tier: 'premium', in: 0.28, out: 0.42 },
@@ -54,7 +66,7 @@ export function chainFromEnv(env = process.env) {
   if (env.NVIDIA_MODEL && !chain.some((m) => m.model === env.NVIDIA_MODEL)) {
     chain = [{ provider: 'nvidia', model: env.NVIDIA_MODEL, tier: 'free', in: 0, out: 0 }, ...chain];
   }
-  return chain.filter((m) => env[PROVIDERS[m.provider].key])
+  return chain.filter((m) => env[PROVIDERS[m.provider].key] && (PROVIDERS[m.provider].pronto?.(env) ?? true))
     .filter((m) => m.tier !== 'premium' || env.LLM_PREMIUM === '1');
 }
 
@@ -129,7 +141,9 @@ async function cachePut(key, value, env) {
 export class OutputError extends Error {}
 
 // Erros vão para log/telemetria: sem nada que pareça chave ou token, e curtos.
-export const redact = (msg) => String(msg)
+// Chaves dos provedores nunca saem em log: o valor de cada env de chave (inclui CF_AI_TOKEN, sem prefixo fixo) vira ***.
+const SEGREDOS = () => Object.values(PROVIDERS).map((p) => process.env[p.key]).filter((v) => v && v.length >= 8);
+export const redact = (msg) => SEGREDOS().reduce((t, v) => t.split(v).join('***'), String(msg))
   .replace(/Bearer\s+\S+/gi, 'Bearer ***')
   .replace(/\b(sk|nvapi|AIza)[-_A-Za-z0-9]{8,}/g, '***')
   .slice(0, 160);
@@ -202,7 +216,8 @@ async function postModel(m, o, env, doFetch, kwargs) {
   // Nemotron raciocina por padrão e gasta o max_tokens pensando (finish length, sem JSON). Redação não precisa disso.
   const useKwargs = kwargs && m.provider === 'nvidia' && /nemotron/i.test(m.model) && !o.think;
   if (useKwargs) body.chat_template_kwargs = { enable_thinking: false };
-  const res = await doFetch(`${p.base}/chat/completions`, {
+  const base = typeof p.base === 'function' ? p.base(env) : p.base;
+  const res = await doFetch(`${base}/chat/completions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${env[p.key]}`, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(o.timeoutMs || 60_000 + Math.max(0, (o.maxTokens || 2000) - 2000) * 30),
