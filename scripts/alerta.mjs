@@ -6,11 +6,16 @@
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const num = (v, d, min) => Math.max(min, Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
 
+// Endereço simples ou "Nome <endereço>"; qualquer outra coisa é tratada como ausente (só loga, não envia).
+const EMAIL = /^(?:[^<>@\r\n]{0,80}<)?[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>?$/;
+const email = (v) => (typeof v === 'string' && EMAIL.test(v.trim()) ? v.trim() : '');
+
 export function alertConfig(env = process.env) {
+  const key = typeof env.RESEND_API_KEY === 'string' && /^re_[A-Za-z0-9_]{8,}$/.test(env.RESEND_API_KEY.trim()) ? env.RESEND_API_KEY.trim() : '';
   return {
-    key: env.RESEND_API_KEY || '',
-    from: env.ALERT_EMAIL_FROM || '',
-    to: env.ALERT_EMAIL_TO || 'contato@popcrash.com.br',
+    key,
+    from: email(env.ALERT_EMAIL_FROM),
+    to: email(env.ALERT_EMAIL_TO) || 'contato@popcrash.com.br',
     hours: num(env.ALERT_HOURS, 6, 1),
     repeatMs: num(env.ALERT_REPEAT_H, 6, 1) * 3_600_000,
   };

@@ -7,6 +7,11 @@ test('config com padrões', () => {
   assert.equal(c.to, 'contato@popcrash.com.br');
   assert.equal(c.hours, 6);
   assert.equal(alertConfig({ ALERT_HOURS: '0' }).hours, 1);
+  const ok = alertConfig({ RESEND_API_KEY: 're_abcdefgh123', ALERT_EMAIL_FROM: 'PopCrash Robô <alertas@news.popcrash.com.br>' });
+  assert.equal(ok.key, 're_abcdefgh123');
+  assert.equal(ok.from, 'PopCrash Robô <alertas@news.popcrash.com.br>');
+  const ruim = alertConfig({ RESEND_API_KEY: 'x', ALERT_EMAIL_FROM: 'nada', ALERT_EMAIL_TO: 'a b@c' });
+  assert.deepEqual([ruim.key, ruim.from, ruim.to], ['', '', 'contato@popcrash.com.br']);
 });
 
 test('horas sem publicar', () => {
