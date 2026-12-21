@@ -13,10 +13,12 @@ seja sejam sido estar esta estao estava estavam esteve ter tem tinha tiveram tev
 ele ela eles elas isso isto esse essa esses essas este estes estas aquele aquela lhe lhes nos me te voce voces todo toda todos todas
 outro outra outros outras cada ano anos dia dias vez vezes partir acordo segundo the of and to in on for with by at from is are was
 were be been it its this that as an or`.split(/\s+/));
-const words = (s) => String(s).replace(/<[^>]+>/g, ' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+// Teto de tamanho (texto do modelo é não confiável): 60 mil caracteres cobrem qualquer matéria e a fonte (6 mil).
+const MAX_CHARS = 60_000;
+const words = (s) => String(s).slice(0, MAX_CHARS).replace(/<[^>]+>/g, ' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .split(/[^a-z0-9]+/).filter(Boolean);
 // Citações curtas entre aspas (até 40 palavras) são permitidas: saem da conta nos dois textos.
-const semCitacoes = (s) => String(s).replace(/["“”«»]([^"“”«»]{1,400})["“”«»]/g, (m, q) => (q.split(/\s+/).length <= 40 ? ' ' : m));
+const semCitacoes = (s) => String(s).slice(0, MAX_CHARS).replace(/["“”«»]([^"“”«»]{1,400})["“”«»]/g, (m, q) => (q.split(/\s+/).length <= 40 ? ' ' : m));
 
 function shingles(list, size = SIZE, minContent = 0) {
   const out = new Set();

@@ -29,3 +29,10 @@ test('copiedExcerpts devolve os trechos emendados', () => {
   assert.match(trechos[0], /dublagem em portugues e custara r 399 nas lojas brasileiras/);
   assert.ok(copiedShare(reescrita, fonte) > 0.08);
 });
+
+test('texto gigante é cortado no teto de tamanho', () => {
+  const enorme = 'palavra '.repeat(200_000);
+  const t = Date.now();
+  assert.equal(typeof copiedShare(enorme, enorme), 'number');
+  assert.ok(Date.now() - t < 5000);
+});
