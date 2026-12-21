@@ -109,54 +109,63 @@ export function articleLinks(html = '', base, max = 6) {
   return out;
 }
 
-// Carrega os itens de uma fonte. deps: fetchFeed(url) -> Response, parseFeed(xml) -> itens, loadPage(url) -> [item].
-// Retorna { items, via } (via = endereço que funcionou) ou lança com o motivo de cada tentativa.
-export async function loadSource(feed, { fetchFeed, parseFeed, loadPage, log = console.log }) {
-  const erros = [];
-  const tryFeed = async (url) => {
-    try {
-      const res = await fetchFeed(url);
-      if (!res.ok) { erros.push(`${url}: HTTP ${res.status}`); return null; }
-      const body = await res.text();
-      if (isFeedXml(body)) return { items: parseFeed(body), via: url };
-      // Página HTML no lugar do feed: o RSS que ela anuncia vale como próxima tentativa.
-      const found = feedLinkIn(body.slice(0, 300_000), url);
-      erros.push(`${url}: resposta não é RSS`);
-      return found && hostOk(found) ? { found } : null;
-    } catch (e) {
-      erros.push(`${url}: ${e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message}`);
-      return null;
-    }
-  };
+const motivo = (e) => (e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message);
+
+// Uma tentativa de RSS: { items } se veio feed, { found } se veio HTML que anuncia outro RSS, null se falhou.
+async function tentarFeed(url, { fetchFeed, parseFeed }, erros) {
+  let res;
+  try { res = await fetchFeed(url); } catch (e) { erros.push(`${url}: ${motivo(e)}`); return null; }
+  if (!res.ok) { erros.push(`${url}: HTTP ${res.status}`); return null; }
+  const body = await res.text();
+  if (isFeedXml(body)) return { items: parseFeed(body), via: url };
+  erros.push(`${url}: resposta não é RSS`);
+  const found = feedLinkIn(body.slice(0, 300_000), url);
+  return found && hostOk(found) ? { found } : null;
+}
+
+// Endereços de RSS em ordem: url, alt, home; um RSS anunciado numa página entra logo em seguida.
+async function viaRss(feed, deps, erros) {
   const tried = new Set();
   const queue = [feed.url, ...(feed.alt || []), new URL('/', feed.url).href];
   while (queue.length) {
     const url = queue.shift();
     if (tried.has(url)) continue;
     tried.add(url);
-    const r = await tryFeed(url);
-    if (r?.items) {
-      if (url !== feed.url) log(`feed ${feed.url}: usando ${url}`);
-      return r;
-    }
-    if (r?.found && !tried.has(r.found)) queue.unshift(r.found);
+    const r = await tentarFeed(url, deps, erros);
+    if (r?.items) return r;
+    if (r?.found) queue.unshift(r.found);
+  }
+  return null;
+}
+
+// Site sem RSS: as matérias linkadas na página viram itens (cada uma pelo loadPage).
+async function viaLista(listing, { fetchFeed, loadPage }, erros) {
+  const res = await fetchFeed(listing);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const links = articleLinks((await res.text()).slice(0, 1_000_000), listing);
+  if (!links.length) throw new Error('nenhum link de matéria');
+  const items = [];
+  for (const link of links) {
+    try { items.push(...await loadPage(link)); } catch (e) { erros.push(`${link}: ${e.message}`); }
+  }
+  return items.length ? { items, via: listing } : null;
+}
+
+// Carrega os itens de uma fonte. deps: fetchFeed(url) -> Response, parseFeed(xml) -> itens, loadPage(url) -> [item].
+// Retorna { items, via } (via = endereço que funcionou) ou lança com o motivo de cada tentativa.
+export async function loadSource(feed, deps) {
+  const log = deps.log || console.log;
+  const erros = [];
+  const rss = await viaRss(feed, deps, erros);
+  if (rss) {
+    if (rss.via !== feed.url) log(`feed ${feed.url}: usando ${rss.via}`);
+    return rss;
   }
   if (feed.listing) {
-    try {
-      const res = await fetchFeed(feed.listing);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const links = articleLinks((await res.text()).slice(0, 1_000_000), feed.listing);
-      if (!links.length) throw new Error('nenhum link de matéria');
-      const items = [];
-      for (const link of links) {
-        try { items.push(...await loadPage(link)); } catch (e) { erros.push(`${link}: ${e.message}`); }
-      }
-      if (items.length) {
-        log(`feed ${feed.url}: sem RSS, usando a lista de ${feed.listing} (${items.length} matéria(s))`);
-        return { items, via: feed.listing };
-      }
-    } catch (e) {
-      erros.push(`${feed.listing}: ${e.message}`);
+    const lista = await viaLista(feed.listing, deps, erros).catch((e) => { erros.push(`${feed.listing}: ${motivo(e)}`); return null; });
+    if (lista) {
+      log(`feed ${feed.url}: sem RSS, usando a lista de ${feed.listing} (${lista.items.length} matéria(s))`);
+      return lista;
     }
   }
   throw new Error(erros.join(' | ') || 'sem resposta');
