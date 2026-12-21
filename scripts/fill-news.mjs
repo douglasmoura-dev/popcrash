@@ -174,6 +174,12 @@ const FEEDS = (process.env.FEEDS ? JSON.parse(process.env.FEEDS) : DEFAULT_FEEDS
     return ok;
   });
 
+// Pauta (21/12, Douglas: notícias perdidas nas 19h de worker travado): PAUTA=[{"niche":"animes","url":"https://..."}]
+// vira matéria antes dos feeds, com as mesmas checagens (anti-cópia, relato pessoal, duplicada). Só https público.
+const PAUTA = (() => {
+  try { return JSON.parse(process.env.PAUTA || '[]'); } catch { console.error('PAUTA inválida (precisa ser JSON)'); return []; }
+})().filter((f) => typeof f?.niche === 'string' && isPublicHttps(f?.url) && !BLOCKED.test(new URL(f.url).hostname));
+
 if (!process.env.DATABASE_URL || !process.env.NVIDIA_API_KEY) {
   console.error('Faltam DATABASE_URL e/ou NVIDIA_API_KEY');
   process.exit(1);
@@ -771,6 +777,17 @@ async function loadItems(url) {
   return parseFeed(body);
 }
 
+// Uma página de notícia vira item no formato do feed (título do og:title ou <title>, texto do <article>).
+async function loadPage(url) {
+  const res = await fetchFeed(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const html = (await res.text()).slice(0, 600_000);
+  const meta = html.match(/<meta[^>]+property=["']og:title["'][^>]*>/i)?.[0]?.match(/content=["']([^"']+)["']/i)?.[1];
+  const title = stripHtml((meta || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"'));
+  const corpo = (html.match(/<article\b[\s\S]*<\/article>/i)?.[0] || html).slice(0, 200_000);
+  return [{ title, link: url, text: pageText(html).slice(0, 6000), videos: youtubeIds(corpo), embeds: '', corpo }];
+}
+
 // Matérias antigas sem capa: a IA diz o nome oficial exato do assunto (jogo, filme, produto) e a busca usa ele.
 // Sem resposta da IA, usa o trecho do título antes de ":" (nunca palavras soltas como "GTA" ou "Star Wars").
 async function subjectFor(title, ask = askText) {
@@ -1319,12 +1336,12 @@ async function saveTelemetry(postId, summary) {
 const recentTitles = (await db`select title from posts where created_at > now() - interval '3 days'`).map((r) => r.title);
 
 // Ordem dos feeds sorteada a cada rodada: com MAX_PER_RUN baixo, os últimos da lista (ex.: animes) nunca rodariam.
-const feedOrder = FEEDS.map((f) => [Math.random(), f]).sort((a, b) => a[0] - b[0]).map(([, f]) => f);
+const feedOrder = [...PAUTA.map((f) => ({ intl: true, ...f, pauta: true })), ...FEEDS.map((f) => [Math.random(), f]).sort((a, b) => a[0] - b[0]).map(([, f]) => f)];
 let created = 0;
 for (const feed of feedOrder) {
   if (created >= MAX_PER_RUN) break;
   try {
-    const items = await loadItems(feed.url);
+    const items = feed.pauta ? await loadPage(feed.url) : await loadItems(feed.url);
     let done = 0;
     for (const item of items) {
       if (done >= MAX_PER_FEED || created >= MAX_PER_RUN) break;
