@@ -1,26 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buscaFilmes, buscaJogos, candidatosTmdb, dataExtenso, estreiaBrasil, jogosDaRawg, juntaAgenda, type ItemLancamento } from './lancamentos.ts';
+import { buscaFilmes, candidatosTmdb, dataExtenso, estreiaBrasil, juntaAgenda, type ItemLancamento } from './lancamentos.ts';
 
 const HOJE = '2026-12-21';
 
 test('dataExtenso: formato da agenda', () => {
   assert.equal(dataExtenso('2027-02-04'), '4 de fevereiro de 2027');
-});
-
-test('jogosDaRawg: só data cravada, futura, sem 31/12 e com gente esperando', () => {
-  const json = { results: [
-    { name: 'Jogo A', slug: 'jogo-a', released: '2027-01-15', tba: false, added: 500, parent_platforms: [{ platform: { name: 'PC' } }, { platform: { name: 'PlayStation' } }] },
-    { name: 'TBA', slug: 'tba', released: '2027-02-01', tba: true, added: 900 },
-    { name: 'Provisório', slug: 'p', released: '2027-12-31', tba: false, added: 900 },
-    { name: 'Passado', slug: 'x', released: '2026-12-01', tba: false, added: 900 },
-    { name: 'Ninguém liga', slug: 'n', released: '2027-01-10', tba: false, added: 2 },
-  ] };
-  const r = jogosDaRawg(json, { hoje: HOJE, fim: '2028-01-31' });
-  assert.deepEqual(r.map((g) => g.nome), ['Jogo A']);
-  assert.deepEqual(r[0].onde, ['PC', 'PlayStation']);
-  assert.equal(r[0].fonte?.url, 'https://rawg.io/games/jogo-a');
-  assert.deepEqual(jogosDaRawg({ erro: 1 }, { hoje: HOJE, fim: '2027-03-01' }), []);
 });
 
 test('estreiaBrasil: usa a data BR de cinema; sem BR = null', () => {
@@ -41,17 +26,17 @@ const ext = (nome: string, iso: string, fonte = 'TMDB'): ItemLancamento => ({ no
 
 test('juntaAgenda: matéria ganha do externo com o mesmo nome, ordena por data e limita por fonte', () => {
   const materia = [{ nome: 'Exodus', data: '7 de abril de 2027', iso: '2027-04-07', href: '/posts/exodus', materia: 'M', niche: 'games' }];
-  const filmes = [ext('Filme 1', '2027-01-05'), ext('Filme 2', '2027-01-06'), ext('Filme 3', '2027-01-07')];
-  const jogos = [ext('EXODUS', '2027-04-07', 'RAWG'), ext('Jogo 1', '2027-02-01', 'RAWG')];
+  // Ordem da lista = relevância (Filme 3 é o mais popular): entram os primeiros, a agenda sai por data.
+  const filmes = [ext('Filme 3', '2027-01-07'), ext('Filme 1', '2027-01-05'), ext('Filme 2', '2027-01-06')];
+  const jogos = [ext('EXODUS', '2027-04-07', 'Steam'), ext('Jogo 1', '2027-02-01', 'Xbox')];
   const r = juntaAgenda(materia, [filmes, jogos], { hoje: HOJE, porFonte: 2 });
-  assert.deepEqual(r.map((i) => i.nome), ['Filme 1', 'Filme 2', 'Jogo 1', 'Exodus']);
+  assert.deepEqual(r.map((i) => i.nome), ['Filme 1', 'Filme 3', 'Jogo 1', 'Exodus']);
   assert.equal(r.find((i) => i.nome === 'Exodus')?.materia, 'M');
 });
 
 test('busca: sem chave não chama a API', async () => {
   let chamou = false;
   const get = async () => { chamou = true; return {}; };
-  assert.deepEqual(await buscaJogos(HOJE, { chave: '', get }), []);
   assert.deepEqual(await buscaFilmes(HOJE, { chave: '', get }), []);
   assert.equal(chamou, false);
 });

@@ -1,8 +1,9 @@
 // Agenda "Próximos lançamentos" da home com o que de fato vem por aí (pedido do Douglas, 21/12), não só o que
-// as matérias citaram. Fontes: TMDB (filmes com data de estreia NO BRASIL, nos cinemas) e RAWG (jogos com data
-// cravada). Datas das matérias continuam valendo e têm prioridade (link "Na matéria"). Sem IA, sem tabela nova:
+// as matérias citaram. Fontes: TMDB (filmes com data de estreia NO BRASIL, nos cinemas) e as lojas oficiais de
+// jogos (Steam, Xbox, Nintendo; ver lancamentos-jogos.ts). Datas das matérias continuam valendo e têm prioridade (link "Na matéria"). Sem IA, sem tabela nova:
 // a resposta das APIs fica no cache do fetch (6 h). Sem chave ou API fora do ar, a agenda segue só com as matérias.
 import type { ItemAgendaHome } from './home-radar.ts';
+import { buscaJogosLojas } from './lancamentos-jogos.ts';
 
 export type Fonte = { nome: string; url: string };
 export type ItemLancamento = Omit<ItemAgendaHome, 'href' | 'materia' | 'niche'> & { href?: string; materia?: string; niche: string | null; fonte?: Fonte };
@@ -15,31 +16,6 @@ export const dataExtenso = (iso: string) => {
 };
 const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const somaDias = (iso: string, dias: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + dias * 864e5).toISOString().slice(0, 10);
-
-// ---------- RAWG (jogos) ----------
-type RawgGame = { name?: string; slug?: string; released?: string | null; tba?: boolean; added?: number; parent_platforms?: { platform?: { name?: string } }[] };
-const PLATAFORMA: Record<string, string> = { PlayStation: 'PlayStation', Xbox: 'Xbox', Nintendo: 'Switch', PC: 'PC', 'Apple Macintosh': '', Linux: '', iOS: 'iOS', Android: 'Android', Web: '' };
-
-// Só jogo com data cravada (tba=false), que já tem gente esperando (added) e de hoje até o fim da janela.
-// 31/12 costuma ser data provisória ("sai no ano X") e fica de fora.
-export function jogosDaRawg(json: unknown, { hoje, fim, minimoEsperando = 20 }: { hoje: string; fim: string; minimoEsperando?: number }): ItemLancamento[] {
-  const lista = (json as { results?: RawgGame[] })?.results;
-  if (!Array.isArray(lista)) return [];
-  return lista
-    .filter((g) => typeof g.name === 'string' && typeof g.released === 'string' && ISO.test(g.released) && !g.tba)
-    .filter((g) => g.released! >= hoje && g.released! <= fim && !g.released!.endsWith('-12-31') && (g.added ?? 0) >= minimoEsperando)
-    .map((g) => {
-      const onde = [...new Set((g.parent_platforms ?? []).map((p) => PLATAFORMA[p.platform?.name ?? ''] ?? p.platform?.name ?? '').filter(Boolean))];
-      return {
-        nome: g.name!.trim(),
-        data: dataExtenso(g.released!),
-        iso: g.released!,
-        ...(onde.length ? { onde } : {}),
-        niche: 'games',
-        fonte: { nome: 'RAWG', url: `https://rawg.io/games/${encodeURIComponent(g.slug ?? '')}` },
-      };
-    });
-}
 
 // ---------- TMDB (filmes) ----------
 type TmdbFilme = { id?: number; title?: string; popularity?: number; adult?: boolean };
@@ -77,14 +53,15 @@ export const filmeTmdb = (c: { id: number; nome: string }, iso: string): ItemLan
 });
 
 // ---------- Junta ----------
-// Matérias primeiro (mesmo título = vale a matéria, que traz o contexto). Depois as fontes externas por data.
+// Matérias primeiro (mesmo título = vale a matéria, que traz o contexto). De cada fonte externa entram os
+// primeiros da lista (já vêm por relevância: popularidade no TMDB, presença em várias lojas); no fim, ordem de data.
 // Garante variedade: no máximo `porFonte` itens de cada fonte externa, para filme não engolir jogo e vice-versa.
 export function juntaAgenda(daMateria: ItemAgendaHome[], externos: ItemLancamento[][], { hoje, limite = 8, porFonte = 4 } = {} as { hoje: string; limite?: number; porFonte?: number }): ItemLancamento[] {
   const vistos = new Set(daMateria.map((i) => norm(i.nome)));
   const extras: ItemLancamento[] = [];
   for (const lista of externos) {
     let n = 0;
-    for (const i of [...lista].sort((a, b) => a.iso.localeCompare(b.iso))) {
+    for (const i of lista) {
       const k = norm(i.nome);
       if (!k || vistos.has(k) || i.iso < hoje || n >= porFonte) continue;
       vistos.add(k);
@@ -105,13 +82,6 @@ const getJson: Get = async (url, init) => {
   if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`);
   return r.json();
 };
-
-export async function buscaJogos(hoje: string, { chave = process.env.RAWG_API_KEY, dias = 90, get = getJson } = {}): Promise<ItemLancamento[]> {
-  if (!chave) return [];
-  const fim = somaDias(hoje, dias);
-  const q = new URLSearchParams({ key: chave, dates: `${hoje},${fim}`, ordering: '-added', page_size: '40' });
-  return jogosDaRawg(await get(`https://api.rawg.io/api/games?${q}`), { hoje, fim });
-}
 
 // TMDB_API_KEY pode ser a chave v3 (query) ou o token v4 (Bearer, começa com "eyJ").
 export async function buscaFilmes(hoje: string, { chave = process.env.TMDB_READ_TOKEN || process.env.TMDB_API_KEY, dias = 90, get = getJson } = {}): Promise<ItemLancamento[]> {
@@ -134,5 +104,6 @@ export async function buscaFilmes(hoje: string, { chave = process.env.TMDB_READ_
 // Uma fonte fora do ar não derruba a outra nem a home.
 export async function lancamentosExternos(hoje: string): Promise<ItemLancamento[][]> {
   const tenta = (p: Promise<ItemLancamento[]>, nome: string) => p.catch((e) => (console.error(`[lancamentos] ${nome}`, e), []));
-  return Promise.all([tenta(buscaFilmes(hoje), 'tmdb'), tenta(buscaJogos(hoje), 'rawg')]);
+  const fim = somaDias(hoje, 90);
+  return Promise.all([tenta(buscaFilmes(hoje), 'tmdb'), tenta(buscaJogosLojas(hoje, fim, 90, getJson), 'lojas')]);
 }
