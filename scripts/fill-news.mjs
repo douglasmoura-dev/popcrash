@@ -744,7 +744,9 @@ await ensureLibrary();
 // Matéria de oferta (12.12, cupom, "abaixo de R$") não é notícia.
 const PROMO = /desconto|promo[çc][ãa]o|oferta|cupom|cashback|black friday|cyber monday|\b(11|12)\.\1\b|abaixo de r\$|por r\$|menor pre[çc]o|pre[çc]o baixo|mercado livre|amazon prime day|achadinho|loteria|mega-sena|lotof[áa]cil|quina|resultado d[ao] (sorteio|concurso)/i;
 const PROMO_PATH = /\/(descontos|achados|ofertas|promocoes|cupons?|guias?|responde|tutoriais?|videos?|podcasts?)\//i;
-const isPromo = (item) => PROMO_PATH.test(item.link) || PROMO.test(`${item.title} ${(item.text || '').slice(0, 400)}`);
+// Fora do tema do site (21/12, post 621: carro da Mercedes vindo do feed geral da Ars Technica).
+const FORA_DO_TEMA = /\/(cars?|autos?|automotive|carros|science|ciencia|health|saude|sports?|esportes)\//i;
+const isPromo = (item) => PROMO_PATH.test(item.link) || FORA_DO_TEMA.test(item.link) || PROMO.test(`${item.title} ${(item.text || '').slice(0, 400)}`);
 
 const errMsg = (e) => (e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message);
 

@@ -283,3 +283,18 @@ test('relato pessoal: fonte de preview/review ou em 1ª pessoa é descartada; ma
   assert.equal(decide(judge, { genericCover: false, pendencias: ['relato pessoal da fonte (preview/review/impressões)'] }), 'reject');
   assert.equal(decide(judge, { genericCover: false, pendencias: ['título em inglês'] }), 'keep');
 });
+
+test('meta cortada no conectivo não vale; tag de ano ou genérica não liga matérias', async () => {
+  const { metaCortada, metaValida, relacionadasPorTag } = await import('./padrao-editorial.mjs');
+  const cortada = 'Arrowhead Games revelou, em dezembro de 2026, alterações no bounce de Stratagem e na direção de Hellpod de Helldivers 2, prometendo melhorar o posicionamento e';
+  assert.equal(metaCortada(cortada), true);
+  assert.equal(metaValida(cortada, { title: 'Helldivers 2', content: 'dezembro de 2026' }), null);
+  assert.equal(metaCortada('Helldivers 2 muda o quique dos estratagemas em fevereiro.'), false);
+  assert.equal(metaCortada('Helldivers 2 muda o quique dos estratagemas e a direção do Hellpod'), false);
+  let chamada = null;
+  const db = { unsafe: async (_sql, args) => { chamada = args; return []; } };
+  assert.deepEqual(await relacionadasPorTag(db, ['2026', 'games', 'Brasil']), []);
+  assert.equal(chamada, null);
+  await relacionadasPorTag(db, ['2026', 'Helldivers 2']);
+  assert.deepEqual(chamada[0], ['helldivers 2']);
+});
