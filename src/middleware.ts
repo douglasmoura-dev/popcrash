@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { SESSION_COOKIE, validSession } from '@/lib/admin-auth';
 import { createLimiter } from '@/lib/rate-limit';
+import { SITE_URL } from '@/lib/seo';
 import { verifyAccess } from '@/lib/cf-access';
 
 // Limites best-effort, na memória de cada instância (sem Redis/KV de propósito): barram rajadas de uma
@@ -23,6 +24,8 @@ const PUBLIC = new Set(['/admin/login', '/admin/login/confirmar']);
 // O backoffice mora no subdomínio próprio; no site público /admin não existe (404).
 const BACKOFFICE_HOST = 'backoffice.popcrash.com.br'; // fixo: o matcher abaixo precisa ser estático
 const ARQUIVO_PUBLICO = /^\/(?!admin\/|api\/)[\w\-/]+\.(svg|png|jpe?g|webp|avif|gif|ico|txt|woff2?)$/;
+// Páginas do site que a prévia da matéria linka (categoria, tema, autor...): no subdomínio vão para o site público.
+const PAGINA_DO_SITE = /^\/(categoria|tema|autor|busca|newsletter|sobre|contato|politica-editorial|privacidade|termos)(\/|$)/;
 const hostOf = (req: NextRequest) => (req.headers.get('host') || '').split(':')[0].toLowerCase();
 
 // No subdomínio, "/x" é servido por "/admin/x" (rewrite; a URL fica sem /admin).
@@ -32,6 +35,7 @@ async function backoffice(req: NextRequest) {
   const path = req.nextUrl.pathname;
   // Arquivos de public/ (ex.: /a2ui/mundo.svg, base do bloco Mapa) são os mesmos do site: sem rewrite para /admin.
   if (ARQUIVO_PUBLICO.test(path)) return NextResponse.next();
+  if (PAGINA_DO_SITE.test(path)) return NextResponse.redirect(new URL(path + req.nextUrl.search, SITE_URL));
   const internal = isAdminPath(path) ? path : `/admin${path === '/' ? '' : path}`;
   if (!PUBLIC.has(internal) && !(await validSession(req.cookies.get(SESSION_COOKIE)?.value))) {
     const url = req.nextUrl.clone();

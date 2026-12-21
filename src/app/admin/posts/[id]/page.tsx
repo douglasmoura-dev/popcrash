@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { SITE_URL } from '@/lib/seo';
 import type { Row } from 'postgres';
-import { notFound } from 'next/navigation';
+import { cookies } from 'next/headers';
+import { notFound, redirect } from 'next/navigation';
+import { SESSION_COOKIE, validSession } from '@/lib/admin-auth';
 import { db } from '@/lib/db';
 import { safeUrl } from '@/lib/html';
 import { renderContent } from '@/lib/render';
@@ -517,9 +519,22 @@ async function MotivoAgente({ id }: { id: number }) {
   );
 }
 
+// Link interno do texto (/posts/<slug>) clicado na prévia: no subdomínio cai aqui; abre a mesma matéria no backoffice.
+// Só segue para o id numérico achado no banco: nada do endereço vai para o redirect.
+const SLUG = /^(?!\d+$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
+async function abrirPeloSlug(slug: string) {
+  const [alvo] = await db.unsafe('SELECT id FROM posts WHERE slug = $1', [slug]);
+  if (!alvo) notFound();
+  redirect(`/admin/posts/${Number(alvo.id)}`);
+}
+
 export default async function PreviewPage(props: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   const searchParams = await props.searchParams;
-  const id = Number((await props.params).id);
+  // O middleware já barra sem sessão; confere de novo aqui, como a lista e as ações.
+  if (!(await validSession((await cookies()).get(SESSION_COOKIE)?.value))) redirect('/admin/login');
+  const param = (await props.params).id;
+  if (SLUG.test(param)) await abrirPeloSlug(param);
+  const id = Number(param);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const [post] = await db.unsafe('SELECT *, status::text AS status, md5(content) AS content_version FROM posts WHERE id = $1', [id]);
   if (!post) notFound();
