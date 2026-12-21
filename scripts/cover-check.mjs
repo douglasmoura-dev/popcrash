@@ -32,6 +32,8 @@ let safeFetch = fetch;
 export async function initVision(ids, fetcher) {
   if (fetcher) safeFetch = fetcher;
   models = [...new Set([...PREFERRED.filter((m) => ids.has(m)), ...[...ids].filter((m) => VISION.test(m))])].slice(0, 4);
+  // 21/12: a visão da NVIDIA ficou horas em 503; a Cloudflare (Workers AI, grátis) entra como última reserva.
+  if (cfPronto()) models.push(CF_VISION);
   model = models[0] || null;
   downUntil.clear();
   console.log(model ? `Modelo de visão: ${model}` : 'Sem modelo de visão: capas não serão conferidas');
@@ -86,10 +88,20 @@ async function ask(imageUrl, question) {
   throw last || Object.assign(new Error('visão fora do ar'), { transient: true });
 }
 
+const CF_VISION = process.env.CF_VISION_MODEL || '@cf/meta/llama-4-scout-17b-16e-instruct';
+const cfConta = () => process.env.CF_ACCOUNT_ID || process.env.R2_ACCOUNT_ID || '';
+const cfPronto = () => /^[a-f0-9]{32}$/i.test(cfConta()) && /^[\w-]{30,80}$/.test(process.env.CF_AI_TOKEN || '');
+const isCf = (m) => m === CF_VISION && m.startsWith('@cf/');
+
 async function askModel(model, imageUrl, question) {
-  const res = await fetchWithRetry(() => fetch(`${API}/chat/completions`, {
+  const cf = isCf(model);
+  // A Cloudflare recebe a imagem embutida (base64): não depende de ela conseguir baixar da origem.
+  if (cf && !String(imageUrl).startsWith('data:')) imageUrl = (await inline(imageUrl)) || imageUrl;
+  const url = cf ? `https://api.cloudflare.com/client/v4/accounts/${cfConta()}/ai/v1/chat/completions` : `${API}/chat/completions`;
+  const key = cf ? process.env.CF_AI_TOKEN : process.env.NVIDIA_API_KEY;
+  const res = await fetchWithRetry(() => fetch(url, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(60000),
     body: JSON.stringify({
       // Modelos que raciocinam antes de responder estouravam 400 tokens sem chegar ao SIM/NAO.
