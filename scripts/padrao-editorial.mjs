@@ -326,6 +326,15 @@ export function relatoPessoal(item = {}) {
   const t = String(item?.text ?? '').slice(0, 4000).replace(/[“"][^”"]{0,300}[”"]/g, ' ');
   return (t.match(EU_EN) || []).length >= 6 || (t.match(EU_PT) || []).length >= 4;
 }
+// Preço promocional fora do Brasil (Douglas 21/12: "matérias que são preços promocionais fora do Brasil devem ser
+// barradas"): promoção/oferta em lojas ou moedas estrangeiras não serve ao leitor daqui.
+const PROMO_EN = /\b(deals|best deal|deal of the day|on sale|sale price|price (cut|drop)|lowest price|all-time low|discount(ed)?|\d+% off|save (up to )?[$€£]|black friday|cyber monday|prime day)\b/i;
+const PROMO_PT = /\b(promo[çc][ãa]o|oferta|desconto|pre[çc]o (baixo|promocional)|menor pre[çc]o)\b/i;
+const LOJA_FORA = /(US\$|U\$|(?<!R)\$\s?\d|€|£|\bd[óo]lares?\b|\beuros?\b|best buy|walmart|target\.com|amazon (us|uk|eua)|amazon\.com\b|newegg|woot|gamestop)/i;
+export function promoFora(item = {}) {
+  const t = `${item?.title ?? ''} ${String(item?.text ?? '').slice(0, 600)}`;
+  return PROMO_EN.test(String(item?.title ?? '')) || ((PROMO_EN.test(t) || PROMO_PT.test(t)) && LOJA_FORA.test(t));
+}
 export function falhasDeLeitura(html = '') {
   const out = [];
   const ps = paragrafos(html);
@@ -372,6 +381,7 @@ export function checklistClique(post, { links = [], angulo = true } = {}) {
   out.push(...falhasDoTitulo(title));
   out.push(...falhasDeLeitura(post?.content));
   if (RELATO_TITULO.test(title)) out.push('relato pessoal da fonte (preview/review/impressões)');
+  if (promoFora({ title, text: strip(post?.content) })) out.push('promoção fora do Brasil');
   const meta = strip(post?.meta_description);
   if (meta.length < META_MIN || meta.length > META_MAX) out.push(`meta description com ${meta.length} caracteres (precisa ${META_MIN}-${META_MAX})`);
   if (!leadDireto(post?.content)) out.push('primeiro parágrafo não responde direto (quem/o quê/número em até 3 frases)');
