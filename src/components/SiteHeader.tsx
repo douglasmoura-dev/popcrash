@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Logo, LogoMono } from './Logo';
 import { NICHES, formatDate, nichePath } from './niches';
 import { NewsletterForm } from './NewsletterForm';
+import { ThemeToggle } from './ThemeToggle';
 
 export function SiteHeader({ active }: { active?: string | null }) {
   return (
@@ -9,7 +10,10 @@ export function SiteHeader({ active }: { active?: string | null }) {
       <div className="topbar">
         <div className="container topbar-inner">
           <span className="topbar-date">{formatDate(new Date(), true)}</span>
-          <span className="topbar-tagline">Games · Cultura Pop · Tech</span>
+          <span className="topbar-right">
+            <span className="topbar-tagline">Games · Cultura Pop · Tech</span>
+            <ThemeToggle />
+          </span>
         </div>
       </div>
       <div className="container header-inner">

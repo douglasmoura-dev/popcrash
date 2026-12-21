@@ -7,6 +7,7 @@ import '@fontsource/barlow-condensed/800-italic.css';
 import '@fontsource/barlow-condensed/900-italic.css';
 import './globals.css';
 import { SITE_NAME, SITE_URL } from '@/lib/seo';
+import { THEME_COLORS, THEME_INIT_SCRIPT } from '@/lib/theme';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 
 export const metadata: Metadata = {
@@ -20,12 +21,14 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
 };
 
-export const viewport: Viewport = { themeColor: '#0e0e0e' };
+export const viewport: Viewport = { themeColor: THEME_COLORS.dark };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" data-theme="dark" suppressHydrationWarning>
       <head>
+        {/* Tema salvo (claro/escuro) aplicado antes da pintura. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         {/* Fora do metadata: alternates das páginas (canonical) substituiriam este link. */}
         <link rel="alternate" type="application/rss+xml" title="PopCrash" href={`${SITE_URL}/feed.xml`} />
       </head>
