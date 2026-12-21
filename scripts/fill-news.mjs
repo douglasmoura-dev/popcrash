@@ -17,6 +17,7 @@
 //   REFAZER_IDS      (opcional, com REFAZER=1 REFAZER_SO=blocos) ids separados por vírgula: refaz os blocos só desses posts;
 //                    com REFAZER_SO=capas troca a capa desses posts só pelo agente visual (mantém a antiga sem imagem validada)
 //   AUTO_APPROVE     (opcional) 0 = desliga o agente de aprovação (scripts/approve-agent.mjs); APPROVE_MAX, APPROVE_MIN_CONF
+//   GOOGLE_SA_JSON / GSC_SITE / GA4_PROPERTY_ID (opcionais) dados de clique ajustam pauta e títulos, ver scripts/cliques.mjs
 //   R2_* / IMG_PUBLIC_URL (opcionais) artes de reserva por categoria no R2, ver scripts/fallback-covers.mjs
 //
 // Capas: primeiro Wikimedia Commons (só CC0, domínio público, CC BY e CC BY-SA, com crédito),
@@ -58,6 +59,7 @@ import { withGeo, withMapaDoTexto } from './geo.mjs';
 import { withGallery, comImagensDosTrailers, comIlustracoes, semTitulosRuins } from './gallery.mjs';
 import { withWatchLinks, likePattern } from './watch-links.mjs';
 import { withEmbeds, embedIds } from './embeds.mjs';
+import { carregarCliques, ordenarFeeds, priorizarItens, titulosPrompt } from './cliques.mjs';
 import { withFonteMidia } from './fonte-midia.mjs';
 import { socialIds } from './social.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer, outrosTrailers, surfaceComOutrosTrailers, rotuloDoPrincipal, imagensDosTrailers, searchTrailer } from './trailer.mjs';
@@ -93,6 +95,8 @@ let MODEL = PREFERRED_MODELS[0];
 let CHAIN = [];
 // Telemetria da matéria em produção (trocada a cada item; backfills usam uma por rodada).
 let RUN = newRun({ fase: 'inicio' });
+// Resumo dos dados de clique (scripts/cliques.mjs); carregado antes do laço dos feeds.
+let CLIQUES = null;
 const chat = (o) => llmChat(o, { chain: CHAIN });
 
 async function pickModel() {
@@ -234,7 +238,7 @@ async function rewriteOnce(item, niche, maxTokens, strict = false) {
     },
     {
       role: 'user',
-      content: `Nicho: ${niche}\n<noticia>\nTítulo: ${noTags(item.title, 300)}\n\n${noTags(item.text)}\n</noticia>${contextoPrompt(item.relacionadas)}${fontePrimariaPrompt(item.primaria)}`,
+      content: `Nicho: ${niche}\n<noticia>\nTítulo: ${noTags(item.title, 300)}\n\n${noTags(item.text)}\n</noticia>${contextoPrompt(item.relacionadas)}${fontePrimariaPrompt(item.primaria)}${titulosPrompt(CLIQUES)}`,
     },
   ],
   });
@@ -1343,12 +1347,14 @@ async function saveTelemetry(postId, summary) {
 const recentTitles = (await db`select title from posts where created_at > now() - interval '3 days'`).map((r) => r.title);
 
 // Ordem dos feeds sorteada a cada rodada: com MAX_PER_RUN baixo, os últimos da lista (ex.: animes) nunca rodariam.
-const feedOrder = [...PAUTA.map((f) => ({ intl: true, ...f, pauta: true })), ...FEEDS.map((f) => [Math.random(), f]).sort((a, b) => a[0] - b[0]).map(([, f]) => f)];
+// 21/12 (cliques): com GOOGLE_SA_JSON, categoria que dá mais clique tende a vir antes (scripts/cliques.mjs).
+CLIQUES = await carregarCliques({ db });
+const feedOrder = [...PAUTA.map((f) => ({ intl: true, ...f, pauta: true })), ...ordenarFeeds(FEEDS, CLIQUES)];
 let created = 0;
 for (const feed of feedOrder) {
   if (created >= MAX_PER_RUN) break;
   try {
-    const items = feed.pauta ? await loadPage(feed.url) : await loadItems(feed.url);
+    const items = feed.pauta ? await loadPage(feed.url) : priorizarItens(await loadItems(feed.url), CLIQUES);
     let done = 0;
     for (const item of items) {
       if (done >= MAX_PER_FEED || created >= MAX_PER_RUN) break;
