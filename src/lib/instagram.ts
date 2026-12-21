@@ -257,6 +257,24 @@ export async function registros(ids: number[]): Promise<Map<number, Registro>> {
   }
 }
 
+// Ids por situação no Instagram, para o filtro da lista. 'fora' devolve quem está dentro (o filtro nega).
+const SITUACAO_SQL: Record<string, string> = {
+  marcada: "ativo AND estado NOT IN ('publicado', 'erro')",
+  publicada: "estado = 'publicado'",
+  erro: "estado = 'erro'",
+  fora: "ativo OR estado = 'publicado'",
+};
+export async function idsPorSituacao(situacao: string): Promise<number[]> {
+  const cond = SITUACAO_SQL[situacao];
+  if (!cond) return [];
+  try {
+    return (await db.unsafe(`SELECT post_id FROM instagram_posts WHERE ${cond}`)).map((r) => Number(r.post_id));
+  } catch (e) {
+    if (missing(e)) return [];
+    throw e;
+  }
+}
+
 export async function salvarSelecao(postId: number, s: Selecao) {
   await db.unsafe(
     `INSERT INTO instagram_posts (post_id, ativo, fotos, enquadrar, legenda, atualizado_em) VALUES ($1, $2, $3::jsonb, $4, $5, now())

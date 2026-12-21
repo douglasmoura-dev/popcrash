@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { SESSION_COOKIE, validSession } from '@/lib/admin-auth';
 import { db } from '@/lib/db';
 import { aggregate, type RunData } from '@/lib/llm-metrics';
+import { DATA_LLM } from '@/lib/admin-lista';
 import { AdminShell } from '../_ui/AdminShell';
 import '../admin.css';
 
@@ -34,7 +35,7 @@ export default async function IaPage(props: { searchParams: Promise<{ d?: string
   const dias = PERIODOS.find((p) => String(p) === searchParams.d) ?? 7;
   const [{ ok }] = await db`SELECT to_regclass('public.llm_runs') IS NOT NULL AS ok`;
   const rows: RunData[] = ok
-    ? (await db.unsafe('SELECT data FROM llm_runs WHERE created_at > now() - make_interval(days => $1) ORDER BY id DESC LIMIT 5000', [dias]))
+    ? (await db.unsafe(`SELECT ${DATA_LLM} AS data FROM llm_runs r WHERE created_at > now() - make_interval(days => $1) ORDER BY id DESC LIMIT 5000`, [dias]))
         .map((r) => r.data as RunData)
     : [];
   const m = aggregate(rows);
