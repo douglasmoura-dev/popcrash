@@ -25,7 +25,7 @@ async function statusDa(fila: Fila): Promise<string | null | undefined> {
 
 // llm_runs.data chega como texto JSON dentro do jsonb (o postgres.js serializa de novo a string já pronta):
 // desembrulha aqui e aceita os dois formatos.
-export const dataLlm = () => db`CASE jsonb_typeof(r.data) WHEN 'string' THEN (r.data #>> '{}')::jsonb ELSE r.data END`;
+const dataLlm = () => db`CASE jsonb_typeof(r.data) WHEN 'string' THEN (r.data #>> '{}')::jsonb ELSE r.data END`;
 
 // Último motivo por matéria que o agente de aprovação segurou (gravado pelo fill-news): de uma matéria ou de um status.
 // Sem a tabela ou sem permissão, o backoffice segue sem essa informação.
