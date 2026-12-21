@@ -43,7 +43,7 @@ import { ingestPost, coverTaken } from './visual/bank.mjs';
 import { upscale, upscaleOn } from './upscale.mjs';
 import { createHash } from 'node:crypto';
 import { findSameStory } from './same-story.mjs';
-import { isCopy, copiedShare } from './copy-check.mjs';
+import { isCopy, copiedShare, copiedExcerpts } from './copy-check.mjs';
 import { aiCliches, tooAi } from './ai-style.mjs';
 import { stampProvenance } from './editorial.mjs';
 import { withImages, buildSurface, withSurface, surfaceText, youtubeIds, splitContent, surfaceBlocks, stripSurface, CODE_ONLY } from './a2ui.mjs';
@@ -219,7 +219,7 @@ const sanitize = (html = '') => sanitizeHtml(html, {
 // Texto da fonte vira texto puro: sem < > (não fecha o bloco <noticia>) e com tamanho limitado.
 const noTags = (s = '', max = 6000) => s.replace(/[<>]/g, ' ').slice(0, max);
 
-async function rewriteOnce(item, niche, maxTokens, strict = false) {
+async function rewriteOnce(item, niche, maxTokens, strict = false, evitar = []) {
   // Roteador free-first (scripts/llm.mjs): grátis primeiro; na reescrita "strict" (a anterior copiou a fonte ou
   // soou como IA) prefere um modelo barato, se houver chave. Resposta inválida cai para o próximo modelo.
   const { value } = await chat({
@@ -234,22 +234,28 @@ async function rewriteOnce(item, niche, maxTokens, strict = false) {
     },
     {
       role: 'user',
-      content: `Nicho: ${niche}\n<noticia>\nTítulo: ${noTags(item.title, 300)}\n\n${noTags(item.text)}\n</noticia>${contextoPrompt(item.relacionadas)}${fontePrimariaPrompt(item.primaria)}`,
+      content: `Nicho: ${niche}\n<noticia>\nTítulo: ${noTags(item.title, 300)}\n\n${noTags(item.text)}\n</noticia>${contextoPrompt(item.relacionadas)}${fontePrimariaPrompt(item.primaria)}${evitarPrompt(evitar)}`,
     },
   ],
   });
   return value;
 }
 
+const hostDe = (u) => { try { return new URL(u).hostname; } catch { return '?'; } };
+// 21/12: na segunda tentativa o modelo recebe os trechos que copiou; antes só ouvia "escreva do zero" e repetia os mesmos.
+const evitarPrompt = (list) => (list.length
+  ? `\n\nA versão anterior copiou estes trechos da fonte; diga o mesmo fato com outras palavras e outra ordem:\n${list.map((t) => `- ${noTags(t, 200)}`).join('\n')}`
+  : '');
+
 // Modelos com raciocínio às vezes gastam os tokens pensando e devolvem JSON cortado: tenta de novo com mais espaço.
-async function rewriteJson(item, niche, strict) {
+async function rewriteJson(item, niche, strict, evitar = []) {
   try {
-    return await rewriteOnce(item, niche, 4000, strict);
+    return await rewriteOnce(item, niche, 4000, strict, evitar);
   } catch (e) {
     // Mais tokens só ajuda quando algum modelo respondeu JSON inválido/cortado; 429, orçamento ou modelos fora, não.
     if (!/saída inválida/.test(e.message)) throw e;
     console.error(`  JSON inválido ou cortado (${e.message}), tentando com mais tokens`);
-    return rewriteOnce(item, niche, 12000, strict);
+    return rewriteOnce(item, niche, 12000, strict, evitar);
   }
 }
 
@@ -264,10 +270,10 @@ async function rewrite(item, niche) {
   if (!bad(out)) return out;
   const copied = Math.round(copiedShare(out.content, source) * 100);
   console.error(`  reescrita copiou ${copied}% da fonte, clichês: ${aiCliches(written(out)).join(', ') || 'nenhum'}${traduzida(out) ? ', tradução' : ''}; refazendo`);
-  const again = await rewriteJson(item, niche, true);
+  const again = await rewriteJson(item, niche, true, copiedExcerpts(written(out), source));
   if (again.categoria === 'descartar') return again;
   if (isCopy(written(again), source)) {
-    console.error('  reescrita ainda copia a fonte: descartada');
+    console.error(`  reescrita ainda copia a fonte (${Math.round(copiedShare(written(again), source) * 100)}%, ${hostDe(item.link)}): descartada`);
     return { ...again, categoria: 'descartar' };
   }
   if (traduzida(again)) {
