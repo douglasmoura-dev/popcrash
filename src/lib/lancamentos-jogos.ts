@@ -87,22 +87,25 @@ async function nintendo(get: Get, dias: number): Promise<Jogo[]> {
 
 // ---------- Junta as lojas ----------
 // Mesmo nome = um jogo; plataformas somadas, data mais cedo. Ordem: em mais lojas primeiro (sinal de jogo grande),
-// depois a ordem de cada loja (destaque/popularidade). juntaAgenda depois ordena por data.
+// depois a posição dentro da própria loja, intercalando as lojas (1º da Steam, 1º da Nintendo, 2º da Steam...).
+// Antes a Steam vinha inteira na frente e a Nintendo nunca entrava no corte (21/12). juntaAgenda ordena por data.
 export function juntaLojas(listas: Jogo[][], { hoje, fim }: { hoje: string; fim: string }): ItemLancamento[] {
-  const por = new Map<string, { j: Jogo; lojas: Set<string>; onde: Set<string>; ordem: number }>();
-  let ordem = 0;
-  for (const lista of listas) for (const j of lista) {
-    if (!valida(j.iso, hoje, fim)) continue;
-    const k = norm(j.nome);
-    if (!k) continue;
-    const atual = por.get(k);
-    if (!atual) { por.set(k, { j, lojas: new Set([j.loja]), onde: new Set([j.plataforma]), ordem: ordem++ }); continue; }
-    atual.lojas.add(j.loja);
-    atual.onde.add(j.plataforma);
-    if (j.iso < atual.j.iso) atual.j = { ...atual.j, iso: j.iso };
-  }
+  const por = new Map<string, { j: Jogo; lojas: Set<string>; onde: Set<string>; pos: number; loja: number }>();
+  listas.forEach((lista, loja) => {
+    let pos = 0;
+    for (const j of lista) {
+      if (!valida(j.iso, hoje, fim)) continue;
+      const k = norm(j.nome);
+      if (!k) continue;
+      const atual = por.get(k);
+      if (!atual) { por.set(k, { j, lojas: new Set([j.loja]), onde: new Set([j.plataforma]), pos: pos++, loja }); continue; }
+      atual.lojas.add(j.loja);
+      atual.onde.add(j.plataforma);
+      if (j.iso < atual.j.iso) atual.j = { ...atual.j, iso: j.iso };
+    }
+  });
   return [...por.values()]
-    .sort((a, b) => b.lojas.size - a.lojas.size || a.ordem - b.ordem)
+    .sort((a, b) => b.lojas.size - a.lojas.size || a.pos - b.pos || a.loja - b.loja)
     .map(({ j, onde }) => ({ nome: j.nome, data: dataExtenso(j.iso), iso: j.iso, onde: [...onde], niche: 'games', fonte: { nome: j.loja, url: linkLoja(j.url, 'https://popcrash.com.br/') } }));
 }
 
@@ -110,5 +113,7 @@ export async function buscaJogosLojas(hoje: string, fim: string, dias: number, g
   const tenta = (p: Promise<Jogo[]>, nome: string) => p.catch((e) => (console.error(`[lancamentos] ${nome}`, e), [] as Jogo[]));
   // Xbox saiu: o host da lista "em breve" (reco-public.rec.mp.microsoft.com) não responde na Vercel (21/12, ECONNREFUSED).
   const listas = await Promise.all([tenta(steam(get), 'steam'), tenta(nintendo(get, dias), 'nintendo')]);
+  // Quantos jogos cada loja devolveu (sai a cada 6 h, com o cache): mostra loja que parou de responder ou veio vazia.
+  console.info(`[lancamentos] lojas steam=${listas[0].length} nintendo=${listas[1].length}`);
   return juntaLojas(listas, { hoje, fim });
 }
