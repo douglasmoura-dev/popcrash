@@ -8,6 +8,8 @@ import { mergeFeatured, rankFeatured, topTopics } from '@/lib/featured';
 import { pinnedIds } from '@/lib/home-pins';
 import { HomeModulos } from '@/components/HomeModulos';
 import { modulosHomeCache } from '@/lib/home-modulos';
+import { hojeBrasilia } from '@/lib/home-radar';
+import { juntaAgenda, lancamentosExternos } from '@/lib/lancamentos';
 import { SITE_NAME, SITE_URL, publisher } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
@@ -22,7 +24,8 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
   if (nicheByKey(searchParams.niche)) permanentRedirect(nichePath(searchParams.niche));
 
   // Últimas 40 publicadas (com tags): base do carrossel de destaques, dos assuntos e da lista de últimas.
-  const [rows, bySection, modulos, pinnedRows] = await Promise.all([
+  const hoje = hojeBrasilia();
+  const [rows, bySection, modulosMaterias, pinnedRows, externos] = await Promise.all([
     db`
       SELECT id, title, slug, excerpt, cover_url, niche, created_at, tags
       FROM posts WHERE status = 'published'
@@ -48,7 +51,10 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
           FROM posts WHERE status = 'published' AND id = ANY(${ids})
         `.then((r) => ids.map((id) => r.find((x) => Number(x.id) === id)).filter((x) => x !== undefined))
       : []),
+    // Lançamentos de fato (TMDB: estreia no Brasil; RAWG: jogos com data), com cache de 6 h no fetch.
+    lancamentosExternos(hoje),
   ]);
+  const modulos = { ...modulosMaterias, agenda: juntaAgenda(modulosMaterias.agenda, externos, { hoje }) };
 
   const cards = rows.map(toCard);
   const trendInput = rows.map((r) => ({

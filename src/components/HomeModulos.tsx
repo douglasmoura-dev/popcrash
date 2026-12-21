@@ -7,6 +7,9 @@ import { safeUrl } from '@/lib/html';
 import { pollKey } from '@/lib/poll-key';
 import { tagPath } from '@/lib/tags';
 import type { ModulosHome, PainelRadar } from '@/lib/home-radar';
+import type { ItemLancamento } from '@/lib/lancamentos';
+
+type Modulos = Omit<ModulosHome, 'agenda'> & { agenda: ItemLancamento[] };
 
 // Home generativa (#268): módulos A2UI da home, todos SSR. Cada módulo some sem dado (ver lib/home-radar.ts).
 // data-home-modulo marca cada módulo para medir engajamento por módulo (cliques/scroll) sem mudar o schema.
@@ -65,7 +68,7 @@ function Radar({ paineis, metodologia, largo }: { paineis: PainelRadar[]; metodo
 }
 
 // `parte`: 'radar' rende só o radar (vai no fim da home); 'principal' rende o resto.
-export function HomeModulos({ m: todos, parte = 'principal' }: { m: ModulosHome; parte?: 'principal' | 'radar' }) {
+export function HomeModulos({ m: todos, parte = 'principal' }: { m: Modulos; parte?: 'principal' | 'radar' }) {
   const m = parte === 'radar' ? { ...todos, resumo: [], agenda: [], enquete: null } : { ...todos, radar: [] };
   const temAgenda = m.agenda.length >= 2;
   if (!m.resumo.length && !m.radar.length && !temAgenda && !m.enquete) return null;
@@ -75,7 +78,7 @@ export function HomeModulos({ m: todos, parte = 'principal' }: { m: ModulosHome;
       {temAgenda && (
         <div className="home-agenda" data-home-modulo="agenda">
           <CalendarioInterativo titulo="Próximos lançamentos" itens={m.agenda} />
-          <p className="home-metodologia">Datas citadas nas matérias do PopCrash, conferidas na fonte de cada uma.</p>
+          <p className="home-metodologia">Datas das matérias do PopCrash e das bases TMDB (filmes, estreia nos cinemas do Brasil) e RAWG (jogos com data confirmada).</p>
         </div>
       )}
       {m.radar.length > 0 && <Radar paineis={m.radar} metodologia={m.metodologia} largo={!m.enquete} />}
