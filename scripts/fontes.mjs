@@ -109,7 +109,8 @@ export function articleLinks(html = '', base, max = 6) {
   return out;
 }
 
-const motivo = (e) => (e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message);
+// Log da fonte: só mensagem curta e código do erro (sem stack, sem corpo da resposta, sem headers).
+const motivo = (e) => String(e?.cause?.code ? `${e.message} (${e.cause.code})` : e?.message || 'erro').slice(0, 120);
 
 // Uma tentativa de RSS: { items } se veio feed, { found } se veio HTML que anuncia outro RSS, null se falhou.
 async function tentarFeed(url, { fetchFeed, parseFeed }, erros) {
@@ -146,7 +147,7 @@ async function viaLista(listing, { fetchFeed, loadPage }, erros) {
   if (!links.length) throw new Error('nenhum link de matéria');
   const items = [];
   for (const link of links) {
-    try { items.push(...await loadPage(link)); } catch (e) { erros.push(`${link}: ${e.message}`); }
+    try { items.push(...await loadPage(link)); } catch (e) { erros.push(`${link}: ${motivo(e)}`); }
   }
   return items.length ? { items, via: listing } : null;
 }
@@ -168,5 +169,5 @@ export async function loadSource(feed, deps) {
       return lista;
     }
   }
-  throw new Error(erros.join(' | ') || 'sem resposta');
+  throw new Error(erros.join(' | ').slice(0, 800) || 'sem resposta');
 }
