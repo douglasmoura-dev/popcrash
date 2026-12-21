@@ -17,6 +17,7 @@
 //   REFAZER_IDS      (opcional, com REFAZER=1 REFAZER_SO=blocos) ids separados por vírgula: refaz os blocos só desses posts;
 //                    com REFAZER_SO=capas troca a capa desses posts só pelo agente visual (mantém a antiga sem imagem validada)
 //   AUTO_APPROVE     (opcional) 0 = desliga o agente de aprovação (scripts/approve-agent.mjs); APPROVE_MAX, APPROVE_MIN_CONF
+//   GOOGLE_SA_JSON / GSC_SITE / GA4_PROPERTY_ID (opcionais) dados de clique ajustam pauta e títulos, ver scripts/cliques.mjs
 //   R2_* / IMG_PUBLIC_URL (opcionais) artes de reserva por categoria no R2, ver scripts/fallback-covers.mjs
 //
 // Capas: primeiro Wikimedia Commons (só CC0, domínio público, CC BY e CC BY-SA, com crédito),
@@ -29,6 +30,7 @@ import { composeMulti, multiCredit } from './multi-cover.mjs';
 import { storyPhotos } from './visual/article-images.mjs';
 import { runApprovalAgent, fixGenericCover, stockMontage, isGenericCover } from './approve-agent.mjs';
 import { isPublicHttps } from './safe-url.mjs';
+import { DEFAULT_FEEDS, BLOCKED, validFeeds, loadSource } from './fontes.mjs';
 import { fetchPublic, pageText } from './fonte.mjs';
 import { semInvisiveis } from './texto.mjs';
 import { comRollback, resumoBlocos, jaRefeita, MOTOR_VERSAO } from './refazer.mjs';
@@ -58,6 +60,7 @@ import { withGeo, withMapaDoTexto } from './geo.mjs';
 import { withGallery, comImagensDosTrailers, comIlustracoes, semTitulosRuins } from './gallery.mjs';
 import { withWatchLinks, likePattern } from './watch-links.mjs';
 import { withEmbeds, embedIds } from './embeds.mjs';
+import { carregarCliques, ordenarFeeds, priorizarItens, titulosPrompt } from './cliques.mjs';
 import { withFonteMidia } from './fonte-midia.mjs';
 import { socialIds } from './social.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer, outrosTrailers, surfaceComOutrosTrailers, rotuloDoPrincipal, imagensDosTrailers, searchTrailer } from './trailer.mjs';
@@ -93,6 +96,8 @@ let MODEL = PREFERRED_MODELS[0];
 let CHAIN = [];
 // Telemetria da matéria em produção (trocada a cada item; backfills usam uma por rodada).
 let RUN = newRun({ fase: 'inicio' });
+// Resumo dos dados de clique (scripts/cliques.mjs); carregado antes do laço dos feeds.
+let CLIQUES = null;
 const chat = (o) => llmChat(o, { chain: CHAIN });
 
 async function pickModel() {
@@ -116,63 +121,17 @@ async function pickModel() {
   console.log(`Cadeia de modelos: ${CHAIN.map((m) => `${m.provider}:${m.model}(${m.tier})`).join(' > ')}`);
 }
 const MAX_PER_FEED = Number(process.env.MAX_PER_FEED || 1);
+// Reescritas tentadas por feed numa rodada (21/12: o g1 teve ~50 itens reescritos e descartados pela anti-cópia
+// numa rodada só, gastando a cota grátis da Cloudflare; a lista de descartadas fica em /tmp e zera a cada deploy).
+const MAX_TENTATIVAS_FEED = Math.max(1, Number(process.env.MAX_TENTATIVAS_FEED || 3));
 const MAX_PER_RUN = Number(process.env.MAX_PER_RUN || 3);
-
-const DEFAULT_FEEDS = [
-  { niche: 'games', url: 'https://www.theenemy.com.br/rss' },
-  { niche: 'games', url: 'https://br.ign.com/feed.xml' },
-  { niche: 'cultura_pop', url: 'https://www.omelete.com.br/rss' },
-  { niche: 'cultura_pop', url: 'https://jovemnerd.com.br/feed/' },
-  { niche: 'tech_ai', url: 'https://tecnoblog.net/feed/' },
-  { niche: 'tech_ai', url: 'https://olhardigital.com.br/feed/' },
-  { niche: 'tech_ai', url: 'https://canaltech.com.br/rss/' },
-  { niche: 'filmes', url: 'https://www.adorocinema.com/rss/noticias.xml' },
-  { niche: 'filmes', url: 'https://cinepop.com.br/feed/' },
-  { niche: 'filmes', url: 'https://pipocamoderna.com.br/feed/' },
-  { niche: 'tech_ai', url: 'https://rss.tecmundo.com.br/feed' },
-  { niche: 'tech_ai', url: 'https://g1.globo.com/rss/g1/tecnologia/' },
-  { niche: 'cultura_pop', url: 'https://g1.globo.com/rss/g1/pop-arte/' },
-  // Animes: sites brasileiros (JBox cobre dublagem e estreias no Brasil).
-  { niche: 'animes', url: 'https://www.jbox.com.br/feed/' },
-  { niche: 'animes', url: 'https://www.animeunited.com.br/feed/' },
-  { niche: 'animes', url: 'https://www.intoxianime.com/feed/' },
-  { niche: 'animes', url: 'https://animenew.com.br/feed/' },
-  // Fontes de fora (Douglas 14/12): a notícia internacional vem da origem, antes dos sites BR repostarem.
-  // intl: aceita notícia sem ligação com o Brasil; o texto sai em português, com ângulo para o leitor daqui.
-  // Feed que não responde só gera log ("feed <url>: ...") e é pulado na rodada.
-  { niche: 'games', url: 'https://kotaku.com/rss', intl: true },
-  { niche: 'games', url: 'https://www.ign.com/rss/articles/feed', intl: true },
-  { niche: 'games', url: 'https://www.gamespot.com/feeds/news/', intl: true },
-  { niche: 'games', url: 'https://www.polygon.com/rss/index.xml', intl: true },
-  { niche: 'games', url: 'https://www.eurogamer.net/feed', intl: true },
-  { niche: 'games', url: 'https://www.videogameschronicle.com/feed/', intl: true },
-  { niche: 'games', url: 'https://www.pcgamer.com/rss/', intl: true },
-  { niche: 'filmes', url: 'https://variety.com/feed/', intl: true },
-  { niche: 'filmes', url: 'https://deadline.com/feed/', intl: true },
-  { niche: 'filmes', url: 'https://www.hollywoodreporter.com/feed/', intl: true },
-  { niche: 'filmes', url: 'https://collider.com/feed/', intl: true },
-  { niche: 'animes', url: 'https://www.animenewsnetwork.com/all/rss.xml', intl: true },
-  { niche: 'animes', url: 'https://www.crunchyroll.com/news/rss', intl: true },
-  { niche: 'tech_ai', url: 'https://www.theverge.com/rss/index.xml', intl: true },
-  { niche: 'tech_ai', url: 'https://feeds.arstechnica.com/arstechnica/index', intl: true },
-  { niche: 'tech_ai', url: 'https://techcrunch.com/feed/', intl: true },
-  { niche: 'tech_ai', url: 'https://www.engadget.com/rss.xml', intl: true },
-];
 
 // Feeds brasileiros: só notícia com ligação com o Brasil (padrão; Douglas 14/12: notícia de fora vem das fontes intl).
 // BRASIL_ONLY=0 volta a aceitar notícia de fora também dos feeds BR. Feeds intl nunca passam por esse filtro.
 const BRASIL_ONLY = process.env.BRASIL_ONLY !== '0';
 
-// Sites que o Douglas pediu para não usar como fonte, nem via FEEDS.
-const BLOCKED = /(^|\.)cinemacomrapadura\.com\.br$/i;
-
-// FEEDS só aceita https público (sem IP, localhost ou nomes internos), para não virar SSRF.
-const FEEDS = (process.env.FEEDS ? JSON.parse(process.env.FEEDS) : DEFAULT_FEEDS)
-  .filter((f) => {
-    const ok = typeof f?.niche === 'string' && isPublicHttps(f?.url) && !BLOCKED.test(new URL(f.url).hostname);
-    if (!ok) console.error(`feed ignorado: ${f?.url}`);
-    return ok;
-  });
+// FEEDS só aceita https público (sem IP, localhost ou nomes internos), para não virar SSRF (scripts/fontes.mjs).
+const FEEDS = validFeeds(process.env.FEEDS ? JSON.parse(process.env.FEEDS) : DEFAULT_FEEDS);
 
 // Pauta (21/12, Douglas: notícias perdidas nas 19h de worker travado): PAUTA=[{"niche":"animes","url":"https://..."}]
 // vira matéria antes dos feeds, com as mesmas checagens (anti-cópia, relato pessoal, duplicada). Só https público.
@@ -234,7 +193,7 @@ async function rewriteOnce(item, niche, maxTokens, strict = false, { evitar = []
     },
     {
       role: 'user',
-      content: `Nicho: ${niche}\n<noticia>\nTítulo: ${noTags(item.title, 300)}\n\n${fatos ? `Fatos da notícia (lista extraída da fonte; o texto original não está aqui):\n${fatos.map((f) => `- ${noTags(f, 300)}`).join('\n')}` : noTags(item.text)}\n</noticia>${contextoPrompt(item.relacionadas)}${fontePrimariaPrompt(item.primaria)}${evitarPrompt(evitar)}`,
+      content: `Nicho: ${niche}\n<noticia>\nTítulo: ${noTags(item.title, 300)}\n\n${fatos ? `Fatos da notícia (lista extraída da fonte; o texto original não está aqui):\n${fatos.map((f) => `- ${noTags(f, 300)}`).join('\n')}` : noTags(item.text)}\n</noticia>${contextoPrompt(item.relacionadas)}${fontePrimariaPrompt(item.primaria)}${titulosPrompt(CLIQUES)}${evitarPrompt(evitar)}`,
     },
   ],
   });
@@ -785,34 +744,8 @@ const isPromo = (item) => {
 
 const errMsg = (e) => (e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message);
 
-// Acha o RSS anunciado na home do site (<link rel="alternate" type="application/rss+xml">).
-async function discoverFeed(url) {
-  const home = new URL('/', url).href;
-  const res = await fetchFeed(home);
-  if (!res.ok) return null;
-  const html = (await res.text()).slice(0, 300000);
-  for (const tag of html.match(/<link\b[^>]*>/gi) || []) {
-    if (!/rel=["']?alternate/i.test(tag) || !/application\/(rss|atom)\+xml/i.test(tag)) continue;
-    const href = tag.match(/href=["']([^"']+)["']/i)?.[1];
-    if (href) return new URL(href.replace(/&amp;/g, '&'), home).href;
-  }
-  return null;
-}
-
-// Baixa o feed; se a URL configurada sumiu (4xx ou não é XML), tenta o RSS da home.
-async function loadItems(url) {
-  let res = await fetchFeed(url);
-  let body = res.ok ? await res.text() : '';
-  if (!/<(rss|feed|rdf:RDF)\b/i.test(body)) {
-    const found = await discoverFeed(url);
-    if (!found || found === url) throw new Error(res.ok ? 'resposta não é RSS' : `HTTP ${res.status}`);
-    console.log(`feed ${url}: usando ${found}`);
-    res = await fetchFeed(found);
-    if (!res.ok) throw new Error(`HTTP ${res.status} em ${found}`);
-    body = await res.text();
-  }
-  return parseFeed(body);
-}
+// Baixa a fonte: url, alternativas, RSS da home e lista de links da página (scripts/fontes.mjs).
+const loadItems = async (feed) => (await loadSource(feed, { fetchFeed, parseFeed, loadPage })).items;
 
 // Uma página de notícia vira item no formato do feed (título do og:title ou <title>, texto do <article>).
 async function loadPage(url) {
@@ -1373,21 +1306,26 @@ async function saveTelemetry(postId, summary) {
 const recentTitles = (await db`select title from posts where created_at > now() - interval '3 days'`).map((r) => r.title);
 
 // Ordem dos feeds sorteada a cada rodada: com MAX_PER_RUN baixo, os últimos da lista (ex.: animes) nunca rodariam.
-const feedOrder = [...PAUTA.map((f) => ({ intl: true, ...f, pauta: true })), ...FEEDS.map((f) => [Math.random(), f]).sort((a, b) => a[0] - b[0]).map(([, f]) => f)];
+// 21/12 (cliques): com GOOGLE_SA_JSON, categoria que dá mais clique tende a vir antes (scripts/cliques.mjs).
+CLIQUES = await carregarCliques({ db });
+const feedOrder = [...PAUTA.map((f) => ({ intl: true, ...f, pauta: true })), ...ordenarFeeds(FEEDS, CLIQUES)];
 let created = 0;
 for (const feed of feedOrder) {
   if (created >= MAX_PER_RUN) break;
   try {
-    const items = feed.pauta ? await loadPage(feed.url) : await loadItems(feed.url);
+    const items = feed.pauta ? await loadPage(feed.url) : priorizarItens(await loadItems(feed), CLIQUES);
     let done = 0;
+    let tentativas = 0;
     for (const item of items) {
       if (done >= MAX_PER_FEED || created >= MAX_PER_RUN) break;
+      if (tentativas >= MAX_TENTATIVAS_FEED) { console.log(`feed ${feed.url}: ${tentativas} tentativa(s) sem matéria, próximo feed`); break; }
       if (isPromo(item) || skipped.has(item.link)) continue;
       if (relatoPessoal(item)) { console.log(`  relato pessoal da fonte (descartado): ${item.title}`); continue; }
       // Fonte sem texto (só título) vira matéria inventada: pula.
       if ((item.text || '').length < 300) continue;
       const [exists] = await db.unsafe(DEDUPE_SQL[DEDUPE_COL], [item.link]);
       if (exists) continue;
+      tentativas++;
       RUN = newRun({ fonte: item.link, nicho_feed: feed.niche });
       const t0 = Date.now();
       try {

@@ -78,7 +78,7 @@ export function HomeModulos({ m: todos, parte = 'principal' }: { m: Modulos; par
       {temAgenda && (
         <div className="home-agenda" data-home-modulo="agenda">
           <CalendarioInterativo titulo="Próximos lançamentos" itens={m.agenda} />
-          <p className="home-metodologia">Datas das matérias do PopCrash e das bases TMDB (filmes, estreia nos cinemas do Brasil) e das lojas Steam, Xbox e Nintendo (jogos com data confirmada).</p>
+          <p className="home-metodologia">Datas das matérias do PopCrash, do TMDB (filmes nos cinemas do Brasil e séries no streaming), das lojas Steam, Xbox e Nintendo (jogos) e do AniList (animes).</p>
         </div>
       )}
       {m.radar.length > 0 && <Radar paineis={m.radar} metodologia={m.metodologia} largo={!m.enquete} />}
