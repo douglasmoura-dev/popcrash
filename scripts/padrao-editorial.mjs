@@ -288,11 +288,67 @@ export function falhasDoTitulo(title = '') {
   return out;
 }
 
+// Leitura (21/12, post 619 do Wuthering Waves: tradução de preview da IGN num parágrafo só, em primeira pessoa e com
+// inglês misturado; Douglas: "muito texto, é de se cansar"). Texto em bloco tem conserto sem IA (quebrarParagrafos);
+// primeira pessoa e inglês misturado são tradução da fonte: seguram a matéria.
+export const PARAGRAFO_MAX = 600;
+const paragrafos = (html = '') => [...String(html ?? '').matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => strip(m[1])).filter(Boolean);
+const PRIMEIRA_PESSOA = /\b(eu|joguei|comecei|decidi|aproveitei|confesso|me disse|me deixou|pude|consegui|testei)\b/gi;
+export function emPrimeiraPessoa(html = '') {
+  const texto = paragrafos(html).join(' ').replace(/[“"][^”"]{0,300}[”"]/g, ' ');
+  return (texto.match(PRIMEIRA_PESSOA) || []).length >= 3;
+}
+export function inglesMisturado(html = '') {
+  const w = strip(paragrafos(html).join(' ')).toLowerCase().match(/[\p{L}]+/gu) || [];
+  if (w.length < 80) return false;
+  const en = w.filter((x) => EN.has(x) || /^(the|with|and|of)$/.test(x)).length;
+  return en / w.length > 0.02;
+}
+export function falhasDeLeitura(html = '') {
+  const out = [];
+  const ps = paragrafos(html);
+  const maior = ps.reduce((m, t) => Math.max(m, t.length), 0);
+  if (maior > PARAGRAFO_MAX) out.push(`texto em bloco (parágrafo com ${maior} caracteres, máx. ${PARAGRAFO_MAX})`);
+  if (emPrimeiraPessoa(html)) out.push('texto em primeira pessoa (tradução de relato da fonte)');
+  if (inglesMisturado(html)) out.push('texto com inglês misturado (tradução da fonte)');
+  return out;
+}
+// Frase gigante sem pontuação (sem tag dentro): corta em espaço perto do alvo, para nenhum pedaço passar de PARAGRAFO_MAX.
+function cortarFrase(f, alvo) {
+  if (f.length <= PARAGRAFO_MAX || /</.test(f)) return [f];
+  const out = [];
+  let resto = f;
+  while (resto.length > alvo) {
+    const i = resto.lastIndexOf(' ', alvo);
+    const corte = i > alvo / 2 ? i : alvo;
+    out.push(resto.slice(0, corte) + ' ');
+    resto = resto.slice(corte).trimStart();
+  }
+  if (resto) out.push(resto);
+  return out;
+}
+// Quebra parágrafo longo em pedaços de 2-3 frases (até ~400 caracteres), sem mudar uma palavra.
+export function quebrarParagrafos(html = '', alvo = 400) {
+  return String(html).replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, (all, inner) => {
+    if (strip(inner).length <= PARAGRAFO_MAX || /<(?!\/?(strong|em|a)\b)[^>]+>/i.test(inner)) return all;
+    const frases = (inner.match(/[^.!?]+[.!?]+["”»)]*\s*|[^.!?]+$/g) || [inner]).flatMap((f) => cortarFrase(f, alvo));
+    const blocos = [];
+    let atual = '';
+    for (const f of frases) {
+      if (atual && strip(atual + f).length > alvo) { blocos.push(atual.trim()); atual = ''; }
+      atual += f;
+    }
+    if (atual.trim()) blocos.push(atual.trim());
+    return blocos.map((b) => `<p>${b}</p>`).join('');
+  });
+}
+
 // Motivos que seguram a matéria (vazio = pode publicar). links = slugs internos já conferidos como publicados.
 export function checklistClique(post, { links = [], angulo = true } = {}) {
   const out = [];
   const title = strip(post?.title);
   out.push(...falhasDoTitulo(title));
+  out.push(...falhasDeLeitura(post?.content));
   const meta = strip(post?.meta_description);
   if (meta.length < META_MIN || meta.length > META_MAX) out.push(`meta description com ${meta.length} caracteres (precisa ${META_MIN}-${META_MAX})`);
   if (!leadDireto(post?.content)) out.push('primeiro parágrafo não responde direto (quem/o quê/número em até 3 frases)');
@@ -418,9 +474,13 @@ export async function corrigirRodada(post, falhas, ask) {
     const t = await pedir(ask, TITULO_CLIQUE_PROMPT, tituloCliqueValido, post);
     if (t && t !== post.title) mud.title = t;
   }
+  if (tem(/^texto em bloco/)) {
+    const q = quebrarParagrafos(post.content);
+    if (q !== post.content) mud.content = q;
+  }
   if (tem(/primeiro parágrafo/)) {
     const l = await pedir(ask, LEAD_PROMPT, leadValido, post);
-    if (l) mud.content = trocarLead(post.content, l);
+    if (l) mud.content = trocarLead(mud.content ?? post.content, l);
   }
   if (tem(/ângulo/)) {
     const a = await pedir(ask, ANGULO_PROMPT, anguloValido, { ...post, ...mud });

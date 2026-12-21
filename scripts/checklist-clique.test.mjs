@@ -236,3 +236,29 @@ test('título longo entra nas rodadas de correção', async () => {
   const longo = { ...post, cover_url: 'https://x/c.jpg', source_url: 'https://x', content: `<p>${'a'.repeat(700)}</p>` };
   assert.ok(pendenciasEditoriais(longo).some((p) => /^título com 79 caracteres/.test(p)));
 });
+
+test('leitura: bloco de texto quebra sem mudar palavra; primeira pessoa e inglês misturado seguram', async () => {
+  const { falhasDeLeitura, quebrarParagrafos, checklistClique, corrigirRodada } = await import('./padrao-editorial.mjs');
+  const frase = 'A Kuro Games lançou a versão 4.0 de Wuthering Waves com um traje mecânico novo. ';
+  const bloco = `<p>${frase.repeat(12)}</p>`;
+  assert.ok(falhasDeLeitura(bloco).some((f) => /^texto em bloco/.test(f)));
+  const q = quebrarParagrafos(bloco);
+  assert.ok((q.match(/<p>/g) || []).length >= 3, q);
+  assert.equal(q.replace(/<\/?p>/g, '').replace(/\s+/g, ''), bloco.replace(/<\/?p>/g, '').replace(/\s+/g, ''));
+  assert.deepEqual(falhasDeLeitura(q), []);
+  const relato = '<p>Eu sabia o que era o jogo, mas nunca tinha jogado. Joguei mais com Anna e decidi testar o traje. A Kuro Games me disse que a versão traz novidades.</p>';
+  assert.ok(falhasDeLeitura(relato).some((f) => /primeira pessoa/.test(f)));
+  const ingles = `<p>${'O personagem usa rockets and swords to skim the water with the mechsuit of the game. '.repeat(10)}</p>`;
+  assert.ok(falhasDeLeitura(ingles).some((f) => /inglês/.test(f)));
+  const noticia = `<p>${'Segundo a IGN, que testou a versão, o traje permite voar e mergulhar. '.repeat(3)}</p><p>${'A atualização chega em janeiro para PC e consoles. '.repeat(3)}</p>`;
+  assert.deepEqual(falhasDeLeitura(noticia), []);
+  const post = { title: 'Wuthering Waves 4.0 ganha traje mecânico e mar aberto', content: bloco };
+  assert.ok(checklistClique(post).some((f) => /^texto em bloco/.test(f)));
+  const mud = await corrigirRodada(post, ['texto em bloco (parágrafo com 900 caracteres, máx. 600)'], async () => '');
+  assert.ok(mud.content && (mud.content.match(/<p>/g) || []).length >= 3);
+  // Frase gigante sem pontuação também quebra; entrada vazia ou nula não quebra a checagem.
+  const semPonto = `<p>${'palavra '.repeat(200)}</p>`;
+  assert.deepEqual(falhasDeLeitura(quebrarParagrafos(semPonto)), []);
+  assert.deepEqual(falhasDeLeitura(null), []);
+  assert.deepEqual(falhasDeLeitura(undefined), []);
+});
