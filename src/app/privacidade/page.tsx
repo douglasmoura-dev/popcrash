@@ -5,11 +5,11 @@ import { CONTACT_EMAIL } from '@/lib/seo';
 const DESC = 'Quais dados o PopCrash coleta, para quê e como pedir a remoção.';
 export const metadata: Metadata = { title: 'Privacidade', description: DESC, alternates: { canonical: '/privacidade' } };
 
-// Só o que o código do site faz de fato (conferido no repositório em 16/12/2026).
+// Só o que o código do site faz de fato (conferido no repositório em 21/12/2026).
 export default function Privacidade() {
   return (
     <Institucional path="/privacidade" titulo="Política de privacidade" descricao={DESC}>
-      <p>Ler o PopCrash não exige cadastro. O site não usa cookies de rastreamento, analytics de terceiros nem anúncios.</p>
+      <p>Ler o PopCrash não exige cadastro. O site não tem anúncios.</p>
       <h2>O que coletamos</h2>
       <ul>
         <li>
@@ -19,6 +19,11 @@ export default function Privacidade() {
         <li>
           <strong>Enquetes:</strong> ao votar, guardamos um código que não pode ser revertido (gerado a partir do IP e do
           navegador), só para evitar voto repetido. Não guardamos o IP.
+        </li>
+        <li>
+          <strong>Estatísticas de visita:</strong> usamos o Google Analytics, que grava cookies no seu navegador, e o Web
+          Analytics da Vercel, que não usa cookies. Eles mostram quais páginas são lidas, de onde vêm as visitas, o país e o
+          tipo de aparelho.
         </li>
         <li>
           <strong>Limite de acesso:</strong> para barrar abuso, o servidor conta acessos por IP por alguns minutos, só na
