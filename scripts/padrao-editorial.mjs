@@ -12,22 +12,27 @@ const escHtml = (s = '') => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 // Matérias publicadas (180 dias) cujas tags aparecem no título/começo da notícia nova. Só leitura, parametrizada.
+// Tag de ano ou genérica ("2026", "games", "brasil") ligava Helldivers 2 à retrospectiva do Spotify (post 624, 21/12).
+export const TAGS_GENERICAS = ['games', 'jogos', 'filmes', 'filme', 'series', 'séries', 'serie', 'série', 'animes', 'anime', 'tecnologia', 'tech',
+  'brasil', 'noticias', 'notícias', 'lancamento', 'lançamento', 'trailer', 'update', 'atualização', 'streaming', 'cinema', 'cultura pop', 'novidades'];
 export async function contextoRelacionado(db, texto) {
   const alvo = String(texto || '').slice(0, 800);
   if (!db || alvo.length < 10) return [];
   const rows = await db.unsafe(
     `select id, slug, title, excerpt, created_at from posts
      where status::text = 'published' and created_at > now() - interval '180 days'
-       and exists (select 1 from unnest(tags) t where length(t) >= 4 and position(lower(t) in lower($1)) > 0)
+       and exists (select 1 from unnest(tags) t where length(t) >= 4 and t !~ '^[0-9]+$' and lower(t) <> all($3::text[])
+                   and position(lower(t) in lower($1)) > 0)
      order by created_at desc limit $2`,
-    [alvo, MAX_CONTEXTO],
+    [alvo, MAX_CONTEXTO, TAGS_GENERICAS],
   );
   return rows.filter((r) => SLUG.test(String(r.slug || '')));
 }
 
 // Plano B dos links internos: matérias publicadas (1 ano) com alguma tag igual às da matéria (mesma entidade).
 export async function relacionadasPorTag(db, tags = [], excluirId = null) {
-  const ts = (Array.isArray(tags) ? tags : []).map((t) => strip(t).toLowerCase()).filter((t) => t.length >= 3).slice(0, 5);
+  const ts = (Array.isArray(tags) ? tags : []).map((t) => strip(t).toLowerCase())
+    .filter((t) => t.length >= 3 && !/^\d+$/.test(t) && !TAGS_GENERICAS.includes(t)).slice(0, 5);
   if (!db || !ts.length) return [];
   const rows = await db.unsafe(
     `select id, slug, title, excerpt, created_at from posts
@@ -253,9 +258,15 @@ export function comLeiaTambem(html = '', relacionadas = [], max = 2) {
 }
 
 // Meta description no tamanho e sem número que não está na matéria (não inventa dado).
+// Meta cortada no meio (post 624: "...prometendo melhorar o posicionamento e"): termina em conectivo ou artigo.
+const CONECTIVO_FINAL = /\b(e|ou|de|do|da|dos|das|o|a|os|as|um|uma|para|com|em|no|na|nos|nas|que|por|ao|à|seu|sua|mais)$/i;
+export function metaCortada(m = '') {
+  const t = String(m).trim();
+  return !/[.!?…)]$/.test(t) && CONECTIVO_FINAL.test(t);
+}
 export function metaValida(meta = '', post = {}) {
   const m = strip(meta).replace(/<think>[\s\S]*?<\/think>/g, '').split('\n')[0].replace(/^["“'«]+|["”'»]+$/g, '').trim();
-  if (m.length < META_MIN || m.length > META_MAX || /[<>[\]{}]/.test(m) || ORDEM_IA.test(m)) return null;
+  if (m.length < META_MIN || m.length > META_MAX || /[<>[\]{}]/.test(m) || ORDEM_IA.test(m) || metaCortada(m)) return null;
   const base = new Set(numeros(`${post.title} ${post.excerpt} ${post.content}`));
   return numeros(m).every((n) => base.has(n)) ? m : null;
 }
