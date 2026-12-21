@@ -301,7 +301,7 @@ export async function padraoClique(post, { db, ask, statuses }) {
 // Rodadas de correção (Douglas 20/12): corrige meta e links (banco) e título/lead/ângulo (IA), revalida e repete até
 // RODADAS vezes. Só grava em matéria pendente. Devolve o veredito do juiz sobre a versão final.
 export async function rodadasClique(post, examples, judge, deps) {
-  const { db, ask, statuses } = deps;
+  const { ask } = deps;
   for (let r = 1; r <= RODADAS; r++) {
     await padraoClique(post, deps);
     const falhas = [...checklistClique(post, { links: post.linksOk || [], angulo: Boolean(judge.angulo || post.anguloProprio) }), ...falhasA2ui(post)];
@@ -312,24 +312,32 @@ export async function rodadasClique(post, examples, judge, deps) {
     console.log(`[clique] post ${post.id} rodada ${r}/${RODADAS}: ${falhas.join('; ')}`);
     if (r === RODADAS || falhas.some((f) => /^(relato pessoal|texto em primeira pessoa|promoção fora do Brasil)/.test(f))) break;
     const mud = await corrigirRodada(post, falhas, ask).catch(() => ({}));
-    if (falhas.some((f) => /A2UI/.test(f))) {
-      const c = await refazerBlocos({ ...post, ...mud }, deps).catch((e) => { console.error(`[a2ui] post ${post.id}: ${e.message}`); return null; });
-      if (c) mud.content = c;
-    }
+    if (falhas.some((f) => /A2UI/.test(f))) await comBlocosNovos(post, mud, deps);
     if (!Object.keys(mud).length) continue;
-    const prox = { ...post, ...mud };
-    if (suspicious(prox)) break;
-    for (const [col, val] of Object.entries(mud)) {
-      await db.unsafe(MUD_SQL[col], [val, Number(post.id), statuses.pending]);
-      post[col] = val;
-    }
-    // Ângulo escrito e validado pelo código (só fatos da matéria) cumpre o item; o juiz segue decidindo o resto.
-    if (mud[ANGULO_FEITO]) post.anguloProprio = true;
-    console.log(`[clique] post ${post.id} corrigido: ${Object.keys(mud).join(', ')}${mud[ANGULO_FEITO] ? ' (ângulo)' : ''}`);
+    if (!(await gravarCorrecao(post, mud, deps))) break;
     if (mud.content || mud.title) judge = await judgePost(examples, post, ask);
   }
   return judge;
 }
+// Bloco A2UI refeito entra em mud.content (o texto da rodada fica).
+async function comBlocosNovos(post, mud, deps) {
+  const c = await refazerBlocos({ ...post, ...mud }, deps).catch((e) => { console.error(`[a2ui] post ${post.id}: ${e.message}`); return null; });
+  if (c) mud.content = c;
+}
+
+// Grava a correção da rodada (só pendente). false = a versão nova trouxe instrução para modelo: para as rodadas.
+async function gravarCorrecao(post, mud, { db, statuses }) {
+  if (suspicious({ ...post, ...mud })) return false;
+  for (const [col, val] of Object.entries(mud)) {
+    await db.unsafe(MUD_SQL[col], [val, Number(post.id), statuses.pending]);
+    post[col] = val;
+  }
+  // Ângulo escrito e validado pelo código (só fatos da matéria) cumpre o item; o juiz segue decidindo o resto.
+  if (mud[ANGULO_FEITO]) post.anguloProprio = true;
+  console.log(`[clique] post ${post.id} corrigido: ${Object.keys(mud).join(', ')}${mud[ANGULO_FEITO] ? ' (ângulo)' : ''}`);
+  return true;
+}
+
 // A2UI por partes (Douglas 20/12: "e o A2UI também"): a matéria precisa de pelo menos 1 bloco válido do catálogo.
 // Marcador corrompido ou bloco que não passa na validação conta como sem bloco. Só o bloco é refeito, o texto fica.
 // Matéria-lista ("6 jogos que definiram os anos 2010", Douglas 20/12: "fala sobre os games e nem aparece nada") precisa

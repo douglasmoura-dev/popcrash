@@ -40,7 +40,10 @@ test('meta: 140-160 e sem número inventado', async () => {
   assert.equal(metaValida(META.replace('75', '90'), post), null);
   assert.equal(metaValida('curta', post), null);
   assert.equal(await ajustarMeta({ ...post, meta_description: 'curta' }, async () => META), META);
+  // IA errada: sem frases suficientes na matéria continua null; com frases, a reserva sem IA (metaDoTexto) decide.
   assert.equal(await ajustarMeta({ title: 'x', content: '<p>curto.</p>', meta_description: 'curta' }, async () => 'ruim'), null);
+  const { metaDoTexto } = await import('./padrao-editorial.mjs');
+  assert.equal(await ajustarMeta({ ...post, meta_description: 'curta' }, async () => 'ruim'), metaDoTexto({ ...post, meta_description: 'curta' }));
 });
 
 test('meta sem IA: frases inteiras da matéria em 140-160 (posts 655/657)', async () => {
