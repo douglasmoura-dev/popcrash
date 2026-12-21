@@ -5,13 +5,15 @@ import { googleCreds, jwtAssertion, slugDe, resumoCliques, ordenarFeeds, prioriz
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
-const sa = { client_email: 'bot@proj.iam.gserviceaccount.com', private_key: pem };
+const sa = { client_email: 'bot@proj-123.iam.gserviceaccount.com', private_key: pem };
 
 test('googleCreds aceita JSON puro e base64; inválido vira null', () => {
   assert.equal(googleCreds({ GOOGLE_SA_JSON: JSON.stringify(sa) }).client_email, sa.client_email);
   assert.equal(googleCreds({ GOOGLE_SA_JSON: Buffer.from(JSON.stringify(sa)).toString('base64') }).client_email, sa.client_email);
   assert.equal(googleCreds({ GOOGLE_SA_JSON: 'lixo' }), null);
   assert.equal(googleCreds({}), null);
+  assert.equal(googleCreds({ GOOGLE_SA_JSON: JSON.stringify({ ...sa, client_email: 'x@gmail.com' }) }), null);
+  assert.equal(googleCreds({ GOOGLE_SA_JSON: JSON.stringify({ ...sa, private_key: 'abc' }) }), null);
 });
 
 test('jwtAssertion assina RS256 verificável', () => {
@@ -98,11 +100,21 @@ test('carregarCliques junta GSC e GA4 pelo slug', async () => {
     if (u.includes('oauth2')) return ok({ access_token: 't' });
     if (u.includes('analyticsdata')) return ok({ rows: [{ dimensionValues: [{ value: '/posts/a' }], metricValues: [{ value: '300' }] }] });
     const body = JSON.parse(opts.body);
-    if (body.dimensions[0] === 'query') return ok({ rows: [{ keys: ['gta 6'], clicks: 3, impressions: 10 }] });
+    if (body.dimensions[0] === 'query') return ok({ rows: [{ keys: ['gta 6'], clicks: 3, impressions: 10 }, { keys: [42], clicks: 'NaN', impressions: -5 }] });
     return ok({ rows: [{ keys: ['https://www.popcrash.com.br/posts/a'], clicks: 20, impressions: 200 }, { keys: ['https://www.popcrash.com.br/posts/c'], clicks: 0, impressions: 120 }] });
   };
-  const db = async () => posts;
+  const db = { unsafe: async (sql, params) => { assert.deepEqual(params, [35]); return posts; } };
   const r = await carregarCliques({ db, env: { GOOGLE_SA_JSON: JSON.stringify(sa), GA4_PROPERTY_ID: '123' }, fetchFn, log: () => {} });
   assert.ok(r.pesoNicho.games > r.pesoNicho.filmes);
   assert.equal(r.melhores[0].title, 'GTA 6 ganha data');
+});
+
+test('googleToken reaproveita o token até perto de vencer', async () => {
+  let n = 0;
+  const f = async () => ({ ok: true, json: async () => ({ access_token: `t${++n}`, expires_in: 3600 }) });
+  const c = { ...sa, client_email: 'cache@proj-123.iam.gserviceaccount.com' };
+  const { googleToken } = await import('./cliques.mjs');
+  assert.equal(await googleToken(c, f, 0), 't1');
+  assert.equal(await googleToken(c, f, 1000), 't1');
+  assert.equal(await googleToken(c, f, 3400_000), 't2');
 });

@@ -19,8 +19,14 @@ export function googleCreds(env = process.env) {
   const raw = (env.GOOGLE_SA_JSON || '').trim();
   if (!raw) return null;
   try {
+    if (raw.length > 20_000) return null;
     const json = JSON.parse(raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'));
-    return json.client_email && json.private_key ? { client_email: json.client_email, private_key: json.private_key } : null;
+    // Só conta de serviço de verdade: e-mail *.iam.gserviceaccount.com e chave PEM PKCS#8.
+    const email = typeof json?.client_email === 'string' ? json.client_email : '';
+    const key = typeof json?.private_key === 'string' ? json.private_key : '';
+    if (!/^[a-z0-9-]{3,64}@[a-z0-9-]{3,64}\.iam\.gserviceaccount\.com$/.test(email)) return null;
+    if (!/^-----BEGIN PRIVATE KEY-----[\s\S]+-----END PRIVATE KEY-----\s*$/.test(key)) return null;
+    return { client_email: email, private_key: key };
   } catch {
     return null;
   }
@@ -44,15 +50,27 @@ async function postJson(fetchFn, url, body, headers = {}) {
   return res.json();
 }
 
-export async function googleToken(creds, fetchFn = fetch) {
+// Um token por conta e por processo, reaproveitado até 5 min antes de vencer: o fill-news pede no máximo um por rodada.
+const tokens = new Map();
+export async function googleToken(creds, fetchFn = fetch, agora = Date.now()) {
+  const cache = tokens.get(creds.client_email);
+  if (cache && cache.ate > agora) return cache.token;
   const res = await fetchFn('https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwtAssertion(creds) }),
     signal: AbortSignal.timeout(PRAZO_MS),
   });
   if (!res.ok) throw new Error(`token Google HTTP ${res.status}`);
-  return (await res.json()).access_token;
+  const json = await res.json();
+  if (typeof json?.access_token !== 'string' || !json.access_token) throw new Error('token Google sem access_token');
+  tokens.set(creds.client_email, { token: json.access_token, ate: agora + (Math.min(Number(json.expires_in) || 3600, 3600) - 300) * 1000 });
+  return json.access_token;
 }
+
+// A resposta do Google também é tratada como não confiável: número finito e não negativo, texto curto.
+const num = (v, max = 1e9) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0; };
+const txt = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
+const linhas = (json) => (Array.isArray(json?.rows) ? json.rows.slice(0, 1000) : []);
 
 const dia = (d) => d.toISOString().slice(0, 10);
 
@@ -61,7 +79,7 @@ export async function searchConsole({ token, site, dias, dimension, fetchFn = fe
   const ini = new Date(fim.getTime() - dias * 86400_000);
   const url = `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(site)}/searchAnalytics/query`;
   const json = await postJson(fetchFn, url, { startDate: dia(ini), endDate: dia(fim), dimensions: [dimension], rowLimit: 1000 }, { authorization: `Bearer ${token}` });
-  return (json.rows || []).map((r) => ({ key: r.keys?.[0] || '', clicks: r.clicks || 0, impressions: r.impressions || 0, ctr: r.ctr || 0, position: r.position || 0 }));
+  return linhas(json).map((r) => ({ key: txt(r?.keys?.[0]), clicks: num(r?.clicks), impressions: num(r?.impressions), ctr: num(r?.ctr, 1), position: num(r?.position, 1000) }));
 }
 
 export async function ga4Views({ token, property, dias, fetchFn = fetch }) {
@@ -70,7 +88,7 @@ export async function ga4Views({ token, property, dias, fetchFn = fetch }) {
     dateRanges: [{ startDate: `${dias}daysAgo`, endDate: 'today' }],
     dimensions: [{ name: 'pagePath' }], metrics: [{ name: 'screenPageViews' }], limit: 1000,
   }, { authorization: `Bearer ${token}` });
-  return (json.rows || []).map((r) => ({ key: r.dimensionValues?.[0]?.value || '', views: Number(r.metricValues?.[0]?.value || 0) }));
+  return linhas(json).map((r) => ({ key: txt(r?.dimensionValues?.[0]?.value), views: num(r?.metricValues?.[0]?.value) }));
 }
 
 // "/posts/<slug>" de uma URL completa ou de um caminho; null se não for matéria.
@@ -151,8 +169,10 @@ const pct = (v) => `${(v * 100).toFixed(1)}%`;
 // Trecho para o prompt da redação: padrão, não cópia.
 export function titulosPrompt(resumo) {
   if (!resumo?.melhores?.length) return '';
-  const bons = resumo.melhores.map((t) => `- ${t.title} (CTR ${pct(t.ctr)})`).join('\n');
-  const ruins = (resumo.piores || []).map((t) => `- ${t.title} (CTR ${pct(t.ctr)})`).join('\n');
+  // Título vem do banco, mas entra no prompt sem < > para não fechar as tags.
+  const linha = (t) => `- ${String(t.title).replace(/[<>]/g, '').slice(0, 160)} (CTR ${pct(t.ctr)})`;
+  const bons = resumo.melhores.map(linha).join('\n');
+  const ruins = (resumo.piores || []).map(linha).join('\n');
   return `\n<titulos_que_dao_clique>\nTítulos do PopCrash que mais deram clique no Google nas últimas semanas. Use o padrão (dado concreto, nome conhecido no início, promessa clara), nunca copie:\n${bons}${ruins ? `\nTítulos que quase ninguém clicou (evite o padrão):\n${ruins}` : ''}\n</titulos_que_dao_clique>`;
 }
 
@@ -160,7 +180,7 @@ export async function carregarCliques({ db, env = process.env, fetchFn = fetch, 
   if (env.CLIQUES === '0') return null;
   const creds = googleCreds(env);
   if (!creds) return null;
-  const dias = Math.max(3, Number(env.CLIQUES_DIAS || 28));
+  const dias = Math.min(90, Math.max(3, Math.trunc(Number(env.CLIQUES_DIAS)) || 28));
   const site = env.GSC_SITE || 'sc-domain:popcrash.com.br';
   try {
     const token = await googleToken(creds, fetchFn);
@@ -173,7 +193,10 @@ export async function carregarCliques({ db, env = process.env, fetchFn = fetch, 
     const add = (slug, v) => { if (!slug) return; const p = paginas.get(slug) || { slug, clicks: 0, impressions: 0, views: 0 }; for (const k of Object.keys(v)) p[k] += v[k]; paginas.set(slug, p); };
     for (const r of paginasGsc) add(slugDe(r.key), { clicks: r.clicks, impressions: r.impressions });
     for (const r of views) add(slugDe(r.key), { views: r.views });
-    const posts = await db`select slug, title, niche, tags from posts where status = 'published' and created_at > now() - make_interval(days => ${dias + 7})`;
+    const posts = await db.unsafe(
+      "select slug, title, niche, tags from posts where status = 'published' and created_at > now() - make_interval(days => $1)",
+      [dias + 7],
+    );
     const resumo = resumoCliques({ paginas: [...paginas.values()], posts, consultas });
     if (resumo) log(`[cliques] ${resumo.total.comClique}/${resumo.total.matérias} matérias com clique; pesos ${JSON.stringify(resumo.pesoNicho)}; termos ${resumo.termosQuentes.slice(0, 8).join(', ')}`);
     else log('[cliques] sem dados de clique na janela');
