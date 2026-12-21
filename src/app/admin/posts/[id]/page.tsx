@@ -452,20 +452,28 @@ function TabLabel({ aba, post }: { aba: Aba; post: Post }) {
   return <>{label}{aba === 'capa' && !post.cover_url ? ' ⚠' : ''}</>;
 }
 
+// Volta e segue dentro dos filtros da lista de onde a pessoa veio (a fila desta matéria ou "Todas").
+async function caminhoDaLista(id: number, post: Post, section: keyof typeof SECTION_LABEL) {
+  const lembrados = await filtrosLembrados();
+  const f = lembrados && [section, 'todas'].includes(lembrados.s) ? lembrados : lerFiltros({ s: section }, NICHOS);
+  const nome = f.s === 'todas' ? 'Todas' : SECTION_LABEL[section];
+  const filtroDaFila = f.s === 'pendentes' ? f : lerFiltros({}, NICHOS);
+  return {
+    lista: urlDaLista(f, { p: f.p }),
+    voltar: temFiltro(f) ? `${nome} (com filtros)` : nome,
+    nextId: section === 'pendentes' ? await proximaPendente(id, post.created_at, filtroDaFila) : null,
+  };
+}
+
 // Cabeçalho fixo: volta para a fila, status, checagem, título, abas e ações.
 async function PostHeader({ id, post, aba, section, outras }: { id: number; post: Post; aba: Aba; section: keyof typeof SECTION_LABEL; outras: Row[] }) {
   const status = String(post.status ?? '');
-  // Volta e segue dentro dos filtros da lista de onde a pessoa veio (só se ela veio desta fila).
-  const lembrados = await filtrosLembrados();
-  const daFila = lembrados?.s === section ? lembrados : null;
-  const veioDe = daFila ?? (lembrados?.s === 'todas' ? lembrados : null);
-  const lista = veioDe ? urlDaLista(veioDe, { p: veioDe.p }) : `/admin?s=${section}`;
-  const nextId = section === 'pendentes' ? await proximaPendente(id, post.created_at, daFila ?? lerFiltros({}, NICHOS)) : null;
+  const { lista, voltar, nextId } = await caminhoDaLista(id, post, section);
   const next = nextId ? `/admin/posts/${nextId}` : lista;
   return (
     <div className="adm-post-head">
       <div className="adm-crumbs">
-        <Link href={lista} className="adm-link">← {veioDe?.s === 'todas' ? 'Todas' : SECTION_LABEL[section]}{veioDe && temFiltro(veioDe) ? ' (com filtros)' : ''}</Link>
+        <Link href={lista} className="adm-link">← {voltar}</Link>
         <span className={`adm-status adm-status-${status}`}>{LABEL[status] ?? status}</span>
         <CheckPill post={post} outras={outras} />
         {nextId && <Link href={next} className="adm-link adm-next">Pular para a próxima →</Link>}

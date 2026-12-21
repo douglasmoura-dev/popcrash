@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { SESSION_COOKIE, validSession } from '@/lib/admin-auth';
 import type { Row } from 'postgres';
 import { safeUrl } from '@/lib/html';
 import { NICHES, formatDate, nicheLabel } from '@/components/niches';
@@ -20,6 +23,8 @@ export const metadata = { title: 'Backoffice', robots: { index: false, follow: f
 const TITULO = { pendentes: 'Para revisar', publicadas: 'Publicadas', reprovadas: 'Reprovadas', todas: 'Todas as matérias' } as const;
 
 export default async function AdminPage(props: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // O middleware já barra sem sessão; confere de novo aqui, como as ações.
+  if (!(await validSession((await cookies()).get(SESSION_COOKIE)?.value))) redirect('/admin/login');
   const filtros = lerFiltros(await props.searchParams, NICHOS);
   const schema = await postsSchema();
   const presas = await seguradas();

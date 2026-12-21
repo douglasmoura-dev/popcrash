@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { condicao, lerFiltros, temFiltro, urlDaLista } from './admin-filtros.ts';
+import { lerFiltros, temFiltro, urlDaLista, valores } from './admin-filtros.ts';
 
 const NICHOS = ['games', 'animes'];
 const VAZIO = { seguradas: [], fixadas: [], instagram: [] };
@@ -24,17 +24,16 @@ test('urlDaLista guarda os filtros, volta à página 1 e serve de "back"', () =>
   assert.deepEqual(volta, f);
 });
 
-test('condicao parametriza tudo e escapa curingas', () => {
+test('valores escapa curingas e separa quem entra de quem sai', () => {
   const f = lerFiltros({ q: '100%_', n: 'games', d: '7', f: 'livre', ig: 'fora' }, NICHOS);
-  const { where, params } = condicao(f, 'draft', NICHOS, { ...VAZIO, seguradas: [5], instagram: [9] });
-  assert.deepEqual(params, ['draft', '%100\\%\\_%', 'games', 7, [5], [9]]);
-  assert.equal(where, 'status::text = $1 AND title ILIKE $2 AND niche::text = $3 AND created_at >= now() - make_interval(days => $4::int)'
-    + ' AND NOT (id = ANY($5::bigint[])) AND NOT (id = ANY($6::bigint[]))');
+  assert.deepEqual(valores(f, { ...VAZIO, seguradas: [5], instagram: [9] }), {
+    titulo: '%100\\%\\_%', nicho: 'games', hoje: false, dias: 7, situacao: 'livre', dentro: null, fora: [5], igDentro: null, igFora: [9],
+  });
 });
 
-test('condicao sem nada = TRUE; sem categoria pega nulo e desconhecido', () => {
-  assert.deepEqual(condicao(lerFiltros({ s: 'todas' }, NICHOS), null, NICHOS, VAZIO), { where: 'TRUE', params: [] });
-  const c = condicao(lerFiltros({ s: 'todas', n: 'sem' }, NICHOS), null, NICHOS, VAZIO);
-  assert.match(c.where, /niche IS NULL OR NOT/);
-  assert.deepEqual(c.params, [NICHOS]);
+test('valores sem filtro não restringe; segurada sem ninguém não traz nada', () => {
+  assert.deepEqual(valores(lerFiltros({}, NICHOS), { seguradas: [5], fixadas: [6], instagram: [7] }), {
+    titulo: null, nicho: null, hoje: false, dias: null, situacao: '', dentro: null, fora: [], igDentro: null, igFora: [],
+  });
+  assert.deepEqual(valores(lerFiltros({ f: 'segurada' }, NICHOS), VAZIO).dentro, []);
 });

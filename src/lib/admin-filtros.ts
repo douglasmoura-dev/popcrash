@@ -76,25 +76,18 @@ export const temFiltro = (f: Filtros) => Boolean(f.q || f.n || f.d || f.f || f.i
 
 export type Conjuntos = { seguradas: number[]; fixadas: number[]; instagram: number[] };
 
-// WHERE parametrizado. `status` null = todas as filas.
-export function condicao(f: Filtros, status: string | null, nichos: readonly string[], c: Conjuntos): { where: string; params: unknown[] } {
-  const params: unknown[] = [];
-  const p = (v: unknown) => `$${params.push(v)}`;
-  const e: string[] = [];
-  const ids = (v: number[], dentro = true) => e.push(dentro ? `id = ANY(${p(v)}::bigint[])` : `NOT (id = ANY(${p(v)}::bigint[]))`);
-
-  if (status !== null) e.push(`status::text = ${p(status)}`);
-  if (f.q) e.push(`title ILIKE ${p(`%${f.q.replace(/[\\%_]/g, (x) => `\\${x}`)}%`)}`);
-  if (f.n === SEM_CATEGORIA) e.push(`(niche IS NULL OR NOT (niche::text = ANY(${p([...nichos])}::text[])))`);
-  else if (f.n) e.push(`niche::text = ${p(f.n)}`);
-  // "Hoje" é o dia de Brasília; o banco roda em UTC.
-  if (f.d === 'hoje') e.push("created_at >= date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'");
-  else if (f.d) e.push(`created_at >= now() - make_interval(days => ${p(Number(f.d))}::int)`);
-  if (f.f === 'sem-capa') e.push("COALESCE(cover_url, '') = ''");
-  if (f.f === 'sem-fonte') e.push("COALESCE(source_url, '') = ''");
-  if (f.f === 'segurada') ids(c.seguradas);
-  if (f.f === 'livre') ids(c.seguradas, false);
-  if (f.f === 'fixada') ids(c.fixadas);
-  if (f.ig) ids(c.instagram, f.ig !== 'fora');
-  return { where: e.length ? e.join(' AND ') : 'TRUE', params };
+// Valores que a consulta fixa de admin-lista.ts recebe como parâmetro; null desliga o filtro.
+export function valores(f: Filtros, c: Conjuntos) {
+  const dentroPorSituacao: Record<string, number[]> = { segurada: c.seguradas, fixada: c.fixadas };
+  return {
+    titulo: f.q ? `%${f.q.replace(/[\\%_]/g, (x) => `\\${x}`)}%` : null,
+    nicho: f.n || null,
+    hoje: f.d === 'hoje',
+    dias: /^\d+$/.test(f.d) ? Number(f.d) : null,
+    situacao: f.f,
+    dentro: dentroPorSituacao[f.f] ?? null,
+    fora: f.f === 'livre' ? c.seguradas : [],
+    igDentro: f.ig && f.ig !== 'fora' ? c.instagram : null,
+    igFora: f.ig === 'fora' ? c.instagram : [],
+  };
 }
