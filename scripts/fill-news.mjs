@@ -70,7 +70,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { consistencyChecks, nichoSugerido, materiasRelacionadas } from './consistencia.mjs';
-import { contextoRelacionado, contextoPrompt, linkarRelacionadas, fontePrimaria, fontePrimariaPrompt, comFontePrimaria, encurtarTitulo } from './padrao-editorial.mjs';
+import { contextoRelacionado, contextoPrompt, linkarRelacionadas, fontePrimaria, fontePrimariaPrompt, comFontePrimaria, encurtarTitulo, emPrimeiraPessoa, inglesMisturado, quebrarParagrafos } from './padrao-editorial.mjs';
 import { limitaPorHost } from './rate-limit.mjs';
 
 // Toda chamada externa do worker (feeds, lojas, TMDB, YouTube, LLM) passa pelo limite por host.
@@ -251,15 +251,21 @@ async function rewriteJson(item, niche, strict) {
 async function rewrite(item, niche) {
   const source = `${item.title} ${item.text}`;
   const written = (o) => `${o.title} ${o.content} ${surfaceText(o.surface)}`;
-  const bad = (o) => o.categoria !== 'descartar' && (isCopy(written(o), source) || aiCliches(written(o)).length > 0);
+  // 21/12 (post 619): tradução de relato em primeira pessoa ou com inglês misturado também é refeita, e descartada se repetir.
+  const traduzida = (o) => emPrimeiraPessoa(o.content) || inglesMisturado(o.content);
+  const bad = (o) => o.categoria !== 'descartar' && (isCopy(written(o), source) || aiCliches(written(o)).length > 0 || traduzida(o));
   const out = await rewriteJson(item, niche, false);
   if (!bad(out)) return out;
   const copied = Math.round(copiedShare(out.content, source) * 100);
-  console.error(`  reescrita copiou ${copied}% da fonte, clichês: ${aiCliches(written(out)).join(', ') || 'nenhum'}; refazendo`);
+  console.error(`  reescrita copiou ${copied}% da fonte, clichês: ${aiCliches(written(out)).join(', ') || 'nenhum'}${traduzida(out) ? ', tradução' : ''}; refazendo`);
   const again = await rewriteJson(item, niche, true);
   if (again.categoria === 'descartar') return again;
   if (isCopy(written(again), source)) {
     console.error('  reescrita ainda copia a fonte: descartada');
+    return { ...again, categoria: 'descartar' };
+  }
+  if (traduzida(again)) {
+    console.error('  reescrita ainda é tradução (primeira pessoa ou inglês misturado): descartada');
     return { ...again, categoria: 'descartar' };
   }
   // Na segunda tentativa tolera 1 clichê (de propósito); 2 ou mais descarta.
@@ -363,7 +369,7 @@ function validateOutput(o, item) {
     excerpt: plain(o?.excerpt, 300) || null,
     // Padrão editorial: [[N|âncora]] vira link da matéria N do contexto; link oficial da fonte vai no fim.
     // A IA nunca escreve <a>: o sanitize tira, e só o código monta os links (slug do banco, URL do HTML da fonte).
-    content: typeof o?.content === 'string' ? comFontePrimaria(linkarRelacionadas(sanitize(o.content.slice(0, 20000)), item.relacionadas), item.primaria) : '',
+    content: typeof o?.content === 'string' ? comFontePrimaria(linkarRelacionadas(quebrarParagrafos(sanitize(o.content.slice(0, 20000))), item.relacionadas), item.primaria) : '',
     tags: Array.isArray(o?.tags) ? o.tags.map((t) => plain(t, 40)).filter(Boolean).slice(0, 5) : [],
     meta_description: plain(o?.meta_description, 160) || null,
     image_query: plain(o?.image_query, 60).replace(/[^\p{L}\p{N} '-]/gu, '').trim(),
