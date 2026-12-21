@@ -24,6 +24,7 @@ export const visionDown = () => models.length > 0 && models.every(isDown);
 import { fetchWithRetry, RETRY_STATUS } from './retry.mjs';
 const VISION_TRIES = Number(process.env.VISION_RETRIES || 2); // poucas tentativas: o próximo modelo é a reserva
 import { bigEnough } from './image-size.mjs';
+import { redact } from './llm.mjs';
 import sharp from 'sharp';
 
 let safeFetch = fetch;
@@ -113,7 +114,7 @@ async function askModel(model, imageUrl, question) {
     }),
   }), { tries: VISION_TRIES });
   if (!res.ok) {
-    throw Object.assign(new Error(`visão ${res.status}: ${(await res.text()).slice(0, 200)}`), { transient: RETRY_STATUS.has(res.status) });
+    throw Object.assign(new Error(`visão ${res.status}: ${redact((await res.text()).slice(0, 200))}`), { transient: RETRY_STATUS.has(res.status) });
   }
   const text = ((await res.json()).choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
   return verdict(text);

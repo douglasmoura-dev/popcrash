@@ -141,7 +141,9 @@ async function cachePut(key, value, env) {
 export class OutputError extends Error {}
 
 // Erros vão para log/telemetria: sem nada que pareça chave ou token, e curtos.
-export const redact = (msg) => String(msg)
+// Chaves dos provedores nunca saem em log: o valor de cada env de chave (inclui CF_AI_TOKEN, sem prefixo fixo) vira ***.
+const SEGREDOS = () => Object.values(PROVIDERS).map((p) => process.env[p.key]).filter((v) => v && v.length >= 8);
+export const redact = (msg) => SEGREDOS().reduce((t, v) => t.split(v).join('***'), String(msg))
   .replace(/Bearer\s+\S+/gi, 'Bearer ***')
   .replace(/\b(sk|nvapi|AIza)[-_A-Za-z0-9]{8,}/g, '***')
   .slice(0, 160);

@@ -266,3 +266,13 @@ test('reserva Cloudflare: entra com token e conta válidos e chama o endpoint da
   assert.equal(url, `https://api.cloudflare.com/client/v4/accounts/${conta}/ai/v1/chat/completions`);
   assert.equal(auth, `Bearer ${token}`);
 });
+
+test('redact esconde o valor do CF_AI_TOKEN em mensagens de erro', () => {
+  const antes = process.env.CF_AI_TOKEN;
+  process.env.CF_AI_TOKEN = 'tokenSecreto_' + 'x'.repeat(30);
+  try {
+    assert.ok(!redact(`erro com ${process.env.CF_AI_TOKEN} no corpo`).includes('tokenSecreto_'));
+  } finally {
+    if (antes === undefined) delete process.env.CF_AI_TOKEN; else process.env.CF_AI_TOKEN = antes;
+  }
+});
