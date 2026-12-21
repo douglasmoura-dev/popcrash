@@ -1416,4 +1416,6 @@ await runApprovalAgent({
   confereImagem: FONTE_MIDIA ? (post) => confereImagemDaFonte([post.title]) : undefined,
 }).catch((e) => console.error(`[aprovação] ${errMsg(e)}`));
 if (RUN.calls.length) console.log(telemetryLine(RUN.summary()));
-await db.end();
+// 20/12: a rodada das 20:20 UTC parou aqui (sem "terminou" no worker): db.end() sem prazo espera conexão presa.
+await db.end({ timeout: 5 }).catch((e) => console.error(`[banco] fechar conexão: ${errMsg(e)}`));
+process.exit(0);

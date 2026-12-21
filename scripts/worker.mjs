@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 const INTERVAL_MS = Math.max(5, Number(process.env.INTERVAL_MIN || 60)) * 60_000;
 const script = fileURLToPath(new URL('./fill-news.mjs', import.meta.url));
+// 20/12: uma rodada travou depois do agente de aprovação (sem "terminou" no log) e o worker ficou 19h sem rodar,
+// porque run() pula enquanto a anterior não sai. Passou de FILL_MAX_MIN (padrão 110), a rodada é encerrada.
+const FILL_MAX_MS = Math.max(10, Number(process.env.FILL_MAX_MIN || 110)) * 60_000;
 let running = false;
 let child = null;
 
@@ -13,11 +16,21 @@ function run() {
   running = true;
   console.log(`[worker] ${new Date().toISOString()} rodando fill-news`);
   child = spawn(process.execPath, [script], { stdio: 'inherit' });
-  child.on('exit', (code) => {
+  const proc = child;
+  const prazo = setTimeout(() => {
+    console.error(`[worker] fill-news passou de ${FILL_MAX_MS / 60_000} min: encerrando`);
+    proc.kill('SIGTERM');
+    setTimeout(() => proc.exitCode === null && proc.signalCode === null && proc.kill('SIGKILL'), 30_000).unref();
+  }, FILL_MAX_MS);
+  const fim = (msg) => {
+    clearTimeout(prazo);
     running = false;
     child = null;
-    console.log(`[worker] fill-news terminou com código ${code}`);
-  });
+    console.log(`[worker] fill-news ${msg}`);
+  };
+  proc.on('exit', (code, signal) => fim(`terminou com código ${code}${signal ? ` (${signal})` : ''}`));
+  // spawn que falha (ex.: sem memória) não dispara 'exit': sem isto o worker ficaria "rodando" para sempre.
+  proc.on('error', (e) => { if (proc.exitCode === null && running && child === proc) fim(`não iniciou: ${e.message}`); });
 }
 
 run();
