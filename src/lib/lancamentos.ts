@@ -1,6 +1,6 @@
 // Agenda "Próximos lançamentos" da home com o que de fato vem por aí (pedido do Douglas, 21/12), não só o que
 // as matérias citaram. Fontes: TMDB (filmes com estreia NO BRASIL nos cinemas; séries com streaming no Brasil),
-// lojas oficiais de jogos (Steam, Xbox, Nintendo; lancamentos-jogos.ts) e AniList (animes; lancamentos-series.ts). Datas das matérias continuam valendo e têm prioridade (link "Na matéria"). Sem IA, sem tabela nova:
+// lojas oficiais de jogos (Steam, Nintendo; lancamentos-jogos.ts) e AniList (animes; lancamentos-series.ts). Datas das matérias continuam valendo e têm prioridade (link "Na matéria"). Sem IA, sem tabela nova:
 // a resposta das APIs fica no cache do fetch (6 h). Sem chave ou API fora do ar, a agenda segue só com as matérias.
 import type { ItemAgendaHome } from './home-radar.ts';
 import { buscaJogosLojas } from './lancamentos-jogos.ts';

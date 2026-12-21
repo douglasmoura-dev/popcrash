@@ -1,7 +1,7 @@
-// Jogos que vêm por aí, direto das lojas oficiais (sem chave): Steam, Xbox/Microsoft Store e Nintendo eShop.
+// Jogos que vêm por aí, direto das lojas oficiais (sem chave): Steam (populares em breve) e Nintendo eShop.
 // Mesmo jogo em várias lojas vira um item só, com as plataformas somadas. Só entra data completa (dia/mês/ano);
 // "em breve", trimestre, ano sozinho e 31/12 (data provisória) ficam de fora.
-// PlayStation Store e Epic não têm lista pública que funcione fora do navegador (ver official-art.mjs).
+// Xbox, PlayStation Store e Epic não têm lista pública que funcione fora do navegador (ver official-art.mjs).
 import { dataExtenso, type ItemLancamento } from './lancamentos.ts';
 
 type Get = (url: string, init?: RequestInit) => Promise<unknown>;
@@ -10,11 +10,12 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   .replace(/[™®©]/g, '').replace(/\b(nintendo switch 2 edition|standard edition|edicao padrao)\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 // Link "Fonte" só para página das próprias lojas (o caminho vem da resposta da loja).
-const LOJAS = /^(store\.steampowered\.com|www\.xbox\.com|www\.nintendo\.com)$/;
+const LOJAS = /^(store\.steampowered\.com|www\.nintendo\.com)$/;
 export const linkLoja = (u: string, reserva: string) => {
   try {
     const url = new URL(u);
-    return url.protocol === 'https:' && LOJAS.test(url.hostname) ? url.href : reserva;
+    const limpa = url.protocol === 'https:' && !url.username && !url.password && !url.port && LOJAS.test(url.hostname);
+    return limpa ? url.href : reserva;
   } catch {
     return reserva;
   }
@@ -33,10 +34,28 @@ export function dataSteam(txt: unknown): string | null {
   const m = mes ? MES[mes.toLowerCase()] : undefined;
   return m ? `${ano}-${String(m).padStart(2, '0')}-${String(dia).padStart(2, '0')}` : null;
 }
+// Busca "Populares em breve" da Steam (json=1): só nome e logo; o id do app sai do caminho do logo (/apps/<id>/).
+// A lista "coming_soon" do featuredcategories trazia jogo indie de ninguém (21/12), por isso não é usada.
+// O logo só vale se for https num CDN da Steam; o id é só dígitos (até 10) e o nome é texto curto.
+const CDN_STEAM = /^([a-z0-9-]+\.)*(steamstatic\.com|steampowered\.com)$/;
+export function appIdDoLogo(logo: unknown): number | null {
+  if (typeof logo !== 'string') return null;
+  try {
+    const u = new URL(logo);
+    if (u.protocol !== 'https:' || !CDN_STEAM.test(u.hostname)) return null;
+    const id = Number(u.pathname.match(/\/apps\/(\d{1,10})\//)?.[1]);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
 export const idsSteam = (json: unknown, limite = 15): { id: number; nome: string }[] => {
-  const itens = (json as { coming_soon?: { items?: { id?: number; name?: string }[] } })?.coming_soon?.items;
-  return (Array.isArray(itens) ? itens : []).filter((i) => typeof i.id === 'number' && typeof i.name === 'string')
-    .slice(0, limite).map((i) => ({ id: i.id!, nome: i.name!.trim() }));
+  const itens = (json as { items?: { name?: string; logo?: string }[] })?.items;
+  return (Array.isArray(itens) ? itens : []).flatMap((i) => {
+    const id = appIdDoLogo(i?.logo);
+    const nome = typeof i?.name === 'string' ? i.name.trim().slice(0, 120) : '';
+    return id && nome ? [{ id, nome }] : [];
+  }).slice(0, limite);
 };
 export function jogoSteam(id: number, nome: string, detalhes: unknown): Jogo | null {
   const d = (detalhes as Record<string, { success?: boolean; data?: { type?: string; name?: string; release_date?: { date?: string } } }>)?.[id];
@@ -45,31 +64,9 @@ export function jogoSteam(id: number, nome: string, detalhes: unknown): Jogo | n
   return iso ? { nome: d.data?.name?.trim() || nome, iso, loja: 'Steam', plataforma: 'PC', url: `https://store.steampowered.com/app/${id}/` } : null;
 }
 async function steam(get: Get): Promise<Jogo[]> {
-  const ids = idsSteam(await get('https://store.steampowered.com/api/featuredcategories?cc=br&l=english'));
+  const ids = idsSteam(await get('https://store.steampowered.com/search/results/?filter=popularcomingsoon&json=1&count=25&cc=br&l=english'));
   const det = await Promise.all(ids.map((i) => get(`https://store.steampowered.com/api/appdetails?appids=${i.id}&cc=br&l=english`).catch(() => null)));
   return ids.map((i, k) => jogoSteam(i.id, i.nome, det[k])).filter((j): j is Jogo => j !== null);
-}
-
-// ---------- Xbox / Microsoft Store ----------
-export const idsXbox = (json: unknown): string[] => {
-  const itens = (json as { Items?: { Id?: string }[] })?.Items;
-  return (Array.isArray(itens) ? itens : []).map((i) => i.Id ?? '').filter((id) => /^[A-Z0-9]{12}$/.test(id));
-};
-type MsProduto = { ProductId?: string; LocalizedProperties?: { ProductTitle?: string }[]; MarketProperties?: { OriginalReleaseDate?: string }[] };
-export function jogosXbox(json: unknown): Jogo[] {
-  const ps = (json as { Products?: MsProduto[] })?.Products;
-  return (Array.isArray(ps) ? ps : []).flatMap((p) => {
-    const nome = p.LocalizedProperties?.[0]?.ProductTitle?.trim();
-    const iso = String(p.MarketProperties?.[0]?.OriginalReleaseDate ?? '').slice(0, 10);
-    return nome && p.ProductId && ISO.test(iso)
-      ? [{ nome, iso, loja: 'Xbox', plataforma: 'Xbox', url: `https://www.xbox.com/pt-BR/games/store/x/${p.ProductId}` }]
-      : [];
-  });
-}
-async function xbox(get: Get): Promise<Jogo[]> {
-  const ids = idsXbox(await get('https://reco-public.rec.mp.microsoft.com/channels/Reco/V8.0/Lists/Computed/ComingSoon?Market=BR&Language=PT&ItemTypes=Game&deviceFamily=Windows.Xbox&count=25')).slice(0, 25);
-  if (!ids.length) return [];
-  return jogosXbox(await get(`https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=${ids.join(',')}&market=BR&languages=pt-br`));
 }
 
 // ---------- Nintendo (eShop europeia, busca Solr pública) ----------
@@ -111,6 +108,7 @@ export function juntaLojas(listas: Jogo[][], { hoje, fim }: { hoje: string; fim:
 
 export async function buscaJogosLojas(hoje: string, fim: string, dias: number, get: Get): Promise<ItemLancamento[]> {
   const tenta = (p: Promise<Jogo[]>, nome: string) => p.catch((e) => (console.error(`[lancamentos] ${nome}`, e), [] as Jogo[]));
-  const listas = await Promise.all([tenta(xbox(get), 'xbox'), tenta(steam(get), 'steam'), tenta(nintendo(get, dias), 'nintendo')]);
+  // Xbox saiu: o host da lista "em breve" (reco-public.rec.mp.microsoft.com) não responde na Vercel (21/12, ECONNREFUSED).
+  const listas = await Promise.all([tenta(steam(get), 'steam'), tenta(nintendo(get, dias), 'nintendo')]);
   return juntaLojas(listas, { hoje, fim });
 }
