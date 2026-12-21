@@ -78,8 +78,16 @@ export async function googleToken(creds, fetchFn = fetch, agora = Date.now()) {
 const num = (v, max = 1e9) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0; };
 const txt = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
 const linhas = (json) => (Array.isArray(json?.rows) ? json.rows.slice(0, 1000).filter((r) => r && typeof r === 'object') : []);
-// Mensagem de erro no log: curta, numa linha, sem nada com cara de token ou chave.
-export const erroSeguro = (e) => String(e?.message || e).replace(/(ya29\.|eyJ)[\w.-]+/g, '[token]').replace(/-{5}[\s\S]*-{5}/g, '[chave]').replace(/\s+/g, ' ').slice(0, 160);
+// Mensagem de erro no log: só uma lista fechada (host + status HTTP, prazo, resposta inválida). Nada do texto
+// original vai para o log, então token, chave ou corpo de resposta nunca aparecem.
+export function erroSeguro(e) {
+  const msg = String(e?.message || '');
+  const http = msg.match(/^([a-z0-9.-]+\.googleapis\.com|token Google) HTTP (\d{3})$/);
+  if (http) return `${http[1]} HTTP ${http[2]}`;
+  if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return 'prazo esgotado';
+  if (/sem JSON|sem access_token/.test(msg)) return 'resposta inválida do Google';
+  return `erro ${/^[A-Za-z]{1,30}$/.test(e?.name || '') ? e.name : 'desconhecido'}`;
+}
 // Linha do banco só entra no cálculo com o formato da tabela posts.
 const postValido = (p) => p && typeof p.slug === 'string' && typeof p.title === 'string' && (p.niche == null || typeof p.niche === 'string');
 const postLimpo = (p) => ({ slug: p.slug, title: p.title.slice(0, 300), niche: p.niche || null, tags: Array.isArray(p.tags) ? p.tags.filter((t) => typeof t === 'string').slice(0, 20) : [] });

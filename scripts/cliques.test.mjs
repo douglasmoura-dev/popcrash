@@ -127,7 +127,10 @@ test('resumoValido descarta peso fora do formato e termo que não é texto', () 
   assert.equal(resumoValido(null), null);
 });
 
-test('erroSeguro tira token e chave da mensagem', () => {
-  assert.equal(erroSeguro(new Error('falhou ya29.abc-DEF_123 e eyJhbGciOi.x.y')), 'falhou [token] e [token]');
-  assert.equal(erroSeguro(new Error(`chave -----BEGIN X-----\nabc\n-----END X----- fim`)), 'chave [chave] fim');
+test('erroSeguro só deixa passar host+status, prazo ou resposta inválida', () => {
+  assert.equal(erroSeguro(new Error('analyticsdata.googleapis.com HTTP 403')), 'analyticsdata.googleapis.com HTTP 403');
+  assert.equal(erroSeguro(new Error('token Google HTTP 400')), 'token Google HTTP 400');
+  assert.equal(erroSeguro(new Error('falhou ya29.abc-DEF_123 segredo')), 'erro Error');
+  assert.equal(erroSeguro(Object.assign(new Error('x'), { name: 'TimeoutError' })), 'prazo esgotado');
+  assert.equal(erroSeguro(new Error('token Google sem access_token')), 'resposta inválida do Google');
 });
