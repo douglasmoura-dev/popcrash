@@ -4,8 +4,8 @@
 import { isPublicHttps } from './safe-url.mjs';
 
 export const DEFAULT_FEEDS = [
-  // The Enemy: o certificado do www falhou (cadeia incompleta); tenta o domínio sem www e o /feed antes de desistir.
-  { niche: 'games', url: 'https://www.theenemy.com.br/rss', alt: ['https://theenemy.com.br/rss', 'https://www.theenemy.com.br/feed'] },
+  // 21/12 (fontes-check no popcrash-news): saíram The Enemy (certificado do site não cobre o domínio,
+  // ERR_TLS_CERT_ALTNAME_INVALID), AdoroCinema (RSS 404), Blizzard (RSS 404) e Crunchyroll News (sem RSS).
   { niche: 'games', url: 'https://br.ign.com/feed.xml' },
   { niche: 'games', url: 'https://www.criticalhits.com.br/feed/' },
   { niche: 'games', url: 'https://www.gameblast.com.br/feeds/posts/default' },
@@ -19,7 +19,6 @@ export const DEFAULT_FEEDS = [
   { niche: 'tech_ai', url: 'https://tecnoblog.net/feed/' },
   { niche: 'tech_ai', url: 'https://olhardigital.com.br/feed/' },
   { niche: 'tech_ai', url: 'https://canaltech.com.br/rss/' },
-  { niche: 'filmes', url: 'https://www.adorocinema.com/rss/noticias.xml' },
   { niche: 'filmes', url: 'https://cinepop.com.br/feed/' },
   { niche: 'filmes', url: 'https://pipocamoderna.com.br/feed/' },
   { niche: 'tech_ai', url: 'https://rss.tecmundo.com.br/feed' },
@@ -36,8 +35,6 @@ export const DEFAULT_FEEDS = [
   { niche: 'games', url: 'https://news.xbox.com/pt-br/feed/', intl: true, official: true },
   { niche: 'games', url: 'https://blog.playstation.com/feed/', intl: true, official: true },
   { niche: 'games', url: 'https://news.xbox.com/en-us/feed/', intl: true, official: true },
-  { niche: 'games', url: 'https://news.blizzard.com/pt-br/rss', intl: true, official: true },
-  { niche: 'animes', url: 'https://www.crunchyroll.com/news/rss', intl: true, official: true },
   // Fontes de fora (Douglas 14/12): a notícia internacional vem da origem, antes dos sites BR repostarem.
   // intl: aceita notícia sem ligação com o Brasil; o texto sai em português, com ângulo para o leitor daqui.
   { niche: 'games', url: 'https://kotaku.com/rss', intl: true },
