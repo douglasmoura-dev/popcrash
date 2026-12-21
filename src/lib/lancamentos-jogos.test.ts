@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buscaJogosLojas, linkLoja, dataSteam, idsSteam, idsXbox, jogoSteam, jogosNintendo, jogosXbox, juntaLojas } from './lancamentos-jogos.ts';
+import { buscaJogosLojas, linkLoja, dataSteam, idsSteam, jogoSteam, jogosNintendo, juntaLojas } from './lancamentos-jogos.ts';
 
 const HOJE = '2026-12-21';
 const FIM = '2027-03-21';
@@ -14,16 +14,10 @@ test('dataSteam: só data completa em inglês', () => {
 });
 
 test('Steam: ids do coming_soon e jogo pelo appdetails', () => {
-  assert.deepEqual(idsSteam({ coming_soon: { items: [{ id: 10, name: 'A' }, { name: 'sem id' }] } }), [{ id: 10, nome: 'A' }]);
+  assert.deepEqual(idsSteam({ items: [{ name: 'A', logo: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/10/capsule_sm_120.jpg?t=1' }, { name: 'sem logo' }] }), [{ id: 10, nome: 'A' }]);
   assert.equal(jogoSteam(10, 'A', { 10: { success: true, data: { type: 'game', name: 'A', release_date: { date: 'Jan 15, 2027' } } } })?.iso, '2027-01-15');
   assert.equal(jogoSteam(10, 'A', { 10: { success: true, data: { type: 'dlc', release_date: { date: 'Jan 15, 2027' } } } }), null);
   assert.equal(jogoSteam(10, 'A', { 10: { success: false } }), null);
-});
-
-test('Xbox: ids da lista e data do catálogo', () => {
-  assert.deepEqual(idsXbox({ Items: [{ Id: '9NABCDEFGHIJ' }, { Id: 'x' }] }), ['9NABCDEFGHIJ']);
-  const r = jogosXbox({ Products: [{ ProductId: '9NABCDEFGHIJ', LocalizedProperties: [{ ProductTitle: 'Jogo X' }], MarketProperties: [{ OriginalReleaseDate: '2027-02-10T00:00:00.0000000Z' }] }] });
-  assert.deepEqual(r.map((j) => [j.nome, j.iso, j.plataforma]), [['Jogo X', '2027-02-10', 'Xbox']]);
 });
 
 test('Nintendo: data e sistema do Solr', () => {
@@ -42,17 +36,15 @@ test('juntaLojas: mesmo jogo em várias lojas vira um item, primeiro na lista; c
   assert.equal(r[0].iso, '2027-02-04');
 });
 
-test('buscaJogosLojas: uma loja fora do ar não derruba as outras', async () => {
+test('buscaJogosLojas: uma loja fora do ar não derruba a outra', async () => {
   const get = async (url: string) => {
     if (url.includes('steampowered')) throw new Error('fora');
-    if (url.includes('reco-public')) return { Items: [{ Id: '9NABCDEFGHIJ' }] };
-    if (url.includes('displaycatalog')) return { Products: [{ ProductId: '9NABCDEFGHIJ', LocalizedProperties: [{ ProductTitle: 'Jogo X' }], MarketProperties: [{ OriginalReleaseDate: '2027-02-10T00:00:00Z' }] }] };
-    return { response: { docs: [] } };
+    return { response: { docs: [{ title: 'Jogo N', dates_released_dts: ['2027-02-10T00:00:00Z'], url: '/x' }] } };
   };
   const err = console.error; console.error = () => {};
   const r = await buscaJogosLojas(HOJE, FIM, 90, get);
   console.error = err;
-  assert.deepEqual(r.map((i) => i.nome), ['Jogo X']);
+  assert.deepEqual(r.map((i) => i.nome), ['Jogo N']);
 });
 
 test('linkLoja: só https nas lojas; resto vira a reserva', () => {

@@ -12,6 +12,7 @@ type TvDetalhe = {
   id?: number; name?: string; first_air_date?: string;
   next_episode_to_air?: { air_date?: string; season_number?: number; episode_number?: number } | null;
   networks?: { name?: string }[];
+  'watch/providers'?: { results?: { BR?: { flatrate?: { provider_name?: string }[] } } };
 };
 // Só estreia da série ou 1º episódio de temporada nova (episódio avulso não é "lançamento").
 export function serieTmdb(json: unknown, { hoje, fim }: { hoje: string; fim: string }): ItemLancamento | null {
@@ -19,12 +20,15 @@ export function serieTmdb(json: unknown, { hoje, fim }: { hoje: string; fim: str
   const prox = s?.next_episode_to_air;
   if (typeof s?.id !== 'number' || typeof s.name !== 'string' || !prox || prox.episode_number !== 1 || !dentro(prox.air_date, hoje, fim)) return null;
   const temporada = prox.season_number ?? 1;
-  const onde = [...new Set((s.networks ?? []).map((n) => n.name?.trim() ?? '').filter(Boolean))].slice(0, 2);
+  // Onde ver NO BRASIL (assinatura), não o canal de origem (ex.: ABC). Sem streaming no Brasil, fica de fora.
+  const br = s['watch/providers']?.results?.BR?.flatrate ?? [];
+  const onde = [...new Set(br.map((p) => p.provider_name?.trim() ?? '').filter(Boolean))].slice(0, 2);
+  if (!onde.length) return null;
   return {
     nome: temporada > 1 ? `${s.name.trim()}: ${temporada}ª temporada` : s.name.trim(),
     data: dataExtenso(prox.air_date!),
     iso: prox.air_date!,
-    ...(onde.length ? { onde } : {}),
+    onde,
     niche: 'series',
     fonte: { nome: 'TMDB', url: `https://www.themoviedb.org/tv/${s.id}` },
   };
@@ -42,7 +46,7 @@ export async function buscaSeries(hoje: string, fim: string, { chave, get }: { c
   }));
   const lista = (await get(`https://api.themoviedb.org/3/discover/tv?${q}`, auth) as { results?: { id?: number }[] })?.results;
   const ids = (Array.isArray(lista) ? lista : []).map((r) => r.id).filter((id): id is number => typeof id === 'number').slice(0, 15);
-  const det = await Promise.all(ids.map((id) => get(`https://api.themoviedb.org/3/tv/${id}?${comChave(new URLSearchParams({ language: 'pt-BR' }))}`, auth).catch(() => null)));
+  const det = await Promise.all(ids.map((id) => get(`https://api.themoviedb.org/3/tv/${id}?${comChave(new URLSearchParams({ language: 'pt-BR', append_to_response: 'watch/providers' }))}`, auth).catch(() => null)));
   return det.map((d) => serieTmdb(d, { hoje, fim })).filter((x): x is ItemLancamento => x !== null);
 }
 
@@ -62,7 +66,8 @@ export function dataAnilist(d: unknown): string | null {
 const tituloAnilist = (t: unknown) => {
   const { english, romaji } = (t ?? {}) as Record<string, unknown>;
   const v = typeof english === 'string' && english.trim() ? english : typeof romaji === 'string' ? romaji : '';
-  return v.trim().slice(0, 120);
+  const t = v.trim();
+  return t.length > 60 ? `${t.slice(0, 57).replace(/\s+\S*$/, '')}…` : t; // título de arco enorme quebra o card
 };
 function animeAnilist(m: AniMedia, hoje: string, fim: string): ItemLancamento | null {
   const iso = dataAnilist(m?.startDate);
