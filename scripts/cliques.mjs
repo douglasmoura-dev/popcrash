@@ -50,8 +50,11 @@ async function postJson(fetchFn, url, body, headers = {}) {
     method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
     signal: AbortSignal.timeout(PRAZO_MS),
   });
-  if (!res.ok) throw new Error(`${new URL(url).hostname} HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  return res.json();
+  // Só o status no erro: o corpo da resposta não vai para o log.
+  if (!res.ok) throw new Error(`${new URL(url).hostname} HTTP ${res.status}`);
+  const json = await res.json().catch(() => null);
+  if (!json || typeof json !== 'object') throw new Error(`${new URL(url).hostname} resposta sem JSON`);
+  return json;
 }
 
 // Um token por conta e por processo, reaproveitado até 5 min antes de vencer: o fill-news pede no máximo um por rodada.
@@ -74,7 +77,12 @@ export async function googleToken(creds, fetchFn = fetch, agora = Date.now()) {
 // A resposta do Google também é tratada como não confiável: número finito e não negativo, texto curto.
 const num = (v, max = 1e9) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0; };
 const txt = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
-const linhas = (json) => (Array.isArray(json?.rows) ? json.rows.slice(0, 1000) : []);
+const linhas = (json) => (Array.isArray(json?.rows) ? json.rows.slice(0, 1000).filter((r) => r && typeof r === 'object') : []);
+// Mensagem de erro no log: curta, numa linha, sem nada com cara de token ou chave.
+export const erroSeguro = (e) => String(e?.message || e).replace(/(ya29\.|eyJ)[\w.-]+/g, '[token]').replace(/-{5}[\s\S]*-{5}/g, '[chave]').replace(/\s+/g, ' ').slice(0, 160);
+// Linha do banco só entra no cálculo com o formato da tabela posts.
+const postValido = (p) => p && typeof p.slug === 'string' && typeof p.title === 'string' && (p.niche == null || typeof p.niche === 'string');
+const postLimpo = (p) => ({ slug: p.slug, title: p.title.slice(0, 300), niche: p.niche || null, tags: Array.isArray(p.tags) ? p.tags.filter((t) => typeof t === 'string').slice(0, 20) : [] });
 
 const dia = (d) => d.toISOString().slice(0, 10);
 
@@ -205,23 +213,25 @@ export async function carregarCliques({ db, env = process.env, fetchFn = fetch, 
     const token = await googleToken(creds, fetchFn);
     const [paginasGsc, consultas, views] = await Promise.all([
       searchConsole({ token, site, dias, dimension: 'page', fetchFn }),
-      searchConsole({ token, site, dias, dimension: 'query', fetchFn }).catch((e) => { log(`[cliques] consultas: ${e.message}`); return []; }),
-      env.GA4_PROPERTY_ID ? ga4Views({ token, property: env.GA4_PROPERTY_ID, dias, fetchFn }).catch((e) => { log(`[cliques] GA4: ${e.message}`); return []; }) : [],
+      searchConsole({ token, site, dias, dimension: 'query', fetchFn }).catch((e) => { log(`[cliques] consultas: ${erroSeguro(e)}`); return []; }),
+      env.GA4_PROPERTY_ID ? ga4Views({ token, property: env.GA4_PROPERTY_ID, dias, fetchFn }).catch((e) => { log(`[cliques] GA4: ${erroSeguro(e)}`); return []; }) : [],
     ]);
     const paginas = new Map();
     const add = (slug, v) => { if (!slug) return; const p = paginas.get(slug) || { slug, clicks: 0, impressions: 0, views: 0 }; for (const k of Object.keys(v)) p[k] += v[k]; paginas.set(slug, p); };
     for (const r of paginasGsc) add(slugDe(r.key), { clicks: r.clicks, impressions: r.impressions });
     for (const r of views) add(slugDe(r.key), { views: r.views });
-    const posts = await db.unsafe(
+    const linhasDb = await db.unsafe(
       "select slug, title, niche, tags from posts where status = 'published' and created_at > now() - make_interval(days => $1)",
       [dias + 7],
     );
+    const posts = (Array.isArray(linhasDb) ? linhasDb : []).filter(postValido).map(postLimpo);
     const resumo = resumoCliques({ paginas: [...paginas.values()], posts, consultas });
-    if (resumo) log(`[cliques] ${resumo.total.comClique}/${resumo.total.matérias} matérias com clique; pesos ${JSON.stringify(resumo.pesoNicho)}; termos ${resumo.termosQuentes.slice(0, 8).join(', ')}`);
-    else log('[cliques] sem dados de clique na janela');
-    return resumo;
+    if (!resumo) { log('[cliques] sem dados de clique na janela'); return null; }
+    log(`[cliques] ${resumo.total.comClique}/${resumo.total.matérias} matérias com clique; pesos ${JSON.stringify(resumo.pesoNicho)}; termos ${resumo.termosQuentes.slice(0, 8).join(', ')}`);
+    // O fill-news só recebe o resumo já validado (pesos, termos e títulos no formato esperado).
+    return { ...resumoValido(resumo), total: resumo.total };
   } catch (e) {
-    log(`[cliques] indisponível: ${e.message}`);
+    log(`[cliques] indisponível: ${erroSeguro(e)}`);
     return null;
   }
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import { resumoValido, googleCreds, jwtAssertion, slugDe, resumoCliques, ordenarFeeds, priorizarItens, titulosPrompt, carregarCliques } from './cliques.mjs';
+import { erroSeguro, resumoValido, googleCreds, jwtAssertion, slugDe, resumoCliques, ordenarFeeds, priorizarItens, titulosPrompt, carregarCliques } from './cliques.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
@@ -103,7 +103,7 @@ test('carregarCliques junta GSC e GA4 pelo slug', async () => {
     if (body.dimensions[0] === 'query') return ok({ rows: [{ keys: ['gta 6'], clicks: 3, impressions: 10 }, { keys: [42], clicks: 'NaN', impressions: -5 }] });
     return ok({ rows: [{ keys: ['https://www.popcrash.com.br/posts/a'], clicks: 20, impressions: 200 }, { keys: ['https://www.popcrash.com.br/posts/c'], clicks: 0, impressions: 120 }] });
   };
-  const db = { unsafe: async (sql, params) => { assert.deepEqual(params, [35]); return posts; } };
+  const db = { unsafe: async (sql, params) => { assert.deepEqual(params, [35]); return [...posts, { slug: 1, title: null }, null]; } };
   const r = await carregarCliques({ db, env: { GOOGLE_SA_JSON: JSON.stringify(sa), GA4_PROPERTY_ID: '123' }, fetchFn, log: () => {} });
   assert.ok(r.pesoNicho.games > r.pesoNicho.filmes);
   assert.equal(r.melhores[0].title, 'GTA 6 ganha data');
@@ -125,4 +125,9 @@ test('resumoValido descarta peso fora do formato e termo que não é texto', () 
   assert.deepEqual(r.termosQuentes, ['gta 6']);
   assert.deepEqual(r.melhores, []);
   assert.equal(resumoValido(null), null);
+});
+
+test('erroSeguro tira token e chave da mensagem', () => {
+  assert.equal(erroSeguro(new Error('falhou ya29.abc-DEF_123 e eyJhbGciOi.x.y')), 'falhou [token] e [token]');
+  assert.equal(erroSeguro(new Error(`chave -----BEGIN X-----\nabc\n-----END X----- fim`)), 'chave [chave] fim');
 });
