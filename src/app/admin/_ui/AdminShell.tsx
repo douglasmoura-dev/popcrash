@@ -6,7 +6,7 @@ import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/pos
 import { logout } from '../actions';
 import { PasskeyButton } from '../login/confirmar/PasskeyClient';
 
-export type AdminSection = 'pendentes' | 'publicadas' | 'reprovadas' | 'ia' | 'instagram';
+export type AdminSection = 'pendentes' | 'publicadas' | 'reprovadas' | 'todas' | 'ia' | 'instagram';
 
 // Contagem por status para o menu (uma consulta só).
 async function counts() {
@@ -35,6 +35,7 @@ export async function AdminShell({ active, children }: { active?: AdminSection; 
         {item('pendentes', 'Para revisar', c.pendentes)}
         {item('publicadas', 'Publicadas', c.publicadas)}
         {item('reprovadas', 'Reprovadas', c.reprovadas)}
+        {item('todas', 'Todas')}
         <p className="adm-nav-label">Painéis</p>
         {item('ia', 'IA: custo e qualidade')}
         <p className="adm-nav-label">Redes</p>

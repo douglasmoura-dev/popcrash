@@ -35,7 +35,7 @@ export default async function IaPage(props: { searchParams: Promise<{ d?: string
   const [{ ok }] = await db`SELECT to_regclass('public.llm_runs') IS NOT NULL AS ok`;
   const rows: RunData[] = ok
     ? (await db.unsafe('SELECT data FROM llm_runs WHERE created_at > now() - make_interval(days => $1) ORDER BY id DESC LIMIT 5000', [dias]))
-        .map((r) => r.data as RunData)
+        .map((r) => (typeof r.data === 'string' ? JSON.parse(r.data) : r.data) as RunData) // o fill-news grava o JSON como texto dentro do jsonb
     : [];
   const m = aggregate(rows);
   const kpis: [string, string][] = [

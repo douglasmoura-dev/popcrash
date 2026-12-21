@@ -1,11 +1,17 @@
 import Link from 'next/link';
-import { db } from '@/lib/db';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { SESSION_COOKIE, validSession } from '@/lib/admin-auth';
+import type { Row } from 'postgres';
 import { safeUrl } from '@/lib/html';
-import { formatDate, nicheLabel } from '@/components/niches';
+import { NICHES, formatDate, nicheLabel } from '@/components/niches';
 import { PUBLISHED, pendingStatus, postsSchema, rejectedStatus } from '@/lib/post-status';
+import { INSTAGRAM, ORDENS, PERIODOS, SEM_CATEGORIA, lerFiltros, situacoesDe, temFiltro, urlDaLista, type Filtros as F } from '@/lib/admin-filtros';
+import { LISTA_COOKIE, NICHOS, listar, seguradas, type ContagemNicho } from '@/lib/admin-lista';
 import { approvePost, pinPost, rejectPost, setStatus, unpinPost } from './actions';
 import { pinnedIds } from '@/lib/home-pins';
 import { AdminShell } from './_ui/AdminShell';
+import { Filtros } from './_ui/Filtros';
 import { registros as registrosInstagram } from '@/lib/instagram';
 import { marcarAction } from './instagram/actions';
 import './admin.css';
@@ -14,85 +20,128 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60; // aprovar publica no Instagram depois da resposta (after)
 export const metadata = { title: 'Backoffice', robots: { index: false, follow: false } };
 
-const TABS = [
-  { key: 'pendentes', label: 'Para revisar', hint: 'Matérias novas esperando aprovação. Abra uma para revisar capa e texto.' },
-  { key: 'publicadas', label: 'Publicadas', hint: 'No ar. Abra para trocar capa, editar ou despublicar. Fixar na home põe a matéria no topo do carrossel até você desafixar.' },
-  { key: 'reprovadas', label: 'Reprovadas', hint: 'Fora do ar. Dá para aprovar de novo.' },
-] as const;
+const TITULO = { pendentes: 'Para revisar', publicadas: 'Publicadas', reprovadas: 'Reprovadas', todas: 'Todas as matérias' } as const;
 
-export default async function AdminPage(props: { searchParams: Promise<{ s?: string; q?: string }> }) {
-  const searchParams = await props.searchParams;
+export default async function AdminPage(props: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // O middleware já barra sem sessão; confere de novo aqui, como as ações.
+  if (!(await validSession((await cookies()).get(SESSION_COOKIE)?.value))) redirect('/admin/login');
+  const filtros = lerFiltros(await props.searchParams, NICHOS);
   const schema = await postsSchema();
-  const statusOf = { pendentes: pendingStatus(schema), publicadas: PUBLISHED, reprovadas: rejectedStatus(schema) };
-  const tab = TABS.find((t) => t.key === searchParams.s)?.key ?? 'pendentes';
-  const status = statusOf[tab];
-
-  const q = (searchParams.q ?? '').trim().slice(0, 100);
-  // Filtro por título (ILIKE parametrizado; % e _ do texto viram literais).
-  const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-  const rows = status
-    ? await db.unsafe(
-        'SELECT id, title, slug, excerpt, cover_url, niche, created_at FROM posts WHERE status::text = $1 AND title ILIKE $2 ORDER BY created_at DESC LIMIT 100',
-        [status, like],
-      )
-    : [];
-  const back = `/admin?s=${tab}`;
-  const ig = await registrosInstagram(rows.map((r) => Number(r.id))).catch(() => new Map());
-  const pins = tab === 'publicadas' ? new Set(await pinnedIds()) : new Set<number>();
-
-  const current = TABS.find((t) => t.key === tab)!;
+  const presas = await seguradas();
+  const { rows, total, nichos, pagina, paginas } = await listar(filtros, presas);
+  const [ig, pins] = await Promise.all([
+    registrosInstagram(rows.map((r) => Number(r.id))).catch(() => new Map()),
+    pinnedIds().then((ids) => new Set(ids)),
+  ]);
+  const atual = { ...filtros, p: pagina };
+  const back = urlDaLista(atual, { p: pagina });
+  const filtrado = temFiltro(filtros);
 
   return (
-    <AdminShell active={tab}>
-      <header className="adm-head">
-        <div>
-          <h1>{current.label}</h1>
-          <p className="adm-hint">{current.hint}</p>
-        </div>
-        <form method="get" action="/admin" className="adm-search">
-          <input type="hidden" name="s" value={tab} />
-          <input name="q" type="search" defaultValue={q} placeholder="Buscar pelo título" />
-          <button className="adm-btn">Buscar</button>
-        </form>
-      </header>
+    <AdminShell active={filtros.s}>
+      <header className="adm-head"><h1>{TITULO[filtros.s]}</h1></header>
+
+      <Filtros
+        filtros={atual}
+        cookie={LISTA_COOKIE}
+        campos={[
+          { nome: 'd', rotulo: 'Data', opcoes: PERIODOS },
+          { nome: 'f', rotulo: 'Situação', opcoes: situacoesDe(filtros.s).map(({ key, label }) => ({ key, label })) },
+          { nome: 'ig', rotulo: 'Instagram', opcoes: INSTAGRAM },
+          { nome: 'o', rotulo: 'Ordem', opcoes: ORDENS },
+        ]}
+      />
+      <Categorias filtros={filtros} nichos={nichos} />
 
       {!pendingStatus(schema) && (
         <p className="adm-warn">O banco não aceita status de rascunho: as matérias novas continuam indo direto ao ar.</p>
       )}
 
-      {rows.length === 0 && <p className="adm-empty">{q ? 'Nada com esse título.' : tab === 'pendentes' ? 'Fila vazia. Nada para revisar agora.' : 'Nada por aqui.'}</p>}
+      <p className="adm-total" role="status">
+        <span>{total === 1 ? '1 matéria' : `${total} matérias`}</span>
+        {filtrado && <Link href={urlDaLista(filtros, { q: '', n: '', d: '', f: '', ig: '' })} className="adm-link">Limpar filtros</Link>}
+      </p>
+      {rows.length === 0 && (
+        <p className="adm-empty">{filtrado ? 'Nenhuma matéria com esses filtros.' : filtros.s === 'pendentes' ? 'Fila vazia. Nada para revisar agora.' : 'Nada por aqui.'}</p>
+      )}
 
-      <ul className="adm-list">
-        {rows.map((p) => {
-          const cover = safeUrl(p.cover_url);
-          return (
-            <li key={p.id} className="adm-item">
-              <Link href={`/admin/posts/${p.id}`} className="adm-thumb">
-                {cover ? <img src={cover} alt="" loading="lazy" /> : <span>sem capa</span>}
-              </Link>
-              <div className="adm-info">
-                <Link href={`/admin/posts/${p.id}`} className="adm-title">{p.title}</Link>
-                <p className="adm-meta">{pins.has(Number(p.id)) && <strong>📌 Fixada na home · </strong>}{p.niche ? nicheLabel(p.niche) : 'sem categoria'} · {formatDate(p.created_at, true)}</p>
-                {p.excerpt && <p className="adm-excerpt">{p.excerpt}</p>}
-                <IgChip id={Number(p.id)} r={ig.get(Number(p.id))} back={back} />
-              </div>
-              <form action={setStatus} className="adm-actions">
-                <input type="hidden" name="id" value={p.id} />
-                <input type="hidden" name="back" value={back} />
-                <Link href={`/admin/posts/${p.id}`} className="adm-btn adm-primary">Revisar</Link>
-                {tab === 'publicadas' && (pins.has(Number(p.id))
-                  ? <button formAction={unpinPost} className="adm-btn">Desafixar</button>
-                  : <button formAction={pinPost} className="adm-btn">Fixar na home</button>)}
-                {tab !== 'publicadas' && <button formAction={approvePost} className="adm-btn adm-approve">Aprovar</button>}
-                {tab !== 'reprovadas' && rejectedStatus(schema) && (
-                  <button formAction={rejectPost} className="adm-btn adm-reject">Reprovar</button>
-                )}
-              </form>
-            </li>
-          );
-        })}
+      <ul className="adm-list is-enxuta">
+        {rows.map((p) => (
+          <Item
+            key={p.id} p={p} back={back} fixada={pins.has(Number(p.id))} motivos={presas.get(Number(p.id))}
+            reprovada={rejectedStatus(schema)} mostrarStatus={filtros.s === 'todas'} ig={ig.get(Number(p.id))}
+          />
+        ))}
       </ul>
+
+      {paginas > 1 && (
+        <nav className="adm-paginas" aria-label="Páginas">
+          {pagina > 1 && <Link href={urlDaLista(filtros, { p: pagina - 1 })} className="adm-btn">← Anterior</Link>}
+          <span>Página {pagina} de {paginas}</span>
+          {pagina < paginas && <Link href={urlDaLista(filtros, { p: pagina + 1 })} className="adm-btn">Próxima →</Link>}
+        </nav>
+      )}
     </AdminShell>
+  );
+}
+
+// Categorias em um toque, com a contagem já considerando os outros filtros.
+function Categorias({ filtros, nichos }: { filtros: F; nichos: ContagemNicho[] }) {
+  const n = new Map(nichos.map((x) => [x.key, x.n]));
+  const todas = nichos.reduce((a, x) => a + x.n, 0);
+  const chip = (key: string, label: string, qtd: number) => {
+    const on = filtros.n === key;
+    return (
+      <Link key={key} href={urlDaLista(filtros, { n: key })} aria-current={on ? 'true' : undefined} className={`adm-cat${on ? ' is-on' : ''}${qtd ? '' : ' is-zero'}`}>
+        {label}<small>{qtd}</small>
+      </Link>
+    );
+  };
+  return (
+    <nav className="adm-cats" aria-label="Categorias">
+      {chip('', 'Tudo', todas)}
+      {NICHES.map((x) => chip(x.key, x.label, n.get(x.key) ?? 0))}
+      {(n.has(SEM_CATEGORIA) || filtros.n === SEM_CATEGORIA) && chip(SEM_CATEGORIA, 'Sem categoria', n.get(SEM_CATEGORIA) ?? 0)}
+    </nav>
+  );
+}
+
+const STATUS: Record<string, string> = { published: 'Publicada', draft: 'Para revisar', pending: 'Para revisar', archived: 'Reprovada', rejected: 'Reprovada' };
+
+type ItemProps = {
+  p: Row; back: string; fixada: boolean; motivos?: string[]; reprovada: string | null; mostrarStatus: boolean;
+  ig?: { ativo: boolean; estado: string; fotos: unknown[] };
+};
+
+// Uma matéria da lista: capa, título, uma linha de contexto e só as ações que cabem no status dela.
+function Item({ p, back, fixada, motivos, reprovada, mostrarStatus, ig }: ItemProps) {
+  const cover = safeUrl(p.cover_url);
+  const href = `/admin/posts/${p.id}`;
+  const publicada = p.status === PUBLISHED;
+  return (
+    <li className="adm-item">
+      <Link href={href} className="adm-thumb" tabIndex={-1} aria-hidden="true">
+        {cover ? <img src={cover} alt="" loading="lazy" /> : <span>sem capa</span>}
+      </Link>
+      <div className="adm-info">
+        <Link href={href} className="adm-title">{p.title}</Link>
+        <div className="adm-meta">
+          {mostrarStatus && <span className={`adm-status adm-status-${p.status}`}>{STATUS[p.status] ?? p.status}</span>}
+          {fixada && <strong>📌 Na home</strong>}
+          <span>{p.niche ? nicheLabel(p.niche) : 'sem categoria'} · {formatDate(p.created_at)}</span>
+          {p.status !== reprovada && <IgChip id={Number(p.id)} r={ig} back={back} />}
+          {motivos && <span className="adm-motivo" title={motivos.join('; ')}>Segurada: {motivos[0]}{motivos.length > 1 ? ` (+${motivos.length - 1})` : ''}</span>}
+        </div>
+      </div>
+      <form action={setStatus} className="adm-actions">
+        <input type="hidden" name="id" value={p.id} />
+        <input type="hidden" name="back" value={back} />
+        {publicada
+          ? <button formAction={fixada ? unpinPost : pinPost} className="adm-btn">{fixada ? 'Desafixar' : 'Fixar na home'}</button>
+          : <button formAction={approvePost} className="adm-btn adm-approve">Aprovar</button>}
+        {!publicada && reprovada && p.status !== reprovada && <button formAction={rejectPost} className="adm-btn adm-reject">Reprovar</button>}
+      </form>
+    </li>
   );
 }
 
@@ -108,7 +157,6 @@ function IgChip({ id, r, back }: { id: number; r?: { ativo: boolean; estado: str
       <button className={`adm-ig-chip${on ? ' is-on' : ''}${r?.estado === 'erro' ? ' is-erro' : ''}`} title={on ? 'Vai para o Instagram ao aprovar. Clique para tirar.' : 'Clique para mandar ao Instagram ao aprovar.'}>
         {r?.estado === 'erro' ? 'Instagram falhou' : on ? `Instagram ✔ ${r?.fotos.length ? `(${r.fotos.length} foto${r.fotos.length > 1 ? 's' : ''})` : ''}` : '+ Instagram'}
       </button>
-      {on && <Link href={`/admin/posts/${id}?aba=instagram`} className="adm-link">fotos e legenda</Link>}
     </form>
   );
 }

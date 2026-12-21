@@ -31,6 +31,8 @@ import { pinnedIds } from '@/lib/home-pins';
 import { relatedPosts } from '@/lib/consistencia';
 import { CATALOGO_ADMIN, bodyForEdit, fotosDosBlocos, editorialChecks, editorialStructure, provenance } from '../../../../../scripts/editorial.mjs';
 import { paragraphs } from '../../../../../scripts/visual-plan.mjs';
+import { lerFiltros, temFiltro, urlDaLista } from '@/lib/admin-filtros';
+import { NICHOS, filtrosLembrados, motivosDe, proximaPendente } from '@/lib/admin-lista';
 import { AdminShell } from '../../_ui/AdminShell';
 import { InstagramTab, type Candidata } from './InstagramTab';
 import { conta as contaInstagram, registro as registroInstagram } from '@/lib/instagram';
@@ -433,18 +435,6 @@ function pickAba(sp: Search): Aba {
   return sp.erro_texto ? 'texto' : 'revisar';
 }
 
-// Próxima pendente (a mais nova depois desta): depois de aprovar/reprovar, segue para ela.
-async function nextPending(id: number, post: Post): Promise<number | null> {
-  const pending = pendingStatus(await postsSchema());
-  if (!pending) return null;
-  const [row] = await db.unsafe(
-    `SELECT id FROM posts WHERE status::text = $1 AND id <> $2
-     ORDER BY (created_at < $3) DESC, created_at DESC LIMIT 1`,
-    [pending, id, post.created_at],
-  );
-  return row ? Number(row.id) : null;
-}
-
 const SECTION_LABEL = { pendentes: 'Para revisar', publicadas: 'Publicadas', reprovadas: 'Reprovadas' } as const;
 
 function CheckPill({ post, outras }: { post: Post; outras: Row[] }) {
@@ -462,15 +452,28 @@ function TabLabel({ aba, post }: { aba: Aba; post: Post }) {
   return <>{label}{aba === 'capa' && !post.cover_url ? ' ⚠' : ''}</>;
 }
 
+// Volta e segue dentro dos filtros da lista de onde a pessoa veio (a fila desta matéria ou "Todas").
+async function caminhoDaLista(id: number, post: Post, section: keyof typeof SECTION_LABEL) {
+  const lembrados = await filtrosLembrados();
+  const f = lembrados && [section, 'todas'].includes(lembrados.s) ? lembrados : lerFiltros({ s: section }, NICHOS);
+  const nome = f.s === 'todas' ? 'Todas' : SECTION_LABEL[section];
+  const filtroDaFila = f.s === 'pendentes' ? f : lerFiltros({}, NICHOS);
+  return {
+    lista: urlDaLista(f, { p: f.p }),
+    voltar: temFiltro(f) ? `${nome} (com filtros)` : nome,
+    nextId: section === 'pendentes' ? await proximaPendente(id, post.created_at, filtroDaFila) : null,
+  };
+}
+
 // Cabeçalho fixo: volta para a fila, status, checagem, título, abas e ações.
 async function PostHeader({ id, post, aba, section, outras }: { id: number; post: Post; aba: Aba; section: keyof typeof SECTION_LABEL; outras: Row[] }) {
   const status = String(post.status ?? '');
-  const nextId = section === 'pendentes' ? await nextPending(id, post) : null;
-  const next = nextId ? `/admin/posts/${nextId}` : '/admin?s=pendentes';
+  const { lista, voltar, nextId } = await caminhoDaLista(id, post, section);
+  const next = nextId ? `/admin/posts/${nextId}` : lista;
   return (
     <div className="adm-post-head">
       <div className="adm-crumbs">
-        <Link href={`/admin?s=${section}`} className="adm-link">← {SECTION_LABEL[section]}</Link>
+        <Link href={lista} className="adm-link">← {voltar}</Link>
         <span className={`adm-status adm-status-${status}`}>{LABEL[status] ?? status}</span>
         <CheckPill post={post} outras={outras} />
         {nextId && <Link href={next} className="adm-link adm-next">Pular para a próxima →</Link>}
@@ -504,11 +507,7 @@ function TabBody({ id, post, aba, sp }: { id: number; post: Post; aba: Aba; sp: 
 
 // Por que o agente de aprovação segurou a matéria (checklist de clique, 20/12). Gravado pelo fill-news em llm_runs.
 async function MotivoAgente({ id }: { id: number }) {
-  const rows = await db.unsafe(
-    `SELECT data->'segurada' AS m, created_at FROM llm_runs WHERE post_id = $1 AND data->>'fase' = 'aprovacao'
-     AND data ? 'segurada' ORDER BY created_at DESC LIMIT 1`, [id],
-  ).catch(() => [] as Row[]);
-  const motivos = Array.isArray(rows[0]?.m) ? (rows[0].m as unknown[]).map(String).slice(0, 10) : [];
+  const motivos = await motivosDe(id);
   if (!motivos.length) return null;
   return (
     <section className="adm-card" aria-label="Motivo do agente">
