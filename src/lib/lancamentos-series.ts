@@ -66,8 +66,8 @@ export function dataAnilist(d: unknown): string | null {
 const tituloAnilist = (t: unknown) => {
   const { english, romaji } = (t ?? {}) as Record<string, unknown>;
   const v = typeof english === 'string' && english.trim() ? english : typeof romaji === 'string' ? romaji : '';
-  const t = v.trim();
-  return t.length > 60 ? `${t.slice(0, 57).replace(/\s+\S*$/, '')}…` : t; // título de arco enorme quebra o card
+  const nome = v.trim();
+  return nome.length > 60 ? `${nome.slice(0, 57).replace(/\s+\S*$/, '')}…` : nome; // título de arco enorme quebra o card
 };
 function animeAnilist(m: AniMedia, hoje: string, fim: string): ItemLancamento | null {
   const iso = dataAnilist(m?.startDate);
