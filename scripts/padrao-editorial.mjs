@@ -286,6 +286,23 @@ export async function ajustarMeta(post, ask) {
     const nova = metaValida(await comPrazo(ask(META_PROMPT(post)), TITULO_MS).catch(() => ''), post);
     if (nova) return nova;
   }
+  return metaDoTexto(post);
+}
+
+// Reserva sem IA (21/12: posts 655/657 ficaram 3 rodadas com meta de 122-124 caracteres porque a IA nunca acertou o
+// tamanho): junta frases inteiras do resumo e do texto até caber em 140-160. Só frases da própria matéria.
+const frasesMeta = (t = '') => strip(t).split(/(?<=[.!?])\s+/).map((f) => f.trim()).filter((f) => f.length >= 20 && /[.!?]$/.test(f));
+export function metaDoTexto(post = {}) {
+  const todas = [...new Set([...frasesMeta(post.meta_description), ...frasesMeta(post.excerpt), ...frasesMeta(paragrafos(post.content).slice(0, 4).join(' '))])];
+  for (let i = 0; i < todas.length; i++) {
+    let m = '';
+    for (const f of todas.slice(i)) {
+      const prox = m ? `${m} ${f}` : f;
+      if (prox.length > META_MAX) continue;
+      m = prox;
+      if (m.length >= META_MIN) return metaValida(m, post);
+    }
+  }
   return null;
 }
 
@@ -499,6 +516,8 @@ export function comAngulo(html = '', angulo = '') {
 
 // Uma rodada: aplica o corretor de cada falha. Devolve os campos que mudaram ({} = nada a fazer ou IA não acertou).
 // Meta e links são corrigidos fora (ajustarMeta e padraoClique), porque dependem do banco.
+// Marca no retorno de corrigirRodada: parágrafo de ângulo validado pelo código entrou no texto (não vira coluna).
+export const ANGULO_FEITO = Symbol('angulo');
 export async function corrigirRodada(post, falhas, ask) {
   const mud = {};
   if (!ask) return mud;
@@ -517,7 +536,10 @@ export async function corrigirRodada(post, falhas, ask) {
   }
   if (tem(/ângulo/)) {
     const a = await pedir(ask, ANGULO_PROMPT, anguloValido, { ...post, ...mud });
-    if (a) mud.content = comAngulo(mud.content ?? post.content, a);
+    if (a) {
+      mud.content = comAngulo(mud.content ?? post.content, a);
+      mud[ANGULO_FEITO] = a;
+    }
   }
   return mud;
 }

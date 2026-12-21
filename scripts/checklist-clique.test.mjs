@@ -40,7 +40,24 @@ test('meta: 140-160 e sem número inventado', async () => {
   assert.equal(metaValida(META.replace('75', '90'), post), null);
   assert.equal(metaValida('curta', post), null);
   assert.equal(await ajustarMeta({ ...post, meta_description: 'curta' }, async () => META), META);
-  assert.equal(await ajustarMeta({ ...post, meta_description: 'curta' }, async () => 'ruim'), null);
+  // IA errada: sem frases suficientes na matéria continua null; com frases, a reserva sem IA (metaDoTexto) decide.
+  assert.equal(await ajustarMeta({ title: 'x', content: '<p>curto.</p>', meta_description: 'curta' }, async () => 'ruim'), null);
+  const { metaDoTexto } = await import('./padrao-editorial.mjs');
+  assert.equal(await ajustarMeta({ ...post, meta_description: 'curta' }, async () => 'ruim'), metaDoTexto({ ...post, meta_description: 'curta' }));
+});
+
+test('meta sem IA: frases inteiras da matéria em 140-160 (posts 655/657)', async () => {
+  const { metaDoTexto } = await import('./padrao-editorial.mjs');
+  const post = {
+    title: 'Kernel Linux 7.4 traz HDMI 2.1 para placas AMD',
+    meta_description: 'Kernel Linux 7.4 traz suporte a HDMI 2.1 para placas AMD; recurso era pedido antigo de quem usa PC com TV.',
+    content: '<p>O kernel Linux 7.4 liberou o suporte a HDMI 2.1 nas placas AMD. A mudança vale para placas recentes da marca.</p>',
+  };
+  const m = metaDoTexto(post);
+  assert.ok(m && m.length >= 140 && m.length <= 160, m);
+  assert.match(m, /\.$/);
+  assert.equal(await ajustarMeta(post, async () => 'ruim'), m);
+  assert.equal(metaDoTexto({ title: 'x', content: '<p>Uma frase curta só.</p>' }), null);
 });
 
 test('checklistClique lista os motivos de segurar', () => {
@@ -117,6 +134,20 @@ test('rodadas: corrige título, lead e ângulo com fatos da matéria e recusa n�
   const mud = await corrigirRodada(post, ['título sem dado nem nome principal no começo', 'sem ângulo próprio (reescrita pura)'], async () => respostas.shift());
   assert.equal(mud.title, 'US$ 75 mi: Vingadores bate recorde em pré-estreias');
   assert.ok(mud.content.includes(ang));
+  const { ANGULO_FEITO } = await import('./padrao-editorial.mjs');
+  assert.equal(mud[ANGULO_FEITO], ang);
+  assert.deepEqual(Object.keys(mud).sort(), ['content', 'title']);
+});
+
+test('rodadasClique: ângulo validado pelo código cumpre o item mesmo com o juiz dizendo reescrita pura', async () => {
+  const { rodadasClique } = await import('./approve-agent.mjs');
+  const ang = 'Para quem vai ao cinema no Brasil, o recorde sinaliza mais sessões e salas maiores na estreia, como já aconteceu com Ultimato nas semanas de lançamento.';
+  const db = { unsafe: async (sql) => (/select slug from posts/.test(sql) ? [{ slug: 'a-b' }] : []) };
+  const post = { id: 9, title: 'US$ 75 mi: Vingadores bate recorde', meta_description: META, tags: [], content: `${CORPO}<p><a href="/posts/a-b">x</a></p>` };
+  const ask = async (p) => (/"decisao"/.test(p) ? '{"decisao":"aprovar","confianca":0.9,"angulo":false,"motivo":"ok"}' : ang);
+  await rodadasClique(post, { approved: [], rejected: [] }, { decisao: 'aprovar', confianca: 0.9, angulo: false }, { db, ask, statuses: { pending: 'draft' }, sugerirBlocos: async () => ({ sugestoes: [{ component: 'Destaques', titulo: 'Destaques', itens: ['Vingadores arrecadou US$ 75 milhões nas pré-estreias', 'É o maior valor do MCU'] }] }) });
+  assert.equal(post.anguloProprio, true);
+  assert.ok(!checklistClique(post, { links: ['a-b'], angulo: post.anguloProprio }).some((f) => /ângulo/.test(f)));
 });
 
 test('rodadasClique: corrige, rejulga e para quando cumpre tudo', async () => {
