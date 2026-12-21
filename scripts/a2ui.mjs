@@ -808,7 +808,7 @@ function vencedorDoPodio(trecho, indicados, fonte) {
       || pos.find((x) => PLATINA_DEPOIS.test(trecho.slice(x.i + norm(x.n).length)));
     return rotulado?.n || '';
   }
-  return pos.length >= 3 && ORDEM_PODIO.test(fonte) ? pos[0].n : '';
+  return pos.length >= 3 && ORDEM_PODIO.test(norm(fonte)) ? pos[0].n : '';
 }
 const frasesComTotal = (source, n) => String(source).split(/(?<=[.!?])\s+/).some((f) => totalDePremios(f) === n);
 function premiacao(c, source, ev) {
@@ -826,12 +826,11 @@ function premiacao(c, source, ev) {
     const lista = naListaDoVencedor(ev.src, v, norm(k.categoria));
     return lista ? ev.keep(ev.src.raw.slice(lista.start, lista.end).trim().slice(0, 200)) : false;
   };
-  const fonteNorm = source ? norm(source) : '';
   const categorias = raw
     .map((k) => {
       const t = trechos?.[norm(k.categoria)];
       const indicados = k.indicados.filter((n) => !trechos || (t && t.includes(norm(n))));
-      const vencedor = venceu(k) ? k.vencedor : vencedorDoPodio(t, indicados, fonteNorm);
+      const vencedor = venceu(k) ? k.vencedor : vencedorDoPodio(t, indicados, source);
       return { categoria: k.categoria, indicados, ...(vencedor ? { vencedor } : {}) };
     })
     .filter((k) => k.indicados.length >= 2 || k.vencedor)
