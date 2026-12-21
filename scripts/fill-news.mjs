@@ -30,6 +30,7 @@ import { composeMulti, multiCredit } from './multi-cover.mjs';
 import { storyPhotos } from './visual/article-images.mjs';
 import { runApprovalAgent, fixGenericCover, stockMontage, isGenericCover } from './approve-agent.mjs';
 import { isPublicHttps } from './safe-url.mjs';
+import { DEFAULT_FEEDS, BLOCKED, validFeeds, loadSource } from './fontes.mjs';
 import { fetchPublic, pageText } from './fonte.mjs';
 import { semInvisiveis } from './texto.mjs';
 import { comRollback, resumoBlocos, jaRefeita, MOTOR_VERSAO } from './refazer.mjs';
@@ -122,61 +123,12 @@ async function pickModel() {
 const MAX_PER_FEED = Number(process.env.MAX_PER_FEED || 1);
 const MAX_PER_RUN = Number(process.env.MAX_PER_RUN || 3);
 
-const DEFAULT_FEEDS = [
-  { niche: 'games', url: 'https://www.theenemy.com.br/rss' },
-  { niche: 'games', url: 'https://br.ign.com/feed.xml' },
-  { niche: 'cultura_pop', url: 'https://www.omelete.com.br/rss' },
-  { niche: 'cultura_pop', url: 'https://jovemnerd.com.br/feed/' },
-  { niche: 'tech_ai', url: 'https://tecnoblog.net/feed/' },
-  { niche: 'tech_ai', url: 'https://olhardigital.com.br/feed/' },
-  { niche: 'tech_ai', url: 'https://canaltech.com.br/rss/' },
-  { niche: 'filmes', url: 'https://www.adorocinema.com/rss/noticias.xml' },
-  { niche: 'filmes', url: 'https://cinepop.com.br/feed/' },
-  { niche: 'filmes', url: 'https://pipocamoderna.com.br/feed/' },
-  { niche: 'tech_ai', url: 'https://rss.tecmundo.com.br/feed' },
-  { niche: 'tech_ai', url: 'https://g1.globo.com/rss/g1/tecnologia/' },
-  { niche: 'cultura_pop', url: 'https://g1.globo.com/rss/g1/pop-arte/' },
-  // Animes: sites brasileiros (JBox cobre dublagem e estreias no Brasil).
-  { niche: 'animes', url: 'https://www.jbox.com.br/feed/' },
-  { niche: 'animes', url: 'https://www.animeunited.com.br/feed/' },
-  { niche: 'animes', url: 'https://www.intoxianime.com/feed/' },
-  { niche: 'animes', url: 'https://animenew.com.br/feed/' },
-  // Fontes de fora (Douglas 14/12): a notícia internacional vem da origem, antes dos sites BR repostarem.
-  // intl: aceita notícia sem ligação com o Brasil; o texto sai em português, com ângulo para o leitor daqui.
-  // Feed que não responde só gera log ("feed <url>: ...") e é pulado na rodada.
-  { niche: 'games', url: 'https://kotaku.com/rss', intl: true },
-  { niche: 'games', url: 'https://www.ign.com/rss/articles/feed', intl: true },
-  { niche: 'games', url: 'https://www.gamespot.com/feeds/news/', intl: true },
-  { niche: 'games', url: 'https://www.polygon.com/rss/index.xml', intl: true },
-  { niche: 'games', url: 'https://www.eurogamer.net/feed', intl: true },
-  { niche: 'games', url: 'https://www.videogameschronicle.com/feed/', intl: true },
-  { niche: 'games', url: 'https://www.pcgamer.com/rss/', intl: true },
-  { niche: 'filmes', url: 'https://variety.com/feed/', intl: true },
-  { niche: 'filmes', url: 'https://deadline.com/feed/', intl: true },
-  { niche: 'filmes', url: 'https://www.hollywoodreporter.com/feed/', intl: true },
-  { niche: 'filmes', url: 'https://collider.com/feed/', intl: true },
-  { niche: 'animes', url: 'https://www.animenewsnetwork.com/all/rss.xml', intl: true },
-  { niche: 'animes', url: 'https://www.crunchyroll.com/news/rss', intl: true },
-  { niche: 'tech_ai', url: 'https://www.theverge.com/rss/index.xml', intl: true },
-  { niche: 'tech_ai', url: 'https://feeds.arstechnica.com/arstechnica/index', intl: true },
-  { niche: 'tech_ai', url: 'https://techcrunch.com/feed/', intl: true },
-  { niche: 'tech_ai', url: 'https://www.engadget.com/rss.xml', intl: true },
-];
-
 // Feeds brasileiros: só notícia com ligação com o Brasil (padrão; Douglas 14/12: notícia de fora vem das fontes intl).
 // BRASIL_ONLY=0 volta a aceitar notícia de fora também dos feeds BR. Feeds intl nunca passam por esse filtro.
 const BRASIL_ONLY = process.env.BRASIL_ONLY !== '0';
 
-// Sites que o Douglas pediu para não usar como fonte, nem via FEEDS.
-const BLOCKED = /(^|\.)cinemacomrapadura\.com\.br$/i;
-
-// FEEDS só aceita https público (sem IP, localhost ou nomes internos), para não virar SSRF.
-const FEEDS = (process.env.FEEDS ? JSON.parse(process.env.FEEDS) : DEFAULT_FEEDS)
-  .filter((f) => {
-    const ok = typeof f?.niche === 'string' && isPublicHttps(f?.url) && !BLOCKED.test(new URL(f.url).hostname);
-    if (!ok) console.error(`feed ignorado: ${f?.url}`);
-    return ok;
-  });
+// FEEDS só aceita https público (sem IP, localhost ou nomes internos), para não virar SSRF (scripts/fontes.mjs).
+const FEEDS = validFeeds(process.env.FEEDS ? JSON.parse(process.env.FEEDS) : DEFAULT_FEEDS);
 
 // Pauta (21/12, Douglas: notícias perdidas nas 19h de worker travado): PAUTA=[{"niche":"animes","url":"https://..."}]
 // vira matéria antes dos feeds, com as mesmas checagens (anti-cópia, relato pessoal, duplicada). Só https público.
@@ -759,34 +711,8 @@ const isPromo = (item) => {
 
 const errMsg = (e) => (e.cause ? `${e.message} (${e.cause.code || e.cause.message})` : e.message);
 
-// Acha o RSS anunciado na home do site (<link rel="alternate" type="application/rss+xml">).
-async function discoverFeed(url) {
-  const home = new URL('/', url).href;
-  const res = await fetchFeed(home);
-  if (!res.ok) return null;
-  const html = (await res.text()).slice(0, 300000);
-  for (const tag of html.match(/<link\b[^>]*>/gi) || []) {
-    if (!/rel=["']?alternate/i.test(tag) || !/application\/(rss|atom)\+xml/i.test(tag)) continue;
-    const href = tag.match(/href=["']([^"']+)["']/i)?.[1];
-    if (href) return new URL(href.replace(/&amp;/g, '&'), home).href;
-  }
-  return null;
-}
-
-// Baixa o feed; se a URL configurada sumiu (4xx ou não é XML), tenta o RSS da home.
-async function loadItems(url) {
-  let res = await fetchFeed(url);
-  let body = res.ok ? await res.text() : '';
-  if (!/<(rss|feed|rdf:RDF)\b/i.test(body)) {
-    const found = await discoverFeed(url);
-    if (!found || found === url) throw new Error(res.ok ? 'resposta não é RSS' : `HTTP ${res.status}`);
-    console.log(`feed ${url}: usando ${found}`);
-    res = await fetchFeed(found);
-    if (!res.ok) throw new Error(`HTTP ${res.status} em ${found}`);
-    body = await res.text();
-  }
-  return parseFeed(body);
-}
+// Baixa a fonte: url, alternativas, RSS da home e lista de links da página (scripts/fontes.mjs).
+const loadItems = async (feed) => (await loadSource(feed, { fetchFeed, parseFeed, loadPage })).items;
 
 // Uma página de notícia vira item no formato do feed (título do og:title ou <title>, texto do <article>).
 async function loadPage(url) {
@@ -1354,7 +1280,7 @@ let created = 0;
 for (const feed of feedOrder) {
   if (created >= MAX_PER_RUN) break;
   try {
-    const items = feed.pauta ? await loadPage(feed.url) : priorizarItens(await loadItems(feed.url), CLIQUES);
+    const items = feed.pauta ? await loadPage(feed.url) : priorizarItens(await loadItems(feed), CLIQUES);
     let done = 0;
     for (const item of items) {
       if (done >= MAX_PER_FEED || created >= MAX_PER_RUN) break;

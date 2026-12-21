@@ -1,9 +1,10 @@
 // Agenda "Próximos lançamentos" da home com o que de fato vem por aí (pedido do Douglas, 21/12), não só o que
-// as matérias citaram. Fontes: TMDB (filmes com data de estreia NO BRASIL, nos cinemas) e as lojas oficiais de
-// jogos (Steam, Xbox, Nintendo; ver lancamentos-jogos.ts). Datas das matérias continuam valendo e têm prioridade (link "Na matéria"). Sem IA, sem tabela nova:
+// as matérias citaram. Fontes: TMDB (filmes com estreia NO BRASIL nos cinemas; séries com streaming no Brasil),
+// lojas oficiais de jogos (Steam, Xbox, Nintendo; lancamentos-jogos.ts) e AniList (animes; lancamentos-series.ts). Datas das matérias continuam valendo e têm prioridade (link "Na matéria"). Sem IA, sem tabela nova:
 // a resposta das APIs fica no cache do fetch (6 h). Sem chave ou API fora do ar, a agenda segue só com as matérias.
 import type { ItemAgendaHome } from './home-radar.ts';
 import { buscaJogosLojas } from './lancamentos-jogos.ts';
+import { buscaAnimes, buscaSeries } from './lancamentos-series.ts';
 
 export type Fonte = { nome: string; url: string };
 export type ItemLancamento = Omit<ItemAgendaHome, 'href' | 'materia' | 'niche'> & { href?: string; materia?: string; niche: string | null; fonte?: Fonte };
@@ -56,7 +57,7 @@ export const filmeTmdb = (c: { id: number; nome: string }, iso: string): ItemLan
 // Matérias primeiro (mesmo título = vale a matéria, que traz o contexto). De cada fonte externa entram os
 // primeiros da lista (já vêm por relevância: popularidade no TMDB, presença em várias lojas); no fim, ordem de data.
 // Garante variedade: no máximo `porFonte` itens de cada fonte externa, para filme não engolir jogo e vice-versa.
-export function juntaAgenda(daMateria: ItemAgendaHome[], externos: ItemLancamento[][], { hoje, limite = 8, porFonte = 4 } = {} as { hoje: string; limite?: number; porFonte?: number }): ItemLancamento[] {
+export function juntaAgenda(daMateria: ItemAgendaHome[], externos: ItemLancamento[][], { hoje, limite = 8, porFonte = 2 } = {} as { hoje: string; limite?: number; porFonte?: number }): ItemLancamento[] {
   const vistos = new Set(daMateria.map((i) => norm(i.nome)));
   const extras: ItemLancamento[] = [];
   for (const lista of externos) {
@@ -102,8 +103,16 @@ export async function buscaFilmes(hoje: string, { chave = process.env.TMDB_READ_
 }
 
 // Uma fonte fora do ar não derruba a outra nem a home.
+// `hoje` vem do relógio do servidor (hojeBrasilia), nunca do visitante; mesmo assim só aceita aaaa-mm-dd.
 export async function lancamentosExternos(hoje: string): Promise<ItemLancamento[][]> {
+  if (!ISO.test(hoje)) return [];
   const tenta = (p: Promise<ItemLancamento[]>, nome: string) => p.catch((e) => (console.error(`[lancamentos] ${nome}`, e), []));
   const fim = somaDias(hoje, 90);
-  return Promise.all([tenta(buscaFilmes(hoje), 'tmdb'), tenta(buscaJogosLojas(hoje, fim, 90, getJson), 'lojas')]);
+  const chave = process.env.TMDB_READ_TOKEN || process.env.TMDB_API_KEY;
+  return Promise.all([
+    tenta(buscaFilmes(hoje), 'tmdb-filmes'),
+    tenta(buscaSeries(hoje, fim, { chave, get: getJson }), 'tmdb-series'),
+    tenta(buscaJogosLojas(hoje, fim, 90, getJson), 'lojas'),
+    tenta(buscaAnimes(hoje, fim, getJson), 'anilist'),
+  ]);
 }

@@ -9,7 +9,8 @@ import { pinnedIds } from '@/lib/home-pins';
 import { HomeModulos } from '@/components/HomeModulos';
 import { modulosHomeCache } from '@/lib/home-modulos';
 import { hojeBrasilia } from '@/lib/home-radar';
-import { juntaAgenda, lancamentosExternos } from '@/lib/lancamentos';
+import { juntaAgenda } from '@/lib/lancamentos';
+import { lancamentosExternosCache } from '@/lib/lancamentos-cache';
 import { SITE_NAME, SITE_URL, publisher } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
@@ -51,8 +52,8 @@ export default async function HomePage(props: { searchParams: Promise<{ niche?: 
           FROM posts WHERE status = 'published' AND id = ANY(${ids})
         `.then((r) => ids.map((id) => r.find((x) => Number(x.id) === id)).filter((x) => x !== undefined))
       : []),
-    // Lançamentos de fato (TMDB: estreia no Brasil; RAWG: jogos com data), com cache de 6 h no fetch.
-    lancamentosExternos(hoje),
+    // Lançamentos de fato (TMDB, lojas de jogos, AniList), com cache de 6 h.
+    lancamentosExternosCache(hoje),
   ]);
   const modulos = { ...modulosMaterias, agenda: juntaAgenda(modulosMaterias.agenda, externos, { hoje }) };
 
