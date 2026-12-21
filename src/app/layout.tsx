@@ -9,7 +9,8 @@ import './globals.css';
 import { SITE_NAME, SITE_URL } from '@/lib/seo';
 import { THEME_COLORS, THEME_INIT_SCRIPT } from '@/lib/theme';
 import Script from 'next/script';
-import GoogleAnalytics from '@/components/GoogleAnalytics';
+import GoogleAnalytics, { shouldLoadAnalytics } from '@/components/GoogleAnalytics';
+import VercelAnalytics from '@/components/VercelAnalytics';
 
 export const metadata: Metadata = {
   title: { default: 'PopCrash: notícias de games, cultura pop e tecnologia', template: '%s | PopCrash' },
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <GoogleAnalytics />
+        {shouldLoadAnalytics() && <VercelAnalytics />}
       </body>
     </html>
   );
