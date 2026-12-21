@@ -147,7 +147,6 @@ type ItemProps = {
 function Item({ p, back, fixada, motivos, reprovada, mostrarStatus, ig }: ItemProps) {
   const cover = safeUrl(p.cover_url);
   const href = `/admin/posts/${p.id}`;
-  const publicada = p.status === PUBLISHED;
   return (
     <li className={`adm-item${fixada ? ' is-fixada' : ''}`}>
       <Link href={href} className="adm-thumb" tabIndex={-1} aria-hidden="true">
@@ -163,15 +162,22 @@ function Item({ p, back, fixada, motivos, reprovada, mostrarStatus, ig }: ItemPr
           {motivos && <span className="adm-motivo" title={motivos.join('; ')}>Segurada: {motivos[0]}{motivos.length > 1 ? ` (+${motivos.length - 1})` : ''}</span>}
         </div>
       </div>
-      <form action={setStatus} className="adm-actions">
-        <input type="hidden" name="id" value={p.id} />
-        <input type="hidden" name="back" value={back} />
-        {publicada
-          ? <button formAction={fixada ? unpinPost : pinPost} className="adm-btn">{fixada ? 'Desafixar' : 'Fixar na home'}</button>
-          : <button formAction={approvePost} className="adm-btn adm-approve">Aprovar</button>}
-        {!publicada && reprovada && p.status !== reprovada && <button formAction={rejectPost} className="adm-btn adm-reject">Reprovar</button>}
-      </form>
+      <Acoes id={p.id} back={back} fixada={Boolean(fixada)} publicada={p.status === PUBLISHED} podeReprovar={Boolean(reprovada) && p.status !== reprovada} />
     </li>
+  );
+}
+
+// Botões da linha: publicada fixa/desafixa; as outras aprovam ou reprovam.
+function Acoes({ id, back, fixada, publicada, podeReprovar }: { id: number; back: string; fixada: boolean; publicada: boolean; podeReprovar: boolean }) {
+  return (
+    <form action={setStatus} className="adm-actions">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="back" value={back} />
+      {publicada
+        ? <button formAction={fixada ? unpinPost : pinPost} className="adm-btn">{fixada ? 'Desafixar' : 'Fixar na home'}</button>
+        : <button formAction={approvePost} className="adm-btn adm-approve">Aprovar</button>}
+      {!publicada && podeReprovar && <button formAction={rejectPost} className="adm-btn adm-reject">Reprovar</button>}
+    </form>
   );
 }
 
