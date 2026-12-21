@@ -14,7 +14,8 @@ const LOJAS = /^(store\.steampowered\.com|www\.nintendo\.com)$/;
 export const linkLoja = (u: string, reserva: string) => {
   try {
     const url = new URL(u);
-    return url.protocol === 'https:' && LOJAS.test(url.hostname) ? url.href : reserva;
+    const limpa = url.protocol === 'https:' && !url.username && !url.password && !url.port && LOJAS.test(url.hostname);
+    return limpa ? url.href : reserva;
   } catch {
     return reserva;
   }
@@ -35,11 +36,25 @@ export function dataSteam(txt: unknown): string | null {
 }
 // Busca "Populares em breve" da Steam (json=1): só nome e logo; o id do app sai do caminho do logo (/apps/<id>/).
 // A lista "coming_soon" do featuredcategories trazia jogo indie de ninguém (21/12), por isso não é usada.
+// O logo só vale se for https num CDN da Steam; o id é só dígitos (até 10) e o nome é texto curto.
+const CDN_STEAM = /^([a-z0-9-]+\.)*(steamstatic\.com|steampowered\.com)$/;
+export function appIdDoLogo(logo: unknown): number | null {
+  if (typeof logo !== 'string') return null;
+  try {
+    const u = new URL(logo);
+    if (u.protocol !== 'https:' || !CDN_STEAM.test(u.hostname)) return null;
+    const id = Number(u.pathname.match(/\/apps\/(\d{1,10})\//)?.[1]);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
 export const idsSteam = (json: unknown, limite = 15): { id: number; nome: string }[] => {
   const itens = (json as { items?: { name?: string; logo?: string }[] })?.items;
   return (Array.isArray(itens) ? itens : []).flatMap((i) => {
-    const id = Number(String(i.logo ?? '').match(/\/apps\/(\d+)\//)?.[1]);
-    return typeof i.name === 'string' && Number.isInteger(id) && id > 0 ? [{ id, nome: i.name.trim() }] : [];
+    const id = appIdDoLogo(i?.logo);
+    const nome = typeof i?.name === 'string' ? i.name.trim().slice(0, 120) : '';
+    return id && nome ? [{ id, nome }] : [];
   }).slice(0, limite);
 };
 export function jogoSteam(id: number, nome: string, detalhes: unknown): Jogo | null {

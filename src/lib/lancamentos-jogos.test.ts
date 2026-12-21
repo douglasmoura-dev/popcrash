@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buscaJogosLojas, linkLoja, dataSteam, idsSteam, jogoSteam, jogosNintendo, juntaLojas } from './lancamentos-jogos.ts';
+import { appIdDoLogo, buscaJogosLojas, linkLoja, dataSteam, idsSteam, jogoSteam, jogosNintendo, juntaLojas } from './lancamentos-jogos.ts';
 
 const HOJE = '2026-12-21';
 const FIM = '2027-03-21';
@@ -52,4 +52,17 @@ test('linkLoja: só https nas lojas; resto vira a reserva', () => {
   assert.equal(linkLoja('https://evil.com/x', 'r'), 'r');
   assert.equal(linkLoja('javascript:alert(1)', 'r'), 'r');
   assert.equal(jogosNintendo({ response: { docs: [{ title: 'N', dates_released_dts: ['2027-03-01T00:00:00Z'], url: '//evil.com/x' }] } })[0].url, 'https://www.nintendo.com/evil.com/x');
+});
+
+test('appIdDoLogo: só https em CDN da Steam, id numérico', () => {
+  assert.equal(appIdDoLogo('https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2050650/capsule.jpg'), 2050650);
+  assert.equal(appIdDoLogo('https://evil.com/steam/apps/10/x.jpg'), null);
+  assert.equal(appIdDoLogo('http://cdn.steamstatic.com/steam/apps/10/x.jpg'), null);
+  assert.equal(appIdDoLogo('https://cdn.steamstatic.com/steam/apps/abc/x.jpg'), null);
+  assert.equal(appIdDoLogo(42), null);
+});
+
+test('linkLoja: recusa usuário/senha e porta', () => {
+  assert.equal(linkLoja('https://user:pw@store.steampowered.com/app/1/', 'r'), 'r');
+  assert.equal(linkLoja('https://store.steampowered.com:8443/app/1/', 'r'), 'r');
 });
