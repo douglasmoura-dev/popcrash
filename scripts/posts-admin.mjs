@@ -33,7 +33,10 @@
 //   node scripts/posts-admin.mjs banco-imagens [dias] -> banco de imagens próprio: guarda capa e fotos das publicadas na
 //                                                  biblioteca visual (cópia no R2 quando a licença deixa) e lista capas
 //                                                  repetidas entre matérias. Simula; grava só com WRITE=1.
+//   node scripts/posts-admin.mjs cliques            -> só leitura: o que o fill-news aprende do Search Console/GA4 (pesos por
+//                                                  categoria, termos quentes, títulos com melhor e pior CTR). Precisa GOOGLE_SA_JSON.
 import postgres from 'postgres';
+import { carregarCliques } from './cliques.mjs';
 import { fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 import { nearDuplicates } from './same-story.mjs';
 import { fuseCheck } from './fuse-check.mjs';
@@ -460,10 +463,13 @@ try {
     const [dup] = await db.unsafe("select count(*)::int as n from (select cover_url from posts where status::text = 'published' and coalesce(cover_url, '') <> '' and cover_url not like '%popcrash.com.br/%' group by cover_url having count(*) > 1) x");
     console.log(`${rows.length} matéria(s): ${tot.novas} imagem(ns) ${write ? 'novas' : 'entrariam'}, ${tot.reaproveitadas} já no banco, ${tot.erros} erro(s).`);
     console.log(`Capas repetidas (pHash): ${tot.repetidas.join(', ') || 'nenhuma'}; mesmo endereço em mais de uma matéria: ${dup.n}.${write ? '' : ' Rode com WRITE=1 para gravar.'}`);
+  } else if (cmd === 'cliques') {
+    const r = await carregarCliques({ db });
+    console.log(r ? JSON.stringify(r, null, 1) : 'sem dados (confira GOOGLE_SA_JSON e o acesso da conta de serviço no Search Console/GA4)');
   } else if (cmd === 'fuse-check') {
     await fuseCheck(db, Number(args[0]), args.slice(1).join(' '));
   } else {
-    console.error('uso: list [horas] | instagram|redes <id> ...|auto [dias] | fonte-midia <id|url> ...|auto [dias] | cobertura [dias] [--posts] | reprovar-rascunhos <AAAA-MM-DD> | a2ui-rollback <id> ...|--versao <v> | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
+    console.error('uso: list [horas] | cliques | instagram|redes <id> ...|auto [dias] | fonte-midia <id|url> ...|auto [dias] | cobertura [dias] [--posts] | reprovar-rascunhos <AAAA-MM-DD> | a2ui-rollback <id> ...|--versao <v> | delete <id> ... | reset-covers [horas] | reset-cover <id> ... | gj-doc <id> ...|auto [n] | gj-undo <id> ...');
     process.exitCode = 1;
   }
 } finally {
