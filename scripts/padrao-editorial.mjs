@@ -4,6 +4,8 @@
 // - Fonte primária: link oficial (comunicado, blog da empresa, loja) achado no HTML da fonte, nunca pela IA.
 // - Checklist: o que ainda impede a publicação automática (capa, título, fonte, consistência).
 
+import slugify from 'slugify';
+
 const MAX_CONTEXTO = 5;
 const MAX_LINKS = 3;
 
@@ -187,6 +189,15 @@ export function pendenciasEditoriais(post, { genericCover = false, inconsistente
   if (strip(post?.content).length < 600) out.push('texto curto');
   if (inconsistente) out.push('inconsistência factual');
   return out;
+}
+
+// Slug a partir do título final em português (22/12, post 665 saiu como the-legend-of-zelda-movie depois de o título
+// ser reescrito). Curto e legível: até 75 caracteres sem quebrar palavra.
+export function slugDoTitulo(title = '') {
+  const full = slugify(String(title), { lower: true, strict: true, locale: 'pt' });
+  if (full.length <= 75) return full || 'noticia';
+  const cut = full.slice(0, 76);
+  return cut.slice(0, cut.lastIndexOf('-') > 30 ? cut.lastIndexOf('-') : 75) || 'noticia';
 }
 
 // Links permitidos no corpo: matéria interna (/posts/<slug>) ou https externo (fonte primária).
@@ -392,6 +403,47 @@ export function quebrarParagrafos(html = '', alvo = 400) {
 }
 
 // Motivos que seguram a matéria (vazio = pode publicar). links = slugs internos já conferidos como publicados.
+// Dia da semana x data (22/12, post 665: "a próxima quinta-feira, 22 de dezembro de 2026", que era terça). O código
+// confere no calendário; sem ano no texto usa o ano da matéria. A correção troca só o dia da semana.
+const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const DIA_DATA = /\b(domingo|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado)(-feira)?,?\s+(?:dia\s+)?(\d{1,2})º?\s+de\s+(janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+(\d{4}))?/gi;
+const semAcento = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function diaCerto(m, anoBase) {
+  const mes = MESES.findIndex((x) => semAcento(x) === semAcento(m[4]));
+  const ano = Number(m[5] || anoBase);
+  const dia = Number(m[3]);
+  const d = new Date(Date.UTC(ano, mes, dia));
+  if (mes < 0 || !ano || d.getUTCDate() !== dia) return null;
+  const certo = DIAS[d.getUTCDay()];
+  return semAcento(certo) === semAcento(m[1]) ? null : certo;
+}
+const anoDe = (post) => new Date(post?.created_at || Date.now()).getUTCFullYear();
+export function diasDaSemanaErrados(texto = '', anoBase = new Date().getUTCFullYear()) {
+  return [...strip(texto).matchAll(DIA_DATA)].map((m) => ({ trecho: m[0], certo: diaCerto(m, anoBase) })).filter((x) => x.certo);
+}
+export function corrigirDiasDaSemana(texto = '', anoBase = new Date().getUTCFullYear()) {
+  return String(texto).replace(DIA_DATA, (...g) => {
+    const certo = diaCerto(g, anoBase);
+    if (!certo) return g[0];
+    const util = !/^(domingo|sábado)$/.test(certo);
+    const nome = g[2] && util ? `${certo}-feira` : certo;
+    const igualCaixa = /^[A-ZÁÇ]/.test(g[1]) ? nome[0].toUpperCase() + nome.slice(1) : nome;
+    return igualCaixa + g[0].slice(g[1].length + (g[2] || '').length);
+  });
+}
+
+// Campos (título, meta, corpo) com o dia da semana trocado pelo certo; só os que mudaram.
+export function diasCorrigidos(post = {}) {
+  const out = {};
+  for (const col of ['title', 'meta_description', 'content']) {
+    if (post[col] == null) continue;
+    const novo = corrigirDiasDaSemana(post[col], anoDe(post));
+    if (novo !== post[col]) out[col] = novo;
+  }
+  return out;
+}
+
 export function checklistClique(post, { links = [], angulo = true } = {}) {
   const out = [];
   const title = strip(post?.title);
@@ -399,6 +451,8 @@ export function checklistClique(post, { links = [], angulo = true } = {}) {
   out.push(...falhasDeLeitura(post?.content));
   if (RELATO_TITULO.test(title)) out.push('relato pessoal da fonte (preview/review/impressões)');
   if (promoFora({ title, text: strip(post?.content) })) out.push('promoção fora do Brasil');
+  const dias = diasDaSemanaErrados(`${title}. ${strip(post?.meta_description)}. ${strip(post?.content)}`, anoDe(post));
+  if (dias.length) out.push(`dia da semana não bate com a data (${dias.map((d) => `${d.trecho} é ${d.certo}`).join('; ')})`);
   const meta = strip(post?.meta_description);
   if (meta.length < META_MIN || meta.length > META_MAX) out.push(`meta description com ${meta.length} caracteres (precisa ${META_MIN}-${META_MAX})`);
   if (!leadDireto(post?.content)) out.push('primeiro parágrafo não responde direto (quem/o quê/número em até 3 frases)');
@@ -529,6 +583,7 @@ export async function corrigirRodada(post, falhas, ask) {
     const t = await pedir(ask, TITULO_CLIQUE_PROMPT, tituloCliqueValido, post);
     if (t && t !== post.title) mud.title = t;
   }
+  if (tem(/^dia da semana/)) Object.assign(mud, diasCorrigidos(post));
   if (tem(/^texto em bloco/)) {
     const q = quebrarParagrafos(post.content);
     if (q !== post.content) mud.content = q;
