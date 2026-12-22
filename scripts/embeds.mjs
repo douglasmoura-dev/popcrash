@@ -1,9 +1,10 @@
 // #202 Áudio e 3D citados na fonte (Free First: decidido na geração, nunca por visita). Só provedores com player
-// oficial embutível: Spotify (episódio, faixa, programa, álbum, playlist) e Sketchfab (modelo). O link tem que estar no
+// oficial embutível: Spotify (só faixa e álbum; podcast e playlist não entram) e Sketchfab (modelo). O link tem que estar no
 // HTML da notícia original; título, autor e capa vêm do oEmbed oficial do provedor. A IA nunca escolhe mídia.
 // Instagram (Douglas, 15/12): post público citado ou embutido na fonte é reproduzido na matéria (autor e legenda da
 // página de embed oficial; o post aparece pelo embed oficial do Instagram).
-import { buildSurface, surfaceBlocks, stripSurface, IG_SHORTCODE } from './a2ui.mjs';
+import { buildSurface, surfaceBlocks, stripSurface, IG_SHORTCODE, SPOTIFY_TIPOS } from './a2ui.mjs';
+import { corpoDaFonte } from './fonte-midia.mjs';
 import { paragraphs } from './visual-plan.mjs';
 import { socialIds, socialBlocos } from './social.mjs';
 
@@ -83,11 +84,26 @@ async function oembed(url, fetchFn) {
   }
 }
 
-async function audioBloco(spotify, blocks, fetchFn) {
-  if (!spotify[0] || blocks.some((b) => b.component === 'Audio')) return [];
-  const { tipo, id } = spotify[0];
-  const o = await oembed(`https://open.spotify.com/oembed?url=${encodeURIComponent(`https://open.spotify.com/${tipo}/${id}`)}`, fetchFn);
-  return o?.title ? [{ component: 'Audio', provedor: 'spotify', tipo, midia: id, titulo: o.title, ...(o.provider_name ? { autor: o.provider_name } : {}), ...(o.thumbnail_url ? { capa: o.thumbnail_url } : {}) }] : [];
+// Podcast (programa, episódio) e playlist são quase sempre do próprio site-fonte, linkados no menu, no rodapé ou no meio
+// do texto (Douglas, 22/12: "O fim da espiadinha", do Tecnoblog, numa matéria sobre a Anatel). Só entra faixa ou álbum
+// linkado no corpo da reportagem e com o nome citado no texto da nossa matéria.
+const plano = (s = '') => ` ${decodifica(String(s).replace(/<[^>]+>/g, ' ')).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ')} `;
+// "Faixa (feat. X)" e "Faixa - Remastered 2011" contam como "Faixa".
+const nomeDaMusica = (s = '') => plano(String(s).replace(/\s*[([].*$/, '').replace(/\s+[-–—]\s.*$/, ''));
+
+async function audioBloco(html, blocks, fetchFn, content) {
+  if (blocks.some((b) => b.component === 'Audio')) return [];
+  const texto = plano(content);
+  for (const { tipo, id } of embedIds(corpoDaFonte(html)).spotify.filter((x) => SPOTIFY_TIPOS.has(x.tipo)).slice(0, 5)) {
+    const o = await oembed(`https://open.spotify.com/oembed?url=${encodeURIComponent(`https://open.spotify.com/${tipo}/${id}`)}`, fetchFn);
+    const nome = nomeDaMusica(o?.title);
+    if (!nome.trim() || !texto.includes(nome)) {
+      console.log(`[spotify] ${tipo}/${id} fora do assunto ou sem confirmação: "${o?.title || ''}"`);
+      continue;
+    }
+    return [{ component: 'Audio', provedor: 'spotify', tipo, midia: id, titulo: o.title, ...(o.provider_name ? { autor: o.provider_name } : {}), ...(o.thumbnail_url ? { capa: o.thumbnail_url } : {}) }];
+  }
+  return [];
 }
 async function modelo3DBloco(sketchfab, blocks, fetchFn) {
   if (!sketchfab[0] || blocks.some((b) => b.component === 'Modelo3D')) return [];
@@ -115,7 +131,7 @@ export async function withEmbeds(surface, html, fetchFn = fetch, content = '') {
   if (!spotify.length && !sketchfab.length && !instagram.length && !temSocial) return surface;
   const blocks = surfaceBlocks(surface);
   const novos = [
-    ...await audioBloco(spotify, blocks, fetchFn),
+    ...await audioBloco(html, blocks, fetchFn, content),
     ...await modelo3DBloco(sketchfab, blocks, fetchFn),
     ...await instagramBlocos(instagram, blocks, fetchFn, content),
     ...(temSocial ? (await socialBlocos(html, blocks, fetchFn)).map((b) => ({ ...b, ...aposDoPost(content, b.autor) })) : []),

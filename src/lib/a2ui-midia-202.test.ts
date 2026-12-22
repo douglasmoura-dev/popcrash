@@ -46,18 +46,18 @@ test('#202 Quadrinhos: N páginas da biblioteca, só licenciadas, equivalentes e
 });
 
 test('#202 embeds: só Spotify e Sketchfab citados na fonte, com oEmbed oficial', async () => {
-  const html = '<iframe src="https://open.spotify.com/embed/episode/4rOoJ6Egrf8K2IrywzwOMk"></iframe> <a href="https:\\/\\/sketchfab.com\\/3d-models\\/vagalume-0123456789abcdef0123456789abcdef">3D</a> <a href="https://open.spotify.com/episode/4rOoJ6Egrf8K2IrywzwOMk">x</a>';
+  const html = '<iframe src="https://open.spotify.com/embed/track/4rOoJ6Egrf8K2IrywzwOMk"></iframe> <a href="https:\\/\\/sketchfab.com\\/3d-models\\/vagalume-0123456789abcdef0123456789abcdef">3D</a> <a href="https://open.spotify.com/track/4rOoJ6Egrf8K2IrywzwOMk">x</a>';
   const ids = embedIds(html);
-  assert.deepEqual(ids.spotify, [{ tipo: 'episode', id: '4rOoJ6Egrf8K2IrywzwOMk' }]);
+  assert.deepEqual(ids.spotify, [{ tipo: 'track', id: '4rOoJ6Egrf8K2IrywzwOMk' }]);
   assert.deepEqual(ids.sketchfab, ['0123456789abcdef0123456789abcdef']);
   const urls: string[] = [];
   const fetchFn = async (u: string) => {
     urls.push(u);
-    const body = u.includes('spotify') ? { title: 'Podcast', provider_name: 'Spotify', thumbnail_url: 'https://i.scdn.co/image/abc' } : { title: 'Vagalume', author_name: 'HBO', thumbnail_url: 'https://evil.example/x.jpg' };
+    const body = u.includes('spotify') ? { title: 'Through the Valley (feat. Ashley Johnson)', provider_name: 'Spotify', thumbnail_url: 'https://i.scdn.co/image/abc' } : { title: 'Vagalume', author_name: 'HBO', thumbnail_url: 'https://evil.example/x.jpg' };
     return { ok: true, json: async () => body } as Response;
   };
   const base = buildSurface([{ component: 'Destaques', itens: ['Um ponto', 'Outro ponto'] }])!;
-  const s = await withEmbeds(base, html, fetchFn as typeof fetch);
+  const s = await withEmbeds(base, html, fetchFn as typeof fetch, '<p>A faixa Through the Valley voltou.</p>');
   const blocks = surfaceBlocks(s);
   const audio = blocks.find((b: any) => b.component === 'Audio');
   const modelo = blocks.find((b: any) => b.component === 'Modelo3D');
@@ -71,8 +71,24 @@ test('#202 embeds: só Spotify e Sketchfab citados na fonte, com oEmbed oficial'
   assert.equal(await withEmbeds(base, '<p>sem link</p>'), base);
 });
 
+test('Spotify: podcast, playlist, link fora do corpo ou música não citada ficam de fora (22/12)', async () => {
+  const id = '084hQAwpMi4PcidWPsO2fY';
+  const responde = (title: string) => (async () => ({ ok: true, json: async () => ({ title }) })) as unknown as typeof fetch;
+  const base = buildSurface([{ component: 'Destaques', itens: ['Um ponto', 'Outro ponto'] }])!;
+  const link = (tipo: string) => `<a href="https://open.spotify.com/${tipo}/${id}">x</a>`;
+  const texto = '<p>O fim da espiadinha chegou.</p>';
+  for (const tipo of ['show', 'episode', 'playlist']) {
+    assert.equal(await withEmbeds(base, `<article>${link(tipo)}</article>`, responde('O fim da espiadinha'), texto), base, tipo);
+    assert.equal(buildSurface([{ component: 'Audio', provedor: 'spotify', tipo, midia: id, titulo: 'O fim da espiadinha' }]), null, `${tipo} já gravado não aparece`);
+  }
+  assert.equal(await withEmbeds(base, `<article><p>oi</p></article><footer>${link('track')}</footer>`, responde('O fim da espiadinha'), texto), base, 'rodapé');
+  assert.equal(await withEmbeds(base, `<article>${link('track')}</article>`, responde('Outra música'), texto), base, 'não citada');
+  const s = await withEmbeds(base, `<article>${link('track')}</article>`, responde('O Fim da Espiadinha - Remastered'), texto);
+  assert.ok(surfaceBlocks(s).some((b: any) => b.component === 'Audio' && b.midia === id));
+});
+
 test('#202 Audio e Modelo3D só do código: id inválido cai; IA não propõe (fora do prompt)', () => {
-  assert.equal(buildSurface([{ component: 'Audio', provedor: 'spotify', tipo: 'episode', midia: 'curto' }]), null);
+  assert.equal(buildSurface([{ component: 'Audio', provedor: 'spotify', tipo: 'track', midia: 'curto' }]), null);
   assert.equal(buildSurface([{ component: 'Modelo3D', provedor: 'outro', midia: '0123456789abcdef0123456789abcdef' }]), null);
   const nomes = selectComponents({ niche: 'filmes', text: 'podcast 3d', mode: 'completo' });
   assert.ok(!nomes.includes('Audio') && !nomes.includes('Modelo3D'));

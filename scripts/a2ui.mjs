@@ -2052,7 +2052,8 @@ const paginasEquivalentes = (imgs) => imgs
   .filter((f, _, a) => equivalentes([a[0], f]) || f === a[0])
   .slice(0, PAGINAS_MAX);
 // #202 Áudio (Spotify) e modelo 3D (Sketchfab): só o código grava (link citado na fonte + oEmbed oficial na geração).
-const SPOTIFY_TIPOS = new Set(['episode', 'track', 'show', 'album', 'playlist']);
+// Só música: podcast e playlist eram do site-fonte (22/12). Como o site valida na leitura, os já gravados somem sozinhos.
+export const SPOTIFY_TIPOS = new Set(['track', 'album']);
 const capaDe = (u, host) => { try { const x = new URL(String(u)); return x.protocol === 'https:' && x.hostname === host && !x.username && !x.password ? `${x.origin}${x.pathname}` : ''; } catch { return ''; } };
 // O id da mídia fica em `midia` (o `id` é do componente na superfície A2UI).
 function audio(c) {
