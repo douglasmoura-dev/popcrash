@@ -9,7 +9,7 @@ import { aiCliches } from './ai-style.mjs';
 import { consistencyChecks } from './consistencia.mjs';
 import {
   pendenciasEditoriais, encurtarTitulo, ajustarMeta, checklistClique, linksInternos, semLinksQuebrados, comLeiaTambem,
-  contextoRelacionado, relacionadasPorTag, creditoUnico, semCredito, pacoteSocial, corrigirRodada, ANGULO_FEITO, temAngulo, RODADAS,
+  contextoRelacionado, relacionadasPorTag, creditoUnico, semCredito, pacoteSocial, corrigirRodada, ANGULO_FEITO, temAngulo, slugDoTitulo, RODADAS,
 } from './padrao-editorial.mjs';
 import { titleSubject } from './trailer.mjs';
 import { splitContent, buildSurface, withSurface } from './a2ui.mjs';
@@ -196,10 +196,23 @@ export function validDecision(action, post, statuses) {
 async function applyDecision(db, statuses, post, action) {
   const status = validDecision(action, post, statuses);
   if (!status) return;
+  if (action === 'approve') await slugFinal(db, post, statuses.pending);
   const sql = action === 'approve'
     ? 'update posts set status = $1, created_at = now() where id = $2 and status::text = $3'
     : 'update posts set status = $1 where id = $2 and status::text = $3';
   await db.unsafe(sql, [status, Number(post.id), statuses.pending]);
+}
+
+// Slug do título final (o título pode ter sido reescrito nas rodadas), ainda como rascunho e só se não for de outra
+// matéria. Publicada nunca muda de slug.
+export async function slugFinal(db, post, pending) {
+  const novo = slugDoTitulo(post.title);
+  if (!post.slug || novo === post.slug || novo === 'noticia') return;
+  const usado = await db.unsafe('select 1 from posts where slug = $1 and id <> $2 limit 1', [novo, Number(post.id)]);
+  if (usado.length) return;
+  await db.unsafe('update posts set slug = $1 where id = $2 and status::text = $3', [novo, Number(post.id), pending]);
+  console.log(`[aprovação] slug post ${post.id}: ${post.slug} -> ${novo}`);
+  post.slug = novo;
 }
 
 // Parte capa: só a capa é refeita. Devolve true se continua genérica.
@@ -393,6 +406,7 @@ export async function revisarImagensDoCorpo(post, confere) {
 const MUD_SQL = {
   title: 'update posts set title = $1 where id = $2 and status::text = $3',
   content: 'update posts set content = $1 where id = $2 and status::text = $3',
+  meta_description: 'update posts set meta_description = $1 where id = $2 and status::text = $3',
 };
 
 // Pacote social da matéria publicada vira rascunho na aba Instagram do /admin (ativo=false: nada sai sozinho).

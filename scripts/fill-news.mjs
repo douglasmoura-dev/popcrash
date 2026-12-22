@@ -64,7 +64,6 @@ import { carregarCliques, ordenarFeeds, priorizarItens, titulosPrompt } from './
 import { withFonteMidia } from './fonte-midia.mjs';
 import { socialIds } from './social.mjs';
 import { isTrailerNews, titleSubject, findTrailer, pageVideos, addTrailer, hasTrailer, dropWrongTrailer, surfaceWithTrailer, outrosTrailers, surfaceComOutrosTrailers, rotuloDoPrincipal, imagensDosTrailers, searchTrailer } from './trailer.mjs';
-import slugify from 'slugify';
 // Matéria generativa: documento editorial (#93) e rollout por flag (GJ_MODE, #97). Ver docs/materia-generativa.md.
 import { applyFormat, INTENCOES } from './article-doc.mjs';
 import { formatFor } from './gj-rollout.mjs';
@@ -73,7 +72,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { consistencyChecks, nichoSugerido, materiasRelacionadas } from './consistencia.mjs';
-import { contextoRelacionado, contextoPrompt, linkarRelacionadas, fontePrimaria, fontePrimariaPrompt, comFontePrimaria, encurtarTitulo, emPrimeiraPessoa, inglesMisturado, quebrarParagrafos, relatoPessoal, promoFora } from './padrao-editorial.mjs';
+import { contextoRelacionado, contextoPrompt, linkarRelacionadas, fontePrimaria, fontePrimariaPrompt, comFontePrimaria, encurtarTitulo, emPrimeiraPessoa, inglesMisturado, quebrarParagrafos, relatoPessoal, promoFora, slugDoTitulo } from './padrao-editorial.mjs';
 import { limitaPorHost } from './rate-limit.mjs';
 
 // Toda chamada externa do worker (feeds, lojas, TMDB, YouTube, LLM) passa pelo limite por host.
@@ -684,13 +683,8 @@ function generativeContent(content, out, { key, niche }) {
   return r.content;
 }
 
-// Slug curto e legível: corta em até 75 caracteres sem quebrar palavra.
-function slugBase(title) {
-  const full = slugify(title || '', { lower: true, strict: true, locale: 'pt' });
-  if (full.length <= 75) return full || 'noticia';
-  const cut = full.slice(0, 76);
-  return cut.slice(0, cut.lastIndexOf('-') > 30 ? cut.lastIndexOf('-') : 75) || 'noticia';
-}
+// Slug curto e legível: corta em até 75 caracteres sem quebrar palavra (mesma regra do agente de aprovação).
+const slugBase = slugDoTitulo;
 
 // #267: loga o que o validador de consistência acha na matéria nova (datas, prêmios, unidades, nicho e
 // estreia com data diferente em outra matéria publicada). O /admin mostra os mesmos avisos.

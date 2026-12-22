@@ -349,3 +349,32 @@ test('promoção fora do Brasil é descartada na fonte e reprovada na matéria',
   assert.ok(checklistClique({ title: 'Steam Deck tem desconto de US$ 100 nos EUA', content: '<p>Valve dá desconto de US$ 100.</p>' }).includes('promoção fora do Brasil'));
   assert.equal(decide({ decisao: 'aprovar', valido: true, confianca: 0.9 }, { genericCover: false, pendencias: ['promoção fora do Brasil'] }), 'reject');
 });
+
+test('dia da semana confere com a data (post 665) e a correção troca só o dia', async () => {
+  const { diasDaSemanaErrados, corrigirDiasDaSemana, checklistClique: ck, corrigirRodada, slugDoTitulo } = await import('./padrao-editorial.mjs');
+  const lead = '<p>Nintendo anuncia um Direct para a próxima quinta-feira, 22 de dezembro de 2026, às 11h.</p>';
+  assert.deepEqual(diasDaSemanaErrados(lead), [{ trecho: 'quinta-feira, 22 de dezembro de 2026', certo: 'terça' }]);
+  assert.equal(corrigirDiasDaSemana(lead), '<p>Nintendo anuncia um Direct para a próxima terça-feira, 22 de dezembro de 2026, às 11h.</p>');
+  assert.deepEqual(diasDaSemanaErrados('Estreia na terça-feira, 22 de dezembro de 2026.'), []);
+  assert.deepEqual(diasDaSemanaErrados('Sexta, 31 de fevereiro de 2026.'), []); // data impossível não vira correção
+  assert.equal(corrigirDiasDaSemana('Domingo, 7 de janeiro', 2027), 'Quinta, 7 de janeiro'); // sem ano: ano da matéria
+  assert.equal(corrigirDiasDaSemana('Segunda-feira, 2 de janeiro de 2027'), 'Sábado, 2 de janeiro de 2027');
+  const post = { title: 'Zelda: Direct do filme', meta_description: META, content: `${lead}${CORPO}`, created_at: '2026-12-22T01:00:00Z' };
+  assert.ok(ck(post, { links: ['a'] }).some((f) => /^dia da semana não bate/.test(f)));
+  const mud = await corrigirRodada(post, ['dia da semana não bate com a data (x)'], async () => '');
+  assert.match(mud.content, /terça-feira, 22 de dezembro/);
+  assert.equal(slugDoTitulo('Nintendo Direct: Zelda live-action ganha data e horário'), 'nintendo-direct-zelda-live-action-ganha-data-e-horario');
+});
+
+test('slugFinal: rascunho ganha slug do título final; slug de outra matéria não é tomado', async () => {
+  const { slugFinal } = await import('./approve-agent.mjs');
+  const feitos = [];
+  const db = (usado) => ({ unsafe: async (sql, p) => { feitos.push([sql, p]); return /select 1/.test(sql) ? (usado ? [{}] : []) : []; } });
+  const post = { id: 665, slug: 'the-legend-of-zelda-movie', title: 'Nintendo Direct: Zelda live-action ganha data e horário' };
+  await slugFinal(db(false), post, 'draft');
+  assert.equal(post.slug, 'nintendo-direct-zelda-live-action-ganha-data-e-horario');
+  assert.match(feitos.at(-1)[0], /status::text = \$3/);
+  const outro = { id: 7, slug: 'velho', title: 'Nintendo Direct: Zelda live-action ganha data e horário' };
+  await slugFinal(db(true), outro, 'draft');
+  assert.equal(outro.slug, 'velho');
+});
