@@ -433,6 +433,17 @@ export function corrigirDiasDaSemana(texto = '', anoBase = new Date().getUTCFull
   });
 }
 
+// Campos (título, meta, corpo) com o dia da semana trocado pelo certo; só os que mudaram.
+export function diasCorrigidos(post = {}) {
+  const out = {};
+  for (const col of ['title', 'meta_description', 'content']) {
+    if (post[col] == null) continue;
+    const novo = corrigirDiasDaSemana(post[col], anoDe(post));
+    if (novo !== post[col]) out[col] = novo;
+  }
+  return out;
+}
+
 export function checklistClique(post, { links = [], angulo = true } = {}) {
   const out = [];
   const title = strip(post?.title);
@@ -572,12 +583,7 @@ export async function corrigirRodada(post, falhas, ask) {
     const t = await pedir(ask, TITULO_CLIQUE_PROMPT, tituloCliqueValido, post);
     if (t && t !== post.title) mud.title = t;
   }
-  if (tem(/^dia da semana/)) {
-    for (const col of ['title', 'meta_description', 'content']) {
-      const novo = corrigirDiasDaSemana(mud[col] ?? post[col] ?? '', anoDe(post));
-      if (post[col] != null && novo !== (mud[col] ?? post[col])) mud[col] = novo;
-    }
-  }
+  if (tem(/^dia da semana/)) Object.assign(mud, diasCorrigidos(post));
   if (tem(/^texto em bloco/)) {
     const q = quebrarParagrafos(post.content);
     if (q !== post.content) mud.content = q;
