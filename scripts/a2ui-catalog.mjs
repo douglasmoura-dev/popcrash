@@ -389,7 +389,7 @@ export const COMPONENTS = {
     prompt: `{"component":"Quadrinhos","titulo":"Leia a prévia","obra":"HQ ou mangá citado",${FIGURA_PROMPT.replace('"alt"', '"quantidade":4,"alt"')}} (no máximo 1; só quando a notícia fala de uma HQ ou mangá com prévia oficial; o site só mostra páginas com licença)` },
   // #202: áudio (Spotify) e modelo 3D (Sketchfab) citados na fonte, montados pelo código; player só sob demanda.
   Audio: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: true, value: 0.2,
-    props: { provedor: 'spotify', tipo: 'episode|track|show|album|playlist', midia: 'string (id no Spotify)', titulo: 'string', autor: 'string', capa: 'string (url i.scdn.co)' } },
+    props: { provedor: 'spotify', tipo: 'track|album', midia: 'string (id no Spotify)', titulo: 'string', autor: 'string', capa: 'string (url i.scdn.co)' } },
   Modelo3D: { primitive: 'media', intents: ['mostrar'], niches: ALL, origem: 'codigo', interactive: true, value: 0.3,
     props: { provedor: 'sketchfab', midia: 'string (32 hex)', titulo: 'string', autor: 'string', capa: 'string (url media.sketchfab.com)' } },
   // Douglas, 15/12: post público do Instagram citado/embutido na fonte é reproduzido na matéria. Só código (link no

@@ -187,7 +187,7 @@ Checklist publica `numero` (`alterar`).
 | FullscreenViewer | `ZoomFigura` em toda imagem A2UI (#199) |
 | VideoTimestamp / VideoChapter | minutagens de Cenas e Storyboard ganham o `videoId` do Trailer (código) e, com JS, abrem o player da página no segundo certo (evento `a2ui:video`); sem JS, link para o YouTube com `t=` |
 | Player | Trailer com `PlayerVideo`: miniatura no SSR, iframe youtube-nocookie só no clique (caixa 16:9 fixa) |
-| AudioPlayer | `Audio` (só código): link do Spotify no HTML da fonte + oEmbed oficial; cartão no SSR, player só no clique |
+| AudioPlayer | `Audio` (só código): faixa ou álbum do Spotify linkado no corpo da fonte e citado no texto (podcast e playlist não entram) + oEmbed oficial; cartão no SSR, player só no clique |
 | ModelViewer3D | `Modelo3D` (só código): link do Sketchfab na fonte + oEmbed; prévia no SSR, viewer oficial só no clique. Nenhum arquivo 3D é carregado pelo site |
 | InstagramPost | `Instagram` (só código): post público (p/reel/tv) citado ou embutido na fonte; @autor e legenda da página de embed oficial, com crédito; embed oficial direto na matéria (iframe com loading="lazy", altura fixa), link e crédito abaixo. Até 2 por matéria, fora da conta de blocos, depois do parágrafo que fala do post. Matérias antigas: `posts-admin instagram <ids>\|auto [dias]` (WRITE=1 grava) |
 | Panorama360 | `Panorama`: figura 1,9:1 ou mais (biblioteca visual), faixa rolável (teclado/toque) e arrastável com JS |

@@ -5571,15 +5571,15 @@
   {
     "id": "midia202-audio-3d",
     "nicho": "filmes",
-    "titulo": "The Last of Us: ouça o podcast e gire o modelo 3D",
-    "source": "O podcast oficial de The Last of Us estreou o episódio sobre a segunda temporada, com Craig Mazin e Neil Druckmann. A HBO também publicou o modelo 3D do vagalume usado nas gravações.",
+    "titulo": "The Last of Us: ouça a trilha e gire o modelo 3D",
+    "source": "A trilha sonora de The Last of Us, composta por Gustavo Santaolalla, chegou ao Spotify com a segunda temporada. A HBO também publicou o modelo 3D do vagalume usado nas gravações.",
     "codigo": [
       {
         "component": "Audio",
         "provedor": "spotify",
-        "tipo": "episode",
+        "tipo": "album",
         "midia": "4rOoJ6Egrf8K2IrywzwOMk",
-        "titulo": "The Last of Us Podcast: temporada 2",
+        "titulo": "The Last of Us: trilha sonora",
         "autor": "HBO",
         "capa": "https://i.scdn.co/image/ab6765630000ba8a"
       },
@@ -5594,7 +5594,7 @@
       {
         "component": "Audio",
         "provedor": "spotify",
-        "tipo": "episode",
+        "tipo": "track",
         "midia": "curto",
         "titulo": "inválido"
       }
