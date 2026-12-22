@@ -302,16 +302,17 @@ try {
     console.log(`${n} achado(s) em ${rows.length} publicada(s) nos últimos ${days} dia(s)`);
   } else if (cmd === 'corrigir') {
     // Correção de fato numa matéria (22/12, post 665: dia da semana e horário errados): troca o texto exato no
-    // título, meta e corpo. Sem WRITE=1 só mostra quantas trocas faria.
+    // título, meta, resumo e corpo. Sem WRITE=1 só mostra quantas trocas faria.
     const [id, de, para] = args;
     if (!/^\d{1,12}$/.test(id || '') || !de || de.length < 3 || para == null) throw new Error('uso: corrigir <id> "<de>" "<para>"');
-    const [r] = await db.unsafe('select id, title, meta_description, content from posts where id = $1', [Number(id)]);
+    const [r] = await db.unsafe('select id, title, meta_description, excerpt, content from posts where id = $1', [Number(id)]);
     if (!r) throw new Error(`post ${id} não existe`);
     const troca = (t) => String(t ?? '').split(de).join(para);
-    const n = ['title', 'meta_description', 'content'].reduce((acc, c) => acc + (String(r[c] ?? '').split(de).length - 1), 0);
+    const trocaOuNulo = (t) => (t == null ? null : troca(t));
+    const n = ['title', 'meta_description', 'excerpt', 'content'].reduce((acc, c) => acc + (String(r[c] ?? '').split(de).length - 1), 0);
     if (process.env.WRITE === '1' && n) {
-      await db.unsafe('update posts set title = $1, meta_description = $2, content = $3, updated_at = now() where id = $4',
-        [troca(r.title), r.meta_description == null ? null : troca(r.meta_description), troca(r.content), r.id]);
+      await db.unsafe('update posts set title = $1, meta_description = $2, excerpt = $3, content = $4, updated_at = now() where id = $5',
+        [troca(r.title), trocaOuNulo(r.meta_description), trocaOuNulo(r.excerpt), troca(r.content), r.id]);
     }
     console.log(`${process.env.WRITE === '1' ? 'trocado' : 'trocaria'} ${n}x em ${r.id} (${r.title})`);
   } else if (cmd === 'unpublish') {
