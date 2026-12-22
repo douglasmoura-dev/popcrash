@@ -509,10 +509,13 @@ export function comAngulo(html = '', angulo = '') {
   const out = String(html).replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, (all, p) => {
     if (feito || strip(p) !== atual) return all;
     feito = true;
-    return `${all}<p>${escHtml(angulo)}</p>`;
+    return `${all}<p class="angulo">${escHtml(angulo)}</p>`;
   });
-  return feito ? out : `${html}<p>${escHtml(angulo)}</p>`;
+  return feito ? out : `${html}<p class="angulo">${escHtml(angulo)}</p>`;
 }
+// Ângulo é conferido só pelo código (21/12: o juiz dizia "reescrita pura" mesmo com o parágrafo no texto). Conta o
+// parágrafo escrito por comAngulo e validado por anguloValido (marca class="angulo", que o site tira ao renderizar).
+export const temAngulo = (html = '') => /<p class="angulo">[^<]{120,}<\/p>/.test(String(html));
 
 // Uma rodada: aplica o corretor de cada falha. Devolve os campos que mudaram ({} = nada a fazer ou IA não acertou).
 // Meta e links são corrigidos fora (ajustarMeta e padraoClique), porque dependem do banco.

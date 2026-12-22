@@ -129,7 +129,7 @@ test('rodadas: corrige título, lead e ângulo com fatos da matéria e recusa n�
   assert.equal(anguloValido(ang, post), ang);
   assert.equal(anguloValido(`${ang} Foram 300 salas.`, post), null);
   assert.match(trocarLead(CORPO, 'Novo lead. Segunda frase.'), /^<p>Novo lead\. Segunda frase\.<\/p><p>Contexto/);
-  assert.match(comAngulo(CORPO, 'Ângulo.'), /MCU\.<\/p><p>Ângulo\.<\/p><p>Contexto/);
+  assert.match(comAngulo(CORPO, 'Ângulo.'), /MCU\.<\/p><p class="angulo">Ângulo\.<\/p><p>Contexto/);
   const respostas = ['US$ 75 mi: Vingadores bate recorde em pré-estreias', ang];
   const mud = await corrigirRodada(post, ['título sem dado nem nome principal no começo', 'sem ângulo próprio (reescrita pura)'], async () => respostas.shift());
   assert.equal(mud.title, 'US$ 75 mi: Vingadores bate recorde em pré-estreias');
@@ -146,8 +146,10 @@ test('rodadasClique: ângulo validado pelo código cumpre o item mesmo com o jui
   const post = { id: 9, title: 'US$ 75 mi: Vingadores bate recorde', meta_description: META, tags: [], content: `${CORPO}<p><a href="/posts/a-b">x</a></p>` };
   const ask = async (p) => (/"decisao"/.test(p) ? '{"decisao":"aprovar","confianca":0.9,"angulo":false,"motivo":"ok"}' : ang);
   await rodadasClique(post, { approved: [], rejected: [] }, { decisao: 'aprovar', confianca: 0.9, angulo: false }, { db, ask, statuses: { pending: 'draft' }, sugerirBlocos: async () => ({ sugestoes: [{ component: 'Destaques', titulo: 'Destaques', itens: ['Vingadores arrecadou US$ 75 milhões nas pré-estreias', 'É o maior valor do MCU'] }] }) });
-  assert.equal(post.anguloProprio, true);
-  assert.ok(!checklistClique(post, { links: ['a-b'], angulo: post.anguloProprio }).some((f) => /ângulo/.test(f)));
+  const { temAngulo } = await import('./padrao-editorial.mjs');
+  assert.ok(temAngulo(post.content));
+  assert.equal(temAngulo(CORPO), false); // o juiz dizer angulo:true não basta: só o parágrafo validado pelo código conta
+  assert.equal(temAngulo('<p class="angulo">curto</p>'), false);
 });
 
 test('rodadasClique: corrige, rejulga e para quando cumpre tudo', async () => {
