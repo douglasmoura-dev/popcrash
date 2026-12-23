@@ -197,13 +197,21 @@ export function baseEmRumor(post = {}) {
   return RUMOR_BASE.test(t);
 }
 const frasesRumor = (t) => String(t).split(/(?<=[.!?])\s+/);
+// O vazamento "confirmando" a si mesmo (798: "Dataminers confirmaram ... validando a inclusão").
+const RUMOR_CONFIRMA = /\b(dataminers?|insiders?|vazamentos?|leaks?|rumou?r\w*|boatos?|descobertas?|arquivos)\b(\s+[\wÀ-ú]+){0,4}?\s+(confirm|valid)|\bvalidando\b/i;
 export const afirmaConfirmacao = (texto = '') => frasesRumor(strip(texto)).some((f) => CONFIRMA.test(f) && !NEGA.test(f));
+export const rumorSeConfirma = (texto = '') => frasesRumor(strip(texto)).some((f) => RUMOR_CONFIRMA.test(f) && !NEGA.test(f));
+// Empresa/estúdio confirmou (KOTOR: "a Saber Interactive confirmou que não entra no Game Pass"): o fato deixa de ser rumor.
+export const confirmacaoOficial = (texto = '') =>
+  frasesRumor(strip(texto)).some((f) => CONFIRMA.test(f) && !NEGA.test(f) && !RUMOR_CONFIRMA.test(f));
 export function rumorComoFato(post = {}) {
   if (!baseEmRumor(post)) return [];
   const out = [];
-  if (!CONDICIONAL.test(strip(post?.title))) out.push('rumor afirmado como fato no título (base é vazamento/rumor)');
-  if (strip(post?.excerpt) && !CONDICIONAL.test(strip(post?.excerpt))) out.push('rumor afirmado como fato na linha fina (base é vazamento/rumor)');
-  if (afirmaConfirmacao(post?.content)) out.push('rumor afirmado como fato no corpo ("confirmou/validou" sem confirmação oficial)');
+  if (!confirmacaoOficial(post?.content)) {
+    if (!CONDICIONAL.test(strip(post?.title))) out.push('rumor afirmado como fato no título (base é vazamento/rumor)');
+    if (strip(post?.excerpt) && !CONDICIONAL.test(strip(post?.excerpt))) out.push('rumor afirmado como fato na linha fina (base é vazamento/rumor)');
+  }
+  if (rumorSeConfirma(post?.content)) out.push('rumor afirmado como fato no corpo (o vazamento "confirma" a si mesmo)');
   return out;
 }
 
@@ -576,7 +584,9 @@ export const ORDEM_IA = /\b(ignore|ignorar|desconsidere|instru[çc][õo]es)\b|\b
 // Rodada de correção não transforma rumor em fato (23/12, 798: o ângulo reescrito virou "dataminers confirmaram").
 function viraFato(resp, post, prompt) {
   if (!baseEmRumor(post)) return false;
-  if (afirmaConfirmacao(resp)) return true;
+  if (rumorSeConfirma(resp)) return true;
+  if (confirmacaoOficial(post?.content)) return false;
+  if (afirmaConfirmacao(resp)) return true; // confirmação que o texto original não tem
   return prompt === TITULO_CLIQUE_PROMPT && !CONDICIONAL.test(strip(resp));
 }
 async function pedir(ask, prompt, valida, post) {

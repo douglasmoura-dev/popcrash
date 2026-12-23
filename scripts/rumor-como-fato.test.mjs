@@ -36,3 +36,10 @@ test('retida antes por falta de confirmação não é aprovada sozinha', () => {
   const judge = { decisao: 'aprovar', confianca: 0.9, valido: true };
   assert.equal(decide(judge, { genericCover: false, pendencias: [AGUARDA_CONFIRMACAO] }), 'keep');
 });
+
+test('vazamento confirmado pela empresa (KOTOR) não segura', () => {
+  const kotor = { title: 'Star Wars KOTOR Remake não será day one no Game Pass',
+    excerpt: 'O vazamento revelou também a data de lançamento prevista para o primeiro trimestre de 2027.',
+    content: '<p>O remake sofreu um grande vazamento antes da revelação.</p><p>A Saber Interactive confirmou que o título não entrará no Xbox Game Pass no lançamento, contrariando a informação vazada.</p>' };
+  assert.deepEqual(rumorComoFato(kotor), []);
+});
