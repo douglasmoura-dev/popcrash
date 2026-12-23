@@ -84,6 +84,13 @@ const OFICIAIS = [
 ];
 const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
 const oficial = (h) => OFICIAIS.some((o) => h === o || h.endsWith(`.${o}`));
+// Site oficial de empresa ou estúdio (23/12: capa pela imagem de divulgação da própria fonte). Distribuidor de
+// comunicado (PR Newswire etc.) não conta: a imagem lá pode ser de terceiros.
+const DISTRIBUIDORES = new Set(['prnewswire.com', 'businesswire.com', 'globenewswire.com']);
+export function siteOficialDeEmpresa(url = '') {
+  const h = hostOf(url);
+  return Boolean(h) && oficial(h) && ![...DISTRIBUIDORES].some((d) => h === d || h.endsWith(`.${d}`));
+}
 
 // Primeiro link https para host oficial no HTML da fonte (fora o próprio site da fonte). null se não houver.
 export function fontePrimaria(corpoHtml = '', sourceUrl = '') {

@@ -3,6 +3,7 @@
 // A PS Store não tem API pública: a busca lê os dados da própria página e, se o formato mudar, simplesmente não acha nada.
 // TMDB (filmes e séries): TMDB_READ_TOKEN no header ou, sem ele, TMDB_API_KEY. Sem nenhum, a fonte falha com aviso no log.
 import { MIN_COVER_WIDTH } from './image-size.mjs';
+import { siteOficialDeEmpresa } from './padrao-editorial.mjs';
 const TIMEOUT = 15000;
 
 // Algarismos romanos viram números e siglas comuns viram o nome ("GTA VI" = "Grand Theft Auto 6").
@@ -49,6 +50,24 @@ const art = (url, name, source, page) => ({
   cover_license: 'material de divulgação',
   cover_source_url: page,
 });
+
+// 23/12 (792, Halo + Warcraft no news.xbox.com): a fonte é o site oficial da empresa e a imagem de divulgação da
+// própria notícia (og:image) é a melhor capa, antes da busca por assunto. Só site de empresa/estúdio, nunca veículo.
+const meta = (html, prop) => {
+  const tag = String(html).slice(0, 400_000).match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*>`, 'i'))?.[0] || '';
+  return (tag.match(/content=["']([^"']+)["']/i)?.[1] || '').replace(/&amp;/g, '&').trim();
+};
+export function capaDaFonteOficial(sourceUrl = '', html = '') {
+  if (!siteOficialDeEmpresa(sourceUrl) || !html) return null;
+  const img = meta(html, 'og:image') || meta(html, 'twitter:image');
+  if (!img) return null;
+  let url;
+  try { url = new URL(img, sourceUrl); } catch { return null; }
+  if (url.protocol !== 'https:') return null;
+  const site = new URL(sourceUrl).hostname.replace(/^www\./, '');
+  const titulo = meta(html, 'og:title').replace(/[<>]/g, '').slice(0, 120) || site;
+  return art(url.href, titulo, site, sourceUrl);
+}
 
 // Espaça as chamadas para o mesmo host (no mínimo 1 s entre elas) para não sobrecarregar as APIs públicas.
 const lastCall = new Map();
