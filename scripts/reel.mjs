@@ -13,6 +13,7 @@ import postgres from 'postgres';
 import { alertConfig, enviar } from './alerta.mjs';
 import { uploadStored } from './fallback-covers.mjs';
 import { duracao, rodaPython } from './reel/ffmpeg.mjs';
+import { diaBrasilia, horarioAtual, PUBLICA } from './reel/horario.mjs';
 import { baixaImagem, baixaTrailer, imagensDaMateria, trailerSteam } from './reel/midia.mjs';
 import { monta } from './reel/montagem.mjs';
 import { escreveRoteiro, legendaDoReel } from './reel/roteiro.mjs';
@@ -20,17 +21,6 @@ import { escreveRoteiro, legendaDoReel } from './reel/roteiro.mjs';
 const PUBLICO = 'https://img.popcrash.com.br/reels/';
 const MIN_IMAGENS = 4;
 const VOZ = fileURLToPath(new URL('./reel/voz.py', import.meta.url));
-export const diaBrasilia = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
-
-// Hora em que o vídeo é feito -> hora em que o site publica (vercel.json). As 2 h entre as duas são a folga para rever.
-const PUBLICA = { 10: 12, 16: 18, 19: 21 };
-const horaBrasilia = (d) => Number(d.toLocaleString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }));
-
-/** Horário a fazer agora, ou null. Horário perdido (worker parado) não acumula: o vídeo sairia junto do seguinte. */
-export function horarioAtual(horas = process.env.REEL_HORAS, d = new Date()) {
-  const h = horaBrasilia(d);
-  return String(horas || '').split(',').map((x) => Number(x.trim())).find((x) => PUBLICA[x] && h >= x && h < PUBLICA[x]) ?? null;
-}
 
 /** Ordem de tentativa: quem tem trailer, depois quem tem mais imagem; editoria do último Reel e assunto repetido caem. */
 export function ordena(posts, recentes = []) {
@@ -45,15 +35,18 @@ const prepara = (post) => {
   return { ...post, imagens, assunto: entity?.name?.toLowerCase() ?? null, jogo: entity?.kind === 'game' ? entity.name : null };
 };
 
+const CAMPOS = 'SELECT p.id, p.title, p.excerpt, p.content, p.niche, p.source_url ';
+const DO_REEL = `${PUBLICO}%`;
+
 async function busca(db, id) {
-  const cols = db`p.id, p.title, p.excerpt, p.content, p.niche, p.source_url`;
-  if (id) return { posts: (await db`SELECT ${cols} FROM posts p WHERE p.id = ${id} AND p.status = 'published'`).map(prepara), recentes: [] };
-  const recentes = await db`SELECT ${cols} FROM instagram_posts i JOIN posts p ON p.id = i.post_id
-    WHERE i.fotos->0->>'url' LIKE ${`${PUBLICO}%`} ORDER BY i.atualizado_em DESC LIMIT 7`;
+  if (id) return { posts: (await db.unsafe(CAMPOS + "FROM posts p WHERE p.id = $1 AND p.status = 'published'", [id])).map(prepara), recentes: [] };
+  const recentes = await db.unsafe(CAMPOS + `FROM instagram_posts i JOIN posts p ON p.id = i.post_id
+    WHERE i.fotos->0->>'url' LIKE $1 ORDER BY i.atualizado_em DESC LIMIT 7`, [DO_REEL]);
   // Matéria que já foi ou está marcada para o Instagram fica de fora: não sai duas vezes (nem o Reel que o Douglas desmarcou).
-  const posts = await db`SELECT ${cols} FROM posts p LEFT JOIN instagram_posts i ON i.post_id = p.id
-    WHERE p.status = 'published' AND p.created_at > now() - interval '36 hours' AND (i.post_id IS NULL OR (NOT i.ativo AND i.estado = 'rascunho' AND COALESCE(i.fotos->0->>'url', '') NOT LIKE ${`${PUBLICO}%`}))
-    ORDER BY p.created_at DESC LIMIT 60`;
+  const posts = await db.unsafe(CAMPOS + `FROM posts p LEFT JOIN instagram_posts i ON i.post_id = p.id
+    WHERE p.status = 'published' AND p.created_at > now() - interval '36 hours'
+      AND (i.post_id IS NULL OR (NOT i.ativo AND i.estado = 'rascunho' AND COALESCE(i.fotos->0->>'url', '') NOT LIKE $1))
+    ORDER BY p.created_at DESC LIMIT 60`, [DO_REEL]);
   return { posts: posts.map(prepara), recentes: recentes.map(prepara) };
 }
 
@@ -106,35 +99,58 @@ async function marca(db, post, r) {
   return linhas.length > 0;
 }
 
-async function principal(args) {
-  const teste = args[0] === '--teste';
-  const id = ['--teste', '--id'].includes(args[0]) && args[1] ? Number(args[1]) : null;
-  if (args[0] === '--id' && id === null) throw new Error('falta o id');
+/** `--teste [id]`, `--id <id>` ou nada (o horário atual). */
+export function opcoes(args) {
+  const [modo, valor] = args;
+  const teste = modo === '--teste';
+  const id = (teste || modo === '--id') && valor ? Number(valor) : null;
+  if (modo === '--id' && id === null) throw new Error('falta o id');
   if (id !== null && !(Number.isInteger(id) && id > 0)) throw new Error('id inválido');
-  const horario = teste || id ? null : horarioAtual();
-  if (!teste && !id && horario === null) return undefined;
+  return { teste, id, automatico: !teste && id === null };
+}
+
+async function jaFeito(db, base) {
+  const linhas = await db.unsafe("SELECT 1 FROM instagram_posts WHERE fotos->0->>'url' LIKE $1 LIMIT 1", [`${PUBLICO}${base}-%`]);
+  return linhas.length > 0;
+}
+
+async function avisa(post, horario) {
+  const quando = horario === null ? 'Sai no próximo horário (12h, 18h ou 21h)' : `Sai a partir das ${PUBLICA[horario]}h`;
+  await enviar({ assunto: `PopCrash: Reel pronto (${post.title})`.slice(0, 150),
+    texto: `${quando} no Instagram. Para ver, trocar ou segurar: https://backoffice.popcrash.com.br/posts/${post.id}?aba=instagram` }, alertConfig());
+}
+
+// true = feito (e marcado, fora do teste); false = tenta a próxima matéria.
+async function tenta(db, post, { teste, base, horario }) {
+  try {
+    const r = await faz(post, teste ? `teste-${post.id}-${Date.now()}` : `${base}-${post.id}`);
+    console.log(`[reel] ${post.id} "${post.title}": ${r.url} (${r.seg.toFixed(1)} s)\n${JSON.stringify(r.roteiro)}`);
+    if (teste) return true;
+    if (!(await marca(db, post, r))) {
+      console.log('[reel] a matéria foi mexida no backoffice; tento outra');
+      return false;
+    }
+  } catch (e) {
+    console.error(`[reel] ${post.id} não deu: ${e.message}`);
+    return false;
+  }
+  await avisa(post, horario).catch((e) => console.error(`[reel] aviso não saiu: ${e.message}`));
+  return true;
+}
+
+async function principal(args) {
+  const { teste, id, automatico } = opcoes(args);
+  const horario = automatico ? horarioAtual() : null;
+  if (automatico && horario === null) return;
+  const base = `${diaBrasilia()}-${horario ?? 'm'}`; // o horário no nome do arquivo é o que evita fazer dois
   const db = postgres(process.env.DATABASE_URL, { max: 1 });
   try {
-    const base = `${diaBrasilia()}-${horario ?? 'm'}`; // o horário no nome do arquivo é o que evita fazer dois
-    if (horario !== null) {
-      const [ja] = await db`SELECT 1 FROM instagram_posts WHERE fotos->0->>'url' LIKE ${`${PUBLICO}${base}-%`} LIMIT 1`;
-      if (ja) return undefined;
-    }
+    if (automatico && (await jaFeito(db, base))) return;
     const { posts, recentes } = await busca(db, id);
     const fila = id ? posts : ordena(posts, recentes);
     console.log(`[reel] ${fila.length} matéria(s) com imagem suficiente`);
     for (const post of fila.slice(0, 5)) {
-      try {
-        const r = await faz(post, teste ? `teste-${post.id}-${Date.now()}` : `${base}-${post.id}`);
-        console.log(`[reel] ${post.id} "${post.title}": ${r.url} (${r.seg.toFixed(1)} s)\n${JSON.stringify(r.roteiro)}`);
-        if (teste) return undefined;
-        if (!(await marca(db, post, r))) { console.log('[reel] a matéria foi mexida no backoffice; tento outra'); continue; }
-        await enviar({ assunto: `PopCrash: Reel pronto (${post.title})`.slice(0, 150),
-          texto: `${horario === null ? 'Sai no próximo horário (12h, 18h ou 21h)' : `Sai a partir das ${PUBLICA[horario]}h`} no Instagram. Para ver, trocar ou segurar: https://backoffice.popcrash.com.br/posts/${post.id}?aba=instagram` }, alertConfig());
-        return undefined;
-      } catch (e) {
-        console.error(`[reel] ${post.id} não deu: ${e.message}`);
-      }
+      if (await tenta(db, post, { teste, base, horario })) return;
     }
     throw new Error('nenhuma matéria virou vídeo');
   } finally {

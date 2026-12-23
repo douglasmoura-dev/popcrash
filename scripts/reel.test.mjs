@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { horarioAtual, ordena } from './reel.mjs';
+import { opcoes, ordena } from './reel.mjs';
+import { horarioAtual } from './reel/horario.mjs';
 import { grupos, legendaAss, tempoDasPalavras } from './reel/legenda.mjs';
 import { trailerDaFicha } from './reel/midia.mjs';
 import { nomesInventados, numerosInventados, validaRoteiro } from './reel/roteiro.mjs';
@@ -27,10 +28,10 @@ test('horário: só dentro da janela, na hora de Brasília, e só os que o site 
 test('roteiro bom passa; número, nome e tamanho errados não passam', () => {
   assert.deepEqual(validaRoteiro(BOM, FONTE), BOM);
   const troca = (i, f) => ({ ...BOM, frases: BOM.frases.map((x, k) => (k === i ? f : x)) });
-  assert.throws(() => validaRoteiro(troca(1, 'O jogo chega em 15 de abril, com um trailer novo da Supergiant Games.'), FONTE), /número fora/);
-  assert.throws(() => validaRoteiro(troca(2, 'A princesa Melinoë enfrenta o titã Zagreus em combates rápidos e cheios de poderes.'), FONTE), /nome fora/);
-  assert.throws(() => validaRoteiro({ ...BOM, frases: BOM.frases.slice(0, 2) }, FONTE), /frases/);
-  assert.throws(() => validaRoteiro({ ...BOM, pergunta: 'Comente aí' }, FONTE), /pergunta/);
+  assert.throws(() => validaRoteiro(troca(1, 'O jogo chega em 15 de abril, com um trailer novo da Supergiant Games.'), FONTE), /número fora da matéria: 15/);
+  assert.throws(() => validaRoteiro(troca(2, 'A princesa Melinoë enfrenta o titã Zagreus em combates rápidos e cheios de poderes.'), FONTE), /nome fora da matéria: Zagreus/);
+  assert.throws(() => validaRoteiro({ ...BOM, frases: BOM.frases.slice(0, 2) }, FONTE), /roteiro com 2 frases/);
+  assert.throws(() => validaRoteiro({ ...BOM, pergunta: 'Comente aí' }, FONTE), /falta a pergunta final/);
   assert.deepEqual(numerosInventados('1.200 e 3,5', '1200 e 3,5'), []);
   assert.deepEqual(nomesInventados('Hoje a Sony falou.', 'nada'), ['Sony']);
 });
@@ -46,11 +47,23 @@ test('legenda: grupos curtos, tempo contínuo e sem comando ASS vindo do texto',
   assert.equal(ws[0].ini, 1);
   assert.ok(Math.abs(ws.at(-1).fim - 3) < 1e-9);
   assert.ok(grupos(ws).every((g) => g.length <= 3));
+  const ass = legendaAss([{ texto: 'Oi.', ini: 0, fim: 1 }]);
+  assert.match(ass, /\[Script Info\][\s\S]+\[V4\+ Styles\][\s\S]+\[Events\]/);
+  assert.match(ass, /^Dialogue: 1,0:00:00\.00,0:00:01\.00,Fala,/m);
   assert.doesNotMatch(legendaAss([{ texto: 'oi {\\pos(1,1)}', ini: 0, fim: 1 }]), /\\pos/);
 });
 
 test('trailer: só endereço https da Steam', () => {
   assert.equal(trailerDaFicha({ movies: [{ hls_h264: 'https://video.akamai.steamstatic.com/a.m3u8' }] }), 'https://video.akamai.steamstatic.com/a.m3u8');
   assert.equal(trailerDaFicha({ movies: [{ mp4: { max: 'https://steamstatic.com.mal.io/a.mp4' } }] }), null);
+  assert.equal(trailerDaFicha({ movies: [{ mp4: { max: 'http://cdn.steamstatic.com/a.mp4' } }] }), 'https://cdn.steamstatic.com/a.mp4');
+  assert.equal(trailerDaFicha({ movies: [] }), null);
   assert.equal(trailerDaFicha({}), null);
+});
+
+test('argumentos: só o modo sem nada depende do horário', () => {
+  assert.deepEqual(opcoes([]), { teste: false, id: null, automatico: true });
+  assert.deepEqual(opcoes(['--teste', '7']), { teste: true, id: 7, automatico: false });
+  assert.throws(() => opcoes(['--id']), /falta o id/);
+  assert.throws(() => opcoes(['--id', '7;']), /id inválido/);
 });
