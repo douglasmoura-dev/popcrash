@@ -169,7 +169,7 @@ export async function fixGenericCover(post, { db, ask, fallbackPrefix, realCover
   }
   const currentCover = currentCoverOf(post, fallbackPrefix);
   const cover = await realCover(
-    { title: post.title, excerpt: post.excerpt, content: post.content, image_query: subjects[0], image_query_2: subjects[1], currentCover }, post.niche,
+    { title: post.title, excerpt: post.excerpt, content: post.content, image_query: subjects[0], image_query_2: subjects[1], currentCover, source_url: post.source_url }, post.niche,
   );
   if (!cover?.cover_url || isGenericCover(cover.cover_url, fallbackPrefix)) return false;
   // Tira todo crédito antigo (não só o do fim: o documento generativo fica depois dele) e põe o da capa nova.

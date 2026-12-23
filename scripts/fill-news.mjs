@@ -37,7 +37,7 @@ import { fetchPublic, pageText } from './fonte.mjs';
 import { semInvisiveis } from './texto.mjs';
 import { comRollback, resumoBlocos, jaRefeita, MOTOR_VERSAO } from './refazer.mjs';
 import { carimbarAoVivo } from './ao-vivo.mjs';
-import { officialArt, freeStock, aboutQuery } from './official-art.mjs';
+import { officialArt, freeStock, aboutQuery, capaDaFonteOficial } from './official-art.mjs';
 import { weakCoverName } from './cover-filter.mjs';
 import { makeCoverJudge } from './visual/cover-judge.mjs';
 import { initVision, coverMatches, resetChecks, smallCandidates, visionFailed, visionOn, askVision, verdict as visionYes } from './cover-check.mjs';
@@ -74,7 +74,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { consistencyChecks, nichoSugerido, materiasRelacionadas } from './consistencia.mjs';
-import { contextoRelacionado, contextoPrompt, linkarRelacionadas, fontePrimaria, fontePrimariaPrompt, comFontePrimaria, encurtarTitulo, emPrimeiraPessoa, inglesMisturado, quebrarParagrafos, relatoPessoal, promoFora, slugDoTitulo } from './padrao-editorial.mjs';
+import { contextoRelacionado, contextoPrompt, linkarRelacionadas, fontePrimaria, fontePrimariaPrompt, comFontePrimaria, encurtarTitulo, emPrimeiraPessoa, inglesMisturado, quebrarParagrafos, relatoPessoal, promoFora, slugDoTitulo, siteOficialDeEmpresa } from './padrao-editorial.mjs';
 import { limitaPorHost } from './rate-limit.mjs';
 
 // Toda chamada externa do worker (feeds, lojas, TMDB, YouTube, LLM) passa pelo limite por host.
@@ -562,7 +562,21 @@ async function storyCover(out, niche) {
   return upscaledCover(ampliavel);
 }
 
+// Imagem de divulgação da própria fonte quando ela é site oficial de empresa/estúdio (passa pela visão como arte oficial).
+async function capaOficialDaFonte(out, niche) {
+  // Só busca a página quando a fonte já é site oficial de empresa (nada de fetch para veículo qualquer).
+  if (!siteOficialDeEmpresa(out.source_url || '') || !isPublicHttps(out.source_url)) return null;
+  const c = capaDaFonteOficial(out.source_url, await paginaDaFonte({ link: out.source_url }).catch(() => ''));
+  if (!c || usedCovers.has(c.cover_url)) return null;
+  resetChecks();
+  if (!(await coverMatches(c, { title: out.title, subject: out.image_query || out.title, niche, official: true }))) return null;
+  console.log(`[capas] capa oficial da fonte: ${c.cover_url}`);
+  return c;
+}
+
 async function currentCoverFor(out, niche, generic = true) {
+  const oficialFonte = await capaOficialDaFonte(out, niche).catch((e) => { console.error(`[capas] capa oficial da fonte: ${e.message}`); return null; });
+  if (oficialFonte) return oficialFonte;
   const own = await storyCover(out, niche).catch((e) => { console.error(`[capas] foto da matéria: ${e.message}`); return null; });
   if (own) return own;
   const queries = coverQueries(out);
@@ -1373,6 +1387,7 @@ for (const feed of feedOrder) {
         if (out.surface) out.surface = await enrichSurface(out.surface, { content: out.content, niche }).catch(() => out.surface);
         if (out.surface) out.surface = await comTrailersNaGaleria(out.surface, out.content);
         if (FONTE_MIDIA) out.surface = await withFonteMidia(out.surface, await paginaDaFonte(item), fonteMidiaOpts(item.link, [item.title, out.title], [out.image_query])).catch(() => out.surface);
+        out.source_url = item.link;
         let cover = await coverFor(out, niche);
         // Mesma foto vinda de outro endereço (pHash no banco de imagens): marca como usada e busca outra uma vez.
         const repete = await capaRepetida(cover);
