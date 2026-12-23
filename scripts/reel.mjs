@@ -17,7 +17,7 @@ import { duracao } from './reel/ffmpeg.mjs';
 import { diaBrasilia, horarioAtual } from './reel/horario.mjs';
 import { baixaImagem, baixaTrailer, imagensDaMateria, trailerSteam } from './reel/midia.mjs';
 import { monta } from './reel/montagem.mjs';
-import { janelas, SEM_VOZ, textoNarracao } from './reel/narracao.mjs';
+import { FINAL, janelas, SEM_VOZ, textoNarracao } from './reel/narracao.mjs';
 import { escreveRoteiro, legendaDoReel } from './reel/roteiro.mjs';
 import { trilhaWav } from './reel/trilha.mjs';
 
@@ -77,7 +77,7 @@ async function faz(post, nome) {
   try {
     const midia = await midiaDe(post, dir);
     const roteiro = await escreveRoteiro(post);
-    const tempos = janelas([...roteiro.frases, roteiro.pergunta]);
+    const tempos = janelas([...roteiro.frases, roteiro.pergunta, ...FINAL]);
     const [trilha, saida] = ['trilha.wav', 'reel.mp4'].map((f) => join(dir, f));
     await writeFile(trilha, trilhaWav(tempos.total));
     const creditos = await monta({ trilha, tempos, midia, dir, saida });

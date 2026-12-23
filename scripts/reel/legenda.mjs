@@ -1,5 +1,6 @@
 // Legenda queimada no vídeo (ASS/libass): um trecho de até duas linhas por vez. A voz entra depois (Muse), na janela de
 // cada frase; por isso a palavra falada não é destacada: sairia do tempo.
+const LETRAS = 38; // duas linhas na tela
 const hora = (s) => {
   const c = Math.max(0, Math.round(s * 100));
   const p = (n) => String(n).padStart(2, '0');
@@ -21,7 +22,7 @@ export function tempoDasPalavras({ texto, ini, fim }) {
   });
 }
 
-export function grupos(ws, max = 8, letras = 38) {
+export function grupos(ws, max = 8, letras = LETRAS) {
   const out = [];
   let g = [];
   for (const w of ws) {
@@ -37,7 +38,9 @@ export function grupos(ws, max = 8, letras = 38) {
 export function legendaAss(falas, creditos = []) {
   const linhas = [];
   for (const f of falas) {
-    for (const g of grupos(tempoDasPalavras(f))) {
+    // Divide a frase em partes parecidas, para não sobrar uma palavra sozinha no fim.
+    const partes = Math.ceil(f.texto.length / LETRAS);
+    for (const g of grupos(tempoDasPalavras(f), 8, Math.min(LETRAS, Math.ceil(f.texto.length / partes) + 6))) {
       linhas.push(`Dialogue: 1,${hora(g[0].ini)},${hora(g.at(-1).fim)},Fala,,0,0,0,,${g.map((x) => seguro(x.w)).join(' ')}`);
     }
   }

@@ -3,6 +3,9 @@
 export const VOZ = { nome: 'Aria', id: 'avocado_v2:MAI_01', idioma: 'pt_BR', velocidade: 108 };
 export const SEM_VOZ = '-sem-voz'; // no nome do arquivo; o site recusa publicar (src/lib/instagram-core.ts)
 
+// Final de todo vídeo (Douglas, 23/12): depois da pergunta, a chamada e a assinatura.
+export const FINAL = ['Segue a gente, curte o vídeo e comenta aqui.', 'Isso é PopCrash!'];
+
 // Estimativa para a velocidade 108: a parte 2 dos 41 reinos deu perto de 17,7 letras por segundo na 140.
 const LETRAS_POR_S = 13;
 const PAUSA = 0.35;

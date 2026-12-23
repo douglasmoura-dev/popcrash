@@ -4,7 +4,7 @@ import { opcoes, ordena } from './reel.mjs';
 import { horarioAtual } from './reel/horario.mjs';
 import { grupos, legendaAss, tempoDasPalavras } from './reel/legenda.mjs';
 import { trailerDaFicha } from './reel/midia.mjs';
-import { janelas, textoNarracao } from './reel/narracao.mjs';
+import { FINAL, janelas, textoNarracao } from './reel/narracao.mjs';
 import { nomesInventados, numerosInventados, validaRoteiro } from './reel/roteiro.mjs';
 import { trilhaWav } from './reel/trilha.mjs';
 
@@ -57,8 +57,9 @@ test('legenda: grupos curtos, tempo contínuo e sem comando ASS vindo do texto',
 });
 
 test('narração: janelas em ordem, no ritmo da velocidade 108, e texto com a voz pedida', () => {
-  const j = janelas([...BOM.frases, BOM.pergunta]);
-  assert.equal(j.falas.length, 6);
+  const j = janelas([...BOM.frases, BOM.pergunta, ...FINAL]);
+  assert.equal(j.falas.length, 8);
+  assert.equal(j.falas.at(-1).texto, 'Isso é PopCrash!');
   assert.ok(j.falas.every((f, i) => f.fim > f.ini && f.ini >= (j.falas[i - 1]?.fim ?? 0)));
   assert.ok(j.falas.every((f) => f.texto.length / (f.fim - f.ini) <= 13.01));
   assert.ok(j.total > j.falas.at(-1).fim && j.total < 60);
