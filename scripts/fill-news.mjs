@@ -9,6 +9,8 @@
 //                    LLM_CHAIN, LLM_PREMIUM, LLM_MAX_USD, LLM_CACHE_DIR; LLM_TELEMETRY_DB=1 grava telemetria em llm_runs
 //   FEEDS            (opcional) JSON: [{"niche":"games","url":"https://..."}]
 //   MAX_PER_FEED     (opcional) padrão 1 notícia nova por feed a cada execução
+//   FILL_BUDGET_MIN  (opcional) padrão 80: depois disso não começa matéria nova e vai para o agente de aprovação
+//                    (o worker mata a rodada em FILL_MAX_MIN=110; morta, nada era aprovado)
 //   MAX_PER_RUN      (opcional) padrão 3 notícias novas no total a cada execução (menos volume, matérias mais completas)
 //   AUTO_PUBLISH     (opcional) 1 = publica direto, sem passar pela aprovação do /admin
 //   REFAZER          (opcional) 1 = só refaz matérias antigas (capa genérica -> foto real, blocos A2UI nas publicadas); REFAZER_MAX, REFAZER_GAP_MS
@@ -124,6 +126,9 @@ const MAX_PER_FEED = Number(process.env.MAX_PER_FEED || 1);
 // numa rodada só, gastando a cota grátis da Cloudflare; a lista de descartadas fica em /tmp e zera a cada deploy).
 const MAX_TENTATIVAS_FEED = Math.max(1, Number(process.env.MAX_TENTATIVAS_FEED || 3));
 const MAX_PER_RUN = Number(process.env.MAX_PER_RUN || 3);
+const FILL_BUDGET_MS = Math.max(10, Number(process.env.FILL_BUDGET_MIN) || 80) * 60_000;
+const FILL_START = Date.now();
+const semTempo = () => Date.now() - FILL_START > FILL_BUDGET_MS;
 
 // Feeds brasileiros: só notícia com ligação com o Brasil (padrão; Douglas 14/12: notícia de fora vem das fontes intl).
 // BRASIL_ONLY=0 volta a aceitar notícia de fora também dos feeds BR. Feeds intl nunca passam por esse filtro.
@@ -1309,12 +1314,13 @@ const feedOrder = [...PAUTA.map((f) => ({ intl: true, ...f, pauta: true })), ...
 let created = 0;
 for (const feed of feedOrder) {
   if (created >= MAX_PER_RUN) break;
+  if (semTempo()) { console.log(`[prazo] ${FILL_BUDGET_MS / 60_000} min de coleta: indo para a aprovação`); break; }
   try {
     const items = feed.pauta ? await loadPage(feed.url) : priorizarItens(await loadItems(feed), CLIQUES);
     let done = 0;
     let tentativas = 0;
     for (const item of items) {
-      if (done >= MAX_PER_FEED || created >= MAX_PER_RUN) break;
+      if (done >= MAX_PER_FEED || created >= MAX_PER_RUN || semTempo()) break;
       if (tentativas >= MAX_TENTATIVAS_FEED) { console.log(`feed ${feed.url}: ${tentativas} tentativa(s) sem matéria, próximo feed`); break; }
       if (isPromo(item) || skipped.has(item.link)) continue;
       if (promoFora(item)) { console.log(`  promoção fora do Brasil (descartada): ${item.title}`); continue; }

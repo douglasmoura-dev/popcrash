@@ -276,3 +276,35 @@ test('redact esconde o valor do CF_AI_TOKEN em mensagens de erro', () => {
     if (antes === undefined) delete process.env.CF_AI_TOKEN; else process.env.CF_AI_TOKEN = antes;
   }
 });
+
+test('3 timeouts seguidos deixam o modelo de fora por um tempo', async () => {
+  resetHealth();
+  const timeout = () => Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
+  let callsA = 0;
+  const doFetch = async (url, init) => {
+    const { model } = JSON.parse(init.body);
+    if (model === 'free-a') { callsA++; throw timeout(); }
+    return reply('ok');
+  };
+  for (let i = 0; i < 4; i++) {
+    const r = await chat({ task: 't' + i, messages: msgs }, { env, chain: [free, free2], fetch: doFetch, sleep: async () => {} });
+    assert.equal(r.model, 'free-b');
+  }
+  assert.equal(callsA, 3);
+});
+
+test('timeout isolado entre acertos não tira o modelo', async () => {
+  resetHealth();
+  const seq = ['t', 'ok', 't', 'ok', 't', 'ok'];
+  let callsA = 0;
+  const doFetch = async (url, init) => {
+    const { model } = JSON.parse(init.body);
+    if (model !== 'free-a') return reply('ok-b');
+    callsA++;
+    const s = seq.shift();
+    if (s === 't') throw Object.assign(new Error('timeout'), { name: 'TimeoutError' });
+    return reply('ok-a');
+  };
+  for (let i = 0; i < 6; i++) await chat({ task: 'x' + i, messages: msgs }, { env, chain: [free, free2], fetch: doFetch, sleep: async () => {} });
+  assert.equal(callsA, 6);
+});
