@@ -515,10 +515,13 @@ async function coverFor(out, niche, generic = true) {
     } catch (e) { console.error(`[visual] agente falhou (${errMsg(e)}); caminho atual`); }
   }
   const cover = await currentCoverFor(out, niche, generic);
-  if (VISUAL === 'shadow' && out.image_query) {
-    // 18/12 (Douglas: publicar sozinho com a melhor capa): se o caminho atual ficou sem foto real (genérica do R2 ou
-    // nada), a capa do agente aprovada pelo juiz é gravada em capas/ e usada. Com foto real, o agente segue só em sombra.
-    const semFoto = !cover?.cover_url || isGenericCover(cover.cover_url, FALLBACK_PREFIX);
+  // 18/12 (Douglas: publicar sozinho com a melhor capa): se o caminho atual ficou sem foto real (genérica do R2 ou
+  // nada), a capa do agente aprovada pelo juiz é gravada em capas/ e usada. 23/12: com foto real o agente não roda
+  // mais em sombra. Cada rodada dele gastava 2 a 6 chamadas de visão que não mudavam nada, e com a NVIDIA fora a
+  // cota grátis da Cloudflare acabava em ~3 rodadas, travando a conferência das capas que publicam.
+  // VISUAL_SOMBRA_SEMPRE=1 volta a rodar sempre (comparação da sombra).
+  const semFoto = !cover?.cover_url || isGenericCover(cover.cover_url, FALLBACK_PREFIX);
+  if (VISUAL === 'shadow' && out.image_query && (semFoto || process.env.VISUAL_SOMBRA_SEMPRE === '1')) {
     const agent = await runAgent(out, niche, semFoto).catch((e) => { console.error(`[visual] sombra falhou: ${errMsg(e)}`); return null; });
     if (agent) console.log(shadowLine(out.title, cover, agent));
     const melhor = semFoto ? judgedAgentCover(agent) : null;
