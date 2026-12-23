@@ -49,6 +49,7 @@ test('Instagram: Reel é um vídeo sozinho, só do nosso armazenamento', () => {
   assert.match(problemaDaSelecao(sel([{ url: 'https://outro.com/reels/a.mp4' }])) ?? '', /armazenamento/);
   assert.match(problemaDaSelecao(sel([{ url: `${v.url}?x=1` }])) ?? '', /armazenamento/);
   assert.equal(ehReel(sel([{ url: 'https://x/a.jpg' }])), false);
+  assert.match(problemaDaSelecao(sel([{ url: v.url.replace('.mp4', '-sem-voz.mp4') }])) ?? '', /sem a voz Aria/);
 });
 
 test('Cron: só entra com o segredo certo e longo', () => {

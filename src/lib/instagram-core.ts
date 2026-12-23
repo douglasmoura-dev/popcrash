@@ -15,6 +15,8 @@ export type Selecao = { ativo: boolean; fotos: FotoIG[]; enquadrar: Enquadrar; l
 // Reel: um vídeo .mp4 nosso (R2, pasta reels/) no lugar das fotos. Só o endereço público do nosso bucket vale,
 // porque a API do Instagram baixa o arquivo de lá.
 export const REEL_URL = /^https:\/\/img\.popcrash\.com\.br\/reels\/[\w-]+\.mp4$/;
+// O gerador entrega o vídeo sem narração (a voz Aria é posta no Muse): esse arquivo nunca é publicado.
+export const semVoz = (url: string) => /-sem-voz\.mp4$/.test(url);
 export const ehVideo = (url: string) => /\.mp4(\?|$)/i.test(url);
 export const ehReel = (s: { fotos: FotoIG[] }) => s.fotos.length === 1 && ehVideo(s.fotos[0].url);
 
@@ -93,6 +95,7 @@ export function problemaDaSelecao(s: Selecao): string | null {
   const videos = s.fotos.filter((f) => ehVideo(f.url));
   if (videos.length && s.fotos.length > 1) return 'o Reel vai sozinho: tire as fotos ou o vídeo';
   if (videos.some((f) => !REEL_URL.test(f.url))) return 'vídeo fora do nosso armazenamento';
+  if (videos.some((f) => semVoz(f.url))) return 'este vídeo ainda está sem a voz Aria';
   if (!s.legenda.trim()) return 'falta a legenda';
   return null;
 }

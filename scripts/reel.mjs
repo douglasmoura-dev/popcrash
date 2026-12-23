@@ -1,26 +1,28 @@
 // Reels do dia (Douglas, 23/12): vídeos verticais de até 1 minuto para o @popcrashbr, cada um feito de uma matéria publicada.
-// Escolhe a matéria, escreve e confere o roteiro, narra, monta com trailer/imagens oficiais, sobe no R2 e deixa marcado na
-// aba Instagram da matéria. Quem publica é o site (cron das 12h, 18h e 21h de Brasília): até lá dá para ver, trocar ou desmarcar.
+// Escolhe a matéria, escreve e confere o roteiro, monta com trailer/imagens oficiais e sobe no R2 SEM voz, junto do texto por
+// cena. Avisa por e-mail: o Douglas narra no Muse com a Aria e posta. O vídeo sem voz fica na aba Instagram da matéria,
+// desmarcado, e o site se recusa a publicá-lo.
 // REEL_HORAS (ex.: "16" ou "10,16,19") diz em que horas o worker faz um vídeo; vazio = desligado.
 //   node scripts/reel.mjs            -> faz o deste horário, se está na hora e ainda não existe
-//   node scripts/reel.mjs --id <id>  -> faz e marca um desta matéria, em qualquer hora
-//   node scripts/reel.mjs --teste [id] -> só gera e sobe em reels/teste-...; não marca nada
+//   node scripts/reel.mjs --id <id>  -> faz um desta matéria, em qualquer hora
+//   node scripts/reel.mjs --teste [id] -> só gera e sobe em reels/teste-...; não grava nada
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import postgres from 'postgres';
 import { alertConfig, enviar } from './alerta.mjs';
 import { uploadStored } from './fallback-covers.mjs';
-import { duracao, rodaPython } from './reel/ffmpeg.mjs';
-import { diaBrasilia, horarioAtual, PUBLICA } from './reel/horario.mjs';
+import { duracao } from './reel/ffmpeg.mjs';
+import { diaBrasilia, horarioAtual } from './reel/horario.mjs';
 import { baixaImagem, baixaTrailer, imagensDaMateria, trailerSteam } from './reel/midia.mjs';
 import { monta } from './reel/montagem.mjs';
+import { FINAL, janelas, SEM_VOZ, textoNarracao } from './reel/narracao.mjs';
 import { escreveRoteiro, legendaDoReel } from './reel/roteiro.mjs';
+import { trilhaWav } from './reel/trilha.mjs';
 
 const PUBLICO = 'https://img.popcrash.com.br/reels/';
 const MIN_IMAGENS = 4;
-const VOZ = fileURLToPath(new URL('./reel/voz.py', import.meta.url));
 
 /** Ordem de tentativa: quem tem trailer, depois quem tem mais imagem; editoria do último Reel e assunto repetido caem. */
 export function ordena(posts, recentes = []) {
@@ -75,26 +77,29 @@ async function faz(post, nome) {
   try {
     const midia = await midiaDe(post, dir);
     const roteiro = await escreveRoteiro(post);
-    const [falas, voz, tempos, saida] = ['falas.json', 'voz.wav', 'tempos.json', 'reel.mp4'].map((f) => join(dir, f));
-    await writeFile(falas, JSON.stringify([...roteiro.frases, roteiro.pergunta]));
-    await rodaPython([VOZ, falas, voz, tempos], 300_000);
-    const creditos = await monta({ voz, tempos: JSON.parse(await readFile(tempos, 'utf8')), midia, dir, saida });
+    const tempos = janelas([...roteiro.frases, roteiro.pergunta, ...FINAL]);
+    const [trilha, saida] = ['trilha.wav', 'reel.mp4'].map((f) => join(dir, f));
+    await writeFile(trilha, trilhaWav(tempos.total));
+    const creditos = await monta({ trilha, tempos, midia, dir, saida });
     const seg = await duracao(saida);
     if (seg > 60) throw new Error(`vídeo com ${seg.toFixed(1)} s (máximo 60)`);
-    const url = await uploadStored(`reels/${nome}.mp4`, { body: await readFile(saida), type: 'video/mp4' });
+    const narracao = textoNarracao(tempos);
+    // O texto vai antes: vídeo na aba sempre tem o texto dele no ar.
+    await uploadStored(`reels/${nome}${SEM_VOZ}.txt`, { body: Buffer.from(narracao), type: 'text/plain; charset=utf-8' });
+    const url = await uploadStored(`reels/${nome}${SEM_VOZ}.mp4`, { body: await readFile(saida), type: 'video/mp4' });
     if (!url) throw new Error('R2 não configurado');
-    return { url, seg, creditos, roteiro, legenda: legendaDoReel(post, roteiro, creditos) };
+    return { url, seg, creditos, roteiro, narracao, legenda: legendaDoReel(post, roteiro, creditos) };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 }
 
-// Marca na aba Instagram. Se o Douglas mexeu na matéria enquanto o vídeo era feito, a escolha dele fica.
-async function marca(db, post, r) {
+// Põe na aba Instagram, desmarcado (falta a voz). Se o Douglas mexeu na matéria enquanto o vídeo era feito, a escolha dele fica.
+async function guarda(db, post, r) {
   const fotos = [{ url: r.url, credito: r.creditos.join(' · ').slice(0, 200) }];
   const linhas = await db`INSERT INTO instagram_posts (post_id, ativo, fotos, legenda, atualizado_em)
-    VALUES (${post.id}, true, ${db.json(fotos)}, ${r.legenda}, now())
-    ON CONFLICT (post_id) DO UPDATE SET ativo = true, fotos = EXCLUDED.fotos, legenda = EXCLUDED.legenda, erro = NULL, atualizado_em = now()
+    VALUES (${post.id}, false, ${db.json(fotos)}, ${r.legenda}, now())
+    ON CONFLICT (post_id) DO UPDATE SET fotos = EXCLUDED.fotos, legenda = EXCLUDED.legenda, erro = NULL, atualizado_em = now()
       WHERE NOT instagram_posts.ativo AND instagram_posts.estado = 'rascunho' RETURNING post_id`;
   return linhas.length > 0;
 }
@@ -114,19 +119,19 @@ async function jaFeito(db, base) {
   return linhas.length > 0;
 }
 
-async function avisa(post, horario) {
-  const quando = horario === null ? 'Sai no próximo horário (12h, 18h ou 21h)' : `Sai a partir das ${PUBLICA[horario]}h`;
-  await enviar({ assunto: `PopCrash: Reel pronto (${post.title})`.slice(0, 150),
-    texto: `${quando} no Instagram. Para ver, trocar ou segurar: https://backoffice.popcrash.com.br/posts/${post.id}?aba=instagram` }, alertConfig());
+async function avisa(post, r) {
+  await enviar({ assunto: `PopCrash: Reel para narrar (${post.title})`.slice(0, 150),
+    texto: `Vídeo sem voz: ${r.url}\n\nNARRAÇÃO (Muse)\n${r.narracao}\n\nLEGENDA DO POST\n${r.legenda}` }, alertConfig());
 }
 
-// true = feito (e marcado, fora do teste); false = tenta a próxima matéria.
-async function tenta(db, post, { teste, base, horario }) {
+// true = feito (e guardado na aba, fora do teste); false = tenta a próxima matéria.
+async function tenta(db, post, { teste, base }) {
+  let r;
   try {
-    const r = await faz(post, teste ? `teste-${post.id}-${Date.now()}` : `${base}-${post.id}`);
-    console.log(`[reel] ${post.id} "${post.title}": ${r.url} (${r.seg.toFixed(1)} s)\n${JSON.stringify(r.roteiro)}`);
+    r = await faz(post, teste ? `teste-${post.id}-${Date.now()}` : `${base}-${post.id}`);
+    console.log(`[reel] ${post.id} "${post.title}": ${r.url} (${r.seg.toFixed(1)} s)\n${r.narracao}`);
     if (teste) return true;
-    if (!(await marca(db, post, r))) {
+    if (!(await guarda(db, post, r))) {
       console.log('[reel] a matéria foi mexida no backoffice; tento outra');
       return false;
     }
@@ -134,7 +139,7 @@ async function tenta(db, post, { teste, base, horario }) {
     console.error(`[reel] ${post.id} não deu: ${e.message}`);
     return false;
   }
-  await avisa(post, horario).catch((e) => console.error(`[reel] aviso não saiu: ${e.message}`));
+  await avisa(post, r).catch((e) => console.error(`[reel] aviso não saiu: ${e.message}`));
   return true;
 }
 
@@ -150,7 +155,7 @@ async function principal(args) {
     const fila = id ? posts : ordena(posts, recentes);
     console.log(`[reel] ${fila.length} matéria(s) com imagem suficiente`);
     for (const post of fila.slice(0, 5)) {
-      if (await tenta(db, post, { teste, base, horario })) return;
+      if (await tenta(db, post, { teste, base })) return;
     }
     throw new Error('nenhuma matéria virou vídeo');
   } finally {
