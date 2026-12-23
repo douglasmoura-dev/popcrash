@@ -83,10 +83,38 @@ function runAoVivo() {
 }
 if (AO_VIVO_MIN > 0) setInterval(runAoVivo, Math.max(2, AO_VIVO_MIN) * 60_000);
 
+// 23/12: Reels do @popcrashbr. REEL_HORAS (ex.: "10,16,19", hora de Brasília) liga; o reel.mjs decide se está na hora.
+// Depois de 3 falhas seguidas espera 2 h (o tamanho da janela): não fica gastando IA à toa.
+const REEL_MAX_MS = 25 * 60_000;
+const reelScript = fileURLToPath(new URL('./reel.mjs', import.meta.url));
+let reel = null;
+let reelFalhas = 0;
+let reelEspera = 0;
+function runReel() {
+  if (reel || Date.now() < reelEspera) return;
+  reel = spawn(process.execPath, [reelScript], { stdio: 'inherit' });
+  const proc = reel;
+  const trava = setTimeout(() => proc.kill('SIGKILL'), REEL_MAX_MS);
+  const fim = (ok) => {
+    clearTimeout(trava);
+    if (reel !== proc) return;
+    reel = null;
+    reelFalhas = ok ? 0 : reelFalhas + 1;
+    if (reelFalhas < 3) return;
+    reelFalhas = 0;
+    reelEspera = Date.now() + 2 * 3_600_000;
+    enviar({ assunto: 'PopCrash: Reel não saiu', texto: 'O gerador de Reel falhou 3 vezes seguidas neste horário. O próximo horário tenta de novo.' }, alerta).catch(() => {});
+  };
+  proc.on('exit', (code) => fim(code === 0));
+  proc.on('error', () => fim(false));
+}
+if (process.env.REEL_HORAS) setInterval(runReel, 10 * 60_000);
+
 // Coolify para o container com SIGTERM: repassa ao fill-news e espera ele fechar a conexão com o banco.
 for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, () => {
     aoVivo?.kill(sig);
+    reel?.kill(sig);
     if (!child) process.exit(0);
     child.once('exit', () => process.exit(0));
     child.kill(sig);

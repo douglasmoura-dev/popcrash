@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { horarioAtual, ordena } from './reel.mjs';
+import { grupos, legendaAss, tempoDasPalavras } from './reel/legenda.mjs';
+import { trailerDaFicha } from './reel/midia.mjs';
+import { nomesInventados, numerosInventados, validaRoteiro } from './reel/roteiro.mjs';
+
+const FONTE = `Hades II chega ao PlayStation 5 em 14 de abril. A Supergiant Games anunciou a data em um trailer novo, com Melinoë
+  enfrentando Cronos. O jogo saiu do acesso antecipado em 2025 e vendeu 3,5 milhões de cópias no PC.`;
+const BOM = {
+  frases: ['Hades II já tem data no PlayStation 5.', 'O jogo chega em 14 de abril, com um trailer novo da Supergiant Games.',
+    'A princesa Melinoë enfrenta o titã Cronos em combates rápidos e cheios de poderes.',
+    'No PC, ele já vendeu 3,5 milhões de cópias desde o acesso antecipado.', 'Agora quem joga no console também entra na briga.'],
+  pergunta: 'Você vai jogar de novo ou começar do zero?',
+};
+
+test('horário: só dentro da janela, na hora de Brasília, e só os que o site publica', () => {
+  const as = (utc) => new Date(`2026-12-24T${utc}:00Z`);
+  assert.equal(horarioAtual('10,16,19', as('13:00')), 10);
+  assert.equal(horarioAtual('10,16,19', as('15:00')), null); // 12h: já é a vez da publicação
+  assert.equal(horarioAtual('16', as('20:59')), 16);
+  assert.equal(horarioAtual('16', as('13:30')), null);
+  assert.equal(horarioAtual('11', as('14:30')), null);
+  assert.equal(horarioAtual('', as('19:00')), null);
+});
+
+test('roteiro bom passa; número, nome e tamanho errados não passam', () => {
+  assert.deepEqual(validaRoteiro(BOM, FONTE), BOM);
+  const troca = (i, f) => ({ ...BOM, frases: BOM.frases.map((x, k) => (k === i ? f : x)) });
+  assert.throws(() => validaRoteiro(troca(1, 'O jogo chega em 15 de abril, com um trailer novo da Supergiant Games.'), FONTE), /número fora/);
+  assert.throws(() => validaRoteiro(troca(2, 'A princesa Melinoë enfrenta o titã Zagreus em combates rápidos e cheios de poderes.'), FONTE), /nome fora/);
+  assert.throws(() => validaRoteiro({ ...BOM, frases: BOM.frases.slice(0, 2) }, FONTE), /frases/);
+  assert.throws(() => validaRoteiro({ ...BOM, pergunta: 'Comente aí' }, FONTE), /pergunta/);
+  assert.deepEqual(numerosInventados('1.200 e 3,5', '1200 e 3,5'), []);
+  assert.deepEqual(nomesInventados('Hoje a Sony falou.', 'nada'), ['Sony']);
+});
+
+test('fila: precisa de trailer ou imagens, e não repete assunto recente', () => {
+  const p = (id, x) => ({ id, niche: 'games', jogo: null, assunto: `a${id}`, imagens: [], ...x });
+  const fila = ordena([p(1), p(2, { imagens: Array(5) }), p(3, { jogo: 'Hades II' }), p(4, { jogo: 'X', assunto: 'repetido' })], [{ assunto: 'repetido', niche: 'filmes' }]);
+  assert.deepEqual(fila.map((x) => x.id), [3, 2]);
+});
+
+test('legenda: grupos curtos, tempo contínuo e sem comando ASS vindo do texto', () => {
+  const ws = tempoDasPalavras({ texto: 'Hades II já tem data no console.', ini: 1, fim: 3 });
+  assert.equal(ws[0].ini, 1);
+  assert.ok(Math.abs(ws.at(-1).fim - 3) < 1e-9);
+  assert.ok(grupos(ws).every((g) => g.length <= 3));
+  assert.doesNotMatch(legendaAss([{ texto: 'oi {\\pos(1,1)}', ini: 0, fim: 1 }]), /\\pos/);
+});
+
+test('trailer: só endereço https da Steam', () => {
+  assert.equal(trailerDaFicha({ movies: [{ hls_h264: 'https://video.akamai.steamstatic.com/a.m3u8' }] }), 'https://video.akamai.steamstatic.com/a.m3u8');
+  assert.equal(trailerDaFicha({ movies: [{ mp4: { max: 'https://steamstatic.com.mal.io/a.mp4' } }] }), null);
+  assert.equal(trailerDaFicha({}), null);
+});
