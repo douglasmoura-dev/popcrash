@@ -74,7 +74,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { consistencyChecks, nichoSugerido, materiasRelacionadas } from './consistencia.mjs';
-import { contextoRelacionado, contextoPrompt, linkarRelacionadas, fontePrimaria, fontePrimariaPrompt, comFontePrimaria, encurtarTitulo, emPrimeiraPessoa, inglesMisturado, quebrarParagrafos, relatoPessoal, promoFora, slugDoTitulo } from './padrao-editorial.mjs';
+import { contextoRelacionado, contextoPrompt, linkarRelacionadas, fontePrimaria, fontePrimariaPrompt, comFontePrimaria, encurtarTitulo, emPrimeiraPessoa, inglesMisturado, quebrarParagrafos, relatoPessoal, promoFora, slugDoTitulo, siteOficialDeEmpresa } from './padrao-editorial.mjs';
 import { limitaPorHost } from './rate-limit.mjs';
 
 // Toda chamada externa do worker (feeds, lojas, TMDB, YouTube, LLM) passa pelo limite por host.
@@ -564,7 +564,8 @@ async function storyCover(out, niche) {
 
 // Imagem de divulgação da própria fonte quando ela é site oficial de empresa/estúdio (passa pela visão como arte oficial).
 async function capaOficialDaFonte(out, niche) {
-  if (!isPublicHttps(out.source_url || '')) return null;
+  // Só busca a página quando a fonte já é site oficial de empresa (nada de fetch para veículo qualquer).
+  if (!siteOficialDeEmpresa(out.source_url || '') || !isPublicHttps(out.source_url)) return null;
   const c = capaDaFonteOficial(out.source_url, await paginaDaFonte({ link: out.source_url }).catch(() => ''));
   if (!c || usedCovers.has(c.cover_url)) return null;
   resetChecks();
