@@ -112,11 +112,26 @@ const isDown = (m, now = Date.now()) => {
   const h = health.get(m.model);
   return h && (h.dead || h.until > now);
 };
-export function resetHealth() { health.clear(); bad400.clear(); noKwargs.clear(); }
+export function resetHealth() { health.clear(); bad400.clear(); noKwargs.clear(); slow.clear(); }
 // 20/12: nemotron-3-ultra respondia 400 em toda chamada e cada matéria gastava 2-8 chamadas nele.
 // Modelo com 400 seguidos sai da execução; modelo que recusa chat_template_kwargs passa a ir sem ele.
 const MAX_400 = 3;
 const bad400 = new Map();
+// 23/12: nemotron-3-ultra deu timeout/503 em quase toda chamada e cada uma custava 1-2 min; a rodada passou de 110 min
+// e o agente de aprovação nunca rodou. 3 falhas lentas seguidas (timeout, 5xx, 429) deixam o modelo de fora por SLOW_PAUSE_MIN.
+const MAX_SLOW = 3;
+const SLOW_PAUSE_MS = 30 * 60_000;
+const slow = new Map();
+function isSlow(e) { return e?.name === 'TimeoutError' || e?.name === 'AbortError' || e?.status === 429 || e?.status >= 500; }
+function countSlow(m, e) {
+  if (!isSlow(e)) return;
+  const n = (slow.get(m.model) || 0) + 1;
+  slow.set(m.model, n);
+  if (n < MAX_SLOW) return;
+  slow.delete(m.model);
+  health.set(m.model, { until: Date.now() + SLOW_PAUSE_MS });
+  console.error(`  modelo ${m.model} fora por ${SLOW_PAUSE_MS / 60_000} min: ${n} falhas seguidas (${e.message})`);
+}
 const noKwargs = new Set();
 
 function cacheDir(env = process.env) {
@@ -184,8 +199,10 @@ async function callModel(m, o, env, doFetch) {
   try {
     const data = await postModel(m, o, env, doFetch, !noKwargs.has(m.model));
     bad400.delete(m.model);
+    slow.delete(m.model);
     return data;
   } catch (e) {
+    countSlow(m, e);
     if (e.status !== 400) throw e;
     if (e.kwargs) {
       // Alguns modelos recusam o chat_template_kwargs (enable_thinking): tenta de novo sem ele.
