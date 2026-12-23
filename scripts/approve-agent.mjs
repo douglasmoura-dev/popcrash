@@ -269,6 +269,7 @@ async function reviewPost(post, examples, deps) {
   const incons = consistencyChecks(post);
   for (const x of incons) console.log(`[aprovação] consistência post ${post.id} (${x.level}): ${x.msg}`);
   const pendencias = pendenciasFinais(post, { genericCover, incons, judge, injected, clique: deps.clique });
+  if (await retidaPorConfirmacao(deps.db, post.id).catch(() => false)) pendencias.push(AGUARDA_CONFIRMACAO);
   const action = decide(judge, { genericCover, injected: injected || suspicious(post) || echoed, inconsistente: incons.length > 0, pendencias });
   await applyDecision(deps.db, deps.statuses, post, action);
   await depoisDaDecisao(deps.db, post, action, pendencias, judge);
@@ -421,8 +422,21 @@ async function filaSocial(db, post) {
 }
 
 // Motivo de segurar a matéria, para o /admin mostrar (tabela de telemetria llm_runs, sem schema novo).
+// 23/12 (798): retida por falta de confirmação (vazamento, rumor, especulação) numa rodada e aprovada na seguinte com
+// o mesmo texto. Depois de uma retenção por esse motivo, o agente não aprova mais sozinho: fica para o Douglas.
+export const AGUARDA_CONFIRMACAO = 'aguarda o Douglas: retida antes por falta de confirmação';
+export const MOTIVO_CONFIRMACAO = /confirma|vazament|rumor|boato|especula|datamin|leak/i;
+async function retidaPorConfirmacao(db, postId) {
+  const rows = await db.unsafe(
+    "select data->'segurada' as s from llm_runs where post_id = $1 and data->>'fase' = 'aprovacao' and data->'segurada' is not null order by id desc limit 20",
+    [Number(postId)],
+  );
+  return rows.some((r) => (Array.isArray(r.s) ? r.s : []).some((m) => MOTIVO_CONFIRMACAO.test(String(m)) && !String(m).startsWith('aguarda o Douglas')));
+}
+
 async function registrarMotivo(db, postId, pendencias, motivoJuiz) {
-  const motivos = pendencias.length ? pendencias : [motivoJuiz || 'juiz não aprovou'];
+  // 23/12: o motivo do juiz entra junto das pendências (antes só ia sem pendência) para a trava de confirmação ler.
+  const motivos = [...pendencias, motivoJuiz || (pendencias.length ? '' : 'juiz não aprovou')].filter(Boolean);
   await db.unsafe('insert into llm_runs (post_id, data) values ($1, $2::jsonb)',
     [Number(postId), JSON.stringify({ fase: 'aprovacao', segurada: motivos.slice(0, 10) })]);
 }
