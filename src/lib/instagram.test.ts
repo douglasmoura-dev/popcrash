@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ajustaLegenda, legendaPadrao, lerSelecao, limpaFotos, MAX_FOTOS, MAX_LEGENDA, precisaRenovar, problemaDaSelecao } from './instagram-core.ts';
+import { cronAutorizado } from './cron-auth.ts';
+import { ajustaLegenda, ehReel, legendaPadrao, lerSelecao, limpaFotos, MAX_FOTOS, MAX_LEGENDA, precisaRenovar, problemaDaSelecao } from './instagram-core.ts';
 
 test('Instagram: legenda padrão com título, chamada para a bio, crédito e hashtags do nicho', () => {
   const l = legendaPadrao({ title: 'GTA 6 <b>atrasa</b>', excerpt: 'Rockstar confirma', niche: 'games' }, [{ url: 'https://a/1.jpg', credito: 'Rockstar' }, { url: 'https://a/2.jpg', credito: 'Rockstar' }, { url: 'https://a/3.jpg', credito: 'TMDB' }]);
@@ -37,4 +38,27 @@ test('Instagram: renova o token quando faltam menos de 50 dias', () => {
   assert.equal(precisaRenovar(new Date(agora + 59 * 86_400_000), agora), false);
   assert.equal(precisaRenovar(new Date(agora + 40 * 86_400_000), agora), true);
   assert.equal(precisaRenovar(null, agora), false);
+});
+
+test('Instagram: Reel é um vídeo sozinho, só do nosso armazenamento', () => {
+  const v = { url: 'https://img.popcrash.com.br/reels/2026-12-24-590.mp4', credito: 'Steam' };
+  const sel = (fotos: unknown[]) => lerSelecao({ ativo: true, fotos, legenda: 'oi' });
+  assert.equal(ehReel(sel([v])), true);
+  assert.equal(problemaDaSelecao(sel([v])), null);
+  assert.match(problemaDaSelecao(sel([v, { url: 'https://x/a.jpg' }])) ?? '', /sozinho/);
+  assert.match(problemaDaSelecao(sel([{ url: 'https://outro.com/reels/a.mp4' }])) ?? '', /armazenamento/);
+  assert.match(problemaDaSelecao(sel([{ url: `${v.url}?x=1` }])) ?? '', /armazenamento/);
+  assert.equal(ehReel(sel([{ url: 'https://x/a.jpg' }])), false);
+});
+
+test('Cron: só entra com o segredo certo e longo', () => {
+  const req = (a: string | null) => ({ headers: { get: () => a } });
+  const antes = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'a'.repeat(32);
+  assert.equal(cronAutorizado(req(`Bearer ${'a'.repeat(32)}`)), true);
+  assert.equal(cronAutorizado(req(`Bearer ${'b'.repeat(32)}`)), false);
+  assert.equal(cronAutorizado(req(null)), false);
+  process.env.CRON_SECRET = 'curto';
+  assert.equal(cronAutorizado(req('Bearer curto')), false);
+  if (antes === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = antes;
 });

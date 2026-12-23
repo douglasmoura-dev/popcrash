@@ -1,22 +1,14 @@
-import { timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
+import { cronAutorizado } from '@/lib/cron-auth';
 import { db } from '@/lib/db';
 import { SITE_URL } from '@/lib/seo';
 import { digestHtml, newsletterEnv, sendDigest } from '@/lib/newsletter';
 
 export const dynamic = 'force-dynamic';
 
-// Chamado pelo Cron da Vercel (vercel.json), que manda Authorization: Bearer $CRON_SECRET.
-function authorized(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || secret.length < 32) return false;
-  const want = Buffer.from(`Bearer ${secret}`);
-  const got = Buffer.from(req.headers.get('authorization') ?? '');
-  return want.length === got.length && timingSafeEqual(want, got);
-}
-
+// Chamado pelo Cron da Vercel (vercel.json).
 export async function GET(req: NextRequest) {
-  if (!authorized(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!cronAutorizado(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const env = newsletterEnv();
   if (!env) return NextResponse.json({ sent: false, reason: 'newsletter não configurada' });
 

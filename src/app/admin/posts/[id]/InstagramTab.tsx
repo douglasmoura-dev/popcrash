@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { chamar } from '@/lib/admin-call';
-import { MAX_FOTOS, MAX_LEGENDA, legendaPadrao, type Enquadrar, type FotoIG } from '@/lib/instagram-core';
+import { ehReel, ehVideo, MAX_FOTOS, MAX_LEGENDA, legendaPadrao, type Enquadrar, type FotoIG } from '@/lib/instagram-core';
 import { publicarAgoraAction, salvarSelecaoAction } from '../../instagram/actions';
 
 export type Candidata = FotoIG & { rotulo: string };
@@ -25,6 +25,8 @@ const DEMOROU = 'Demorou demais. Tente de novo.';
 // Põe ou tira a foto (a ordem do clique é a ordem do carrossel).
 function alternarFoto(atual: FotoIG[], c: Candidata): FotoIG[] {
   if (atual.some((f) => f.url === c.url)) return atual.filter((f) => f.url !== c.url);
+  // O Reel vai sozinho: escolher o vídeo tira as fotos, e escolher foto tira o vídeo.
+  if (ehVideo(c.url) || ehReel({ fotos: atual })) return [{ url: c.url, credito: c.credito }];
   return atual.length >= MAX_FOTOS ? atual : [...atual, { url: c.url, credito: c.credito }];
 }
 function moverFoto(atual: FotoIG[], i: number, d: -1 | 1): FotoIG[] {
@@ -79,7 +81,7 @@ export function InstagramTab(p: Props) {
       <div className="adm-ig-editor">
         <Situacao p={p} ativo={ativo} onAtivo={setAtivo} />
         <Fotos candidatas={p.candidatas} fotos={fotos} onFotos={setFotos} />
-        <Enquadramento valor={enquadrar} onChange={setEnquadrar} />
+        {!ehReel({ fotos }) && <Enquadramento valor={enquadrar} onChange={setEnquadrar} />}
         <Legenda texto={legenda} editada={legendaEditada !== null} onChange={setLegendaEditada} />
         <Acoes p={p} busy={busy} semFotos={!fotos.length} onSalvar={salvar} onPublicar={publicarAgora} />
         {aviso && <p className="adm-meta" role="status">{aviso}</p>}
@@ -107,7 +109,7 @@ function Fotos({ candidatas, fotos, onFotos }: { candidatas: Candidata[]; fotos:
   const ordem = (url: string) => fotos.findIndex((f) => f.url === url);
   return (
     <>
-      <h3>Fotos <small>{fotos.length}/{MAX_FOTOS} · {fotos.length > 1 ? 'carrossel' : 'foto única'} · clique para pôr ou tirar</small></h3>
+      <h3>Fotos <small>{fotos.length}/{MAX_FOTOS} · {ehReel({ fotos }) ? 'Reel' : fotos.length > 1 ? 'carrossel' : 'foto única'} · clique para pôr ou tirar</small></h3>
       {!candidatas.length && <p className="adm-empty">A matéria não tem fotos. Ponha uma capa antes.</p>}
       <ul className="adm-ig-grid">
         {candidatas.map((c) => <FotoOpcao key={c.url} c={c} n={ordem(c.url)} onClick={() => onFotos(alternarFoto(fotos, c))} />)}
@@ -135,7 +137,7 @@ function FotoOpcao({ c, n, onClick }: { c: Candidata; n: number; onClick: () => 
   return (
     <li>
       <button type="button" className={n >= 0 ? 'is-on' : ''} onClick={onClick} title={c.credito || 'sem crédito'}>
-        <img src={c.url} alt="" loading="lazy" />
+        {ehVideo(c.url) ? <video src={c.url} muted playsInline preload="metadata" /> : <img src={c.url} alt="" loading="lazy" />}
         {n >= 0 && <b>{n + 1}</b>}
         <span>{c.rotulo}</span>
       </button>
@@ -187,7 +189,7 @@ function Previa({ username, fotos, enquadrar, legenda }: { username: string | nu
     <aside className="adm-ig-preview" aria-label="Prévia no Instagram">
       <div className="adm-ig-phone">
         <header><span className="adm-ig-avatar" /> <strong>{nome}</strong></header>
-        <div className={`adm-ig-midia is-${enquadrar}`}>
+        <div className={ehReel({ fotos }) ? 'adm-ig-midia is-reel' : `adm-ig-midia is-${enquadrar}`}>
           {fotos[i] ? <Slide url={fotos[i].url} inteira={enquadrar === 'inteira'} /> : <span className="adm-ig-vazio">sem foto</span>}
           {fotos.length > 1 && <Setas i={i} total={fotos.length} onIr={setSlide} />}
         </div>
@@ -199,6 +201,7 @@ function Previa({ username, fotos, enquadrar, legenda }: { username: string | nu
 }
 
 function Slide({ url, inteira }: { url: string; inteira: boolean }) {
+  if (ehVideo(url)) return <video className="adm-ig-foto" src={url} controls playsInline preload="metadata" />;
   return (
     <>
       {inteira && <img className="adm-ig-fundo" src={url} alt="" />}

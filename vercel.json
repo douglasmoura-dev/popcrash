@@ -1,5 +1,5 @@
 {
-  "crons": [{ "path": "/api/newsletter/enviar", "schedule": "0 12 * * 5" }],
+  "crons": [{ "path": "/api/newsletter/enviar", "schedule": "0 12 * * 5" }, { "path": "/api/instagram/reel", "schedule": "0 21 * * *" }],
   "headers": [
     {
       "source": "/(.*)",
