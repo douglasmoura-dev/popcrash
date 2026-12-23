@@ -416,15 +416,17 @@ export async function publicarSeMarcada(postId: number) {
   await publicar(postId).catch(() => undefined);
 }
 
-// Reel do dia: o mais recente marcado, de matéria no ar, que ainda não saiu. O popcrash-news grava o vídeo e a linha.
+// Próximo Reel: o marcado há mais tempo, de matéria no ar, que ainda não saiu; quem já falhou vai para o fim da fila.
+// O popcrash-news grava o vídeo e a linha.
 // Só tenta os das últimas 36 h (vídeo de notícia velha não sai atrasado) e para na primeira falha: o erro fica na aba.
+// Como a falha renova atualizado_em, a idade da matéria é o que encerra as tentativas.
 export async function publicarReelDoDia(): Promise<{ postId: number; permalink: string | null } | null> {
   const [r] = await db`
     SELECT i.post_id FROM instagram_posts i JOIN posts p ON p.id = i.post_id
     WHERE i.ativo AND i.estado NOT IN ('publicado', 'publicando') AND p.status = 'published'
       AND i.fotos->0->>'url' LIKE 'https://img.popcrash.com.br/reels/%'
-      AND i.atualizado_em > now() - interval '36 hours'
-    ORDER BY i.atualizado_em DESC LIMIT 1`;
+      AND i.atualizado_em > now() - interval '36 hours' AND p.created_at > now() - interval '4 days'
+    ORDER BY (i.estado = 'erro'), i.atualizado_em LIMIT 1`;
   if (!r) return null;
   const postId = Number(r.post_id);
   return { postId, ...(await publicar(postId, { esperaMs: 150_000 })) }; // abaixo dos 3 min da reserva
