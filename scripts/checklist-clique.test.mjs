@@ -378,3 +378,12 @@ test('slugFinal: rascunho ganha slug do título final; slug de outra matéria n�
   await slugFinal(db(true), outro, 'draft');
   assert.equal(outro.slug, 'velho');
 });
+
+test('inglês misturado: nome de obra/empresa em inglês não conta como tradução (790/792)', async () => {
+  const { inglesMisturado } = await import('./padrao-editorial.mjs');
+  const nomes = ('O remake de Star Wars: Knights of the Old Republic não chega no primeiro dia ao Game Pass, segundo a fonte. '
+    + 'A Saber Interactive assumiu o projeto e a vitrine do The Game Awards mostrou o jogo. Fãs no Brasil aguardam novidades sobre preço e dublagem. ').repeat(3);
+  assert.equal(inglesMisturado(`<p>${nomes}</p>`), false);
+  const traducao = `<p>${'O personagem usa rockets and swords to skim the water with the mechsuit of the game. '.repeat(10)}</p>`;
+  assert.equal(inglesMisturado(traducao), true);
+});
