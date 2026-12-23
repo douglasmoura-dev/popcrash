@@ -4,7 +4,9 @@ import { opcoes, ordena } from './reel.mjs';
 import { horarioAtual } from './reel/horario.mjs';
 import { grupos, legendaAss, tempoDasPalavras } from './reel/legenda.mjs';
 import { trailerDaFicha } from './reel/midia.mjs';
+import { janelas, textoNarracao } from './reel/narracao.mjs';
 import { nomesInventados, numerosInventados, validaRoteiro } from './reel/roteiro.mjs';
+import { trilhaWav } from './reel/trilha.mjs';
 
 const FONTE = `Hades II chega ao PlayStation 5 em 14 de abril. A Supergiant Games anunciou a data em um trailer novo, com Melinoë
   enfrentando Cronos. O jogo saiu do acesso antecipado em 2025 e vendeu 3,5 milhões de cópias no PC.`;
@@ -47,11 +49,34 @@ test('legenda: grupos curtos, tempo contínuo e sem comando ASS vindo do texto',
   const ws = tempoDasPalavras({ texto: 'Hades II já tem data no console.', ini: 1, fim: 3 });
   assert.equal(ws[0].ini, 1);
   assert.ok(Math.abs(ws.at(-1).fim - 3) < 1e-9);
-  assert.ok(grupos(ws).every((g) => g.length <= 3));
+  assert.ok(grupos(ws).every((g) => g.map((x) => x.w).join(' ').length <= 38));
   const ass = legendaAss([{ texto: 'Oi.', ini: 0, fim: 1 }]);
   assert.match(ass, /\[Script Info\][\s\S]+\[V4\+ Styles\][\s\S]+\[Events\]/);
   assert.match(ass, /^Dialogue: 1,0:00:00\.00,0:00:01\.00,Fala,/m);
   assert.doesNotMatch(legendaAss([{ texto: 'oi {\\pos(1,1)}', ini: 0, fim: 1 }]), /\\pos/);
+});
+
+test('narração: janelas em ordem, no ritmo da velocidade 108, e texto com a voz pedida', () => {
+  const j = janelas([...BOM.frases, BOM.pergunta]);
+  assert.equal(j.falas.length, 6);
+  assert.ok(j.falas.every((f, i) => f.fim > f.ini && f.ini >= (j.falas[i - 1]?.fim ?? 0)));
+  assert.ok(j.falas.every((f) => f.texto.length / (f.fim - f.ini) <= 13.01));
+  assert.ok(j.total > j.falas.at(-1).fim && j.total < 60);
+  const dois = janelas(['Em 2026, sai.', 'Em maio, sai.']).falas;
+  assert.ok(dois[0].fim - dois[0].ini > dois[1].fim - dois[1].ini);
+  const t = textoNarracao(j);
+  assert.match(t, /avocado_v2:MAI_01.*velocidade 108/);
+  assert.match(t, /^\[0:00\.1 a 0:0\d\.\d\] Hades II já tem data/m);
+});
+
+test('trilha: wav do tamanho do vídeo, sem estourar e terminando em silêncio', () => {
+  const b = trilhaWav(4);
+  assert.equal(b.toString('latin1', 0, 4), 'RIFF');
+  assert.equal(b.length, 44 + 4 * 24000 * 2);
+  const x = new Int16Array(b.buffer.slice(b.byteOffset + 44, b.byteOffset + b.length));
+  assert.ok(x.some((v) => Math.abs(v) > 3000));
+  assert.ok(x.every((v) => Math.abs(v) < 32767));
+  assert.equal(Math.abs(x.at(-1)), 0);
 });
 
 test('trailer: só endereço https da Steam', () => {

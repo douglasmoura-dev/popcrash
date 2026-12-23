@@ -26,16 +26,8 @@ RUN apt-get update \
      && chmod +x /opt/realesrgan/realesrgan-ncnn-vulkan \
      || echo "Real-ESRGAN indisponível: ampliação de capa desligada") \
  && rm -rf /tmp/r /tmp/r.zip /var/lib/apt/lists/*
-# Reel do Instagram (scripts/reel.mjs): ffmpeg e a voz Kokoro. Modelos conferidos por SHA-256; se algo falhar, só o Reel fica sem voz.
-COPY scripts/reel/requirements.txt /tmp/reel.txt
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg python3-venv && rm -rf /var/lib/apt/lists/* \
- && (python3 -m venv /opt/reel/venv && /opt/reel/venv/bin/pip install --no-cache-dir --only-binary=:all: -r /tmp/reel.txt \
-     && mkdir -p /opt/reel/voz && cd /opt/reel/voz \
-     && base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0 \
-     && curl -fsSL --retry 3 -O "$base/kokoro-v1.0.onnx" -O "$base/voices-v1.0.bin" \
-     && echo "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5  kokoro-v1.0.onnx" | sha256sum -c - \
-     && echo "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  voices-v1.0.bin" | sha256sum -c - \
-     || { echo "Voz do Reel indisponível"; rm -rf /opt/reel; })
+# Reel do Instagram (scripts/reel.mjs): só o ffmpeg. A voz é a Aria, posta depois no Muse.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package*.json ./
 RUN npm install --omit=dev

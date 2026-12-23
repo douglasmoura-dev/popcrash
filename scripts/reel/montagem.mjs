@@ -73,8 +73,8 @@ const cenaImagem = (jpg, dur, i, arq) => {
     '-vf', `crop=1080:1920:x='${x}':y='(ih-1920)*${p}',setsar=1`, '-frames:v', String(Math.round(dur * FPS)), ...X264, '-crf', '16', arq]);
 };
 
-/** Monta o vídeo. midia: { video?: { arq, credito }, imagens: [{ arq, credito }] }. Devolve os créditos que apareceram. */
-export async function monta({ voz, tempos, midia, dir, saida }) {
+/** Monta o vídeo, só com a trilha em volume de fundo (a voz entra depois). midia: { video?: { arq, credito }, imagens: [{ arq, credito }] }. Devolve os créditos que apareceram. */
+export async function monta({ trilha, tempos, midia, dir, saida }) {
   const cortes = planoDeCortes(tempos.falas, tempos.total);
   const plano = escolheMidia(cortes.length, { video: midia.video, imagens: midia.imagens });
   const comVideo = plano.flatMap((p, i) => (p.tipo === 'video' ? [i] : []));
@@ -100,8 +100,8 @@ export async function monta({ voz, tempos, midia, dir, saida }) {
   }
   await writeFile(join(dir, 'cenas.txt'), lista.join('\n'));
   await writeFile(join(dir, 'legenda.ass'), legendaAss(tempos.falas, creditos));
-  await ffmpeg(['-f', 'concat', '-safe', '0', '-i', join(dir, 'cenas.txt'), '-i', LOGO, '-i', voz,
-    '-filter_complex', `[1:v]scale=300:-1[l];[0:v][l]overlay=60:170,ass=${join(dir, 'legenda.ass')}:fontsdir=${FONTES}[v];[2:a]loudnorm=I=-15:TP=-1.5:LRA=11[a]`,
+  await ffmpeg(['-f', 'concat', '-safe', '0', '-i', join(dir, 'cenas.txt'), '-i', LOGO, '-i', trilha,
+    '-filter_complex', `[1:v]scale=300:-1[l];[0:v][l]overlay=60:170,ass=${join(dir, 'legenda.ass')}:fontsdir=${FONTES}[v];[2:a]loudnorm=I=-30:TP=-6:LRA=11[a]`,
     '-map', '[v]', '-map', '[a]', ...X264, '-crf', '20', '-maxrate', '8M', '-bufsize', '16M', '-g', '60',
     '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-shortest', '-movflags', '+faststart', saida], 600_000);
   return [...new Set(creditos.map((c) => c.texto))];

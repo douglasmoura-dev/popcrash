@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { chamar } from '@/lib/admin-call';
-import { ehReel, ehVideo, MAX_FOTOS, MAX_LEGENDA, legendaPadrao, type Enquadrar, type FotoIG } from '@/lib/instagram-core';
+import { ehReel, ehVideo, MAX_FOTOS, MAX_LEGENDA, legendaPadrao, semVoz, type Enquadrar, type FotoIG } from '@/lib/instagram-core';
 import { publicarAgoraAction, salvarSelecaoAction } from '../../instagram/actions';
 
 export type Candidata = FotoIG & { rotulo: string };
@@ -81,9 +81,10 @@ export function InstagramTab(p: Props) {
       <div className="adm-ig-editor">
         <Situacao p={p} ativo={ativo} onAtivo={setAtivo} />
         <Fotos candidatas={p.candidatas} fotos={fotos} onFotos={setFotos} />
+        {fotos.some((f) => semVoz(f.url)) && <FaltaVoz url={fotos[0].url} />}
         {!ehReel({ fotos }) && <Enquadramento valor={enquadrar} onChange={setEnquadrar} />}
         <Legenda texto={legenda} editada={legendaEditada !== null} onChange={setLegendaEditada} />
-        <Acoes p={p} busy={busy} semFotos={!fotos.length} onSalvar={salvar} onPublicar={publicarAgora} />
+        <Acoes p={p} busy={busy} semFotos={!fotos.length || fotos.some((f) => semVoz(f.url))} onSalvar={salvar} onPublicar={publicarAgora} />
         {aviso && <p className="adm-meta" role="status">{aviso}</p>}
       </div>
       <Previa username={p.username} fotos={fotos} enquadrar={enquadrar} legenda={legenda} />
@@ -116,6 +117,14 @@ function Fotos({ candidatas, fotos, onFotos }: { candidatas: Candidata[]; fotos:
       </ul>
       {fotos.length > 1 && <Ordem fotos={fotos} onFotos={onFotos} />}
     </>
+  );
+}
+
+// Vídeo do gerador: falta narrar no Muse com a voz Aria.
+function FaltaVoz({ url }: { url: string }) {
+  return (
+    <p className="adm-warn">Este vídeo está sem voz e não pode ser publicado daqui. Narre no Muse com a Aria:{' '}
+      <a href={url} target="_blank" rel="noopener noreferrer">vídeo ↗</a> · <a href={url.replace(/\.mp4$/, '.txt')} target="_blank" rel="noopener noreferrer">texto por cena ↗</a></p>
   );
 }
 

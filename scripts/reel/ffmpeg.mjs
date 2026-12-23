@@ -13,7 +13,6 @@ function roda(cmd, args, prazo) {
   });
 }
 export const ffmpeg = (args, prazo = 300_000) => roda('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...args], prazo);
-export const rodaPython = (args, prazo) => roda(process.env.REEL_PYTHON || '/opt/reel/venv/bin/python', args, prazo);
 export async function duracao(arq) {
   const s = Number(await roda('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', arq], 30_000));
   if (!Number.isFinite(s) || s <= 0) throw new Error(`sem duração: ${arq}`);

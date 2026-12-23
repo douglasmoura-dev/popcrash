@@ -1,5 +1,5 @@
-// Legenda queimada no vídeo (ASS/libass): grupos de até 3 palavras, com a palavra falada em laranja.
-const LARANJA = '&H001A7AFF&'; // ASS usa BGR
+// Legenda queimada no vídeo (ASS/libass): um trecho de até duas linhas por vez. A voz entra depois (Muse), na janela de
+// cada frase; por isso a palavra falada não é destacada: sairia do tempo.
 const hora = (s) => {
   const c = Math.max(0, Math.round(s * 100));
   const p = (n) => String(n).padStart(2, '0');
@@ -7,7 +7,7 @@ const hora = (s) => {
 };
 const seguro = (t) => String(t).replace(/[{}\\\r\n]/g, '');
 
-// Divide a fala entre as palavras pelo tamanho de cada uma (a voz não devolve o tempo por palavra).
+// Divide a fala entre as palavras pelo tamanho de cada uma (a voz entra depois).
 export function tempoDasPalavras({ texto, ini, fim }) {
   const ws = texto.split(/\s+/).filter(Boolean);
   const peso = ws.map((w) => w.length + 2 + (/[.,!?:]$/.test(w) ? 2 : 0));
@@ -21,7 +21,7 @@ export function tempoDasPalavras({ texto, ini, fim }) {
   });
 }
 
-export function grupos(ws, max = 3, letras = 20) {
+export function grupos(ws, max = 8, letras = 38) {
   const out = [];
   let g = [];
   for (const w of ws) {
@@ -38,10 +38,7 @@ export function legendaAss(falas, creditos = []) {
   const linhas = [];
   for (const f of falas) {
     for (const g of grupos(tempoDasPalavras(f))) {
-      g.forEach((w, i) => {
-        const txt = g.map((x, k) => (k === i ? `{\\c${LARANJA}}${seguro(x.w)}{\\c&HFFFFFF&}` : seguro(x.w))).join(' ');
-        linhas.push(`Dialogue: 1,${hora(w.ini)},${hora(g[i + 1]?.ini ?? w.fim)},Fala,,0,0,0,,${txt}`);
-      });
+      linhas.push(`Dialogue: 1,${hora(g[0].ini)},${hora(g.at(-1).fim)},Fala,,0,0,0,,${g.map((x) => seguro(x.w)).join(' ')}`);
     }
   }
   for (const c of creditos) linhas.push(`Dialogue: 0,${hora(c.ini)},${hora(c.fim)},Credito,,0,0,0,,${seguro(c.texto)}`);
@@ -49,12 +46,12 @@ export function legendaAss(falas, creditos = []) {
 ScriptType: v4.00+
 PlayResX: 1080
 PlayResY: 1920
-WrapStyle: 2
+WrapStyle: 0
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Fala,Barlow Condensed ExtraBold,118,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,8,3,2,90,90,560,1
+Style: Fala,Barlow Condensed ExtraBold,104,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,8,3,2,90,90,560,1
 Style: Credito,Inter,28,&H30FFFFFF,&H00FFFFFF,&H60000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,7,64,64,268,1
 
 [Events]

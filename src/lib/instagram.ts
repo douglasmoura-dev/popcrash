@@ -424,7 +424,7 @@ export async function publicarReelDoDia(): Promise<{ postId: number; permalink: 
   const [r] = await db`
     SELECT i.post_id FROM instagram_posts i JOIN posts p ON p.id = i.post_id
     WHERE i.ativo AND i.estado NOT IN ('publicado', 'publicando') AND p.status = 'published'
-      AND i.fotos->0->>'url' LIKE 'https://img.popcrash.com.br/reels/%'
+      AND i.fotos->0->>'url' LIKE 'https://img.popcrash.com.br/reels/%' AND i.fotos->0->>'url' NOT LIKE '%-sem-voz.mp4'
       AND i.atualizado_em > now() - interval '36 hours' AND p.created_at > now() - interval '4 days'
     ORDER BY (i.estado = 'erro'), i.atualizado_em LIMIT 1`;
   if (!r) return null;
