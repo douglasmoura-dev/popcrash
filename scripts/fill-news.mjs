@@ -574,8 +574,9 @@ async function currentCoverFor(out, niche, generic = true) {
         const c = await findCover(q, niche, out.title, false);
         if (c?.cover_url && !found.some((f) => f.cover_url === c.cover_url)) found.push(c);
         else console.log(`[capas] capa dupla sem foto de "${q}"`);
-        if (found.length === 0) break;
       }
+      // 23/12 (792 Halo + Warcraft, 768 Roblox + FTC): sem foto do 1º assunto o laço parava e a capa única buscava
+      // o mesmo 1º assunto de novo, caindo na genérica; o 2º nunca era tentado. Agora a foto do 2º vira a capa única.
       if (found.length === MAX_FOTOS_CAPA) {
         const { key, ...file } = await composeMulti(found.map((c) => c.cover_url));
         const url = await uploadPublic(key, file);
