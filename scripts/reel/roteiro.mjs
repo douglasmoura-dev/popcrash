@@ -2,7 +2,7 @@
 import { chat, parseJsonObject } from '../llm.mjs';
 import { aiCliches } from '../ai-style.mjs';
 
-export const VERSAO = 'reel-1';
+export const VERSAO = 'reel-2';
 const MIN_PALAVRAS = 45;
 const MAX_PALAVRAS = 95; // cerca de 38 s de narração: folga para o limite de 1 minuto
 const palavras = (t) => String(t).trim().split(/\s+/).filter(Boolean);
@@ -45,6 +45,9 @@ export function validaRoteiro(bruto, fonte) {
   if (nums.length) throw new Error(`número fora da matéria: ${nums.join(', ')}`);
   const nomes = nomesInventados(tudo, fonte);
   if (nomes.length) throw new Error(`nome fora da matéria: ${nomes.join(', ')}`);
+  // O vídeo sai horas depois da matéria: dia relativo fica errado.
+  const relativo = tudo.match(/(?<!\p{L})(hoje|ontem|amanhã)(?!\p{L})/iu);
+  if (relativo) throw new Error(`dia relativo no roteiro: ${relativo[0]}`);
   if (aiCliches(tudo).length) throw new Error('clichê de IA no roteiro');
   return { frases, pergunta };
 }
@@ -57,6 +60,7 @@ Regras:
 - Depois: o que aconteceu, o detalhe que importa e o que vem agora. Tom de conversa, português do Brasil, sem gíria forçada.
 - "pergunta": uma pergunta curta e específica para quem assiste comentar.
 - Total entre 55 e 85 palavras. Números em algarismos, como na matéria. Sem emoji, hashtag ou aspas.
+- Nunca diga hoje, ontem ou amanhã: o vídeo sai depois da matéria. Troque jargão em inglês por palavra comum quando existir.
 Responda só com JSON: {"frases":["..."],"pergunta":"..."}`;
 
 export async function escreveRoteiro({ title, excerpt, content }, deps = {}) {
