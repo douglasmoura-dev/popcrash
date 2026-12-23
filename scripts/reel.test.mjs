@@ -30,6 +30,7 @@ test('roteiro bom passa; número, nome e tamanho errados não passam', () => {
   const troca = (i, f) => ({ ...BOM, frases: BOM.frases.map((x, k) => (k === i ? f : x)) });
   assert.throws(() => validaRoteiro(troca(1, 'O jogo chega em 15 de abril, com um trailer novo da Supergiant Games.'), FONTE), /número fora da matéria: 15/);
   assert.throws(() => validaRoteiro(troca(2, 'A princesa Melinoë enfrenta o titã Zagreus em combates rápidos e cheios de poderes.'), FONTE), /nome fora da matéria: Zagreus/);
+  assert.throws(() => validaRoteiro(troca(4, 'Agora quem joga no console entra na briga amanhã.'), FONTE), /dia relativo no roteiro: amanhã/);
   assert.throws(() => validaRoteiro({ ...BOM, frases: BOM.frases.slice(0, 2) }, FONTE), /roteiro com 2 frases/);
   assert.throws(() => validaRoteiro({ ...BOM, pergunta: 'Comente aí' }, FONTE), /falta a pergunta final/);
   assert.deepEqual(numerosInventados('1.200 e 3,5', '1200 e 3,5'), []);
