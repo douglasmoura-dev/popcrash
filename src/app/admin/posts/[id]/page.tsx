@@ -38,6 +38,7 @@ import { NICHOS, filtrosLembrados, motivosDe, proximaPendente } from '@/lib/admi
 import { AdminShell } from '../../_ui/AdminShell';
 import { InstagramTab, type Candidata } from './InstagramTab';
 import { conta as contaInstagram, registro as registroInstagram } from '@/lib/instagram';
+import { ehVideo } from '@/lib/instagram-core';
 import '../../admin.css';
 
 export const dynamic = 'force-dynamic';
@@ -345,7 +346,7 @@ async function InstagramPanel({ id, post }: { id: number; post: Post }) {
       publicada={String(post.status) === PUBLISHED}
       conectada={c.conectada}
       username={c.username}
-      candidatas={candidatasInstagram(post)}
+      candidatas={[...r.fotos.filter((f) => ehVideo(f.url)).map((f) => ({ ...f, rotulo: 'Reel' })), ...candidatasInstagram(post)]}
       inicial={{ ativo: r.ativo, fotos: r.fotos, enquadrar: r.enquadrar, legenda: r.legenda }}
       base={{ title: String(post.title ?? ''), excerpt: String(post.excerpt ?? ''), niche: String(post.niche ?? '') }}
       estado={r.estado}

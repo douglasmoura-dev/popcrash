@@ -13,7 +13,7 @@ import { downloadImage } from '@/lib/cover-montage';
 import { isPublicHttps } from '@/lib/safe-url';
 import { signingKey } from '@/lib/admin-auth';
 import { creditFromContent } from '@/lib/cover-credit';
-import { IG_H, IG_W, legendaPadrao, lerSelecao, precisaRenovar, problemaDaSelecao, type Enquadrar, type Selecao } from './instagram-core.ts';
+import { ehReel, IG_H, IG_W, legendaPadrao, lerSelecao, precisaRenovar, problemaDaSelecao, type Enquadrar, type Selecao } from './instagram-core.ts';
 
 const GRAPH = 'https://graph.instagram.com';
 const VERSION = process.env.INSTAGRAM_API_VERSION || 'v24.0';
@@ -306,14 +306,15 @@ export async function prepararFoto(buf: Buffer, modo: Enquadrar): Promise<Buffer
 const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 // Contêiner só pode ser publicado com status FINISHED (a API baixa e processa a imagem antes).
-async function esperarPronto(id: string, token: string) {
-  for (let i = 0; i < 15; i++) {
+async function esperarPronto(id: string, token: string, limiteMs = 30_000) {
+  const passo = limiteMs > 30_000 ? 5000 : 2000;
+  for (const fim = Date.now() + limiteMs; Date.now() < fim;) {
     const j = await graph(`${id}?fields=status_code,status`, token);
     if (j.status_code === 'FINISHED') return;
-    if (j.status_code === 'ERROR' || j.status_code === 'EXPIRED') throw new Error(`Instagram recusou a imagem (${String(j.status ?? j.status_code).slice(0, 120)})`);
-    await espera(2000);
+    if (j.status_code === 'ERROR' || j.status_code === 'EXPIRED') throw new Error(`Instagram recusou a mídia (${String(j.status ?? j.status_code).slice(0, 120)})`);
+    await espera(passo);
   }
-  throw new Error('Instagram demorou para processar as imagens; tente de novo');
+  throw new Error('Instagram demorou para processar a mídia; tente de novo');
 }
 
 // Reserva a matéria para publicar (estado 'publicando'): nunca sai duas vezes. A função da Vercel morre em 60 s,
@@ -361,6 +362,10 @@ async function criarConteiner(userId: string, token: string, urls: string[], leg
   return criar(userId, token, { media_type: 'CAROUSEL', children: filhos.join(','), caption: legenda });
 }
 
+// Reel: a API baixa o .mp4 do nosso R2 e processa (leva mais que foto); também aparece no feed.
+const criarReel = (userId: string, token: string, url: string, legenda: string) =>
+  criar(userId, token, { media_type: 'REELS', video_url: url, caption: legenda, share_to_feed: 'true' });
+
 // Uma publicação por vez no site todo (trava do Postgres) e respeitando a cota diária do Instagram.
 async function umaPorVez<T>(fn: () => Promise<T>): Promise<T> {
   return (await db.begin(async (tx) => {
@@ -371,7 +376,7 @@ async function umaPorVez<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 // Publica a matéria no Instagram e grava o resultado (ou o erro) na linha dela.
-export async function publicar(postId: number, opts: { forcar?: boolean } = {}): Promise<{ permalink: string | null }> {
+export async function publicar(postId: number, opts: { forcar?: boolean; esperaMs?: number } = {}): Promise<{ permalink: string | null }> {
   return umaPorVez(async () => {
     const sel = await completar(postId, await reservar(postId, !!opts.forcar));
     try {
@@ -380,8 +385,11 @@ export async function publicar(postId: number, opts: { forcar?: boolean } = {}):
       const { token, userId } = await tokenAtual();
       const cota = await limiteDoDia();
       if (cota && cota.usados >= cota.total) throw new Error(`cota do dia do Instagram esgotada (${cota.usados}/${cota.total})`);
-      const criacao = await criarConteiner(userId, token, await subirFotos(postId, sel), sel.legenda);
-      await esperarPronto(criacao, token);
+      const reel = ehReel(sel);
+      const criacao = reel
+        ? await criarReel(userId, token, sel.fotos[0].url, sel.legenda)
+        : await criarConteiner(userId, token, await subirFotos(postId, sel), sel.legenda);
+      await esperarPronto(criacao, token, opts.esperaMs ?? (reel ? 45_000 : 30_000));
       const mediaId = String((await graph(`${userId}/media_publish`, token, { method: 'POST', form: { creation_id: criacao } })).id);
       const link = await graph(`${mediaId}?fields=permalink`, token).then((j) => (j.permalink ? String(j.permalink) : null)).catch(() => null);
       await db.unsafe(
@@ -406,4 +414,20 @@ export async function publicarSeMarcada(postId: number) {
   const c = await conta().catch(() => null);
   if (!c?.conectada) return;
   await publicar(postId).catch(() => undefined);
+}
+
+// Próximo Reel: o marcado há mais tempo, de matéria no ar, que ainda não saiu; quem já falhou vai para o fim da fila.
+// O popcrash-news grava o vídeo e a linha.
+// Só tenta os das últimas 36 h (vídeo de notícia velha não sai atrasado) e para na primeira falha: o erro fica na aba.
+// Como a falha renova atualizado_em, a idade da matéria é o que encerra as tentativas.
+export async function publicarReelDoDia(): Promise<{ postId: number; permalink: string | null } | null> {
+  const [r] = await db`
+    SELECT i.post_id FROM instagram_posts i JOIN posts p ON p.id = i.post_id
+    WHERE i.ativo AND i.estado NOT IN ('publicado', 'publicando') AND p.status = 'published'
+      AND i.fotos->0->>'url' LIKE 'https://img.popcrash.com.br/reels/%'
+      AND i.atualizado_em > now() - interval '36 hours' AND p.created_at > now() - interval '4 days'
+    ORDER BY (i.estado = 'erro'), i.atualizado_em LIMIT 1`;
+  if (!r) return null;
+  const postId = Number(r.post_id);
+  return { postId, ...(await publicar(postId, { esperaMs: 150_000 })) }; // abaixo dos 3 min da reserva
 }
