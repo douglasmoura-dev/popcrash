@@ -337,8 +337,11 @@ export function emPrimeiraPessoa(html = '') {
   const texto = paragrafos(html).join(' ').replace(/[“"][^”"]{0,300}[”"]/g, ' ');
   return (texto.match(PRIMEIRA_PESSOA) || []).length >= 3;
 }
+// 23/12 (posts 790/792 retidos): nome de obra/empresa em inglês ("Knights of the Old Republic", "The Game Awards",
+// "Game Pass") contava como tradução. Sequência de palavras com maiúscula, ligadas por of/the/and..., é nome próprio.
+const NOME_EN = /(?:\b(?:The|A|An)\s+)?\b\p{Lu}[\p{L}\p{N}'’.-]*(?:\s+(?:(?:of|the|and|in|on|at|for|to|with|by|from|a|an|&)\s+)*\p{Lu}[\p{L}\p{N}'’.-]*)+/gu;
 export function inglesMisturado(html = '') {
-  const w = strip(paragrafos(html).join(' ')).toLowerCase().match(/[\p{L}]+/gu) || [];
+  const w = strip(paragrafos(html).join(' ')).replace(NOME_EN, ' ').toLowerCase().match(/[\p{L}]+/gu) || [];
   if (w.length < 80) return false;
   const en = w.filter((x) => EN.has(x) || /^(the|with|and|of)$/.test(x)).length;
   return en / w.length > 0.02;
