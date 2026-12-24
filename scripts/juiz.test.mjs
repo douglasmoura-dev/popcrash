@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { avaliar, decidir, lerAlvos, versao } from './juiz.mjs';
+import sharp from 'sharp';
+import { avaliar, decidir, folhaDeCapas, lerAlvos, lerIds, versao } from './juiz.mjs';
 
 const statuses = { pending: 'draft', published: 'published', rejected: 'archived' };
 const frases = ['A Nintendo confirmou o novo Zelda para março de 2027 no Switch 2.', 'O anúncio saiu na conta oficial da empresa, com um trailer curto do jogo.',
@@ -66,4 +67,18 @@ test('alvo sem versão é recusado', () => {
   assert.deepEqual(lerAlvos(['7:0123456789ab']), [{ id: 7, v: '0123456789ab' }]);
   assert.throws(() => lerAlvos(['7']));
   assert.throws(() => lerAlvos([]));
+});
+
+test('ids: só números, de 1 a 6', () => {
+  assert.deepEqual(lerIds(['7', '8']), ['7', '8']);
+  for (const ruim of [[], ['7;drop'], ['--x'], Array(7).fill('1')]) assert.throws(() => lerIds(ruim));
+});
+
+test('folha de capas: JPEG dentro do limite, e capa que não abre fica vermelha', async () => {
+  const ruido = await sharp({ create: { width: 1200, height: 675, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 60 }, background: '#000' } }).jpeg().toBuffer();
+  const jpg = await folhaDeCapas(['a', 'b', 'c'], async (u) => { if (u === 'b') throw new Error('404'); return ruido; });
+  const meta = await sharp(jpg).metadata();
+  assert.deepEqual([meta.format, meta.width, meta.height], ['jpeg', 1280, 720]);
+  const { data } = await sharp(jpg).extract({ left: 900, top: 150, width: 1, height: 1 }).raw().toBuffer({ resolveWithObject: true });
+  assert.ok(data[0] > 180 && data[1] < 40);
 });
