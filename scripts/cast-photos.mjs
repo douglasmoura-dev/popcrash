@@ -75,11 +75,11 @@ function fotoLivre(ii) {
   return ok ? { url: ii.thumburl, credito: `${autor} / Wikimedia Commons`, licenca, pagina } : null;
 }
 
-export async function commonsPhoto(name, { wd = wikidataApi, cm = commonsApi } = {}) {
+export async function commonsPhoto(name, { wd = wikidataApi, cm = commonsApi, largura = 370 } = {}) {
   const pessoa = await pessoaUnica(name, wd);
   const arquivo = pessoa?.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
   if (typeof arquivo !== 'string' || !arquivo) return null;
-  const info = await cm({ action: 'query', titles: `File:${arquivo}`, prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '370' });
+  const info = await cm({ action: 'query', titles: `File:${arquivo}`, prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: String(largura) });
   return fotoLivre(Object.values(info?.query?.pages || {})[0]?.imageinfo?.[0]);
 }
 

@@ -3,6 +3,8 @@
 //   node scripts/posts-admin.mjs delete <id> ...   -> apaga os posts com esses ids
 //   node scripts/posts-admin.mjs reset-covers [horas] -> tira a capa dos posts recentes; o fill-news põe outra na próxima rodada
 //   node scripts/posts-admin.mjs reset-cover <id> ... -> tira a capa só desses posts
+//   node scripts/posts-admin.mjs foto-pessoa <nome> -> foto oficial da pessoa no Wikidata (P18), licença livre, 1280px
+//   WRITE=1 node scripts/posts-admin.mjs capa <id> <url> -> troca a capa de um post (sem WRITE=1 só mostra a atual)
 //   node scripts/posts-admin.mjs home-pins         -> cria a tabela home_pins (matérias fixadas na home pelo /admin) e libera para o popcrash_web
 //   node scripts/posts-admin.mjs instagram-tabelas -> cria instagram_conta e instagram_posts (publicar no Instagram pelo /admin) e libera para o popcrash_web
 //   node scripts/posts-admin.mjs lock-public       -> liga RLS e tira anon/authenticated das tabelas e sequências do schema public
@@ -36,6 +38,7 @@
 //   node scripts/posts-admin.mjs cliques            -> só leitura: o que o fill-news aprende do Search Console/GA4 (pesos por
 //                                                  categoria, termos quentes, títulos com melhor e pior CTR). Precisa GOOGLE_SA_JSON.
 import postgres from 'postgres';
+import { capaValida } from './capa-valida.mjs';
 import { carregarCliques } from './cliques.mjs';
 import { fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 import { nearDuplicates } from './same-story.mjs';
@@ -315,6 +318,20 @@ try {
         [troca(r.title), trocaOuNulo(r.meta_description), trocaOuNulo(r.excerpt), troca(r.content), r.id]);
     }
     console.log(`${process.env.WRITE === '1' ? 'trocado' : 'trocaria'} ${n}x em ${r.id} (${r.title})`);
+  } else if (cmd === 'foto-pessoa') {
+    // Capa errada no ar (24/12, post 840 com arte de jogo): foto da pessoa pelo Wikidata (P18) -> Commons, só licença livre.
+    const nome = args.join(' ').slice(0, 80);
+    if (nome.length < 3) throw new Error('uso: foto-pessoa <nome>');
+    const { commonsPhoto } = await import('./cast-photos.mjs');
+    console.log(JSON.stringify(await commonsPhoto(nome, { largura: 1280 }), null, 1));
+  } else if (cmd === 'capa') {
+    // Troca manual da capa de um post (o crédito no fim do texto se troca com `corrigir`). Sem WRITE=1 só mostra a atual.
+    const [id, url] = args;
+    if (!/^\d{1,12}$/.test(id || '') || !capaValida(url)) throw new Error('uso: capa <id> <url https de imagem>');
+    const [r] = await db.unsafe('select id, title, cover_url from posts where id = $1', [Number(id)]);
+    if (!r) throw new Error(`post ${id} não existe`);
+    if (process.env.WRITE === '1') await db.unsafe('update posts set cover_url = $1, updated_at = now() where id = $2', [url, r.id]);
+    console.log(`${process.env.WRITE === '1' ? 'trocada' : 'atual'} capa de ${r.id} (${r.title}): ${r.cover_url} -> ${url}`);
   } else if (cmd === 'unpublish') {
     const ids = args.filter((a) => /^[\w-]{1,64}$/.test(a));
     if (ids.length === 0) throw new Error('informe os ids');
