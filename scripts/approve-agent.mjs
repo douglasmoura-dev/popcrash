@@ -424,7 +424,7 @@ const MUD_SQL = {
 
 // Pacote social da matéria publicada vira rascunho na aba Instagram do /admin (ativo=false: nada sai sozinho).
 // Não sobrescreve o que o Douglas já mexeu (on conflict do nothing).
-async function filaSocial(db, post) {
+export async function filaSocial(db, post) {
   const p = pacoteSocial(post);
   await db.unsafe(
     `insert into instagram_posts (post_id, ativo, legenda) values ($1, false, $2) on conflict (post_id) do nothing`,
