@@ -258,6 +258,17 @@ async function depoisDaDecisao(db, post, action, pendencias, judge) {
   console.log(`[aprovação] ${action} (${judge.decisao} ${judge.confianca}) "${post.title}": ${judge.motivo}${extra}`);
 }
 
+// Capa conferida pela visão antes de publicar (24/12, post da Paula Fernandes saiu com arte de jogo da Nintendo):
+// com a visão fora do ar a capa era aceita sem conferência na criação. Douglas (22/12, card): esperar a visão voltar,
+// não publicar capa sem conferência. Só roda quando nada mais segura a matéria (1 chamada de visão por publicação).
+export const CAPA_SEM_CONFERENCIA = 'capa sem conferência (visão fora do ar)';
+export async function capaConferida(post, deps) {
+  if (!deps.confereCapa) return [];
+  const r = await deps.confereCapa(post).catch(() => 'sem-visao');
+  if (r === 'ok') return [];
+  return [r === 'nao' ? 'capa recusada pela visão' : CAPA_SEM_CONFERENCIA];
+}
+
 // Juiz por partes (Douglas 20/12): capa, título, texto, meta, links e A2UI são avaliados e refeitos separadamente;
 // só publica quando tudo passa.
 async function reviewPost(post, examples, deps) {
@@ -270,6 +281,7 @@ async function reviewPost(post, examples, deps) {
   for (const x of incons) console.log(`[aprovação] consistência post ${post.id} (${x.level}): ${x.msg}`);
   const pendencias = pendenciasFinais(post, { genericCover, incons, judge, injected, clique: deps.clique });
   if (await retidaPorConfirmacao(deps.db, post.id).catch(() => false)) pendencias.push(AGUARDA_CONFIRMACAO);
+  if (!pendencias.length) pendencias.push(...(await capaConferida(post, deps)));
   const action = decide(judge, { genericCover, injected: injected || suspicious(post) || echoed, inconsistente: incons.length > 0, pendencias });
   await applyDecision(deps.db, deps.statuses, post, action);
   await depoisDaDecisao(deps.db, post, action, pendencias, judge);

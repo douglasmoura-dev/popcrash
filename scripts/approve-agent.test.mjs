@@ -80,3 +80,13 @@ test('montagem com foto de banco de imagens é reconhecida pelo crédito', async
   assert.equal(stockMontage({ cover_url: 'https://img.popcrash.com.br/duplas/a.jpg', content: credit('Wikimedia Commons, CC BY-SA 4.0') }), false);
   assert.equal(stockMontage({ cover_url: 'https://img.popcrash.com.br/capas/a.jpg', content: credit('Unsplash, Unsplash License') }), false);
 });
+
+test('capa conferida antes de publicar: visão fora do ar ou NAO seguram a matéria', async () => {
+  const { capaConferida, CAPA_SEM_CONFERENCIA } = await import('./approve-agent.mjs');
+  const post = { id: 1, title: 'x', cover_url: 'https://img/x.jpg' };
+  assert.deepEqual(await capaConferida(post, {}), [], 'sem conferência configurada não muda nada');
+  assert.deepEqual(await capaConferida(post, { confereCapa: async () => 'ok' }), []);
+  assert.deepEqual(await capaConferida(post, { confereCapa: async () => 'nao' }), ['capa recusada pela visão']);
+  assert.deepEqual(await capaConferida(post, { confereCapa: async () => 'sem-visao' }), [CAPA_SEM_CONFERENCIA]);
+  assert.deepEqual(await capaConferida(post, { confereCapa: async () => { throw new Error('503'); } }), [CAPA_SEM_CONFERENCIA]);
+});

@@ -1426,6 +1426,14 @@ for (const feed of feedOrder) {
 
 console.log(`Fim: ${created} notícia(s) nova(s).`);
 
+// Capa da matéria conferida de novo antes de publicar: 'ok', 'nao' ou 'sem-visao' (erro da visão não é recusa).
+async function confereCapaFinal(post) {
+  const generic = isGenericCover(post.cover_url, FALLBACK_PREFIX);
+  const ok = await coverMatches({ cover_url: post.cover_url }, { title: post.title, subject: post.title, niche: post.niche, generic });
+  if (visionFailed()) return 'sem-visao';
+  return ok ? 'ok' : 'nao';
+}
+
 // Agente de aprovação: troca capa genérica por foto real e aprova/reprova como o Douglas faria (scripts/approve-agent.mjs).
 RUN = newRun({ fase: 'aprovacao' });
 await runApprovalAgent({
@@ -1433,6 +1441,7 @@ await runApprovalAgent({
   statuses: { pending: DRAFT, published: 'published', rejected: statusFrom(['archived', 'rejected']) },
   realCover: (out, niche) => coverFor(out, niche, false),
   confereImagem: FONTE_MIDIA ? (post) => confereImagemDaFonte([post.title]) : undefined,
+  confereCapa: visionOn() ? confereCapaFinal : undefined,
 }).catch((e) => console.error(`[aprovação] ${errMsg(e)}`));
 if (RUN.calls.length) console.log(telemetryLine(RUN.summary()));
 // 20/12: a rodada das 20:20 UTC parou aqui (sem "terminou" no worker): db.end() sem prazo espera conexão presa.
