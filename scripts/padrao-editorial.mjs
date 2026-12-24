@@ -227,6 +227,8 @@ export function pendenciasEditoriais(post, { genericCover = false, inconsistente
   if (strip(post?.content).length < 600) out.push('texto curto');
   if (inconsistente) out.push('inconsistência factual');
   out.push(...rumorComoFato(post));
+  if (textoRepetido(post?.content)) out.push('texto repetido');
+  if (falsoCognato(post?.content)) out.push('tradução errada ("originals" virou "origens")');
   return out;
 }
 
@@ -667,3 +669,54 @@ export function creditoUnico(html = '') {
   return t.replace(CREDITO, (m) => (++i === todos.length ? m : ''));
 }
 export const semCredito = (html = '') => String(html).replace(CREDITO, '');
+
+// ---------------------------------------------------------------------------------------------------------------
+// Texto repetido (24/12, posts 809 e 816): o parágrafo do ângulo e um parágrafo seguinte diziam a mesma frase com
+// outras palavras e o juiz aprovou. Compara frases de parágrafos diferentes pelos radicais (6 letras) das palavras de
+// conteúdo: 80%+ do conjunto menor igual = repetida. Só frases com 6+ radicais (nomes curtos repetem à toa).
+const STOP_REP = new Set(('a o as os um uma uns umas de do da dos das em no na nos nas num numa por pelo pela pelos pelas para pra com '
+  + 'sem sobre entre e ou mas nem que se como quando onde quem qual ja nao mais menos muito tambem ainda so apenas mesmo ser sao foi '
+  + 'era sera esta estao ter tem isso isto esse essa este cada ano anos seu sua seus suas ao aos the of and').split(' '));
+const REPETIDA = 0.8;
+const MIN_RADICAIS = 6;
+const radicais = (f) => new Set(semAcento(f).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP_REP.has(w)).map((w) => w.slice(0, 6)));
+const DE_FORA = /^(imagem|fonte primária|fonte original|leia também)\s*:/i;
+function frasesDoTexto(html) {
+  const out = [];
+  [...String(html ?? '').slice(0, 60_000).replace(/<!--[\s\S]*?-->/g, '').matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/gi)].forEach((m, pi) => {
+    const t = strip(m[2]);
+    if (t.length < 40 || DE_FORA.test(t)) return;
+    for (const f of frases(t)) {
+      const r = radicais(f);
+      if (r.size >= MIN_RADICAIS) out.push({ pi, r, bruto: m[0] });
+    }
+  });
+  return out;
+}
+const parecida = (a, b) => {
+  let n = 0;
+  for (const x of a) if (b.has(x)) n++;
+  return n / Math.min(a.size, b.size) >= REPETIDA;
+};
+const repeteAnterior = (lista, i) => lista.slice(0, i).some((g) => g.pi !== lista[i].pi && parecida(g.r, lista[i].r));
+export function textoRepetido(html = '') {
+  const l = frasesDoTexto(html);
+  return l.some((_, i) => repeteAnterior(l, i));
+}
+// Parágrafo em que toda frase repete outra de um parágrafo anterior sai do texto (o 1º fica). Parágrafo só em parte
+// repetido fica e segura a matéria (textoRepetido).
+export function semParagrafoRepetido(html = '') {
+  const l = frasesDoTexto(html);
+  const porPar = new Map();
+  l.forEach((f, i) => {
+    const e = porPar.get(f.pi) || { bruto: f.bruto, todas: true };
+    e.todas = e.todas && repeteAnterior(l, i);
+    porPar.set(f.pi, e);
+  });
+  let out = String(html ?? '');
+  for (const { bruto, todas } of porPar.values()) if (todas) out = out.replace(bruto, '');
+  return out;
+}
+// "Originals" de streaming traduzido como "origens" (post 816: "entre as origens da plataforma").
+const ORIGENS = /\borigens\b[^.!?]{0,30}\b(plataforma|servi[çc]o|streaming|cat[áa]logo|netflix|paramount|hbo|max|prime|disney|apple)|\borigens\s+(dram[áa]ticas|de\s+drama)/i;
+export const falsoCognato = (html = '') => ORIGENS.test(strip(html));

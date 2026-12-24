@@ -68,3 +68,18 @@ test('encurtarTitulo: título no tamanho volta igual; longo usa a IA validada; I
     'Anthropic abre catálogo de conjecturas biológicas');
   assert.equal(tituloValido('<b>Elizabeth Holmes</b> usa documentário da A24 hoje', longo), null);
 });
+
+test('texto repetido: parágrafo que repete outro sai; paráfrase parcial segura; falso cognato "origens"', async () => {
+  const { textoRepetido, semParagrafoRepetido, falsoCognato } = await import('./padrao-editorial.mjs');
+  const a = '<p>A suspensão impede novos mods até a revisão. Isso reflete uma tendência maior no cenário de modding, como mostrou xQc clonando um jogo indie com IA recentemente, evidenciando riscos de IA na criação de conteúdo não autorizado.</p>';
+  const b = '<p>Lançado em 2023, Brotato é um shooter arena top-down que já acumula mais de 117 mil avaliações na Steam.</p>';
+  const c = '<p>O problema reflete uma tendência maior no cenário de modding, como mostrou <a href="/posts/x">xQc demonstra clonagem de jogo indie com IA</a> recentemente, evidenciando riscos de IA na criação de conteúdo não autorizado.</p>';
+  assert.equal(textoRepetido(a + b + c), true);
+  assert.equal(semParagrafoRepetido(a + b + c), a + b);
+  assert.equal(textoRepetido(a + b), false);
+  const astro = '<p>O mês de dezembro marca a chegada de Astro Bot ao Catálogo de Jogos PlayStation Plus Extra e Deluxe, disponível a partir de 23/12/2026.</p><p>A inclusão de Astro Bot no Catálogo PlayStation Plus Extra e Deluxe amplia o acesso a um título que antes exigia compra separada.</p>';
+  assert.equal(textoRepetido(astro), false, 'mesmo assunto com dado novo não é repetição');
+  assert.equal(falsoCognato('<p>posiciona a produção como referência dentro das origens da plataforma</p>'), true);
+  assert.equal(falsoCognato('<p>A série volta às origens do personagem nos quadrinhos.</p>'), false);
+  assert.ok(pendenciasEditoriais({ title: 'Brotato suspende Steam Workshop por mods de IA', source_url: 'https://x', content: (a + b + c).repeat(1) + '<p>' + 'texto '.repeat(120) + '</p>' }).includes('texto repetido'));
+});
