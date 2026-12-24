@@ -66,7 +66,12 @@ export function chainFromEnv(env = process.env) {
   if (env.NVIDIA_MODEL && !chain.some((m) => m.model === env.NVIDIA_MODEL)) {
     chain = [{ provider: 'nvidia', model: env.NVIDIA_MODEL, tier: 'free', in: 0, out: 0 }, ...chain];
   }
+  // 24/12: o texto na Cloudflare (gpt-oss-120b) gastava ~1.000 neurons por matéria quando o lightning devolvia JSON
+  // quebrado e esgotava a cota grátis diária (10 mil) que a visão (@cf llama-4-scout) usa para conferir capa; sem visão
+  // nada publica. Texto na Cloudflare só com LLM_CF_TEXTO=1 (ou LLM_CHAIN explícito).
+  const cfTexto = env.LLM_CF_TEXTO === '1' || Boolean(env.LLM_CHAIN);
   return chain.filter((m) => env[PROVIDERS[m.provider].key] && (PROVIDERS[m.provider].pronto?.(env) ?? true))
+    .filter((m) => m.provider !== 'cloudflare' || cfTexto)
     .filter((m) => m.tier !== 'premium' || env.LLM_PREMIUM === '1');
 }
 

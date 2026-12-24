@@ -8,7 +8,7 @@
 import { aiCliches } from './ai-style.mjs';
 import { consistencyChecks } from './consistencia.mjs';
 import {
-  pendenciasEditoriais, encurtarTitulo, ajustarMeta, checklistClique, linksInternos, semLinksQuebrados, comLeiaTambem,
+  pendenciasEditoriais, encurtarTitulo, ajustarMeta, checklistClique, linksInternos, semLinksQuebrados, comLeiaTambem, semParagrafoRepetido,
   contextoRelacionado, relacionadasPorTag, creditoUnico, semCredito, pacoteSocial, corrigirRodada, ANGULO_FEITO, temAngulo, slugDoTitulo, RODADAS,
 } from './padrao-editorial.mjs';
 import { titleSubject } from './trailer.mjs';
@@ -288,7 +288,7 @@ export async function padraoClique(post, { db, ask, statuses }) {
       post.meta_description = meta;
     }
   }
-  let content = creditoUnico(String(post.content || ''));
+  let content = semParagrafoRepetido(creditoUnico(String(post.content || '')));
   const slugs = linksInternos(content);
   const ok = slugs.length
     ? new Set((await db.unsafe(`select slug from posts where status::text = 'published' and slug = any($1::text[])`, [slugs])).map((r) => r.slug))

@@ -253,9 +253,10 @@ test('reserva Cloudflare: entra com token e conta válidos e chama o endpoint da
   resetHealth();
   const conta = 'a'.repeat(32);
   const token = 'T'.repeat(40);
-  assert.ok(!chainFromEnv({ NVIDIA_API_KEY: 'x', CF_AI_TOKEN: token }).some((m) => m.provider === 'cloudflare'), 'sem conta não entra');
-  assert.ok(!chainFromEnv({ NVIDIA_API_KEY: 'x', CF_AI_TOKEN: 'curto', R2_ACCOUNT_ID: conta }).some((m) => m.provider === 'cloudflare'), 'token inválido não entra');
-  const chain = chainFromEnv({ NVIDIA_API_KEY: 'x', CF_AI_TOKEN: token, R2_ACCOUNT_ID: conta });
+  assert.ok(!chainFromEnv({ NVIDIA_API_KEY: 'x', CF_AI_TOKEN: token, LLM_CF_TEXTO: '1' }).some((m) => m.provider === 'cloudflare'), 'sem conta não entra');
+  assert.ok(!chainFromEnv({ NVIDIA_API_KEY: 'x', CF_AI_TOKEN: 'curto', R2_ACCOUNT_ID: conta, LLM_CF_TEXTO: '1' }).some((m) => m.provider === 'cloudflare'), 'token inválido não entra');
+  assert.ok(!chainFromEnv({ NVIDIA_API_KEY: 'x', CF_AI_TOKEN: token, R2_ACCOUNT_ID: conta }).some((m) => m.provider === 'cloudflare'), 'sem LLM_CF_TEXTO a cota fica para a visão');
+  const chain = chainFromEnv({ NVIDIA_API_KEY: 'x', CF_AI_TOKEN: token, R2_ACCOUNT_ID: conta, LLM_CF_TEXTO: '1' });
   const cf = chain.find((m) => m.provider === 'cloudflare');
   assert.ok(cf && cf.tier === 'free');
   assert.ok(chain.findIndex((m) => m.provider === 'cloudflare') > chain.findIndex((m) => m.provider === 'nvidia'), 'NVIDIA continua primeiro');
