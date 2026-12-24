@@ -83,3 +83,17 @@ test('texto repetido: parágrafo que repete outro sai; paráfrase parcial segura
   assert.equal(falsoCognato('<p>A série volta às origens do personagem nos quadrinhos.</p>'), false);
   assert.ok(pendenciasEditoriais({ title: 'Brotato suspende Steam Workshop por mods de IA', source_url: 'https://x', content: (a + b + c).repeat(1) + '<p>' + 'texto '.repeat(120) + '</p>' }).includes('texto repetido'));
 });
+
+test('texto repetido: entradas vazias, frases curtas e blocos em comentário não contam', async () => {
+  const { textoRepetido, semParagrafoRepetido, falsoCognato } = await import('./padrao-editorial.mjs');
+  assert.equal(textoRepetido(''), false);
+  assert.equal(textoRepetido(null), false);
+  assert.equal(semParagrafoRepetido(undefined), '');
+  assert.equal(falsoCognato(''), false);
+  const curto = '<p>Estreia confirmada para janeiro no Brasil.</p><p>Estreia confirmada para janeiro no Brasil.</p>';
+  assert.equal(textoRepetido(curto), false, 'menos de 6 radicais não conta');
+  const longo = '<p>A desenvolvedora suspendeu temporariamente o Steam Workshop por causa de mods maliciosos criados com inteligência artificial.</p>';
+  const bloco = `<!--a2ui:${longo}-->`;
+  assert.equal(textoRepetido(longo + bloco), false, 'bloco em comentário fica de fora');
+  assert.equal(semParagrafoRepetido(longo + '<p>Fonte original: x.</p>' + longo), longo + '<p>Fonte original: x.</p>');
+});

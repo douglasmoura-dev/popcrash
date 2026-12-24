@@ -688,7 +688,7 @@ function frasesDoTexto(html) {
     if (t.length < 40 || DE_FORA.test(t)) return;
     for (const f of frases(t)) {
       const r = radicais(f);
-      if (r.size >= MIN_RADICAIS) out.push({ pi, r, bruto: m[0] });
+      if (r.size >= MIN_RADICAIS) out.push({ pi, r });
     }
   });
   return out;
@@ -707,15 +707,12 @@ export function textoRepetido(html = '') {
 // repetido fica e segura a matéria (textoRepetido).
 export function semParagrafoRepetido(html = '') {
   const l = frasesDoTexto(html);
-  const porPar = new Map();
-  l.forEach((f, i) => {
-    const e = porPar.get(f.pi) || { bruto: f.bruto, todas: true };
-    e.todas = e.todas && repeteAnterior(l, i);
-    porPar.set(f.pi, e);
-  });
-  let out = String(html ?? '');
-  for (const { bruto, todas } of porPar.values()) if (todas) out = out.replace(bruto, '');
-  return out;
+  const todas = new Map();
+  l.forEach((f, i) => todas.set(f.pi, (todas.get(f.pi) ?? true) && repeteAnterior(l, i)));
+  const sai = new Set([...todas].filter(([, t]) => t).map(([pi]) => pi));
+  let pi = -1;
+  // Mesmo percurso de frasesDoTexto (comentários de bloco de fora): o índice do parágrafo bate e só a repetição sai.
+  return String(html ?? '').replace(/<!--[\s\S]*?-->|<p\b[^>]*>[\s\S]*?<\/p>/gi, (m) => (m.startsWith('<!--') ? m : (sai.has(++pi) ? '' : m)));
 }
 // "Originals" de streaming traduzido como "origens" (post 816: "entre as origens da plataforma").
 const ORIGENS = /\borigens\b[^.!?]{0,30}\b(plataforma|servi[çc]o|streaming|cat[áa]logo|netflix|paramount|hbo|max|prime|disney|apple)|\borigens\s+(dram[áa]ticas|de\s+drama)/i;
