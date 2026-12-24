@@ -64,6 +64,13 @@ async function pessoaUnica(name, wd) {
   return pessoas.length === 1 ? pessoas[0] : null;
 }
 
+async function pessoaPorId(qid, wd) {
+  if (!/^Q\d{1,12}$/.test(qid)) return null;
+  const ent = await wd({ action: 'wbgetentities', ids: qid, props: 'claims' });
+  const e = ent?.entities?.[qid];
+  return ids(e?.claims?.P31).includes('Q5') ? e : null;
+}
+
 const COMMONS_FILE = /^https:\/\/commons\.wikimedia\.org\/wiki\/File:[^\s?#]+$/;
 // Imagem do Commons só com licença livre, autor e URLs do próprio Commons.
 function fotoLivre(ii) {
@@ -75,8 +82,9 @@ function fotoLivre(ii) {
   return ok ? { url: ii.thumburl, credito: `${autor} / Wikimedia Commons`, licenca, pagina } : null;
 }
 
-export async function commonsPhoto(name, { wd = wikidataApi, cm = commonsApi, largura = 370 } = {}) {
-  const pessoa = await pessoaUnica(name, wd);
+export async function commonsPhoto(name, { wd = wikidataApi, cm = commonsApi, largura = 370, qid } = {}) {
+  // qid: item do Wikidata escolhido pelo operador (homônimos deixam a busca por nome sem resposta).
+  const pessoa = qid ? await pessoaPorId(qid, wd) : await pessoaUnica(name, wd);
   const arquivo = pessoa?.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
   if (typeof arquivo !== 'string' || !arquivo) return null;
   const info = await cm({ action: 'query', titles: `File:${arquivo}`, prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: String(largura) });

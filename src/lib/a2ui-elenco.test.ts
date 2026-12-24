@@ -128,3 +128,10 @@ test('/admin: opções de foto listam homônimos do TMDB com o que fizeram e a d
   assert.equal(pessoas[0].foto.pagina, 'https://www.themoviedb.org/person/1');
   assert.equal(pessoas[1].foto, undefined);
 });
+
+test('Commons por item do Wikidata (qid): resolve homônimo, recusa quem não é pessoa e id inválido', async () => {
+  const dois = wdFake({ Q1: { label: 'Joy Woods', p106: ['Q33999'], p18: 'a.jpg' }, Q2: { label: 'Joy Woods', p106: ['Q10800557'], p18: 'b.jpg' } });
+  assert.equal(await commonsPhoto('Joy Woods', { wd: dois, cm: cmFake('CC0') }), null);
+  assert.ok(await commonsPhoto('Q2', { wd: dois, cm: cmFake('CC0'), qid: 'Q2' }));
+  assert.equal(await commonsPhoto('x', { wd: dois, cm: cmFake('CC0'), qid: 'Q2; drop' }), null);
+});
