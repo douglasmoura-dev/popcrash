@@ -5,6 +5,8 @@
 //   WRITE=1 node scripts/juiz.mjs aprovar <id>:<versao> ...  -> publica; a versão é a do `ler`
 //   WRITE=1 node scripts/juiz.mjs reprovar <id>:<versao> ... -> vai para Reprovadas (desfaz no /admin)
 // A versão muda se título, meta, texto ou capa mudarem: só entra no ar o que foi lido e a capa que foi vista.
+// Acesso: é linha de comando dentro do container do popcrash-news, sem rota HTTP nem entrada de usuário do site. Quem roda
+// já passou pelo login do Coolify e tem a DATABASE_URL do container (mesmo limite do posts-admin.mjs).
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import postgres from 'postgres';
