@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-import { avaliar, decidir, folhaDeCapas, lerAlvos, lerIds, versao } from './juiz.mjs';
+import { avaliar, decidir, folhaDeCapas, lerAlvos, lerIds, MIN_SAIDA, saidaBase64, versao } from './juiz.mjs';
 
 const statuses = { pending: 'draft', published: 'published', rejected: 'archived' };
 const frases = ['A Nintendo confirmou o novo Zelda para março de 2027 no Switch 2.', 'O anúncio saiu na conta oficial da empresa, com um trailer curto do jogo.',
@@ -81,4 +81,10 @@ test('folha de capas: JPEG dentro do limite, e capa que não abre fica vermelha'
   assert.deepEqual([meta.format, meta.width, meta.height], ['jpeg', 1280, 720]);
   const { data } = await sharp(jpg).extract({ left: 900, top: 150, width: 1, height: 1 }).raw().toBuffer({ resolveWithObject: true });
   assert.ok(data[0] > 180 && data[1] < 40);
+});
+
+test('saída da folha passa do mínimo e cada linha é a imagem inteira', () => {
+  const out = saidaBase64(Buffer.alloc(9000, 7));
+  assert.ok(out.length >= MIN_SAIDA);
+  for (const l of out.split('\n')) assert.equal(Buffer.from(l.replace('BASE64 ', ''), 'base64').length, 9000);
 });

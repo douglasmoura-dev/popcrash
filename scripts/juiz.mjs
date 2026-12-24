@@ -66,6 +66,14 @@ export async function folhaDeCapas(urls, baixar) {
   }
 }
 
+// O Claude só recebe o resultado da tarefa como arquivo (e consegue abrir a imagem) quando ele é grande. Folha pequena
+// é repetida, uma cópia por linha, até passar de MIN_SAIDA caracteres.
+export const MIN_SAIDA = 200_000;
+export function saidaBase64(jpg) {
+  const linha = `BASE64 ${jpg.toString('base64')}`;
+  return Array(Math.ceil(MIN_SAIDA / linha.length)).fill(linha).join('\n');
+}
+
 const baixarImagem = async (url) => {
   const res = await fetchPublic(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -142,7 +150,7 @@ async function capas(db, statuses, args) {
   const rows = await pendentes(db, statuses, lerIds(args));
   if (!rows.length) { console.log('nenhum rascunho com esses ids'); return; }
   const jpg = await folhaDeCapas(rows.map((p) => p.cover_url), baixarImagem);
-  console.log(`CAPAS ${rows.map((p) => `${p.id}:${versao(p)}`).join(' ')}\nBASE64 ${jpg.toString('base64')}`);
+  console.log(`CAPAS ${rows.map((p) => `${p.id}:${versao(p)}`).join(' ')}\n${saidaBase64(jpg)}`);
 }
 
 async function gravar(db, statuses, args, acao) {
