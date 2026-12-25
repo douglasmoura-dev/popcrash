@@ -20,7 +20,16 @@ let checks = 0;
 const DOWN_MS = Number(process.env.VISION_DOWN_MIN || 15) * 60_000;
 const downUntil = new Map();
 const isDown = (m) => (downUntil.get(m) || 0) > Date.now();
-export const visionDown = () => models.length > 0 && models.every(isDown);
+// Cota grátis da Cloudflare (~10 mil neurons/dia) acabava no meio do dia com rodada de hora em hora (24/12, Douglas:
+// "limite as conferências"). Teto de chamadas por rodada; parte fica reservada para conferir a capa antes de publicar.
+const CF_MAX = Math.max(0, Number(process.env.CF_VISION_MAX_RODADA ?? 8));
+const CF_RESERVA = Math.min(CF_MAX, Math.max(0, Number(process.env.CF_VISION_RESERVA ?? 4)));
+let cfUsadas = 0;
+let fase = 'coleta';
+export const visionFase = (f) => { fase = f === 'aprovacao' ? 'aprovacao' : 'coleta'; };
+const cfSemCota = (m) => isCf(m) && cfUsadas >= (fase === 'aprovacao' ? CF_MAX : CF_MAX - CF_RESERVA);
+const indisponivel = (m) => isDown(m) || cfSemCota(m);
+export const visionDown = () => models.length > 0 && models.every(indisponivel);
 import { fetchWithRetry, RETRY_STATUS } from './retry.mjs';
 const VISION_TRIES = Number(process.env.VISION_RETRIES || 2); // poucas tentativas: o próximo modelo é a reserva
 import { bigEnough } from './image-size.mjs';
@@ -37,6 +46,8 @@ export async function initVision(ids, fetcher) {
   if (cfPronto()) models.push(CF_VISION);
   model = models[0] || null;
   downUntil.clear();
+  cfUsadas = 0;
+  fase = 'coleta';
   console.log(model ? `Modelo de visão: ${model}` : 'Sem modelo de visão: capas não serão conferidas');
 }
 
@@ -76,8 +87,9 @@ export async function shrink(buf) {
 // Pergunta ao primeiro modelo de visão que não está fora do ar; erro do servidor tira o modelo da vez.
 async function ask(imageUrl, question) {
   let last;
-  for (const m of models.filter((x) => !isDown(x))) {
+  for (const m of models.filter((x) => !indisponivel(x))) {
     try {
+      if (isCf(m)) cfUsadas++;
       return await askModel(m, imageUrl, question);
     } catch (e) {
       last = e;

@@ -48,3 +48,23 @@ test('NAO do modelo continua recusando', async () => {
   assert.equal(await coverMatches({ cover_url: 'https://a.example/z.jpg' }, { ...ctx, official: true }), false);
   assert.equal(visionFailed(), false);
 });
+
+test('Cloudflare: teto de conferências por rodada, com reserva para a capa final', async () => {
+  process.env.CF_ACCOUNT_ID = 'a'.repeat(32);
+  process.env.CF_AI_TOKEN = 'b'.repeat(40);
+  const { visionFase } = await import('./cover-check.mjs');
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return reply(200, 'SIM'); };
+  await initVision(new Set(), imgFetch); // só a Cloudflare
+  for (let i = 0; i < 6; i++) { resetChecks(); await coverMatches({ cover_url: `https://a.example/c${i}.jpg` }, ctx); }
+  assert.equal(calls, 4, 'coleta usa só 8 - 4 de reserva');
+  assert.equal(visionDown(), true);
+  resetChecks();
+  assert.equal(await coverMatches({ cover_url: 'https://a.example/gen.jpg' }, { ...ctx, generic: true }), true, 'sem cota: genérica passa às cegas');
+  assert.equal(visionFailed(), true, 'e conta como não conferida (a aprovação segura)');
+  visionFase('aprovacao');
+  assert.equal(visionDown(), false);
+  for (let i = 0; i < 6; i++) { resetChecks(); await coverMatches({ cover_url: `https://a.example/f${i}.jpg` }, ctx); }
+  assert.equal(calls, 8, 'aprovação usa a reserva até o teto');
+  delete process.env.CF_ACCOUNT_ID; delete process.env.CF_AI_TOKEN;
+});
