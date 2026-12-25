@@ -22,8 +22,9 @@ const downUntil = new Map();
 const isDown = (m) => (downUntil.get(m) || 0) > Date.now();
 // Cota grátis da Cloudflare (~10 mil neurons/dia) acabava no meio do dia com rodada de hora em hora (24/12, Douglas:
 // "limite as conferências"). Teto de chamadas por rodada; parte fica reservada para conferir a capa antes de publicar.
-const CF_MAX = Math.max(0, Number(process.env.CF_VISION_MAX_RODADA ?? 8));
-const CF_RESERVA = Math.min(CF_MAX, Math.max(0, Number(process.env.CF_VISION_RESERVA ?? 4)));
+const inteiro = (v, padrao) => (/^\d{1,4}$/.test(String(v ?? '')) ? Number(v) : padrao); // env inválida = padrão
+const CF_MAX = inteiro(process.env.CF_VISION_MAX_RODADA, 8);
+const CF_RESERVA = Math.min(CF_MAX, inteiro(process.env.CF_VISION_RESERVA, 4));
 let cfUsadas = 0;
 let fase = 'coleta';
 export const visionFase = (f) => { fase = f === 'aprovacao' ? 'aprovacao' : 'coleta'; };
