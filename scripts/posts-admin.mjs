@@ -5,6 +5,7 @@
 //   node scripts/posts-admin.mjs reset-cover <id> ... -> tira a capa só desses posts
 //   node scripts/posts-admin.mjs foto-pessoa <nome>|<Qid> -> foto oficial da pessoa no Wikidata (P18), licença livre, 1280px
 //   WRITE=1 node scripts/posts-admin.mjs capa <id> <url> -> troca a capa de um post (sem WRITE=1 só mostra a atual)
+//   WRITE=1 node scripts/posts-admin.mjs categoria <id> <nicho> -> troca a categoria de um rascunho (sem WRITE=1 só mostra a atual)
 //   node scripts/posts-admin.mjs home-pins         -> cria a tabela home_pins (matérias fixadas na home pelo /admin) e libera para o popcrash_web
 //   node scripts/posts-admin.mjs instagram-tabelas -> cria instagram_conta e instagram_posts (publicar no Instagram pelo /admin) e libera para o popcrash_web
 //   node scripts/posts-admin.mjs lock-public       -> liga RLS e tira anon/authenticated das tabelas e sequências do schema public
@@ -39,6 +40,7 @@
 //                                                  categoria, termos quentes, títulos com melhor e pior CTR). Precisa GOOGLE_SA_JSON.
 import postgres from 'postgres';
 import { capaValida } from './capa-valida.mjs';
+import { NICHES } from './a2ui-catalog.mjs';
 import { carregarCliques } from './cliques.mjs';
 import { fromLegacy, withDoc, stripDoc } from './article-doc.mjs';
 import { nearDuplicates } from './same-story.mjs';
@@ -335,6 +337,14 @@ try {
     if (!r) throw new Error(`post ${id} não existe`);
     if (process.env.WRITE === '1') await db.unsafe('update posts set cover_url = $1, updated_at = now() where id = $2', [url, r.id]);
     console.log(`${process.env.WRITE === '1' ? 'trocada' : 'atual'} capa de ${r.id} (${r.title}): ${r.cover_url} -> ${url}`);
+  } else if (cmd === 'categoria') {
+    // Rascunho na categoria errada (25/12: série live-action em animes). Só mexe em rascunho; sem WRITE=1 só mostra a atual.
+    const [id, nicho] = args;
+    if (!/^\d{1,12}$/.test(id || '') || !NICHES.includes(nicho)) throw new Error(`uso: categoria <id> <${NICHES.join('|')}>`);
+    const [r] = await db.unsafe("select id, title, niche::text as niche from posts where id = $1 and status::text in ('draft', 'pending')", [Number(id)]);
+    if (!r) throw new Error(`post ${id} não é rascunho`);
+    if (process.env.WRITE === '1') await db.unsafe("update posts set niche = $1, updated_at = now() where id = $2 and status::text in ('draft', 'pending')", [nicho, r.id]);
+    console.log(`${process.env.WRITE === '1' ? 'trocada' : 'atual'} categoria de ${r.id} (${r.title}): ${r.niche} -> ${nicho}`);
   } else if (cmd === 'unpublish') {
     const ids = args.filter((a) => /^[\w-]{1,64}$/.test(a));
     if (ids.length === 0) throw new Error('informe os ids');
