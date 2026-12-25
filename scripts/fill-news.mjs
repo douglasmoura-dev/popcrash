@@ -40,7 +40,7 @@ import { carimbarAoVivo } from './ao-vivo.mjs';
 import { officialArt, freeStock, aboutQuery, capaDaFonteOficial } from './official-art.mjs';
 import { weakCoverName } from './cover-filter.mjs';
 import { makeCoverJudge } from './visual/cover-judge.mjs';
-import { initVision, coverMatches, resetChecks, smallCandidates, visionFailed, visionOn, askVision, verdict as visionYes } from './cover-check.mjs';
+import { initVision, coverMatches, resetChecks, smallCandidates, visionFailed, visionOn, visionFase, askVision, verdict as visionYes } from './cover-check.mjs';
 import { visualMode, engineOn, buildDeps, agentCover, recordCoverUse, coverAssetsTaken, shadowLine, judgedAgentCover, askEntities } from './visual/pipeline.mjs';
 import { loadClip } from './visual/clip.mjs';
 import { ingestPost, coverTaken } from './visual/bank.mjs';
@@ -1436,6 +1436,7 @@ async function confereCapaFinal(post) {
 
 // Agente de aprovação: troca capa genérica por foto real e aprova/reprova como o Douglas faria (scripts/approve-agent.mjs).
 RUN = newRun({ fase: 'aprovacao' });
+visionFase('aprovacao'); // libera a reserva de conferências da Cloudflare para a capa final
 await runApprovalAgent({
   db, ask: askText, columns: COLUMNS, fallbackPrefix: FALLBACK_PREFIX, withCredit,
   statuses: { pending: DRAFT, published: 'published', rejected: statusFrom(['archived', 'rejected']) },
