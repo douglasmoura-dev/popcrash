@@ -1,7 +1,7 @@
 // Juiz das matérias em rascunho (Douglas 24/12: "3x ao dia... avalia as matérias... e então aprova, sozinho").
 // Quem julga é o Claude: lê o texto e abre a capa. Aqui ficam só a leitura da fila e a gravação da decisão.
 //   node scripts/juiz.mjs fila [n]                      -> só leitura: rascunhos, mais novos primeiro (padrão 30, máx 100)
-//   node scripts/juiz.mjs ler <id> ...                  -> só leitura: texto, meta, fonte, capa, pendências e versão (máx 6)
+//   node scripts/juiz.mjs ler <id> ...                  -> só leitura: texto, linha fina, meta, fonte, capa, pendências e versão (máx 6)
 //   node scripts/juiz.mjs capas <id> ...                -> só leitura: miniaturas das capas numa folha JPEG em base64 (máx 6)
 //   WRITE=1 node scripts/juiz.mjs aprovar <id>:<versao> ...  -> publica; a versão é a do `ler`
 //   WRITE=1 node scripts/juiz.mjs reprovar <id>:<versao> ... -> vai para Reprovadas (desfaz no /admin)
@@ -139,7 +139,7 @@ async function ler(db, statuses, args) {
   for (const p of rows) {
     const { bloqueia, avisos } = avaliar(p, { outras: await materiasRelacionadas(db, p) });
     console.log(JSON.stringify({
-      alvo: `${p.id}:${versao(p)}`, nicho: p.niche, titulo: p.title, meta: p.meta_description, fonte: p.source_url,
+      alvo: `${p.id}:${versao(p)}`, nicho: p.niche, titulo: p.title, linhaFina: p.excerpt, meta: p.meta_description, fonte: p.source_url,
       capa: p.cover_url, credito: p.cover_credit || creditFromText(p.content || '').credit, bloqueia, avisos, texto: texto(p.content).slice(0, 7000),
     }, null, 1));
   }
