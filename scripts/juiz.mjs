@@ -1,7 +1,7 @@
 // Juiz das matérias em rascunho (Douglas 24/12: "3x ao dia... avalia as matérias... e então aprova, sozinho").
 // Quem julga é o Claude: lê o texto e abre a capa. Aqui ficam só a leitura da fila e a gravação da decisão.
 //   node scripts/juiz.mjs fila [n]                      -> só leitura: rascunhos, mais novos primeiro (padrão 30, máx 100)
-//   node scripts/juiz.mjs ler <id> ...                  -> só leitura: texto, linha fina, meta, fonte, capa, pendências e versão (máx 6)
+//   node scripts/juiz.mjs ler <id> ...                  -> só leitura: texto, quadros, linha fina, meta, fonte, capa, pendências e versão (máx 6)
 //   node scripts/juiz.mjs capas <id> ...                -> só leitura: miniaturas das capas numa folha JPEG em base64 (máx 6)
 //   WRITE=1 node scripts/juiz.mjs aprovar <id>:<versao> ...  -> publica; a versão é a do `ler`
 //   WRITE=1 node scripts/juiz.mjs reprovar <id>:<versao> ... -> vai para Reprovadas (desfaz no /admin)
@@ -16,6 +16,7 @@ import { consistencyChecks, materiasRelacionadas } from './consistencia.mjs';
 import { falhasA2ui, filaSocial, isGenericCover, slugFinal, suspicious } from './approve-agent.mjs';
 import { fetchPublic } from './fonte.mjs';
 import { FALLBACK_PREFIX } from './fallback-covers.mjs';
+import { lerQuadros } from './quadros.mjs';
 import { creditFromText } from './evals/visual-pipeline-score.mjs';
 
 export const versao = (p) => createHash('sha256')
@@ -141,6 +142,7 @@ async function ler(db, statuses, args) {
     console.log(JSON.stringify({
       alvo: `${p.id}:${versao(p)}`, nicho: p.niche, titulo: p.title, linhaFina: p.excerpt, meta: p.meta_description, fonte: p.source_url,
       capa: p.cover_url, credito: p.cover_credit || creditFromText(p.content || '').credit, bloqueia, avisos, texto: texto(p.content).slice(0, 7000),
+      quadros: lerQuadros(p.content),
     }, null, 1));
   }
   console.log(`${rows.length} rascunho(s) de ${ids.length} pedido(s)`);
