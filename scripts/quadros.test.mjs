@@ -38,3 +38,7 @@ test('tirar-quadro tira só o pedido e mantém o texto', () => {
   assert.equal(semQuadro(out, 1), HTML);
   for (const n of [0, 3, NaN]) assert.throws(() => semQuadro(content, n), /não existe/);
 });
+
+test('texto novo com tag ou marcador é recusado', () => {
+  for (const ruim of ['<script>x</script>', '<!--a2ui:abc-->', 'a > b']) assert.throws(() => trocaNoConteudo(content, 'Texas', ruim), /não pode ter/);
+});

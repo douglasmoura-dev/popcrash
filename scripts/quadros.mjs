@@ -16,7 +16,7 @@ const textos = (v) => {
 const temDoc = (content) => stripDoc(content) !== String(content || '');
 
 /** Um texto por quadro, numerado como o `tirar-quadro` espera. */
-export const lerQuadros = (content) => splitContent(content).blocks.map((b, i) => `${i + 1}. ${b.component} | ${textos(b).join(' | ')}`.slice(0, 900));
+export const lerQuadros = (content) => splitContent(content).blocks.map((b, i) => `${i + 1}. ${b.component} | ${textos(b).join(' | ')}`.replace(/[\p{Cc}\p{Cf}]/gu, ' ').slice(0, 900));
 
 function trocaValores(v, de, para, conta) {
   if (typeof v === 'string') { const p = v.split(de); conta.n += p.length - 1; return p.join(para); }
@@ -27,6 +27,8 @@ function trocaValores(v, de, para, conta) {
 
 /** Troca o texto exato no HTML e nos quadros. Se a troca invalidar um quadro, para com erro em vez de sumir com ele. */
 export function trocaNoConteudo(content, de, para) {
+  // Texto puro: a troca não abre caminho para tag nem para comentário (marcador) novo no corpo.
+  if (/[<>]/.test(para)) throw new Error('o texto novo não pode ter < ou >');
   const conta = { n: 0 };
   const original = String(content ?? '');
   const surface = readSurface(original);
@@ -38,8 +40,9 @@ export function trocaNoConteudo(content, de, para) {
   let out = original.replace(html, () => partes.join(para));
   if (surface) {
     const nova = { ...surface, createSurface: { ...surface.createSurface, components: (surface.createSurface?.components || []).map((c) => (c?.id === 'root' ? c : trocaValores(c, de, para, conta))) } };
-    if (surfaceBlocks(nova).length !== surfaceBlocks(surface).length) throw new Error('a troca invalida um quadro: use tirar-quadro');
-    out = withSurface(out, nova);
+    const blocos = surfaceBlocks(nova); // revalidados pelo catálogo: só props conhecidas e texto puro
+    if (blocos.length !== surfaceBlocks(surface).length) throw new Error('a troca invalida um quadro: use tirar-quadro');
+    if (conta.n > partes.length - 1) out = withSurface(out, buildSurface(blocos));
   }
   if (doc) out = withDoc(out, trocaValores(doc, de, para, { n: 0 }));
   return { content: out, n: conta.n };
