@@ -311,7 +311,7 @@ try {
     // Correção de fato numa matéria (22/12, post 665: dia da semana e horário errados): troca o texto exato no
     // título, meta, resumo, corpo e quadros. Sem WRITE=1 só mostra quantas trocas faria.
     const [id, de, para] = args;
-    if (!/^\d{1,12}$/.test(id || '') || !de || de.length < 3 || para == null) throw new Error('uso: corrigir <id> "<de>" "<para>"');
+    if (!/^\d{1,12}$/.test(id || '') || !de || de.length < 2 || para == null) throw new Error('uso: corrigir <id> "<de>" "<para>"');
     const [r] = await db.unsafe('select id, title, meta_description, excerpt, content from posts where id = $1', [Number(id)]);
     if (!r) throw new Error(`post ${id} não existe`);
     const troca = (t) => String(t ?? '').split(de).join(para);
