@@ -5,6 +5,7 @@
 //   node scripts/posts-admin.mjs reset-cover <id> ... -> tira a capa só desses posts
 //   node scripts/posts-admin.mjs foto-pessoa <nome>|<Qid> -> foto oficial da pessoa no Wikidata (P18), licença livre, 1280px
 //   WRITE=1 node scripts/posts-admin.mjs capa <id> <url> -> troca a capa de um post (sem WRITE=1 só mostra a atual)
+//   WRITE=1 node scripts/posts-admin.mjs tirar-quadro <id> <n> -> tira um quadro A2UI da matéria (número do `juiz.mjs ler`)
 //   WRITE=1 node scripts/posts-admin.mjs categoria <id> <nicho> -> troca a categoria de um rascunho (sem WRITE=1 só mostra a atual)
 //   node scripts/posts-admin.mjs home-pins         -> cria a tabela home_pins (matérias fixadas na home pelo /admin) e libera para o popcrash_web
 //   node scripts/posts-admin.mjs instagram-tabelas -> cria instagram_conta e instagram_posts (publicar no Instagram pelo /admin) e libera para o popcrash_web
@@ -53,6 +54,7 @@ import { rollback } from './refazer.mjs';
 import { withEmbeds, instagramIds } from './embeds.mjs';
 import { socialIds } from './social.mjs';
 import { fetchPublic } from './fonte.mjs';
+import { lerQuadros, semQuadro, trocaNoConteudo } from './quadros.mjs';
 import { withSurface, stripSurface } from './a2ui.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -307,19 +309,29 @@ try {
     console.log(`${n} achado(s) em ${rows.length} publicada(s) nos últimos ${days} dia(s)`);
   } else if (cmd === 'corrigir') {
     // Correção de fato numa matéria (22/12, post 665: dia da semana e horário errados): troca o texto exato no
-    // título, meta, resumo e corpo. Sem WRITE=1 só mostra quantas trocas faria.
+    // título, meta, resumo, corpo e quadros. Sem WRITE=1 só mostra quantas trocas faria.
     const [id, de, para] = args;
     if (!/^\d{1,12}$/.test(id || '') || !de || de.length < 3 || para == null) throw new Error('uso: corrigir <id> "<de>" "<para>"');
     const [r] = await db.unsafe('select id, title, meta_description, excerpt, content from posts where id = $1', [Number(id)]);
     if (!r) throw new Error(`post ${id} não existe`);
     const troca = (t) => String(t ?? '').split(de).join(para);
     const trocaOuNulo = (t) => (t == null ? null : troca(t));
-    const n = ['title', 'meta_description', 'excerpt', 'content'].reduce((acc, c) => acc + (String(r[c] ?? '').split(de).length - 1), 0);
+    const corpo = trocaNoConteudo(r.content, de, para);
+    const n = ['title', 'meta_description', 'excerpt'].reduce((acc, c) => acc + (String(r[c] ?? '').split(de).length - 1), corpo.n);
     if (process.env.WRITE === '1' && n) {
       await db.unsafe('update posts set title = $1, meta_description = $2, excerpt = $3, content = $4, updated_at = now() where id = $5',
-        [troca(r.title), trocaOuNulo(r.meta_description), trocaOuNulo(r.excerpt), troca(r.content), r.id]);
+        [troca(r.title), trocaOuNulo(r.meta_description), trocaOuNulo(r.excerpt), corpo.content, r.id]);
     }
     console.log(`${process.env.WRITE === '1' ? 'trocado' : 'trocaria'} ${n}x em ${r.id} (${r.title})`);
+  } else if (cmd === 'tirar-quadro') {
+    // Quadro errado ou sem sentido (26/12: "ficha do filme" num álbum). O número é o do `juiz.mjs ler`. Sem WRITE=1 só mostra.
+    const [id, num] = args;
+    if (!/^\d{1,12}$/.test(id || '') || !/^\d{1,2}$/.test(num || '')) throw new Error('uso: tirar-quadro <id> <número do quadro>');
+    const [r] = await db.unsafe('select id, title, content from posts where id = $1', [Number(id)]);
+    if (!r) throw new Error(`post ${id} não existe`);
+    const novo = semQuadro(r.content, Number(num));
+    if (process.env.WRITE === '1') await db.unsafe('update posts set content = $1, updated_at = now() where id = $2', [novo, r.id]);
+    console.log(`${process.env.WRITE === '1' ? 'tirado' : 'tiraria'} de ${r.id} (${r.title}): ${lerQuadros(r.content)[Number(num) - 1]}`);
   } else if (cmd === 'foto-pessoa') {
     // Capa errada no ar (24/12, post 840 com arte de jogo): foto da pessoa pelo Wikidata (P18) -> Commons, só licença livre.
     // Com homônimos a busca por nome não acha: passe o item do Wikidata (foto-pessoa Q123).
