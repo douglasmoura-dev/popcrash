@@ -104,6 +104,29 @@ test('anime fora de Animes é sugerido', () => {
   assert.equal(s?.niche, 'animes');
 });
 
+test('1198/1201: o que não é anime sai de Animes', () => {
+  const demolidor = {
+    niche: 'animes', title: 'Marvel confirma onde a 3ª temporada de Daredevil', source_url: 'https://www.polygon.com/daredevil/',
+    content: '<p>A Marvel confirmou a posição da terceira temporada de Daredevil: Born Again.</p>',
+  };
+  const kpop = {
+    niche: 'animes', title: 'BABYMONSTER, Kim Seon-ho e LiSA', excerpt: 'Agenda de 2027 com shows e o retorno de LiSA ao Anime Friends',
+    content: '<p>Fãs de k-pop e k-drama terão shows. LiSA canta no Anime Friends 2027, maior evento de anime da América Latina.</p>',
+  };
+  assert.deepEqual([nichoSugerido(demolidor)?.niche, nichoSugerido(demolidor)?.forte], ['filmes', true]);
+  assert.deepEqual([nichoSugerido(kpop)?.niche, nichoSugerido(kpop)?.forte], ['cultura_pop', true]);
+  // Já em Cultura Pop, o nome do evento não puxa de volta para Animes.
+  assert.equal(nichoSugerido({ ...kpop, niche: 'cultura_pop', tags: ['Anime Friends', 'Anime Friends 2027'] }), null);
+});
+
+test('anime de verdade fica em Animes', () => {
+  assert.equal(nichoSugerido({ niche: 'animes', title: 'One-Punch Man: parte 2 da 3ª temporada', content: '<p>O anime volta à Netflix.</p>', source_url: 'https://variety.com/x' }), null);
+  // Fonte só de anime sem a palavra "anime"; live-action na mesma fonte vai para Filmes & Séries.
+  const jbox = { niche: 'animes', title: 'Dragon Ball Super chega dublado ao Claro TV+', content: '<p>A série tem todos os episódios.</p>', source_url: 'https://www.jbox.com.br/2026/12/27/x/' };
+  assert.equal(nichoSugerido(jbox), null);
+  assert.equal(nichoSugerido({ niche: 'animes', title: 'Zelda: trailer do filme live-action revela elenco', source_url: 'https://animenew.com.br/x/' })?.niche, 'filmes');
+});
+
 test('ranking que promete top 10 com 11 itens bloqueia', () => {
   const itens = Array.from({ length: 11 }, (_, i) => ({ nome: `Jogo ${i}`, valor: `${100 - i} milhões` }));
   assert.equal(rankingEscopo([{ component: 'Ranking', titulo: 'Top 10 mais vendidos', itens }])[0]?.level, 'bloqueia');

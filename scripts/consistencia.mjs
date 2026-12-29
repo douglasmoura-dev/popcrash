@@ -2,7 +2,7 @@
 // 1) data de estreia/lançamento "prevista" que já passou na data da matéria;
 // 2) a mesma estreia/lançamento com mês ou ano diferente em outra matéria publicada;
 // 3) texto x blocos: quantos prêmios o texto diz e quantas vitórias o bloco Premiacao mostra;
-// 4) nicho: notícia de games em Tech & IA, de anime fora de Animes;
+// 4) nicho: notícia de games em Tech & IA, de anime fora de Animes, e o que não é anime em Animes;
 // 5) escopo de ranking ("top 10" com 11 itens), números/unidades do bloco x texto, número do título sem apoio
 //    no corpo e imagem de bloco sem crédito.
 // Níveis: "bloqueia" só para contradição grave e determinística (o /admin não aprova e o agente não publica);
@@ -135,18 +135,40 @@ const SINAIS = {
   animes: /\b(anime|animes|manga|mangas|crunchyroll|light novel|shonen|shounen|isekai|simulcast|toei animation|mappa|ufotable)\b/g,
   tech_ai: /\b(inteligencia artificial|smartphones?|celular(es)?|android|iphone|windows|aplicativo|app|chips?|gpu|processador(es)?|internet|software|carro eletrico|operadora|banco digital|ia)\b/g,
 };
+// 29/12 (Douglas, posts 1198 e 1201): série da Marvel e agenda de k-pop saíram em Animes. Para onde vai a notícia que o
+// modelo pôs em Animes sem falar de anime.
+const FORA_DE_ANIME = {
+  filmes: /\b(series?|temporadas?|filmes?|cinemas?|live-action|bilheteria|elenco|episodios?|netflix|hbo|disney\+?|marvel|minisseries?)\b/g,
+  cultura_pop: /\b(shows?|turnes?|k-?pop|k-?dramas?|j-rock|fan ?meetings?|fan ?events?|bandas?|albu(m|ns)|cantor(a|es)?|festival|quadrinhos)\b/g,
+  games: SINAIS.games,
+};
+// Nome de evento não faz a notícia ser de anime ("LiSA canta no Anime Friends, maior evento de anime da América Latina").
+const EVENTO_ANIME = /\banime (friends|festival|expo|fest)\b|\beventos? de animes?\b/g;
+// Fonte só de anime: a notícia pode não trazer a palavra "anime" (ex.: "Dragon Ball Super chega dublado").
+const FONTE_ANIME = /^https?:\/\/(www\.)?((jbox|animeunited|animenew)\.com\.br|(intoxianime|animenewsnetwork|crunchyroll)\.com)\/|^https?:\/\/[^/]+\/animes?\//i;
 const LABEL = { games: 'Games', animes: 'Animes', tech_ai: 'Tech & IA', filmes: 'Filmes & Séries', cultura_pop: 'Cultura Pop' };
 
-export function contaSinais(post) {
+function textoDoNicho(post) {
   const tags = Array.isArray(post?.tags) ? post.tags.join(' ') : '';
   const { html } = partes(post?.content);
-  const t = norm(`${post?.title ?? ''} ${post?.excerpt ?? ''} ${tags} ${plain(html).slice(0, 2000)}`);
-  return Object.fromEntries(Object.entries(SINAIS).map(([k, re]) => [k, (t.match(re) || []).length]));
+  return norm(`${post?.title ?? ''} ${post?.excerpt ?? ''} ${tags} ${plain(html).slice(0, 2000)}`).replace(EVENTO_ANIME, ' ');
+}
+const conta = (t, sinais) => Object.fromEntries(Object.entries(sinais).map(([k, re]) => [k, (t.match(re) || []).length]));
+export const contaSinais = (post) => conta(textoDoNicho(post), SINAIS);
+
+// Está em Animes sem nenhum termo de anime: sugere a categoria com mais sinais (forte com 2+).
+function foraDeAnime(post) {
+  const t = textoDoNicho(post);
+  if (FONTE_ANIME.test(String(post?.source_url ?? '')) && !/\blive-action\b/.test(t)) return null;
+  const sinais = conta(t, FORA_DE_ANIME);
+  const [niche, n] = Object.entries(sinais).sort((a, b) => b[1] - a[1])[0];
+  return n ? { niche, forte: n >= 2, sinais } : null;
 }
 
 export function nichoSugerido(post) {
   const atual = String(post?.niche ?? '');
   const s = contaSinais(post);
+  if (atual === 'animes' && !s.animes) return foraDeAnime(post);
   if (atual !== 'animes' && s.animes >= 3 && s.animes > s.games) return { niche: 'animes', forte: s.animes >= 4 && atual !== 'filmes', sinais: s };
   if (atual === 'tech_ai' && s.games >= 3 && s.games > s.tech_ai) return { niche: 'games', forte: s.games >= 4 && s.games >= 2 * s.tech_ai, sinais: s };
   return null;

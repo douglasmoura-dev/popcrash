@@ -69,6 +69,17 @@ test('encurtarTitulo: título no tamanho volta igual; longo usa a IA validada; I
   assert.equal(tituloValido('<b>Elizabeth Holmes</b> usa documentário da A24 hoje', longo), null);
 });
 
+test('título encurtado não fica pela metade (posts 1198 e 1201)', async () => {
+  const { tituloCortado, tituloValido } = await import('./padrao-editorial.mjs');
+  const marvel = 'Marvel confirma onde a 3ª temporada de Daredevil: Born Again fica na linha do tempo do MCU';
+  const kpop = 'BABYMONSTER, Kim Seon-ho e LiSA: shows e fanmeetings que chegam ao Brasil em 2027';
+  assert.equal(tituloCortado(marvel), null);
+  assert.equal(tituloValido('Marvel confirma onde a 3ª temporada de Daredevil', marvel), null);
+  assert.equal(tituloCortado(kpop), null);
+  assert.equal(tituloValido('BABYMONSTER, Kim Seon-ho e LiSA', kpop), null);
+  assert.equal(tituloValido('BABYMONSTER, Kim Seon-ho e LiSA: shows no Brasil em 2027', kpop), 'BABYMONSTER, Kim Seon-ho e LiSA: shows no Brasil em 2027');
+});
+
 test('texto repetido: parágrafo que repete outro sai; paráfrase parcial segura; falso cognato "origens"', async () => {
   const { textoRepetido, semParagrafoRepetido, falsoCognato } = await import('./padrao-editorial.mjs');
   const a = '<p>A suspensão impede novos mods até a revisão. Isso reflete uma tendência maior no cenário de modding, como mostrou xQc clonando um jogo indie com IA recentemente, evidenciando riscos de IA na criação de conteúdo não autorizado.</p>';

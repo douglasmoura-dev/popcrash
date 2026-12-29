@@ -1372,9 +1372,9 @@ for (const feed of feedOrder) {
           continue;
         }
         let niche = out.categoria || feed.niche;
-        // #267: categoria pelo vocabulário (games em Tech & IA, anime fora de Animes). Só troca com sinal forte;
+        // #267: categoria pelo vocabulário (games em Tech & IA, anime fora de Animes, série ou show em Animes). Só troca com sinal forte;
         // sinal fraco vira aviso no /admin e segura o agente de aprovação.
-        const sug = nichoSugerido({ niche, title: out.title, excerpt: out.excerpt, tags: out.tags, content: out.content });
+        const sug = nichoSugerido({ niche, title: out.title, excerpt: out.excerpt, tags: out.tags, content: out.content, source_url: item.link });
         if (sug?.forte) {
           console.log(`  [consistência] categoria ${niche} -> ${sug.niche} (${JSON.stringify(sug.sinais)})`);
           niche = sug.niche;
