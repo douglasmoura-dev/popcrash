@@ -130,6 +130,12 @@ export function tituloEmIngles(title = '') {
 }
 const palavras = (t) => strip(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[\p{L}\p{N}]+/gu) || [];
 
+// Título pela metade (29/12): "BABYMONSTER, Kim Seon-ho e LiSA" (só nomes, sem o fato) e "Marvel confirma onde a 3ª
+// temporada de Daredevil" (cortado no ":" de "Daredevil: Born Again", que é nome da série).
+const soNomes = (t) => !(t.match(/[\p{L}\p{N}][\p{L}\p{N}-]*/gu) || []).some((w) => w.length >= 4 && /^\p{Ll}/u.test(w));
+const cortaNome = (t, original) => original.startsWith(t) && /^\s*:\s*\p{Lu}\S*\s+\p{Lu}/u.test(original.slice(t.length));
+const pelaMetade = (t, original) => soNomes(t) || cortaNome(t, original);
+
 // Corte sem IA: a parte antes de ":" ou " - " quando ela sozinha já é um título no tamanho. Senão, null.
 export function tituloCortado(title = '') {
   const t = strip(title);
@@ -139,7 +145,7 @@ export function tituloCortado(title = '') {
     const i = t.indexOf(sep);
     if (i > 0) {
       const antes = t.slice(0, i).trim();
-      if (tituloOk(antes)) return antes;
+      if (tituloOk(antes) && !pelaMetade(antes, t)) return antes;
     }
   }
   return null;
@@ -148,7 +154,7 @@ export function tituloCortado(title = '') {
 // Resposta da IA só vale se for uma linha no tamanho, sem marcação e só encurtar o original (não inventa fato).
 export function tituloValido(novo = '', original = '') {
   const t = String(novo).replace(/<think>[\s\S]*?<\/think>/g, '').trim().split('\n')[0].replace(/^["“'«]+|["”'»]+$/g, '').replace(/\.$/, '').trim();
-  if (!tituloOk(t) || /[<>[\]{}]/.test(t) || tituloEmIngles(t)) return null;
+  if (!tituloOk(t) || /[<>[\]{}]/.test(t) || tituloEmIngles(t) || pelaMetade(t, strip(original))) return null;
   // Só encurtar, não reescrever livre (pr-reviewer 331): o título novo começa pelo mesmo nome principal (as 2
   // primeiras palavras do original, ou a 1ª se for só uma) e no máximo 1 palavra de 4+ letras que não estava lá.
   const orig = palavras(original);
