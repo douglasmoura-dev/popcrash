@@ -33,6 +33,9 @@ test('Animes (real): temporadas e estreia de abril de 2027, sem duplicar o marco
   const ids = mods.map((m) => m.id);
   // Free Fire só estreia em abril: ainda não há onde assistir, então o módulo não aparece.
   assert.deepEqual(ids, ['temporadas', 'estreias']);
+  // Depois da estreia, o mesmo dado real volta a mostrar onde assistir.
+  const depois = buildHub('animes', doNicho('animes'), new Date('2027-05-10T12:00:00Z'));
+  assert.deepEqual(depois.find((m) => m.id === 'streaming')!.itens!.map((i) => [i.titulo, i.detalhe]), [['Free Fire: Daybreak', 'YouTube']]);
   const estreias = mods.find((m) => m.id === 'estreias')!.itens!;
   assert.equal(estreias.length, 1);
   assert.equal(estreias[0].titulo, 'Free Fire: Daybreak');
