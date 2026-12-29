@@ -30,4 +30,4 @@ async function carrega(niche: string): Promise<HubModulo[]> {
   return buildHub(niche, posts);
 }
 
-export const hubDoNicho = unstable_cache(carrega, ['category-hub-v1'], { revalidate: 600, tags: [HUB_TAG] });
+export const hubDoNicho = unstable_cache(carrega, ['category-hub-v2'], { revalidate: 600, tags: [HUB_TAG] });

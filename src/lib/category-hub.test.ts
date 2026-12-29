@@ -28,10 +28,14 @@ test('aindaVale: compara no fuso de Brasília; mês corrente ainda vale', () => 
   assert.equal(aindaVale('2026-11', NOW), false);
 });
 
-test('Animes (real): temporadas, estreia de abril de 2027 e onde assistir, sem duplicar o marco da cronologia', () => {
+test('Animes (real): temporadas e estreia de abril de 2027, sem duplicar o marco da cronologia', () => {
   const mods = buildHub('animes', doNicho('animes'), NOW);
   const ids = mods.map((m) => m.id);
-  assert.deepEqual(ids, ['temporadas', 'estreias', 'streaming']);
+  // Free Fire só estreia em abril: ainda não há onde assistir, então o módulo não aparece.
+  assert.deepEqual(ids, ['temporadas', 'estreias']);
+  // Depois da estreia, o mesmo dado real volta a mostrar onde assistir.
+  const depois = buildHub('animes', doNicho('animes'), new Date('2027-05-10T12:00:00Z'));
+  assert.deepEqual(depois.find((m) => m.id === 'streaming')!.itens!.map((i) => [i.titulo, i.detalhe]), [['Free Fire: Daybreak', 'YouTube']]);
   const estreias = mods.find((m) => m.id === 'estreias')!.itens!;
   assert.equal(estreias.length, 1);
   assert.equal(estreias[0].titulo, 'Free Fire: Daybreak');
@@ -106,4 +110,46 @@ test('Sem blocos ou nicho desconhecido: nenhum módulo; limite de 6 itens por m�
   assert.deepEqual(buildHub('outro', REAIS, NOW), []);
   const muitos = Array.from({ length: 9 }, (_, i) => post(i + 1, [{ component: 'FichaJogo', nome: `Jogo ${i}`, lancamento: `${i + 1} de março de 2027` }]));
   assert.equal(buildHub('games', muitos, NOW).find((m) => m.id === 'lancamentos')!.itens!.length, 6);
+});
+
+// Painel de 29/12/2026 (print do Douglas): canal japonês, cinema do Japão, obra repetida e frase no lugar do nome.
+test('Onde assistir e Temporadas: só o que dá para ver no Brasil, sem obra repetida nem inédita', () => {
+  const ficha = (nome: string, extra: Record<string, unknown>) => ({ component: 'FichaTitulo', nome, tipo: 'anime', ...extra });
+  const mods = buildHub('animes', [
+    post(1, [ficha('Isshiki-san', { plataformas: ['AT-X'] })]),
+    post(2, [{ component: 'OndeAssistir', obra: 'Medalist', itens: [{ servico: 'cinemas japoneses' }] }]),
+    post(3, [{ component: 'OndeAssistir', obra: 'Window Between Us', itens: [{ servico: 'Crunchyroll' }] }]),
+    post(4, [ficha('Pokémon Horizontes', { plataformas: ['TV Tokyo', 'Netflix'] })]),
+    post(5, [ficha('Mado (Window Between Us)', { estreia: '2027', plataformas: ['Crunchyroll'] })]),
+    post(6, [ficha('Diários de uma Apotecária', { temporadas: '3', plataformas: ['Crunchyroll'] })]),
+    post(7, [{ component: 'OndeAssistir', obra: 'Anime Z', itens: [{ servico: 'Netflix', regiao: 'Japão' }, { servico: 'Prime Video', regiao: 'Brasil' }] }]),
+    { ...post(8, [ficha('Healing Magic', { estreia: 'Julho de 2027', plataformas: ['Crunchyroll'] })]), title: 'Healing Magic: 2ª temporada em julho' },
+  ], NOW);
+  const de = (id: string) => mods.find((m) => m.id === id)!.itens!.map((i) => [i.titulo, i.detalhe]);
+  assert.deepEqual(de('streaming'), [
+    ['Pokémon Horizontes', 'Netflix'], ['Diários de uma Apotecária', 'Crunchyroll'], ['Anime Z', 'Prime Video'], ['Healing Magic', 'Crunchyroll'],
+  ]);
+  assert.ok(!JSON.stringify(mods).match(/AT-X|TV Tokyo|japoneses/));
+});
+
+test('Mesma obra com e sem o outro nome entre parênteses aparece uma vez; qualificador não junta obras diferentes', () => {
+  const f = (nome: string) => ({ component: 'FichaTitulo', nome, tipo: 'anime', temporadas: '1' });
+  const t = buildHub('animes', [post(1, [f('Window Between Us')]), post(2, [f('Mado (Window Between Us)')]), post(3, [f('Anime A (2ª temporada)')]), post(4, [f('Anime B (2ª temporada)')])], NOW);
+  assert.deepEqual(t.find((m) => m.id === 'temporadas')!.itens!.map((i) => i.titulo), ['Window Between Us', 'Anime A (2ª temporada)', 'Anime B (2ª temporada)']);
+});
+
+test('Próximas estreias: nome da obra no título; anúncio e data adiada da cronologia ficam fora', () => {
+  const mods = buildHub('animes', [post(1, [
+    { component: 'FichaTitulo', nome: 'Madoka Magica: Walpurgisnacht Rising', tipo: 'filme' },
+    { component: 'Cronologia', eventos: [
+      { data: 'Dezembro de 2026', texto: 'Sato Company confirma oficialmente na CCXP 2026' },
+      { data: '14 de janeiro de 2027', texto: 'Data original prevista para o Brasil (adiada)' },
+      { data: '18 de fevereiro de 2027', texto: 'Nova data confirmada para estreia nos cinemas brasileiros' },
+      { data: '2 de janeiro de 2027', texto: 'Trilogia de filmes anteriores chega dublada à Netflix' },
+    ] },
+  ])], NOW);
+  assert.deepEqual(mods.find((m) => m.id === 'estreias')!.itens!.map((i) => [i.titulo, i.data, i.detalhe]), [
+    ['Madoka Magica: Walpurgisnacht Rising', '2 de janeiro de 2027', 'Trilogia de filmes anteriores chega dublada à Netflix'],
+    ['Madoka Magica: Walpurgisnacht Rising', '18 de fevereiro de 2027', 'Nova data confirmada para estreia nos cinemas brasileiros'],
+  ]);
 });
